@@ -488,6 +488,10 @@ class TextField(FormFieldControl, AdaptiveControl):
     multiline: bool = False
     """
     Whether this field can contain multiple lines of text.
+
+    The field grows with its lines of text, within :attr:`min_lines` and
+    :attr:`max_lines`. To make it fill the height of its parent instead, set
+    :attr:`fit_parent_size` to `True`.
     """
 
     min_lines: Annotated[
