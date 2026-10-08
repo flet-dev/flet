@@ -41,12 +41,36 @@ static bool maybe_run_python_child(int argc, char** argv, int& exit_code) {
   return false;
 }
 
+// The Flutter engine reads optional appearance settings from the XDG desktop
+// portal at startup. For each one the portal backend does not provide, it logs
+// a domain-less critical, "Failed to read XDG desktop portal settings: ...
+// org.freedesktop.portal.Error.NotFound ...", and uses the setting's default.
+// Log exactly that message at debug level, where the engine already logs a
+// missing portal, so it only shows with `G_MESSAGES_DEBUG=all`. Every other
+// message passes through unchanged.
+static void portal_settings_log_handler(const gchar* log_domain,
+                                        GLogLevelFlags log_level,
+                                        const gchar* message,
+                                        gpointer user_data) {
+  if (message != nullptr &&
+      g_str_has_prefix(message,
+                       "Failed to read XDG desktop portal settings:") &&
+      g_strstr_len(message, -1, "org.freedesktop.portal.Error.NotFound") !=
+          nullptr) {
+    log_level = G_LOG_LEVEL_DEBUG;
+  }
+  g_log_default_handler(log_domain, log_level, message, user_data);
+}
+
 int main(int argc, char** argv) {
   // Multiprocessing child re-exec? Run it headlessly and exit, instead of starting Flutter GUI.
   int mp_exit_code = 0;
   if (maybe_run_python_child(argc, argv, mp_exit_code)) {
     return mp_exit_code;
   }
+
+  g_log_set_handler(nullptr, G_LOG_LEVEL_CRITICAL, portal_settings_log_handler,
+                    nullptr);
 
   g_autoptr(MyApplication) app = my_application_new();
   int status = g_application_run(G_APPLICATION(app), argc, argv);
