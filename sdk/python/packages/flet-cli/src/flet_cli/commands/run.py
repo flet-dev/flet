@@ -15,6 +15,9 @@ from typing import Optional
 from urllib.parse import quote, urlparse, urlunparse
 
 import qrcode
+from rich.console import Console
+from rich.style import Style
+from rich.text import Text
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
@@ -742,6 +745,9 @@ class Handler(FileSystemEventHandler):
         """
         Print a LAN URL and terminal QR code for connecting from a mobile device.
 
+        The link encoded in the QR code is also printed as text below it, so it
+        can be opened on the device when the code can't be scanned or shown.
+
         Args:
             orig_url: URL emitted by the running app process.
             android: Whether to generate an Android launcher URL format.
@@ -771,13 +777,12 @@ class Handler(FileSystemEventHandler):
                 ("flet", "flet-host", quote(lan_url, safe=""), None, None, None)
             )
         )
-        # print(qr_url)
-        qr = qrcode.QRCode()
-        qr.add_data(qr_url)
-        qr.print_ascii(invert=True)
-        # qr.print_tty()
-        print("")
-        print("Scan QR code above with Camera app.")
+        if print_terminal_qr_code(qr_url):
+            print("")
+            print("Scan QR code above with Camera app, or open on the device:")
+        else:
+            print("Open on the device:")
+        print(qr_url)
 
     def clear_console(self):
         """
@@ -794,3 +799,83 @@ class Handler(FileSystemEventHandler):
                 subprocess.run(["cls"])
         else:  # Linux and Mac
             print("\033c", end="")
+
+
+def print_terminal_qr_code(data: str) -> bool:
+    """
+    Print `data` as a QR code to the terminal.
+
+    The code is normally drawn with the half-block characters `▀`, `▄` and `█`,
+    which fit two rows of modules into each line. How they look depends on the
+    console font, and CJK console fonts often lack `▀` and draw `▄` and `█` two
+    cells wide, which smears the code beyond scanning. On a console likely using
+    such a font (see `is_cjk_console()`), the code is therefore drawn with
+    background colors instead, two spaces per module, which no font can distort.
+    That takes one line per module, twice the height of half blocks, so it is
+    not used elsewhere, and its quiet zone is two modules instead of the usual
+    four, which scanners tolerate, to keep it compact. When the console window
+    is too small to show the whole code, a line below it asks to enlarge the
+    window or zoom out.
+
+    Args:
+        data: The text to encode.
+
+    Returns:
+        `True` if the code was printed, `False` if the output can show neither
+            form: it is not a color terminal on a CJK console, and its encoding
+            lacks the half blocks, as with a legacy code page when redirected.
+    """
+
+    console = Console(highlight=False)
+    if is_cjk_console() and console.color_system and not console.no_color:
+        qr = qrcode.QRCode(border=2)
+        qr.add_data(data)
+        matrix = qr.get_matrix()
+        light, dark = Style(bgcolor="bright_white"), Style(bgcolor="black")
+        code = Text()
+        for row in matrix:
+            for module in row:
+                code.append("  ", dark if module else light)
+            code.append("\n")
+        console.print(code, end="", soft_wrap=True)
+        if console.width < 2 * len(matrix) or console.height < len(matrix) + 4:
+            console.print("Enlarge the window or zoom out to show the whole QR code.")
+        return True
+
+    try:
+        "\u2580\u2584\u2588\u00a0".encode(sys.stdout.encoding or "utf-8")
+    except (LookupError, UnicodeEncodeError):
+        return False
+    qr = qrcode.QRCode()
+    qr.add_data(data)
+    qr.print_ascii(invert=True)
+    return True
+
+
+def is_cjk_console() -> bool:
+    """
+    Tell whether the console likely uses a CJK font.
+
+    On Windows, that is when the console's output code page, or the OEM code page
+    that new consoles start with, is Japanese (932), Simplified Chinese (936),
+    Korean (949) or Traditional Chinese (950). Elsewhere, it is when the
+    character-type locale (`LC_ALL`, `LC_CTYPE` or `LANG`) is Chinese, Japanese
+    or Korean.
+
+    Returns:
+        `True` if the console likely uses a CJK font, `False` otherwise.
+    """
+
+    if is_windows():
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32
+        code_pages = {kernel32.GetConsoleOutputCP(), kernel32.GetOEMCP()}
+        return not code_pages.isdisjoint({932, 936, 949, 950})
+    locale_name = (
+        os.environ.get("LC_ALL")
+        or os.environ.get("LC_CTYPE")
+        or os.environ.get("LANG")
+        or ""
+    )
+    return locale_name.lower().startswith(("zh", "ja", "ko"))

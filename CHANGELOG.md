@@ -286,6 +286,10 @@
 * Fix `requests.Session` ignoring its `verify` setting in apps built with `flet build` ([#5695](https://github.com/flet-dev/flet/issues/5695), [#6936](https://github.com/flet-dev/flet/pull/6936)) by @ndonkoHenri.
 * Fix `ProgressBar.semantics_value` and `ProgressRing.semantics_value` being read with a trailing ".0" by screen readers; they now take strings, such as `"60%"` or `"Step 3 of 5"` ([#7013](https://github.com/flet-dev/flet/pull/7013)) by @ndonkoHenri.
 
+### Bug fixes
+
+* Fix the QR code printed by `flet run --android` and `flet run --ios` being unscannable in Chinese, Japanese and Korean consoles, and print the link it encodes below it ([#6638](https://github.com/flet-dev/flet/issues/6638)) by @ndonkoHenri.
+
 ### Documentation
 
 * Group the Reference > Controls section of the docs into Core, Material, Cupertino, Shadcn and Extensions ([#6918](https://github.com/flet-dev/flet/pull/6918)) by @InesaFitsner.
