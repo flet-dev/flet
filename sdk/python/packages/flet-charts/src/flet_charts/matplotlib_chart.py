@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import logging
+import math
 from dataclasses import dataclass, field
 from io import BytesIO
 from typing import Annotated, Any, Optional
@@ -134,6 +135,7 @@ class _MatplotlibChartEngine:
             on_resize=self._on_canvas_resize,
             expand=True,
         )
+        self._set_figure_size()
         # Rubberband (zoom selection) overlay drawn on top of the chart image.
         self._rubberband = ft.Container(
             visible=False,
@@ -178,6 +180,7 @@ class _MatplotlibChartEngine:
 
         self._detach()
         self.figure = figure
+        self._set_figure_size()
         self._generation += 1
         self._waiting = False
         self._image_mode = "full"
@@ -201,6 +204,20 @@ class _MatplotlibChartEngine:
         # that removed the chart.
         self._enqueue(None)
         self._disposed = True
+
+    def _set_figure_size(self) -> None:
+        """
+        Tell the canvas the figure's size, in logical pixels.
+
+        The canvas derives a dimension its parent leaves unbounded, such as the
+        height in a scrolling `Column`, from the figure's aspect ratio.
+        """
+
+        dpr = self.figure.canvas.device_pixel_ratio
+        self.mpl_canvas._internals["figure_size"] = {
+            "width": self.figure.bbox.width / dpr,
+            "height": self.figure.bbox.height / dpr,
+        }
 
     def _attach(self) -> None:
         """
@@ -414,6 +431,9 @@ class _MatplotlibChartEngine:
         manager, and requests initial image state. On every call, stores current
         dimensions and sends a resize message to backend.
 
+        A size with a non-finite width or height, which Matplotlib cannot size
+        a figure to, is logged and ignored.
+
         Args:
             e: Canvas resize event.
         """
@@ -421,6 +441,14 @@ class _MatplotlibChartEngine:
         logger.debug(f"on_canvas_resize: {e.width}, {e.height}")
 
         if self._disposed:
+            return
+        if not (math.isfinite(e.width) and math.isfinite(e.height)):
+            logger.warning(
+                "Ignoring non-finite MatplotlibChart size %s x %s; place the chart "
+                "in a parent with a bounded size or set its `width` and `height`.",
+                e.width,
+                e.height,
+            )
             return
         self._width = e.width
         self._height = e.height
