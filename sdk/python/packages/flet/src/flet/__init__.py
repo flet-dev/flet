@@ -261,6 +261,7 @@ if TYPE_CHECKING:
     from flet.controls.cupertino.cupertino_segmented_button import (
         CupertinoSegmentedButton,
     )
+    from flet.controls.cupertino.cupertino_sheet import CupertinoSheet
     from flet.controls.cupertino.cupertino_slider import CupertinoSlider
     from flet.controls.cupertino.cupertino_sliding_segmented_button import (
         CupertinoSlidingSegmentedButton,
@@ -883,6 +884,7 @@ __all__ = [
     "CupertinoPicker",
     "CupertinoRadio",
     "CupertinoSegmentedButton",
+    "CupertinoSheet",
     "CupertinoSlider",
     "CupertinoSlidingSegmentedButton",
     "CupertinoSwitch",
@@ -1439,6 +1441,7 @@ _LAZY = {
     "CupertinoPicker": "flet.controls.cupertino.cupertino_picker",
     "CupertinoRadio": "flet.controls.cupertino.cupertino_radio",
     "CupertinoSegmentedButton": "flet.controls.cupertino.cupertino_segmented_button",
+    "CupertinoSheet": "flet.controls.cupertino.cupertino_sheet",
     "CupertinoSlider": "flet.controls.cupertino.cupertino_slider",
     "CupertinoSlidingSegmentedButton": "flet.controls.cupertino.cupertino_sliding_segmented_button",  # noqa: E501
     "CupertinoSwitch": "flet.controls.cupertino.cupertino_switch",

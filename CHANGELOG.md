@@ -6,6 +6,7 @@
 * Add `ft.use_page_size()`, a hook that returns the page size and re-renders the component when it changes; `ft.use_page_size(lambda size: size.width < 600)` re-renders only when the selected value changes, for layouts that switch at a breakpoint. Any number of components can use it, and `page.on_resize` stays free for the app ([#7115](https://github.com/flet-dev/flet/pull/7115)) by @FeodorFitsner.
 * Add `KeyboardKey`, so keyboard handlers can compare `e.key == ft.KeyboardKey.ARROW_RIGHT` instead of `"Arrow Right"`; comparisons with plain strings keep working ([#7123](https://github.com/flet-dev/flet/pull/7123)) by @ndonkoHenri.
 * Add `physical_key` to keyboard events and `PhysicalKeyboardKey`, so games and other position-based controls can read keys by their place on the keyboard, such as WASD that stays in place on AZERTY keyboards ([#7125](https://github.com/flet-dev/flet/pull/7125)) by @ndonkoHenri.
+* Add `CupertinoSheet`, an iOS-style sheet shown with `page.show_dialog()` that slides up over the page and closes when dragged down ([#5836](https://github.com/flet-dev/flet/issues/5836)) by @ndonkoHenri.
 
 ### Improvements
 

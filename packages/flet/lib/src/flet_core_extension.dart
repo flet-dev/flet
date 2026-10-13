@@ -38,6 +38,7 @@ import 'controls/cupertino_navigation_bar.dart';
 import 'controls/cupertino_picker.dart';
 import 'controls/cupertino_radio.dart';
 import 'controls/cupertino_segmented_button.dart';
+import 'controls/cupertino_sheet.dart';
 import 'controls/cupertino_slider.dart';
 import 'controls/cupertino_sliding_segmented_button.dart';
 import 'controls/cupertino_switch.dart';
@@ -227,6 +228,8 @@ class FletCoreExtension extends FletExtension {
         return CupertinoRadioControl(key: key, control: control);
       case "CupertinoSegmentedButton":
         return CupertinoSegmentedButtonControl(key: key, control: control);
+      case "CupertinoSheet":
+        return CupertinoSheetControl(key: key, control: control);
       case "CupertinoSlider":
         return CupertinoSliderControl(key: key, control: control);
       case "CupertinoSlidingSegmentedButton":
