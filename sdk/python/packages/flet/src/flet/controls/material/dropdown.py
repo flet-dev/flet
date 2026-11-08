@@ -167,20 +167,44 @@ class Dropdown(LayoutControl):
     Whether the dropdown allows editing of the text input field.
     """
 
+    height: Optional[Number] = None
+    """
+    The height of the field, in virtual pixels.
+
+    The text, the :attr:`leading_icon` and the trailing arrow are centered in
+    the field, and any :attr:`helper_text` or :attr:`error_text` is shown below
+    it. Below 48, the field is :attr:`dense`.
+
+    Note:
+        A field too short for its content, such as a floating :attr:`label`
+        above the text under an underline :attr:`border`, is cut to this
+        height, or grows to fit if it shows helper or error text.
+
+        With Material 2 (`Theme.use_material3=False`), the trailing arrow
+        doesn't have room for its icon below a height of about 42.
+    """
+
     menu_height: Optional[Number] = None
     """
-    The height of the dropdown menu.
+    The maximum height of the dropdown menu.
 
-    If this is `None`, the menu will display as many
-    items as possible on the screen.
+    A menu whose options need less height is shorter, and a menu whose options
+    need more scrolls. If this is `None`, the menu shows as many options as fit
+    on the screen.
+
+    Note:
+        With :attr:`menu_width` also set, the menu is exactly this tall.
     """
 
     menu_width: Optional[Number] = None
     """
-    The width of the dropdown menu.
+    The width of the dropdown menu, narrower or wider than the field.
 
-    If this is `None`, the menu width will be the same as
-    input textfield width.
+    If this is `None`, the menu is as wide as the field, or as its widest option
+    if that is wider.
+
+    Note:
+        With :attr:`menu_height` also set, the menu is exactly that tall.
     """
 
     menu_style: Optional[MenuStyle] = None
@@ -403,11 +427,18 @@ class Dropdown(LayoutControl):
     content_padding: Optional[PaddingValue] = None
     """
     The padding for the input decoration's container.
+
+    With :attr:`height` set, only the left and right padding apply: the text is
+    centered vertically in the field.
     """
 
     dense: bool = False
     """
-    Whether the TextField is part of a dense form (i.e., uses less vertical space).
+    Whether the field uses less vertical space, as a dense
+    :class:`~flet.TextField` does.
+
+    It also makes the field's icons smaller. With :attr:`height` set, the
+    height decides how tall the field is.
     """
 
     filled: bool = False
@@ -465,6 +496,13 @@ class Dropdown(LayoutControl):
 
     If not set, :attr:`~flet.TextInputAction.DONE` is used.
     """
+
+    def init(self):
+        super().init()
+        # The client sizes the field itself: `height` is the field's height,
+        # with any helper or error text below it, and `width` is passed to the
+        # menu, whose width follows the field's.
+        self._internals["skip_properties"] = ["width", "height"]
 
     def __contains__(self, item):
         return item in self.options
