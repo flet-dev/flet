@@ -20,6 +20,7 @@ ft.run(main)
 
 :::note[Note]
 If your event handler already calls `.update()` explicitly (e.g. code written for Flet 0.x), the automatic update is skipped to avoid a redundant double update.
+Flet's own methods that send changes right away, such as [`page.add()`][flet.BasePage.add] or [`page.show_dialog()`][flet.BasePage.show_dialog], don't count as such a call: the handler's other changes are still sent when it finishes.
 :::
 
 ## Updating part-way through a handler

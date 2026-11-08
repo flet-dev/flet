@@ -627,15 +627,35 @@ class Session:
         unreferenced page services.
 
         Args:
-            control: Control that handled the event, or `None`.
+            control: Control that handled the event, or `None` for the page.
         """
         # call auto-update
         if context.auto_update_enabled() and not context.was_update_called():
-            await self.__auto_update(control)
+            await self.__auto_update(self.__mounted_control(control))
         context.reset_update_called()
 
         # unregister unreferenced services
         self.page._services.unregister_services()
+
+    def __mounted_control(self, control: BaseControl | None) -> BaseControl:
+        """
+        Returns the mounted instance of `control` or of its nearest mounted ancestor.
+
+        A handler can unmount the control that raised its event, as dismissing a
+        dialog removes the dialog from the page. Auto-update then starts from the
+        closest ancestor still on the page, or from the page itself.
+
+        Args:
+            control: Control that handled the event, or `None` for the page.
+
+        Returns:
+            The control auto-update starts from.
+        """
+        while control is not None:
+            if (mounted := self.__index.get(control._i)) is not None:
+                return mounted
+            control = control.parent
+        return self.__page
 
     async def __auto_update(self, control: BaseControl | None):
         """

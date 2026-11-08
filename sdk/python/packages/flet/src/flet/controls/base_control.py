@@ -444,6 +444,22 @@ class BaseControl:
             )
         self.page.update(self)
 
+    def _internal_update(self) -> None:
+        """
+        Sends this control's changes without counting as an explicit `.update()`.
+
+        An explicit `.update()` in an event handler turns auto-update off for the rest
+        of that handler. Flet's own methods that send changes along the way, such as
+        `page.show_dialog()` or `page.add()`, use this instead, so auto-update still
+        sends the handler's other changes when it finishes.
+        """
+        was_update_called = context.was_update_called()
+        try:
+            self.update()
+        finally:
+            if not was_update_called:
+                context.reset_update_called()
+
     async def _invoke_method(
         self,
         method_name: str,
@@ -530,7 +546,7 @@ class BaseControl:
 
                 elif inspect.isasyncgen(res):
                     async for _ in res:
-                        await session.after_event(session.index.get(self._i))
+                        await session.after_event(self)
                         # A `yield` asks for an intermediate UI update, so give the
                         # connection's send loop a turn to flush the patch before the
                         # handler resumes. Without it a handler that blocks right
@@ -541,11 +557,11 @@ class BaseControl:
 
                 elif inspect.isgenerator(res):
                     for _ in res:
-                        await session.after_event(session.index.get(self._i))
+                        await session.after_event(self)
                         # See the note in the async generator branch above.
                         await asyncio.sleep(0)
 
-            await session.after_event(session.index.get(self._i))
+            await session.after_event(self)
 
     def _migrate_state(self, other: "BaseControl"):
         """

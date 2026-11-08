@@ -344,7 +344,7 @@ class BasePage(AdaptiveControl):
         ```
         """
         self.controls.extend(controls)
-        self.update()
+        self._internal_update()
 
     def insert(self, at: int, *controls: Control) -> None:
         """
@@ -354,7 +354,7 @@ class BasePage(AdaptiveControl):
         for c in controls:
             self.controls.insert(n, c)
             n += 1
-        self.update()
+        self._internal_update()
 
     def remove(self, *controls: Control) -> None:
         """
@@ -362,14 +362,14 @@ class BasePage(AdaptiveControl):
         """
         for c in controls:
             self.controls.remove(c)
-        self.update()
+        self._internal_update()
 
     def remove_at(self, index: int) -> None:
         """
         Remove controls from `page.controls` list at specific index.
         """
         self.controls.pop(index)
-        self.update()
+        self._internal_update()
 
     def clean(self) -> None:
         """
@@ -377,7 +377,7 @@ class BasePage(AdaptiveControl):
         """
 
         self.controls.clear()
-        self.update()
+        self._internal_update()
 
     async def scroll_to(
         self,
@@ -425,7 +425,7 @@ class BasePage(AdaptiveControl):
         self._prepare_dialog(dialog)
 
         self._dialogs.controls.append(dialog)
-        self._dialogs.update()
+        self._dialogs._internal_update()
 
     def pop_dialog(self) -> Optional[DialogControl]:
         """
@@ -444,7 +444,7 @@ class BasePage(AdaptiveControl):
         if not dialog:
             return None
         dialog.open = False
-        dialog.update()
+        dialog._internal_update()
         return dialog
 
     def _prepare_dialog(self, dialog: DialogControl) -> None:
@@ -491,7 +491,7 @@ class BasePage(AdaptiveControl):
     def _remove_dialog(self, dialog: DialogControl) -> None:
         if dialog in self._dialogs.controls:
             self._dialogs.controls.remove(dialog)
-            self._dialogs.update()
+            self._dialogs._internal_update()
 
     async def show_drawer(self):
         """
