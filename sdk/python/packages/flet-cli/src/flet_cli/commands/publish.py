@@ -264,7 +264,7 @@ class Command(BaseCommand):
 
         if no_cdn:
             # Drop in the Pyodide runtime that matches the resolved Python
-            # version (cached under ~/.flet/pyodide/<version>/).
+            # version (cached under <Flet cache>/pyodide/<version>/).
             print(f"Preparing Pyodide {python_release.pyodide} runtime...")
             ensure_pyodide(python_release.pyodide, Path(dist_dir) / "pyodide")
         else:

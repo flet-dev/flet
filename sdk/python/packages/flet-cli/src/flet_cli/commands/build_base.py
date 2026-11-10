@@ -2839,7 +2839,7 @@ class BaseBuildCommand(BaseFlutterCommand):
 
         # Drop the matching Pyodide runtime into the Flutter project's web/
         # directory so it ships in `flutter build web` output. Cached
-        # per-version under ~/.flet/pyodide/<version>/ so subsequent builds
+        # per-version under <Flet cache>/pyodide/<version>/ so subsequent builds
         # are no-ops.
         #
         # Skipped in CDN mode: `patch_index.py` then points `flet.pyodideUrl`

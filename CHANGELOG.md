@@ -28,6 +28,7 @@
 * Add `FileStorage` for persistent files with atomic writes and named locks. Files live in the browser's OPFS on web and under the app support directory on desktop and mobile. Locks coordinate tabs on web and callers within a single client process elsewhere. Embedded apps use their configured storage prefix ([#7138](https://github.com/flet-dev/flet/pull/7138)) by @FeodorFitsner.
 * Add `FletApp.file_storage_quota` and `FletApp.shared_preferences_quota`: the most bytes an embedded app may keep in `FileStorage` (default 50 MB) and in `SharedPreferences` (default 1 MB). On web the host and its embedded apps share one `localStorage`, about 5 MB, so the default keeps an embedded app from filling it. Top-level apps have no limit ([#7138](https://github.com/flet-dev/flet/pull/7138)) by @FeodorFitsner.
 * Add `TextField.clear()` and `CupertinoTextField.clear()` to empty a field, including in a declarative app, where a field whose `value` is not bound to state can't be changed otherwise ([#5979](https://github.com/flet-dev/flet/issues/5979), [#7149](https://github.com/flet-dev/flet/pull/7149)) by @ndonkoHenri.
+* `flet clean --cache` deletes the files Flet downloads as it builds and runs apps (build cache, desktop clients), and `flet clean --sdks` the Flutter SDKs, JDK and Android SDK Flet installed, with `--dry-run` to list them with their sizes first. See [`flet clean`](https://flet.dev/docs/cli/flet-clean) by @ndonkoHenri.
 
 ### Improvements
 
@@ -62,6 +63,7 @@
 * flet-charts: Fix `MatplotlibChart` and `MatplotlibChartWithToolbar` failing with "Frozen controls cannot be updated" in declarative apps: a chart keeps its zoom and pan when its component renders again, redraws a figure that has changed and switches to another `figure` ([#6155](https://github.com/flet-dev/flet/issues/6155), [#7161](https://github.com/flet-dev/flet/pull/7161)) by @FeodorFitsner.
 * Fix custom controls that set their own properties in `build()` failing with "Frozen controls cannot be updated" in declarative apps, and changes to a property such as `margin` of an isolated control not being applied when its component renders again ([#6155](https://github.com/flet-dev/flet/issues/6155), [#7161](https://github.com/flet-dev/flet/pull/7161)) by @FeodorFitsner.
 * Fix a component that returns a `TextField` or `CupertinoTextField` with `value=None` as its root control failing with "Frozen controls cannot be updated" when it re-renders after the user has typed, which stopped all further component updates ([#7149](https://github.com/flet-dev/flet/pull/7149)) by @FeodorFitsner.
+* Fix `flet clean` deleting a `build` directory that wasn't created by Flet; use `--force` to delete one anyway ([#6856](https://github.com/flet-dev/flet/issues/6856)) by @ndonkoHenri.
 
 ### Documentation
 

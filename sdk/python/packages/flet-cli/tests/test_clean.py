@@ -36,6 +36,7 @@ def test_clean_respects_path_argument(tmp_path):
     app_b = tmp_path / "app_b"
     (app_a / "build").mkdir(parents=True)
     (app_b / "build").mkdir(parents=True)
+    (app_a / "build" / ".python-version").write_text("3.12\n")
 
     _run_clean([str(app_a)])
 
