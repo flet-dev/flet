@@ -261,6 +261,25 @@ void main() {
         expect(panel.height, menuSize.height);
       });
     }
+
+    testWidgets('a styled menu is as wide as the field on desktop',
+        variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+        (tester) async {
+      final dropdowns = await _pumpDropdowns(tester, [
+        {'width': 200.0, 'menu_height': 300.0, 'bgcolor': '#ffeeee'}
+      ]);
+      expect(_fieldRect(tester, dropdowns[0]).width, 200);
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
+      final item = find.widgetWithText(MenuItemButton, 'Option 0').last;
+      final panel = tester.getSize(find
+          .ancestor(of: item, matching: find.byType(Material))
+          .evaluate()
+          .map((e) => find.byWidget(e.widget).first)
+          .first);
+      // Three options at the standard density, as in an unstyled menu.
+      expect(panel, const Size(200, 160));
+    });
   });
 }
 

@@ -49,6 +49,9 @@ def test_controls_with_their_own_min_size_skip_the_generic_constraint():
     assert tile._internals["skip_properties"] == ["min_height"]
     rail = ft.NavigationRail(destinations=[], min_width=80)
     assert rail._internals["skip_properties"] == ["min_width"]
+    dropdown = ft.Dropdown(width=200, height=32)
+    assert dropdown._internals["skip_properties"] == ["width", "height"]
+    assert encode(dropdown)["height"] == 32
 
 
 def test_overridden_size_constraints_stay_keyword_only():
@@ -60,6 +63,8 @@ def test_overridden_size_constraints_stay_keyword_only():
     rail = ft.NavigationRail([dest])
     assert rail.destinations == [dest]
     assert rail.min_width is None
+    assert ft.Dropdown("alice").value == "alice"
+    assert ft.Dropdown("alice").height is None
 
 
 # --- tap target size --------------------------------------------------------
