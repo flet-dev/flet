@@ -167,7 +167,7 @@ class Dropdown(LayoutControl):
     Whether the dropdown allows editing of the text input field.
     """
 
-    height: Optional[Number] = None
+    height: Optional[Number] = field(default=None, kw_only=True)
     """
     The height of the field, in virtual pixels.
 

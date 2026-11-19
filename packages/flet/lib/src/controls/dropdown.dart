@@ -230,9 +230,14 @@ class _DropdownControlState extends State<DropdownControl> {
         elevation != null ||
         menuWidth != null ||
         menuHeight != null) {
-      menuStyle =
-          (menuStyle ?? theme.dropdownMenuTheme.menuStyle ?? const MenuStyle())
-              .copyWith(
+      // A menu style passed to DropdownMenu replaces its default one, whose
+      // standard visual density keeps the menu as wide as the field. Without
+      // it the menu takes the theme's density, which on desktop is compact:
+      // 8px narrower than the field, with shorter options.
+      menuStyle = (menuStyle ??
+              theme.dropdownMenuTheme.menuStyle ??
+              const MenuStyle(visualDensity: VisualDensity.standard))
+          .copyWith(
         backgroundColor: bgColor,
         elevation: elevation,
         // `menu_height` is a maximum: a menu with fewer options is shorter.

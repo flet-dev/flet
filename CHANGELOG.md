@@ -97,7 +97,7 @@
 * Fix `flet create --template extension` leaving out the project's `.gitignore`, so git picked up `build/` and `*.egg-info` folders; in a folder that already has a `.gitignore`, `flet create` keeps its rules and adds the template's, by @ndonkoHenri.
 * Fix `Dropdown.height` drawing the field 8px shorter than set above 56, widening it, and squeezing the text, the trailing arrow or a custom `trailing_icon` out of the field below 56. `height` is now the field's height, with helper and error text below it ([#6018](https://github.com/flet-dev/flet/issues/6018), [#6594](https://github.com/flet-dev/flet/issues/6594)) by @ndonkoHenri.
 * Fix `Dropdown.dense` having no effect on the field's height ([#5047](https://github.com/flet-dev/flet/issues/5047), [#6554](https://github.com/flet-dev/flet/issues/6554)) by @ndonkoHenri.
-* Fix `Dropdown.menu_width` being ignored when narrower than the field, and `Dropdown.menu_height` making a menu with few options that tall when `bgcolor` or `elevation` is set ([#6554](https://github.com/flet-dev/flet/issues/6554)) by @ndonkoHenri.
+* Fix `Dropdown.menu_width` being ignored when narrower than the field, `Dropdown.menu_height` making a menu with few options that tall when `bgcolor` or `elevation` is set, and a menu with `bgcolor` or `elevation` being narrower than the field on desktop ([#6554](https://github.com/flet-dev/flet/issues/6554)) by @ndonkoHenri.
 
 ### Documentation
 
