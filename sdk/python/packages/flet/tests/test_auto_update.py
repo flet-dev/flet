@@ -2,7 +2,7 @@
 
 import asyncio
 import importlib
-from typing import Any
+from typing import Any, Optional
 
 import msgpack
 import pytest
@@ -14,6 +14,7 @@ from flet.controls.context import (
     _context_page,
     _update_behavior_context_var,
 )
+from flet.controls.object_patch import Operation
 from flet.messaging.connection import Connection
 from flet.messaging.protocol import (
     configure_encode_object_for_msgpack,
@@ -36,17 +37,46 @@ def _wire(obj: Any) -> Any:
 
 
 class _WireConnection(Connection):
-    """Records the bodies of sent messages, encoded the way real transports do."""
+    """Records sent messages, encoded the way real transports do, and the changes
+    their patches carry."""
 
     def __init__(self):
         """Start with no recorded messages."""
         super().__init__()
         self.pubsubhub = PubSubHub()
+        self.session: Optional[Session] = None
         self.messages: list[Any] = []
+        self.changes: list[tuple[Any, Any, Any]] = []
 
     def send_message(self, message):
-        """Encode and record `message`."""
-        self.messages.append(_wire(message.body))
+        """Encode and record `message`, and the changes in its patch."""
+        body = _wire(message.body)
+        self.messages.append(body)
+        if self.session and isinstance(body, dict) and "patch" in body:
+            self.changes.extend(_patch_changes(self.session, body))
+
+    def clear(self):
+        """Forget the recorded messages and changes."""
+        self.messages.clear()
+        self.changes.clear()
+
+
+def _patch_changes(session: Session, body: dict) -> list[tuple[Any, Any, Any]]:
+    """Returns `(object, key, value)` for each value the patch in `body` sets."""
+    tree, *operations = body["patch"]
+    nodes: dict[int, Any] = {}
+
+    def walk(node: list, obj: Any):
+        nodes[node[0]] = obj
+        for key, child in (node[1] if len(node) > 1 else {}).items():
+            walk(child, obj[key] if isinstance(key, int) else getattr(obj, key))
+
+    walk(tree, session.index.get(body["id"]))
+    return [
+        (nodes.get(op[1]), op[2], op[3])
+        for op in operations
+        if op[0] in (Operation.Replace.value, Operation.Add.value)
+    ]
 
 
 @pytest.fixture(autouse=True)
@@ -61,6 +91,7 @@ def _fresh_update_behavior():
 def session():
     """A session whose client has registered and received the page."""
     s = Session(_WireConnection())
+    s.connection.session = s
     token = _context_page.set(s.page)
     yield s
     _context_page.reset(token)
@@ -72,9 +103,17 @@ def _register(session: Session, *controls: ft.Control):
     _wire(session.get_page_patch())
 
 
-def _sent(session: Session, text: str) -> bool:
-    """Whether `text` reached the client since the page was registered."""
-    return text in repr(session.connection.messages)
+def _sent(session: Session, control: ft.Control, key: str, value: Any) -> bool:
+    """Whether a patch set `key` of `control` to `value`."""
+    return any(
+        obj is control and k == key and v == value
+        for obj, k, v in session.connection.changes
+    )
+
+
+def _sent_control(session: Session, text: str) -> bool:
+    """Whether a patch added a control that shows `text`."""
+    return any(text in repr(v) for _, _, v in session.connection.changes)
 
 
 async def _click(session: Session, handler) -> None:
@@ -82,7 +121,7 @@ async def _click(session: Session, handler) -> None:
     button = ft.Button("Go", on_click=handler)
     session.page.controls.append(button)
     session.page.update()
-    session.connection.messages.clear()
+    session.connection.clear()
     await session.dispatch_event(button._i, "click", None)
 
 
@@ -119,7 +158,7 @@ class TestPageMethods:
 
         await _click(session, handler)
 
-        assert _sent(session, "Failed")
+        assert _sent(session, status, "value", "Failed")
 
     @pytest.mark.asyncio
     async def test_explicit_update_still_turns_auto_update_off(self, session):
@@ -136,9 +175,9 @@ class TestPageMethods:
 
         await _click(session, handler)
 
-        assert _sent(session, "Updated")
-        assert _sent(session, "Saved")
-        assert not _sent(session, "Failed")
+        assert _sent(session, other, "value", "Updated")
+        assert _sent_control(session, "Saved")
+        assert not _sent(session, status, "value", "Failed")
 
     @pytest.mark.asyncio
     async def test_show_dialog_sends_the_dialog_with_auto_update_off(self, session):
@@ -153,8 +192,8 @@ class TestPageMethods:
 
         await _click(session, handler)
 
-        assert _sent(session, "Saved")
-        assert not _sent(session, "Failed")
+        assert _sent_control(session, "Saved")
+        assert not _sent(session, status, "value", "Failed")
 
 
 class TestOnDismiss:
@@ -171,12 +210,12 @@ class TestOnDismiss:
 
         dialog = ft.AlertDialog(title=ft.Text("Dialog"), on_dismiss=on_dismiss)
         session.page.show_dialog(dialog)
-        session.connection.messages.clear()
+        session.connection.clear()
 
         await session.dispatch_event(dialog._i, "dismiss", None)
 
         assert dialog not in session.page._dialogs.controls
-        assert _sent(session, "Dismissed")
+        assert _sent(session, status, "value", "Dismissed")
 
     @pytest.mark.asyncio
     async def test_on_dismiss_updates_the_multi_view_that_showed_the_dialog(
@@ -195,11 +234,32 @@ class TestOnDismiss:
 
         dialog = ft.AlertDialog(title=ft.Text("Dialog"), on_dismiss=on_dismiss)
         view.show_dialog(dialog)
-        session.connection.messages.clear()
+        session.connection.clear()
 
         await session.dispatch_event(dialog._i, "dismiss", None)
 
-        assert _sent(session, "Dismissed")
+        assert _sent(session, status, "value", "Dismissed")
+
+    @pytest.mark.asyncio
+    async def test_explicit_update_in_on_dismiss_turns_auto_update_off(self, session):
+        """An `on_dismiss` handler's own `.update()` keeps auto-update off."""
+        status = ft.Text("Open")
+        other = ft.Text("Other")
+        _register(session, status, other)
+
+        def on_dismiss(e):
+            other.value = "Updated"
+            other.update()
+            status.value = "Dismissed"
+
+        dialog = ft.AlertDialog(title=ft.Text("Dialog"), on_dismiss=on_dismiss)
+        session.page.show_dialog(dialog)
+        session.connection.clear()
+
+        await session.dispatch_event(dialog._i, "dismiss", None)
+
+        assert _sent(session, other, "value", "Updated")
+        assert not _sent(session, status, "value", "Dismissed")
 
 
 class TestGeneratorMain:
@@ -209,6 +269,7 @@ class TestGeneratorMain:
     async def test_generator_main_sends_each_step_in_test_mode(self):
         """In test mode, a generator `main()` sends the changes of every step."""
         session = Session(_WireConnection())
+        session.connection.session = session
         session.page.test = True
         _wire(session.get_page_patch())
         status = ft.Text("Step 1")
@@ -224,6 +285,6 @@ class TestGeneratorMain:
         await asyncio.sleep(0)
 
         assert session.page._internals["test_ready"] is True
-        assert _sent(session, "Step 2")
-        assert _sent(session, "Step 3")
+        assert _sent(session, status, "value", "Step 2")
+        assert _sent(session, status, "value", "Step 3")
         session.close()
