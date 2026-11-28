@@ -65,4 +65,5 @@ show content with its own surface, such as a
 ## References
 
 - Docs: [`CupertinoBottomSheet`][flet.CupertinoBottomSheet]
+- Pull request: [#7153](https://github.com/flet-dev/flet/pull/7153)
 - Release notes: [Flet 1.2.0](../../release-notes.md)

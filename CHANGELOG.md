@@ -2,7 +2,7 @@
 
 ### Breaking changes
 
-* `CupertinoBottomSheet` no longer gives a `CupertinoPicker`, `CupertinoDatePicker` or `CupertinoTimerPicker` content a default height of 220 and a background: like any other content, a picker is placed on a sheet only when `height`, `padding` or `bgcolor` is set. To keep the previous look, set `height=220`. See the [CupertinoBottomSheet: a picker needs a height](/docs/updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height) guide by @ndonkoHenri.
+* `CupertinoBottomSheet` no longer gives a `CupertinoPicker`, `CupertinoDatePicker` or `CupertinoTimerPicker` content a default height of 220 and a background: like any other content, a picker is placed on a sheet only when `height`, `padding` or `bgcolor` is set. To keep the previous look, set `height=220`. See the [CupertinoBottomSheet: a picker needs a height](/docs/updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height) guide ([#7153](https://github.com/flet-dev/flet/pull/7153)) by @ndonkoHenri.
 
 ### New features
 
@@ -20,7 +20,7 @@
   * `LineChart`: `LineChartData.gradient_area`.
   * Axes: `ChartAxis.label_alignment`.
   * Events: `ChartEventType` values for secondary-button (right-click) taps and long presses.
-* `CupertinoBottomSheet` places any content on a sheet when `height`, `padding` or `bgcolor` is set, such as a picker under a Cancel/Done toolbar; before, these properties applied only to a picker given directly as `content`. The sheet also stays above the on-screen keyboard and applies changes made while it is open by @ndonkoHenri.
+* `CupertinoBottomSheet` places any content on a sheet when `height`, `padding` or `bgcolor` is set, such as a picker under a Cancel/Done toolbar; before, these properties applied only to a picker given directly as `content`. The sheet also stays above the on-screen keyboard and applies changes made while it is open ([#7153](https://github.com/flet-dev/flet/pull/7153)) by @ndonkoHenri.
 
 ### Deprecations
 
