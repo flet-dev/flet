@@ -72,6 +72,7 @@ def _render_gradle(cmd, pyproject=None, split_per_abi=False, **options):
                 "android_excluded_abis": [],
                 "android_signing": False,
                 "target_arch": [],
+                "web_auth": {"callback_scheme": None},
                 **options,
             },
         }

@@ -62,3 +62,60 @@ def test_patch_android_inserts_placeholder(tmp_path: Path):
     text = gradle.read_text(encoding="utf-8")
     assert "webAuthCallbackScheme" in text
     assert "com.example.auth" in text
+
+
+def test_android_gradle_template_renders_web_auth_placeholder():
+    """Cookiecutter puts web_auth under `_options`; template must read it there."""
+    from jinja2 import Environment, StrictUndefined
+
+    template = (
+        Path(__file__).resolve().parents[3]
+        / "templates/build/{{cookiecutter.out_dir}}/android/app/build.gradle.kts"
+    )
+    env = Environment(undefined=StrictUndefined)
+    env.globals["get_pyproject"] = {}.get
+    rendered = env.from_string(template.read_text(encoding="utf-8")).render(
+        cookiecutter={
+            "org_name_2": "com.example",
+            "package_name": "example",
+            "split_per_abi": False,
+            "_options": {
+                "android_compile_options": {},
+                "android_gradle_dependencies": "",
+                "android_legacy_packaging": False,
+                "android_excluded_abis": [],
+                "android_signing": False,
+                "target_arch": [],
+                "web_auth": {"callback_scheme": "com.flet.webauth.auth"},
+            },
+        }
+    )
+    assert 'webAuthCallbackScheme" to "com.flet.webauth.auth"' in rendered
+
+
+def test_android_gradle_template_omits_placeholder_when_scheme_absent():
+    from jinja2 import Environment, StrictUndefined
+
+    template = (
+        Path(__file__).resolve().parents[3]
+        / "templates/build/{{cookiecutter.out_dir}}/android/app/build.gradle.kts"
+    )
+    env = Environment(undefined=StrictUndefined)
+    env.globals["get_pyproject"] = {}.get
+    rendered = env.from_string(template.read_text(encoding="utf-8")).render(
+        cookiecutter={
+            "org_name_2": "com.example",
+            "package_name": "example",
+            "split_per_abi": False,
+            "_options": {
+                "android_compile_options": {},
+                "android_gradle_dependencies": "",
+                "android_legacy_packaging": False,
+                "android_excluded_abis": [],
+                "android_signing": False,
+                "target_arch": [],
+                "web_auth": {"callback_scheme": None},
+            },
+        }
+    )
+    assert "webAuthCallbackScheme" not in rendered

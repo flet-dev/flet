@@ -1987,7 +1987,8 @@ class BaseBuildCommand(BaseFlutterCommand):
             config_platform=self.config_platform,
         )
         scheme = resolved.scheme
-        self.template_data.setdefault("web_auth", {})["callback_scheme"] = scheme
+        options = self.template_data.setdefault("_options", {})
+        options.setdefault("web_auth", {})["callback_scheme"] = scheme
         if scheme and log_style is not None:
             console.log(
                 f"WebAuth callback scheme: {scheme} (from {resolved.source})",
@@ -2021,7 +2022,8 @@ class BaseBuildCommand(BaseFlutterCommand):
         )
         scheme = resolved.scheme
         if self.template_data is not None:
-            self.template_data.setdefault("web_auth", {})["callback_scheme"] = scheme
+            options = self.template_data.setdefault("_options", {})
+            options.setdefault("web_auth", {})["callback_scheme"] = scheme
         if not scheme:
             return
 
