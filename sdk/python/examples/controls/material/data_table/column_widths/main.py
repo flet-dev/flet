@@ -1,5 +1,4 @@
 import flet as ft
-import flet_datatable2 as fdt
 
 
 def main(page: ft.Page):
@@ -10,16 +9,17 @@ def main(page: ft.Page):
     page.add(
         ft.SafeArea(
             expand=True,
-            content=fdt.DataTable2(
+            content=ft.DataTable(
+                scroll=ft.ScrollMode.AUTO,
                 expand=True,
-                min_width=600,
+                min_content_width=600,
                 columns=[
-                    # Absolute pixel width — best for predictable, short fields.
-                    fdt.DataColumn2(label="Name", fixed_width=140),
-                    # Relative size S — compact, auto-fits the remaining space.
-                    fdt.DataColumn2(label="Role", size=fdt.DataColumnSize.S),
-                    # Relative size L — takes the lion's share of what's left.
-                    fdt.DataColumn2(label="Recent work", size=fdt.DataColumnSize.L),
+                    # Fixed width: best for predictable, short fields.
+                    ft.DataColumn(label="Name", width=140),
+                    # Relative size S: a small share of the remaining width.
+                    ft.DataColumn(label="Role", size=ft.DataColumnSize.S),
+                    # Relative size L: the largest share of what is left.
+                    ft.DataColumn(label="Recent work", size=ft.DataColumnSize.L),
                 ],
                 rows=[
                     ft.DataRow(
@@ -37,7 +37,7 @@ def main(page: ft.Page):
                     ),
                     ft.DataRow(
                         cells=[
-                            # Longer than 140px — shows ellipsis in a fixed column.
+                            # Longer than 140px: shows an ellipsis in a fixed column.
                             ft.DataCell(cell_text("Bartholomew Laurent-Fitzgerald")),
                             ft.DataCell(cell_text("Designer")),
                             ft.DataCell(

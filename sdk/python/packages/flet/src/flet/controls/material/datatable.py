@@ -478,7 +478,7 @@ class DataTable(LayoutControl):
       (:attr:`fixed_left_columns`). Columns share the table width by their
       :attr:`flet.DataColumn.size`, or have a fixed
       :attr:`flet.DataColumn.width`. The table needs a bounded height: set
-      :attr:`expand`, or :attr:`height`.
+      :attr:`~flet.Control.expand`, or :attr:`height`.
     """
 
     columns: list[DataColumn]
@@ -705,7 +705,7 @@ class DataTable(LayoutControl):
 
     If set, the table fills its parent and scrolls itself, with a fixed header
     row. It then needs a bounded height: inside a scrolling
-    :class:`~flet.Column`, set :attr:`expand` or :attr:`height`.
+    :class:`~flet.Column`, set :attr:`~flet.Control.expand` or :attr:`height`.
 
     If not set (the default), the table is as big as its content and scrolls
     with its parent.

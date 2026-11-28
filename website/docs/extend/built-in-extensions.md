@@ -11,7 +11,7 @@ Flet controls based on 3rd-party Flutter packages are published on PyPI as separ
 * [flet-charts](https://pypi.org/project/flet-charts/)
 * [flet-code-editor](https://pypi.org/project/flet-code-editor/)
 * [flet-color-pickers](https://pypi.org/project/flet-color-pickers/)
-* [flet-datatable2](https://pypi.org/project/flet-datatable2/)
+* [flet-datatable2](https://pypi.org/project/flet-datatable2/) (deprecated: use [`DataTable`](../controls/datatable/index.md) with `scroll` set)
 * [flet-flashlight](https://pypi.org/project/flet-flashlight/)
 * [flet-geolocator](https://pypi.org/project/flet-geolocator/)
 * [flet-lottie](https://pypi.org/project/flet-lottie/)

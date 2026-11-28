@@ -1,18 +1,18 @@
 import flet as ft
-import flet_datatable2 as fdt
 
 
 def main(page: ft.Page):
     page.add(
         ft.SafeArea(
             expand=True,
-            content=fdt.DataTable2(
+            content=ft.DataTable(
+                scroll=ft.ScrollMode.AUTO,
                 expand=True,
                 empty=ft.Text("This table is empty."),
                 columns=[
-                    fdt.DataColumn2(label=ft.Text("First name")),
-                    fdt.DataColumn2(label=ft.Text("Last name")),
-                    fdt.DataColumn2(label=ft.Text("Age"), numeric=True),
+                    ft.DataColumn(label=ft.Text("First name")),
+                    ft.DataColumn(label=ft.Text("Last name")),
+                    ft.DataColumn(label=ft.Text("Age"), numeric=True),
                 ],
             ),
         )
