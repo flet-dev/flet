@@ -7,39 +7,50 @@ import {ClassAll, CodeExample, Image} from '@site/src/components/crocodocs';
 
 Protocol-agnostic service that opens a system sign-in page and returns the
 redirect callback URL. Used by [`page.login`](../../cookbook/authentication.md)
-on Android and iOS.
+on Android, iOS, and web.
 
 `WebAuth` knows nothing about OAuth. URL building, CSRF `state`, PKCE, and
 token exchange stay in Python (`AuthorizationService` /
 [`OAuthProvider`](../../types/auth/oauthprovider.md)).
 
-On **Android**, authenticate prefers Chrome
+On **Android**, authenticate always uses Chrome
 [Auth Tab](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab)
-so custom-scheme redirects return to the app. On **iOS**, it uses
-`ASWebAuthenticationSession`.
+via `AuthTabIntent` (pins Chrome when installed). With **Chrome 137+**, a slim
+Auth Tab captures `<scheme>://callback` and returns to the app automatically.
+On older Chrome, Auth Tab falls back to a Custom Tab per Chrome’s docs — update
+Chrome for the best experience. The OAuth redirect URI
+(`<scheme>://callback`) is still required with the IdP; Auth Tab does not need
+a manifest intent-filter for that capture. On **iOS**, it uses
+`ASWebAuthenticationSession`. On **web**, it opens a popup and the
+`/oauth_callback` page posts the full callback URL over
+`BroadcastChannel('flet_web_auth')`.
 
-Desktop and web WebAuth are planned for later releases; until then
-`page.login` on those platforms keeps the existing web callback flow or
-raises a clear unsupported error.
+Desktop (Windows/Linux/macOS) WebAuth is planned for later releases.
 
 ## Platform Support
 
 | Platform  | Windows | macOS | Linux | iOS | Android | Web |
 |-----------|---------|-------|-------|-----|---------|-----|
-| Supported | ❌       | ❌     | ❌     | ✅   | ✅       | ❌   |
+| Supported | ❌       | ❌     | ❌     | ✅   | ✅       | ✅   |
 
 ## Usage
 
 `WebAuth` ships in core `flet` — no extra package.
 
 ```python
+# Mobile
 session = await ft.WebAuth().start(callback_scheme="com.example.myapp.auth")
 # session.redirect_url == "com.example.myapp.auth://callback"
+
+# Web (no scheme; app-origin callback)
+session = await ft.WebAuth().start()
+# session.redirect_url == "https://your.app/oauth_callback"
+
 callback_url = await session.authenticate(auth_url, ephemeral=False)
 ```
 
-Or use [`page.login`](../../cookbook/authentication.md) with
-`callback_scheme=...`.
+Or use [`page.login`](../../cookbook/authentication.md) (web needs no
+`callback_scheme`; mobile passes `callback_scheme=...`).
 
 ### Build callback scheme
 

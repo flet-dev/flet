@@ -16,7 +16,7 @@ a generous free tier.
 
 Flet authentication features:
 
-* **Web:** full OAuth authorization-code flow via `/oauth_callback`.
+* **Web:** core [`WebAuth`](../services/webauth/index.md) (popup + `/oauth_callback` BroadcastChannel); Python owns PKCE, state, and token exchange.
 * **Android/iOS:** core [`WebAuth`](../services/webauth/index.md) for native sign-in UI + redirect capture; Python owns PKCE, state, and token exchange.
 * Using multiple authentication providers in one app.
 * Built-in OAuth providers with automatic user details fetching:
@@ -31,14 +31,17 @@ Flet authentication features:
 
 ## Login process overview
 
-### Web
+### Web (WebAuth)
 
-* Configure OAuth provider (built-in or generic) with Client ID, Client secret, Redirect URL.
-* Call `await page.login(provider)` to initiate OAuth web flow.
-* User is being redirected to OAuth provider website.
-* On provider website user signs in and gives consent to access service API with requested scopes.
-* Provider website redirects to Flet's OAuth callback URL with authorization code.
-* Flet exchanges authorization code for a token and calls `page.on_login` event handler.
+* Configure OAuth provider (built-in or generic) with Client ID / secret as needed.
+  Register the app-origin callback (`https://your-host/oauth_callback`) with the IdP.
+  `provider.redirect_url` is optional for the default WebAuth path (session supplies it).
+* Call `await page.login(provider)` — Flet opens a popup via [`WebAuth`](../services/webauth/index.md).
+* User signs in at the IdP; the provider redirects to `/oauth_callback`.
+* The callback page posts the full URL over BroadcastChannel; Flet exchanges the
+  code for a token and calls `page.on_login`.
+* For same-tab / custom completion, pass `on_open_authorization_url`,
+  `complete_page_html`, or `redirect_to_page` (legacy web path).
 * Flet app can retrieve API token with `await page.auth.get_token()` and user details from `page.auth.user`.
 
 ### Android / iOS (WebAuth)

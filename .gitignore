@@ -44,3 +44,4 @@ sdk/python/examples/**/examples/
 # Local WebAuth platform build/verify tracker
 WEBAUTH-BUILD-STATUS.md
 
+/agent-output

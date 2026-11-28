@@ -2,7 +2,7 @@
 
 ### New features
 
-* Add core `WebAuth` service (Android Auth Tab / iOS `ASWebAuthenticationSession`) and route Android/iOS `page.login()` through it with Python-owned PKCE, state, and token exchange (P0; desktop/web WebAuth follow later).
+* Add core `WebAuth` service (Android Auth Tab / iOS `ASWebAuthenticationSession` / web popup + BroadcastChannel) and route Android/iOS/web `page.login()` through it with Python-owned PKCE, state, and token exchange (desktop WebAuth follows later).
 * Add `OIDCProvider` with `discover()` for OIDC issuer discovery (endpoints only; redirect comes from the WebAuth session). Keep `OAuthProvider` for explicit endpoint configuration.
 * Add `flet build --web-auth-callback-scheme` / `tool.flet.web_auth.callback_scheme` (default `<bundle id>.auth`) for mobile OAuth callback registration.
 
@@ -10,6 +10,12 @@
 
 * `page.logout()` makes the next `page.login()` force interactive re-authentication for any IdP (ephemeral WebAuth session plus `prompt=login` on mobile; OIDC `prompt=login` / `max_age=0` on web), without mutating a shared `OAuthProvider`.
 * `flet build` / `flet debug` log the resolved WebAuth callback scheme and its source.
+
+### Bug fixes
+
+* Fix web `WebAuth` / `page.login()` failing with `Cannot derive OAuth callback URL from page.url='ws://…'`: FastAPI sessions now set `page.url` to the HTTP(S) origin (and WebAuth still maps `ws`/`wss` as a fallback).
+* Editable `flet-web` (empty `web/`) auto-resolves `client/build/web` in a Flet git checkout so `uv run flet run --web` works without setting `FLET_WEB_PATH`.
+* Fix Android WebAuth redirect capture: register `WebAuthRedirectActivity` for `webAuthCallbackScheme` as a backup when Auth Tab falls back to a plain Custom Tab on older Chrome.
 
 ## 1.1.3
 
