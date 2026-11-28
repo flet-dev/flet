@@ -77,6 +77,7 @@ docs:
     Breaking changes and deprecations:
       _index: updates/breaking-changes/index.md
       v1.2.0:
+        "CupertinoBottomSheet: a picker needs a height": updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height.md
         "View: layout properties are deprecated": updates/breaking-changes/v1-2-0/view-layout-properties.md
       v1.1.0:
         "Android: every Audio now plays together by default": updates/breaking-changes/v1-1-0/android-audio-focus-default.md
