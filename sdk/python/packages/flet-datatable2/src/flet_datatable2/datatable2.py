@@ -1,148 +1,94 @@
 from dataclasses import field
-from typing import Optional, Union
+from typing import Optional
 
 import flet as ft
-from flet_datatable2.datacolumn2 import DataColumn2
-from flet_datatable2.datarow2 import DataRow2
+from flet.utils.deprecated import deprecated_class
 
 __all__ = ["DataTable2"]
 
 
-@ft.control("DataTable2")
+@deprecated_class(
+    reason="Use ft.DataTable(scroll=ft.ScrollMode.AUTO) instead.",
+    docs_reason="Use :class:`~flet.DataTable` with :attr:`~flet.DataTable.scroll` "
+    "set instead.",
+    version="1.2.0",
+    delete_version="1.5.0",
+)
+@ft.control
 class DataTable2(ft.DataTable):
     """
-    Provides sticky header row, scrollable data rows,
-    and additional layout flexibility with :class:`~flet_datatable2.DataColumn2`
-    and :class:`~flet_datatable2.DataRow2`.
+    A :class:`~flet.DataTable` in scrolling mode.
 
-    Note:
-        `DataTable2` doesn't support
-        :attr:`flet.DataTable.data_row_min_height`
-        and :attr:`flet.DataTable.data_row_max_height`
-        properties present in the parent :class:`~flet.DataTable`.
-        Use :attr:`data_row_height` instead.
+    `DataTable2` sends a :class:`~flet.DataTable` with :attr:`~flet.DataTable.scroll`
+    set, and maps its renamed properties:
 
-    Note:
-        A table with 100 or more rows builds only the rows near the visible part
-        of the table, so it loads and scrolls quickly with thousands of rows. This
-        needs the heading row fixed (:attr:`fixed_top_rows` of 1 or more, the
-        default). Set :attr:`~flet.DataTable.build_rows_on_demand` to `False` to
-        build every row, so that controls in rows out of view have a widget too.
+    - :attr:`data_row_height` to :attr:`~flet.DataTable.data_row_min_height` and
+      :attr:`~flet.DataTable.data_row_max_height`;
+    - :attr:`min_width` to :attr:`~flet.DataTable.min_content_width`;
+    - :attr:`bottom_margin` to :attr:`~flet.DataTable.bottom_padding`;
+    - :attr:`visible_horizontal_scroll_bar` and :attr:`visible_vertical_scroll_bar`
+      to :attr:`~flet.DataTable.scroll`.
+
+    Every other property has the same name on :class:`~flet.DataTable`.
     """
 
-    columns: list[Union[DataColumn2, ft.DataColumn]]
+    scroll: Optional[ft.ScrollMode] = ft.ScrollMode.AUTO
     """
-    A list of table columns.
-    """
-
-    rows: list[Union[ft.DataRow, DataRow2]] = field(default_factory=list)
-    """
-    A list of table rows.
+    How the table's scroll bars show.
     """
 
-    empty: Optional[ft.Control] = None
+    data_row_height: Optional[ft.Number] = field(default=None, metadata={"skip": True})
     """
-    Placeholder control shown when there are no data rows.
+    The height of each data row.
+
+    Use :attr:`flet.DataTable.data_row_min_height` instead.
     """
 
-    bottom_margin: Optional[ft.Number] = None
-    """
-    Adds space after the last row if set.
-    """
-
-    lm_ratio: ft.Number = 1.2
-    """
-    Ratio of Large column width to Medium.
-    """
-
-    sm_ratio: ft.Number = 0.67
-    """
-    Ratio of Small column width to Medium.
-    """
-
-    fixed_left_columns: int = 0
-    """
-    Number of sticky columns on the left. Includes checkbox column, if present.
-    """
-
-    fixed_top_rows: int = 1
-    """
-    Number of sticky rows from the top. Includes heading row by default.
-    """
-
-    fixed_columns_color: Optional[ft.ColorValue] = None
-    """
-    Background color for sticky left columns.
-    """
-
-    fixed_corner_color: Optional[ft.ColorValue] = None
-    """
-    Background color of the fixed top-left corner cell.
-    """
-
-    sort_arrow_icon_color: Optional[ft.ColorValue] = None
-    """
-    When set always overrides/preceeds default arrow icon color.
-    """
-
-    min_width: Optional[ft.Number] = None
-    """
-    Minimum table width before horizontal scrolling kicks in.
-    """
-
-    show_heading_checkbox: bool = True
-    """
-    Controls visibility of the heading checkbox.
-    """
-
-    heading_checkbox_theme: Optional[ft.CheckboxTheme] = None
-    """
-    Overrides theme of the heading checkbox.
-    """
-
-    data_row_checkbox_theme: Optional[ft.CheckboxTheme] = None
-    """
-    Overrides theme of checkboxes in each data row.
-    """
-
-    sort_arrow_icon: ft.IconData = ft.Icons.ARROW_UPWARD
-    """
-    Icon shown when sorting is applied.
-    """
-
-    sort_arrow_animation_duration: ft.DurationValue = field(
-        default_factory=lambda: ft.Duration(milliseconds=150)
+    min_width: Optional[ft.Number] = field(
+        default=None, kw_only=True, metadata={"skip": True}
     )
     """
-    Duration of sort arrow animation.
+    The width the columns keep when the table is narrower: below it, the table
+    scrolls horizontally.
+
+    Use :attr:`flet.DataTable.min_content_width` instead.
     """
 
-    visible_horizontal_scroll_bar: Optional[bool] = None
+    bottom_margin: Optional[ft.Number] = field(default=None, metadata={"skip": True})
     """
-    Determines visibility of the horizontal scrollbar.
+    Space after the last row.
+
+    Use :attr:`flet.DataTable.bottom_padding` instead.
     """
 
-    visible_vertical_scroll_bar: Optional[bool] = None
-    """
-    Determines visibility of the vertical scrollbar.
-    """
-
-    checkbox_alignment: ft.Alignment = field(
-        default_factory=lambda: ft.Alignment.CENTER
+    visible_horizontal_scroll_bar: Optional[bool] = field(
+        default=None, metadata={"skip": True}
     )
     """
-    Alignment of the checkbox.
+    Whether the horizontal scroll bar always shows.
+
+    Use :attr:`flet.DataTable.scroll` set to :attr:`flet.ScrollMode.ALWAYS`
+    instead.
     """
 
-    data_row_height: Optional[ft.Number] = None
+    visible_vertical_scroll_bar: Optional[bool] = field(
+        default=None, metadata={"skip": True}
+    )
     """
-    Height of each data row.
+    Whether the vertical scroll bar always shows.
+
+    Use :attr:`flet.DataTable.scroll` set to :attr:`flet.ScrollMode.ALWAYS`
+    instead.
     """
 
-    # present in parent (DataTable) but of no use in DataTable2
-    data_row_min_height: None = field(
-        init=False, repr=False, compare=False, metadata={"skip": True}
-    )
-    data_row_max_height: None = field(
-        init=False, repr=False, compare=False, metadata={"skip": True}
-    )
+    def before_update(self):
+        if self.data_row_height is not None:
+            self.data_row_min_height = self.data_row_height
+            self.data_row_max_height = self.data_row_height
+        if self.min_width is not None:
+            self.min_content_width = self.min_width
+        if self.bottom_margin is not None:
+            self.bottom_padding = self.bottom_margin
+        if self.visible_horizontal_scroll_bar or self.visible_vertical_scroll_bar:
+            self.scroll = ft.ScrollMode.ALWAYS
+        super().before_update()

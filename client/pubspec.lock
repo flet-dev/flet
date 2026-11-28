@@ -481,13 +481,6 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
-  flet_datatable2:
-    dependency: "direct main"
-    description:
-      path: "../sdk/python/packages/flet-datatable2/src/flutter/flet_datatable2"
-      relative: true
-    source: path
-    version: "0.1.0"
   flet_flashlight:
     dependency: "direct main"
     description:
