@@ -19,8 +19,9 @@ class _TestBackend extends FletBackend {
 const _surfaceSize = Size(400, 800);
 
 /// Opens a `CupertinoBottomSheet` (id 1) with [props] and returns it.
-Future<Control> _pumpSheet(WidgetTester tester, _TestBackend backend,
-    Map<String, dynamic> props) async {
+Future<Control> _pumpSheet(
+    WidgetTester tester, _TestBackend backend, Map<String, dynamic> props,
+    {bool dark = false}) async {
   tester.view.devicePixelRatio = 1.0;
   tester.view.physicalSize = _surfaceSize;
   addTearDown(tester.view.reset);
@@ -30,6 +31,7 @@ Future<Control> _pumpSheet(WidgetTester tester, _TestBackend backend,
   await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
     value: backend,
     child: MaterialApp(
+      theme: ThemeData(brightness: dark ? Brightness.dark : Brightness.light),
       home: Scaffold(
         body: Stack(children: [
           const Center(child: Text('Page content')),
@@ -42,9 +44,19 @@ Future<Control> _pumpSheet(WidgetTester tester, _TestBackend backend,
   return sheet;
 }
 
-/// The sheet's background, the nearest [ColoredBox] above [finder].
+/// Finds a [DecoratedBox] that paints a background color.
+final _background = find.byWidgetPredicate((widget) =>
+    widget is DecoratedBox &&
+    widget.decoration is BoxDecoration &&
+    (widget.decoration as BoxDecoration).color != null);
+
+/// The sheet's background, the nearest colored [DecoratedBox] above [finder].
 Finder _sheetOf(Finder finder) =>
-    find.ancestor(of: finder, matching: find.byType(ColoredBox)).first;
+    find.ancestor(of: finder, matching: _background).first;
+
+/// The color of the sheet background [sheet].
+Color? _colorOf(WidgetTester tester, Finder sheet) =>
+    (tester.widget<DecoratedBox>(sheet).decoration as BoxDecoration).color;
 
 const _datePicker = {'_c': 'CupertinoDatePicker', '_i': 2};
 
@@ -60,9 +72,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Sheet content'), findsOneWidget);
-    expect(
-        find.ancestor(
-            of: find.text('Sheet content'), matching: find.byType(ColoredBox)),
+    expect(find.ancestor(of: find.text('Sheet content'), matching: _background),
         findsNothing);
   });
 
@@ -75,8 +85,7 @@ void main() {
     final sheet = _sheetOf(find.byType(CupertinoDatePicker));
     expect(tester.getSize(sheet).height, 216);
     expect(tester.getRect(sheet).bottom, _surfaceSize.height);
-    expect(tester.widget<ColoredBox>(sheet).color,
-        isSameColorAs(CupertinoColors.white));
+    expect(_colorOf(tester, sheet), isSameColorAs(CupertinoColors.white));
   });
 
   testWidgets(
@@ -114,7 +123,7 @@ void main() {
     });
 
     final sheet = _sheetOf(find.byType(CupertinoDatePicker));
-    expect(tester.widget<ColoredBox>(sheet).color, Colors.red);
+    expect(_colorOf(tester, sheet), Colors.red);
     expect(tester.getTopLeft(find.byType(CupertinoDatePicker)).dy,
         tester.getTopLeft(sheet).dy + 20);
   });
@@ -129,7 +138,7 @@ void main() {
 
     final sheet = _sheetOf(find.byType(CupertinoDatePicker));
     expect(tester.getSize(sheet).height, 300);
-    expect(tester.widget<ColoredBox>(sheet).color, Colors.blue);
+    expect(_colorOf(tester, sheet), Colors.blue);
   });
 
   testWidgets('CupertinoBottomSheet keeps the sheet above the keyboard',
@@ -154,5 +163,68 @@ void main() {
     expect(tester.getRect(sheet).bottom, _surfaceSize.height);
     expect(tester.getRect(find.byType(CupertinoDatePicker)).bottom,
         _surfaceSize.height - safeArea.bottom);
+  });
+
+  for (final bgcolor in [null, 'systemBackground']) {
+    testWidgets(
+        'CupertinoBottomSheet resolves its background in dark mode '
+        '(bgcolor: $bgcolor)', (tester) async {
+      await _pumpSheet(
+          tester,
+          backend,
+          {
+            'height': 216,
+            if (bgcolor != null) 'bgcolor': bgcolor,
+            'content': _datePicker,
+          },
+          dark: true);
+
+      final color =
+          _colorOf(tester, _sheetOf(find.byType(CupertinoDatePicker)));
+      expect(color,
+          isSameColorAs(CupertinoColors.systemBackground.darkElevatedColor));
+    });
+  }
+
+  testWidgets(
+      'CupertinoBottomSheet keeps a focused text field focused when the sheet '
+      'properties change', (tester) async {
+    final control = await _pumpSheet(tester, backend, {
+      'content': {'_c': 'TextField', '_i': 2},
+    });
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    final field = tester.state<EditableTextState>(find.byType(EditableText));
+    expect(field.widget.focusNode.hasFocus, isTrue);
+
+    // The first sheet property, then another one, then none.
+    for (final props in [
+      {'height': 216},
+      {
+        'padding': {'left': 8, 'top': 8, 'right': 8, 'bottom': 8}
+      },
+      {'height': null, 'padding': null},
+    ]) {
+      control.update(props, shouldNotify: true);
+      await tester.pumpAndSettle();
+
+      expect(tester.state<EditableTextState>(find.byType(EditableText)),
+          same(field),
+          reason: '$props');
+      expect(field.widget.focusNode.hasFocus, isTrue, reason: '$props');
+    }
+  });
+
+  testWidgets(
+      'CupertinoBottomSheet draws Material ink above the sheet background',
+      (tester) async {
+    await _pumpSheet(tester, backend, {'height': 216, 'content': _datePicker});
+
+    final ink = find
+        .ancestor(
+            of: find.byType(CupertinoDatePicker),
+            matching: find.byType(Material))
+        .first;
+    expect(find.ancestor(of: ink, matching: _background), findsOneWidget);
   });
 }
