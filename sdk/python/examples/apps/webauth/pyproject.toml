@@ -28,8 +28,5 @@ include = [".env"]
 [tool.flet.web_auth]
 callback_scheme = "com.flet.webauth.auth"
 
-# Prefer: `cd sdk/python && uv run flet build apk examples/apps/webauth`
-# so local Flutter packages/flet (Auth Tab) is wired via is_local_dev.
-# This only overrides the *Python* flet package for serious_python packaging.
 [tool.flet.dev_packages]
 flet = "../../../packages/flet"

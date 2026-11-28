@@ -11,11 +11,6 @@
 * `page.logout()` makes the next `page.login()` force interactive re-authentication for any IdP (ephemeral WebAuth session plus `prompt=login` on mobile; OIDC `prompt=login` / `max_age=0` on web), without mutating a shared `OAuthProvider`.
 * `flet build` / `flet debug` log the resolved WebAuth callback scheme and its source.
 
-### Bug fixes
-
-* Fix web `WebAuth` / `page.login()` failing with `Cannot derive OAuth callback URL from page.url='ws://…'`: FastAPI sessions now set `page.url` to the HTTP(S) origin (and WebAuth still maps `ws`/`wss` as a fallback).
-* Fix Android WebAuth redirect capture: register `WebAuthRedirectActivity` for `webAuthCallbackScheme` as a backup when Auth Tab falls back to a plain Custom Tab on older Chrome.
-
 ## 1.1.3
 
 ### Documentation

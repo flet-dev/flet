@@ -7,7 +7,7 @@ Create a Native application in Auth0. Register:
 
 Copy ``.env.example`` → ``.env`` with AUTH0_DOMAIN / AUTH0_CLIENT_ID.
 
-From the repo (same as other examples):
+From the repo:
 
   cd sdk/python
   uv run flet run --web examples/apps/webauth
