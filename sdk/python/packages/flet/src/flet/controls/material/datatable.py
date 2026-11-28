@@ -1,9 +1,12 @@
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import Annotated, Optional
 
+from flet.controls.alignment import Alignment
 from flet.controls.base_control import control
 from flet.controls.border import Border, BorderSide
 from flet.controls.border_radius import BorderRadiusValue
+from flet.controls.box import BoxDecoration
 from flet.controls.control import Control
 from flet.controls.control_event import (
     ControlEventHandler,
@@ -11,18 +14,57 @@ from flet.controls.control_event import (
     EventHandler,
 )
 from flet.controls.control_state import ControlStateValue
+from flet.controls.duration import DurationValue
 from flet.controls.events import TapEvent
 from flet.controls.gradients import Gradient
+from flet.controls.icon_data import IconData
 from flet.controls.layout_control import LayoutControl
 from flet.controls.text_style import TextStyle
+from flet.controls.theme import CheckboxTheme
 from flet.controls.types import (
     ClipBehavior,
     ColorValue,
     MainAxisAlignment,
     Number,
+    ScrollMode,
     StrOrControl,
 )
 from flet.utils.validation import V
+
+__all__ = [
+    "DataCell",
+    "DataColumn",
+    "DataColumnSize",
+    "DataColumnSortEvent",
+    "DataRow",
+    "DataTable",
+]
+
+
+class DataColumnSize(Enum):
+    """
+    The share of the table width a column gets in a scrolling
+    :class:`~flet.DataTable`.
+
+    The table splits its width between its columns by their sizes, keeping the
+    ratios between `S`, `M` and `L` columns: see
+    :attr:`flet.DataTable.sm_ratio` and :attr:`flet.DataTable.lm_ratio`.
+    """
+
+    S = "s"
+    """
+    A small column: :attr:`flet.DataTable.sm_ratio` times as wide as a medium one.
+    """
+
+    M = "m"
+    """
+    A medium column.
+    """
+
+    L = "l"
+    """
+    A large column: :attr:`flet.DataTable.lm_ratio` times as wide as a medium one.
+    """
 
 
 @dataclass
@@ -93,6 +135,29 @@ class DataColumn(Control):
     Called when the user asks to sort the table using this column.
 
     If not set, the column will not be considered sortable.
+    """
+
+    width: Annotated[Optional[Number], V.ge(0)] = None
+    """
+    The fixed width of this column, in virtual pixels, including its cell padding.
+
+    If not set, a table in the default mode sizes the column to its widest cell, and
+    a scrolling table (with :attr:`flet.DataTable.scroll` set) gives the
+    column a share of its width by :attr:`size`.
+
+    Raises:
+        ValueError: If it is negative.
+    """
+
+    size: Optional[DataColumnSize] = None
+    """
+    The share of the table width this column gets, relative to other columns.
+
+    Ignored when :attr:`width` is set. Defaults to
+    :attr:`flet.DataColumnSize.S`.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
     """
 
     def init(self):
@@ -283,6 +348,73 @@ class DataRow(Control):
     row for that particular cell.
     """
 
+    height: Annotated[Optional[Number], V.ge(0)] = None
+    """
+    The height of this row, in virtual pixels.
+
+    If not set, the row is :attr:`flet.DataTable.data_row_min_height` high.
+
+    Raises:
+        ValueError: If it is negative.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    decoration: Optional[BoxDecoration] = None
+    """
+    The decoration painted behind this row.
+
+    If set, :attr:`flet.DataTable.divider_thickness` has no effect on this row.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    on_tap: Optional[ControlEventHandler["DataRow"]] = None
+    """
+    Called when the row is tapped.
+
+    Not called for a tap on a cell with a tap handler of its own
+    (:attr:`~flet.DataCell.on_tap`, :attr:`~flet.DataCell.on_double_tap`,
+    :attr:`~flet.DataCell.on_long_press`, :attr:`~flet.DataCell.on_tap_cancel`
+    or :attr:`~flet.DataCell.on_tap_down`).
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    on_double_tap: Optional[ControlEventHandler["DataRow"]] = None
+    """
+    Called when the row is double-tapped.
+
+    Not called for a tap on a cell with a tap handler of its own.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    on_secondary_tap: Optional[ControlEventHandler["DataRow"]] = None
+    """
+    Called when the row is tapped with a secondary button, such as a right-click.
+
+    Not called for a tap on a cell with a tap handler of its own.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    on_secondary_tap_down: Optional[EventHandler[TapEvent["DataRow"]]] = None
+    """
+    Called when a secondary button, such as the right mouse button, goes down
+    on the row, with the position of the pointer.
+
+    Not called for a tap on a cell with a tap handler of its own.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
     def __contains__(self, item):
         return item in self.cells
 
@@ -331,11 +463,22 @@ class DataTable(LayoutControl):
         them until their row scrolls into view. Set
         :attr:`build_rows_on_demand` to `False` to build every row.
 
-    Tip:
-        Outgrown this table? Its beefier cousin, `DataTable2` (from the
-        `flet-datatable2` extension package), adds sticky headers, fixed
-        rows/columns, per-column widths (fixed or relative `S`/`M`/`L`),
-        and a few other goodies — handy for large or wide datasets.
+        In scrolling mode, rows can have different heights
+        (:attr:`flet.DataRow.height`), but rows are built on demand only while
+        :attr:`fixed_top_rows` is 1 or more.
+
+    The table has two layout modes:
+
+    - **Default** (:attr:`scroll` not set): the table is as big as its content and
+      scrolls with its parent, such as a scrolling :class:`~flet.Column`. Each
+      column is as wide as its widest cell, or its :attr:`flet.DataColumn.width`.
+    - **Scrolling** (:attr:`scroll` set): the table fills its parent and scrolls
+      itself in both directions, with a fixed header row
+      (:attr:`fixed_top_rows`) and optional fixed left columns
+      (:attr:`fixed_left_columns`). Columns share the table width by their
+      :attr:`flet.DataColumn.size`, or have a fixed
+      :attr:`flet.DataColumn.width`. The table needs a bounded height: set
+      :attr:`expand`, or :attr:`height`.
     """
 
     columns: list[DataColumn]
@@ -554,6 +697,178 @@ class DataTable(LayoutControl):
         To control whether a particular row is selectable or not, see
         :attr:`flet.DataRow.on_select_change`. This callback is only relevant if
         any row is selectable.
+    """
+
+    scroll: Optional[ScrollMode] = None
+    """
+    Turns on scrolling mode and sets how its scroll bars show.
+
+    If set, the table fills its parent and scrolls itself, with a fixed header
+    row. It then needs a bounded height: inside a scrolling
+    :class:`~flet.Column`, set :attr:`expand` or :attr:`height`.
+
+    If not set (the default), the table is as big as its content and scrolls
+    with its parent.
+    """
+
+    empty: Optional[Control] = None
+    """
+    A control shown under the heading row when the table has no :attr:`rows`.
+    """
+
+    fixed_top_rows: Annotated[int, V.ge(0)] = 1
+    """
+    The number of rows, counting the heading row, that stay at the top while the \
+    table scrolls.
+
+    Raises:
+        ValueError: If it is negative.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    fixed_left_columns: Annotated[int, V.ge(0)] = 0
+    """
+    The number of columns, counting the checkbox column if shown, that stay on the \
+    left while the table scrolls.
+
+    Raises:
+        ValueError: If it is negative.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    fixed_columns_color: Optional[ColorValue] = None
+    """
+    The background color of the fixed left columns.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    fixed_corner_color: Optional[ColorValue] = None
+    """
+    The background color of the cells that are in both the fixed top rows and the \
+    fixed left columns.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    bottom_padding: Optional[Number] = None
+    """
+    Space after the last row, inside the scrolling area.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    min_content_width: Optional[Number] = None
+    """
+    The width the columns keep when the table is narrower: below it, the table \
+    scrolls horizontally.
+
+    Unlike :attr:`min_width`, which sets the minimum width of the table itself,
+    this sets the width of its content.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    sm_ratio: Annotated[Number, V.gt(0)] = 0.67
+    """
+    How wide a :attr:`flet.DataColumnSize.S` column is, relative to a
+    :attr:`flet.DataColumnSize.M` one.
+
+    Raises:
+        ValueError: If it is not greater than `0`.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    lm_ratio: Annotated[Number, V.gt(0)] = 1.2
+    """
+    How wide a :attr:`flet.DataColumnSize.L` column is, relative to a
+    :attr:`flet.DataColumnSize.M` one.
+
+    Raises:
+        ValueError: If it is not greater than `0`.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    show_heading_checkbox: bool = True
+    """
+    Whether the heading row shows the checkbox that selects every row.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    heading_checkbox_theme: Optional[CheckboxTheme] = None
+    """
+    The theme of the heading row's checkbox.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    data_row_checkbox_theme: Optional[CheckboxTheme] = None
+    """
+    The theme of the checkboxes in the data rows.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    checkbox_alignment: Optional[Alignment] = None
+    """
+    The alignment of the checkboxes in the checkbox column.
+
+    Defaults to :attr:`flet.Alignment.CENTER`.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    sort_arrow_icon: Optional[IconData] = None
+    """
+    The icon of the sort arrow in the heading of the sorted column.
+
+    Defaults to :attr:`flet.Icons.ARROW_UPWARD`.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    sort_arrow_icon_color: Optional[ColorValue] = None
+    """
+    The color of the sort arrow.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    sort_arrow_animation_duration: Optional[DurationValue] = None
+    """
+    How long the sort arrow takes to turn when the sort order changes.
+
+    Defaults to 150 milliseconds.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
+    """
+
+    heading_row_decoration: Optional[BoxDecoration] = None
+    """
+    The decoration painted behind the heading row.
+
+    Note:
+        Used only in scrolling mode, when :attr:`flet.DataTable.scroll` is set.
     """
 
     def __contains__(self, item):

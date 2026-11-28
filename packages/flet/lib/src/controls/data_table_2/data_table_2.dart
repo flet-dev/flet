@@ -7,7 +7,9 @@
 // Copied from data_table_2 3.0.0 (https://pub.dev/packages/data_table_2), BSD 3-Clause, see LICENSE.
 // Flet changes, marked "Flet:": a table of [_lazyMinRows] or more rows builds
 // its data rows as they scroll into view (see [_LazyRows]) instead of all at
-// once, and the per-row parts of build() are methods both paths share.
+// once, the per-row parts of build() are methods both paths share, and
+// [DataTable2.scrollbarThickness] sets both scroll bars' thickness, and
+// null-aware list elements are spelled out for packages/flet's Dart 3.0 floor.
 
 import 'dart:math' as math;
 
@@ -16,7 +18,7 @@ import 'package:material_ui/material_ui.dart';
 
 part 'data_table_2_resizable.dart';
 
-bool dataTableShowLogs = true;
+bool dataTableShowLogs = false;
 
 /// Flet: a table with at least this many rows builds only the rows near the
 /// viewport. See [_LazyRows].
@@ -210,6 +212,7 @@ class DataTable2 extends DataTable {
     this.horizontalScrollController,
     this.isVerticalScrollBarVisible,
     this.isHorizontalScrollBarVisible,
+    this.scrollbarThickness,
     this.empty,
     this.border,
     this.smRatio = 0.67,
@@ -335,6 +338,10 @@ class DataTable2 extends DataTable {
 
   /// Determines whether the horizontal scroll bar is visible, for iOS takes value from scrollbarTheme when null
   final bool? isHorizontalScrollBarVisible;
+
+  /// Flet: thickness of both scroll bars; 0 hides them. When null, iOS takes
+  /// it from scrollbarTheme and other platforms use the default.
+  final double? scrollbarThickness;
 
   /// Placeholder widget which is displayed whenever the data rows are empty.
   /// The widget will be displayed below column
@@ -1275,9 +1282,11 @@ class DataTable2 extends DataTable {
                           ? scrollBarTheme.thumbVisibility
                               ?.resolve({WidgetState.hovered})
                           : null),
-                  thickness: (isiOS
-                      ? scrollBarTheme.thickness?.resolve({WidgetState.hovered})
-                      : null),
+                  thickness: scrollbarThickness ??
+                      (isiOS
+                          ? scrollBarTheme.thickness
+                              ?.resolve({WidgetState.hovered})
+                          : null),
                   controller: coreHorizontalController,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     ScrollConfiguration(
@@ -1304,10 +1313,11 @@ class DataTable2 extends DataTable {
                                     ? scrollBarTheme.thumbVisibility
                                         ?.resolve({WidgetState.hovered})
                                     : null),
-                            thickness: (isiOS
-                                ? scrollBarTheme.thickness
-                                    ?.resolve({WidgetState.hovered})
-                                : null),
+                            thickness: scrollbarThickness ??
+                                (isiOS
+                                    ? scrollBarTheme.thickness
+                                        ?.resolve({WidgetState.hovered})
+                                    : null),
                             controller: coreVerticalController,
                             // Flet: a lazy table scrolls its rows vertically
                             // inside the horizontal scroll, one level down.
@@ -1341,7 +1351,7 @@ class DataTable2 extends DataTable {
                   ? (actualFixedColumns == 0
                       ? null
                       : Column(mainAxisSize: MainAxisSize.min, children: [
-                          ?fixedTopLeftCornerTable,
+                          if (fixedTopLeftCornerTable != null) fixedTopLeftCornerTable,
                           Flexible(
                               fit: FlexFit.loose,
                               child: ScrollConfiguration(
@@ -1355,7 +1365,7 @@ class DataTable2 extends DataTable {
                           fixedColumnsTable == null
                       ? null
                   : Column(mainAxisSize: MainAxisSize.min, children: [
-                      ?fixedTopLeftCornerTable,
+                      if (fixedTopLeftCornerTable != null) fixedTopLeftCornerTable,
                       if (fixedColumnsTable != null)
                         Flexible(
                             fit: FlexFit.loose,
@@ -1391,7 +1401,7 @@ class DataTable2 extends DataTable {
                         : Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              ?fixedColumnAndCornerCol,
+                              if (fixedColumnAndCornerCol != null) fixedColumnAndCornerCol,
                               if (fixedRowsAndCoreCol != null)
                                 Flexible(
                                     fit: FlexFit.tight,

@@ -385,6 +385,7 @@ if TYPE_CHECKING:
     from flet.controls.material.datatable import (
         DataCell,
         DataColumn,
+        DataColumnSize,
         DataColumnSortEvent,
         DataRow,
         DataTable,
@@ -894,6 +895,7 @@ __all__ = [
     "DataChannel",
     "DataChannelOpenEvent",
     "DataColumn",
+    "DataColumnSize",
     "DataColumnSortEvent",
     "DataRow",
     "DataTable",
@@ -1450,6 +1452,7 @@ _LAZY = {
     "DataChannel": "flet.data_channel",
     "DataChannelOpenEvent": "flet.data_channel",
     "DataColumn": "flet.controls.material.datatable",
+    "DataColumnSize": "flet.controls.material.datatable",
     "DataColumnSortEvent": "flet.controls.material.datatable",
     "DataRow": "flet.controls.material.datatable",
     "DataTable": "flet.controls.material.datatable",
