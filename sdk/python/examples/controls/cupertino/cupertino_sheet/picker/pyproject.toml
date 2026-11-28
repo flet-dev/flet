@@ -1,0 +1,26 @@
+[project]
+name = "cupertino-sheet-picker"
+version = "1.0.0"
+description = "Picks a city from a scrollable list in a CupertinoSheet with a navigation bar and a Cancel button, and shows the choice on the page."
+requires-python = ">=3.10"
+keywords = ["cupertino", "sheet", "dialog", "picker", "list"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Dialogs/CupertinoSheet"]
+
+[tool.flet.metadata]
+title = "CupertinoSheet picker"
+controls = ["Text", "CupertinoFilledButton", "CupertinoSheet", "Pagelet", "CupertinoAppBar", "CupertinoButton", "ListView", "CupertinoListTile"]
+layout_pattern = "dialog-flow"
+complexity = "basic"
+features = ["open dialog", "scrollable list", "navigation bar", "selection"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"
