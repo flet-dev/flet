@@ -1317,16 +1317,34 @@ class Page(BasePage):
 
     def _is_webauth_login_platform(self) -> bool:
         """
-        Whether this page should complete OAuth via core WebAuth (Android/iOS).
+        Whether this page should complete OAuth via core WebAuth
+        (Android/iOS/web).
         """
         if self.web:
-            return False
+            return True
         platform = self.platform
         if platform is None:
             return False
         if isinstance(platform, PagePlatform):
             return platform in {PagePlatform.ANDROID, PagePlatform.IOS}
         return platform in {"android", "ios"}
+
+    def _use_legacy_web_login(
+        self,
+        *,
+        on_open_authorization_url,
+        complete_page_html,
+        redirect_to_page,
+    ) -> bool:
+        """Same-tab / custom completion flows keep the pre-WebAuth web path."""
+        return bool(
+            self.web
+            and (
+                on_open_authorization_url is not None
+                or complete_page_html
+                or redirect_to_page
+            )
+        )
 
     async def login(
         self,
@@ -1349,20 +1367,18 @@ class Page(BasePage):
 
         Without `saved_token`, this starts the OAuth authorization code flow.
 
-        On **web**, it opens the provider's authorization page and returns
-        without waiting for the user to sign in. The provider then sends the
-        browser to its `redirect_url`, and Flet exchanges the authorization
-        code for a token, fetches the user if requested and calls
-        [`on_login`][flet.Page.on_login]. Handling that redirect needs the app
-        to be served by Flet's web server.
+        On **web** (default), completes via core [`WebAuth`][flet.WebAuth]:
+        popup + app-origin ``/oauth_callback`` (BroadcastChannel). Redirect
+        comes from the WebAuth session (``provider.redirect_url`` is not
+        required). Pass `on_open_authorization_url`, `complete_page_html`,
+        or `redirect_to_page` to use the legacy same-tab / custom-completion
+        web path instead.
 
-        On **Android/iOS**, completes authorization via core
-        [`WebAuth`][flet.WebAuth] (Auth Tab / ASWebAuthenticationSession).
-        Pass `callback_scheme` (or rely on a documented default once build
-        auto-registration is configured). Parameters
-        `on_open_authorization_url`, `complete_page_html`, and
-        `redirect_to_page` apply to **web only** and are ignored on
-        Android/iOS. Desktop `page.login()` OAuth is not supported yet.
+        On **Android/iOS**, completes via WebAuth (Auth Tab /
+        ``ASWebAuthenticationSession``). Pass `callback_scheme` (default
+        ``<bundle id>.auth`` at build time).
+
+        Desktop `page.login()` OAuth is not supported yet.
 
         With `saved_token`, this restores an earlier sign-in instead, without
         opening any page: it refreshes the token if it has expired and can be
@@ -1383,25 +1399,20 @@ class Page(BasePage):
             saved_token: A token from an earlier sign-in to restore, as returned
                 by [`OAuthToken.to_json()`][flet.auth.OAuthToken.to_json].
             on_open_authorization_url: Async function that opens the
-                authorization URL it receives. By default, a web app opens it in
-                a popup window, and other apps open it with
-                [`UrlLauncher.launch_url()`][flet.UrlLauncher.launch_url].
+                authorization URL it receives. When set on web, selects the
+                legacy login path. By default WebAuth opens a popup.
             complete_page_html: HTML of the page that the browser shows when the
-                provider redirects back, if `redirect_to_page` is `False`. By
-                default, the page tries to close itself and asks the user to
-                close it.
+                provider redirects back (legacy web path only).
             redirect_to_page: Whether to send the browser back to the app's
-                current page and route when the provider redirects back, instead
-                of showing `complete_page_html`. Use it in web apps that open the
-                authorization page in the same browser tab, for example with
-                `UrlLauncher().launch_url(url, web_only_window_name="_self")` in
-                `on_open_authorization_url`.
+                current page and route when the provider redirects back
+                (legacy web path only).
             authorization: Class that performs the authorization. It is created
                 as `authorization(provider, fetch_user=..., fetch_groups=...,
                 scope=...)`. Defaults to
                 [`AuthorizationService`][flet.auth.AuthorizationService].
             callback_scheme: Custom URI scheme for mobile WebAuth redirects
-                (e.g. ``com.example.myapp.auth``). Required on Android/iOS.
+                (e.g. ``com.example.myapp.auth``). Required on Android/iOS;
+                ignored on web.
 
         Returns:
             The authorization, also available as [`auth`][flet.Page.auth].
@@ -1417,23 +1428,22 @@ class Page(BasePage):
             scope=scope,
         )
         if saved_token is None:
-            # After logout, force interactive re-auth for any IdP.
-            # Mobile: ephemeral WebAuth session + prompt=login on the URL.
-            # Web: prompt=login / max_age=0 on the authorize URL only (no
-            # mutation of the shared OAuthProvider).
             prefer_ephemeral = bool(self.__reauth_after_logout)
-            reauth_params: dict[str, str] = {}
-            if prefer_ephemeral:
-                reauth_params = {"prompt": "login", "max_age": "0"}
-            if self._is_webauth_login_platform():
+            reauth_params: dict[str, str] = (
+                {"prompt": "login", "max_age": "0"} if prefer_ephemeral else {}
+            )
+            use_legacy_web = self._use_legacy_web_login(
+                on_open_authorization_url=on_open_authorization_url,
+                complete_page_html=complete_page_html,
+                redirect_to_page=redirect_to_page,
+            )
+            if self._is_webauth_login_platform() and not use_legacy_web:
                 await self.__login_with_webauth(
                     prefer_ephemeral_session=prefer_ephemeral,
                     reauth_params=reauth_params,
                     callback_scheme=callback_scheme,
                 )
-            elif self.web:
-                # The server keeps the state and completion options until the
-                # provider redirects back, then calls _authorize_callback().
+            elif use_legacy_web:
                 authorization_url, state = (
                     self.__authorization.get_authorization_data(
                         extra_authorization_params=reauth_params or None
@@ -1486,12 +1496,8 @@ class Page(BasePage):
         reauth_params: Optional[dict[str, str]] = None,
         callback_scheme: Optional[str] = None,
     ) -> None:
-        """
-        Complete mobile OAuth using core WebAuth + Python AuthorizationService.
-        """
+        """Complete OAuth via WebAuth + AuthorizationService (Android/iOS/web)."""
         assert self.__authorization
-        # on_open_authorization_url / complete_page_html / redirect_to_page
-        # are web-only and intentionally ignored here.
 
         web_auth = WebAuth()
         try:
@@ -1511,6 +1517,9 @@ class Page(BasePage):
             ensure_pkce=True,
         )
 
+        if self.web:
+            self.session.connection.oauth_authorize({"state": state})
+
         try:
             callback_url = await session.authenticate(
                 authorization_url,
@@ -1525,7 +1534,6 @@ class Page(BasePage):
 
         parsed = urlparse(callback_url)
         params = parse_qs(parsed.query)
-        # Also support fragment-style callbacks if an IdP uses them.
         if not params and parsed.fragment:
             params = parse_qs(parsed.fragment)
 

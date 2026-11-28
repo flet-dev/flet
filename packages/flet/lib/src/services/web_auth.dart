@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../flet_service.dart';
+import 'web_auth_stub.dart'
+    if (dart.library.js_interop) 'web_auth_web.dart' as web_auth_impl;
 
 /// Opens a sign-in URL and returns the redirect callback URL (no OAuth logic).
 class WebAuthService extends FletService {
@@ -22,10 +24,12 @@ class WebAuthService extends FletService {
     switch (name) {
       case "authenticate":
         if (kIsWeb) {
-          return {
-            "error": "unsupported_platform",
-            "error_description": "WebAuth is not available on web in this release.",
-          };
+          final timeout = args["timeout"];
+          return web_auth_impl.authenticateOnWeb(
+            url: args["url"]?.toString() ?? "",
+            redirectUrl: args["redirect_url"]?.toString() ?? "",
+            timeoutSeconds: timeout is num ? timeout.toDouble() : null,
+          );
         }
         try {
           final result = await _channel.invokeMethod<Map>("authenticate", {
@@ -49,6 +53,10 @@ class WebAuthService extends FletService {
           };
         }
       case "cancel":
+        if (kIsWeb) {
+          await web_auth_impl.cancelWebAuth();
+          return null;
+        }
         try {
           await _channel.invokeMethod("cancel");
         } catch (_) {}

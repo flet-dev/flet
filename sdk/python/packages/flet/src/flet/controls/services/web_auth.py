@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Optional
+from urllib.parse import urlparse, urlunparse
 
 from flet.controls.base_control import control
 from flet.controls.exceptions import FletUnsupportedPlatformException
@@ -9,6 +10,8 @@ from flet.controls.services.service import Service
 from flet.controls.types import PagePlatform
 
 __all__ = ["WebAuth", "WebAuthSession"]
+
+_OAUTH_CALLBACK_PATH = "/oauth_callback"
 
 
 @dataclass
@@ -43,12 +46,13 @@ class WebAuthSession:
                 state, and PKCE).
             ephemeral: Prefer an ephemeral browser session when supported
                 (iOS ``ASWebAuthenticationSession``;
-                Android Auth Tab ephemeral browsing).
+                Android Auth Tab ephemeral browsing). Ignored on web.
             timeout: Seconds to wait for the redirect before failing.
 
         Returns:
             The full callback URL including query string
-            (e.g. ``com.example.app.auth://callback?code=...&state=...``).
+            (e.g. ``com.example.app.auth://callback?code=...&state=...``
+            or ``https://app.example/oauth_callback?code=...``).
 
         Raises:
             RuntimeError: If the session was already used or authentication
@@ -87,21 +91,43 @@ class WebAuth(Service):
     Protocol-agnostic service: open a sign-in page and capture the redirect URL.
 
     Knows nothing about OAuth. Used by :meth:`flet.Page.login` on Android/iOS
-    (P0); desktop loopback and web flows follow in later phases.
+    and web. Desktop loopback follows in a later phase.
     """
 
-    def _ensure_mobile(self) -> None:
-        page = self.page
-        if page.web or page.platform not in {
+    def _ensure_supported(self) -> None:
+        if self.page.web:
+            return
+        if self.page.platform in {
             PagePlatform.ANDROID,
             PagePlatform.IOS,
             "android",
             "ios",
         }:
-            raise FletUnsupportedPlatformException(
-                "WebAuth is supported on Android and iOS only in this release. "
-                "Desktop and web WebAuth will follow in a later phase."
+            return
+        raise FletUnsupportedPlatformException(
+            "WebAuth is supported on Android, iOS, and web in this release. "
+            "Desktop WebAuth (Windows/Linux/macOS) will follow in a later phase."
+        )
+
+    @staticmethod
+    def _web_redirect_url(page_url: Optional[str], page_base_path: str = "/") -> str:
+        if not page_url:
+            raise ValueError(
+                "page.url is required for WebAuth on web "
+                "(app must be served over HTTP)."
             )
+        parsed = urlparse(page_url)
+        # Prefer http(s); map ws(s) if a connection still exposes the transport URL.
+        scheme = {"ws": "http", "wss": "https"}.get(
+            parsed.scheme.lower(), parsed.scheme.lower()
+        )
+        if scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError(
+                f"Cannot derive OAuth callback URL from page.url={page_url!r}."
+            )
+        base_path = (page_base_path or "/").rstrip("/")
+        path = f"{base_path}{_OAUTH_CALLBACK_PATH}" if base_path else _OAUTH_CALLBACK_PATH
+        return urlunparse((scheme, parsed.netloc, path, "", "", ""))
 
     async def start(
         self,
@@ -115,16 +141,31 @@ class WebAuth(Service):
             callback_scheme: Custom URI scheme for mobile redirects
                 (e.g. ``com.example.myapp.auth``). Required on Android/iOS.
                 Must match the scheme registered at build time (default
-                ``<bundle id>.auth``).
+                ``<bundle id>.auth``). Ignored on web (app-origin
+                ``/oauth_callback`` is used).
 
         Returns:
             A :class:`WebAuthSession` with ``redirect_url`` set.
 
         Raises:
-            ValueError: If ``callback_scheme`` is missing on mobile.
+            ValueError: If ``callback_scheme`` is missing on mobile, or the
+                page URL is missing/invalid on web.
             FletUnsupportedPlatformException: On unsupported platforms.
         """
-        self._ensure_mobile()
+        self._ensure_supported()
+
+        if self.page.web:
+            page = self.page
+            redirect_url = self._web_redirect_url(
+                page.url,
+                getattr(page.session.connection, "page_base_path", "/") or "/",
+            )
+            return WebAuthSession(
+                redirect_url=redirect_url,
+                _web_auth=self,
+                _callback_scheme=None,
+            )
+
         scheme = (callback_scheme or "").strip().lower().rstrip(":/")
         if not scheme:
             raise ValueError(
@@ -148,7 +189,7 @@ class WebAuth(Service):
         ephemeral: bool,
         timeout: float,
     ) -> dict:
-        self._ensure_mobile()
+        self._ensure_supported()
         raw = await self._invoke_method(
             "authenticate",
             {

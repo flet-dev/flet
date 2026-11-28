@@ -89,10 +89,61 @@ async def test_authenticate_returns_callback_url(mobile_session):
 
 
 @pytest.mark.asyncio
-async def test_unsupported_on_web():
-    s = Session(_Conn())
+async def test_start_on_web_uses_oauth_callback_redirect():
+    conn = _Conn()
+    conn.page_url = "http://127.0.0.1:8550/"
+    s = Session(conn)
     _wire(s.get_page_patch())
     s.page.web = True
+    token = _context_page.set(s.page)
+    try:
+        web_auth = WebAuth()
+        session = await web_auth.start()
+        assert session.redirect_url == "http://127.0.0.1:8550/oauth_callback"
+    finally:
+        _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_start_on_web_maps_websocket_page_url_to_http_callback():
+    """FastAPI sets page_url from the WebSocket URL (ws://…); OAuth needs http(s)."""
+    conn = _Conn()
+    conn.page_url = "ws://127.0.0.1:8550"
+    s = Session(conn)
+    _wire(s.get_page_patch())
+    s.page.web = True
+    token = _context_page.set(s.page)
+    try:
+        web_auth = WebAuth()
+        session = await web_auth.start()
+        assert session.redirect_url == "http://127.0.0.1:8550/oauth_callback"
+    finally:
+        _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_start_on_web_maps_wss_page_url_to_https_callback():
+    conn = _Conn()
+    conn.page_url = "wss://app.example.com/apps/demo"
+    conn.page_base_path = "/apps/demo/"
+    s = Session(conn)
+    _wire(s.get_page_patch())
+    s.page.web = True
+    token = _context_page.set(s.page)
+    try:
+        web_auth = WebAuth()
+        session = await web_auth.start()
+        assert session.redirect_url == "https://app.example.com/apps/demo/oauth_callback"
+    finally:
+        _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_unsupported_on_desktop():
+    s = Session(_Conn())
+    _wire(s.get_page_patch())
+    s.page.web = False
+    s.page.platform = PagePlatform.WINDOWS
     token = _context_page.set(s.page)
     try:
         web_auth = WebAuth()

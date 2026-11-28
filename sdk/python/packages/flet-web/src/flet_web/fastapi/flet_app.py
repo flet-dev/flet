@@ -38,6 +38,20 @@ from flet_web.uploads import build_upload_url
 logger = logging.getLogger(flet_fastapi.__name__)
 transport_log = logging.getLogger("flet_transport")
 
+
+def _http_origin_from_websocket_url(websocket_url: str) -> str:
+    """
+    Derive the HTTP(S) page origin from a WebSocket URL.
+
+    Example: ``ws://127.0.0.1:8550/ws`` → ``http://127.0.0.1:8550``.
+    """
+    origin = websocket_url.rsplit("/", 1)[0]
+    if origin.startswith("ws://"):
+        return "http://" + origin[len("ws://") :]
+    if origin.startswith("wss://"):
+        return "https://" + origin[len("wss://") :]
+    return origin
+
 DEFAULT_FLET_SESSION_TIMEOUT = 3600
 DEFAULT_FLET_OAUTH_STATE_TIMEOUT = 600
 
@@ -130,7 +144,7 @@ class FletApp(Connection):
         self.__oauth_state_id = self.__websocket.cookies.get("flet_oauth_state")
 
         self.pubsubhub = app_manager.get_pubsubhub(self.__main, loop=self.loop)
-        self.page_url = str(websocket.url).rsplit("/", 1)[0]
+        self.page_url = _http_origin_from_websocket_url(str(websocket.url))
         self.page_name = websocket.url.path.rsplit("/", 1)[0].lstrip("/")
         mount_path = (
             (self.__proxy_path or "") + websocket.scope.get("root_path", "")

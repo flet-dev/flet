@@ -260,7 +260,52 @@ async def test_login_desktop_raises_clear_error():
 
 
 @pytest.mark.asyncio
-async def test_login_web_still_calls_oauth_authorize(monkeypatch):
+async def test_login_web_uses_webauth_by_default(monkeypatch):
+    conn = _Conn()
+    conn.page_url = "http://127.0.0.1:8550/"
+    session = Session(conn)
+    page = session.page
+    page.web = True
+    page.platform = PagePlatform.ANDROID
+
+    class _WebFake(_FakeWebAuth):
+        async def start(self, *, callback_scheme=None):
+            self.start_calls.append(callback_scheme)
+            self.session = _FakeWebAuthSession(
+                "http://127.0.0.1:8550/oauth_callback",
+            )
+
+            async def authenticate(url, *, ephemeral=False, timeout=300):
+                self.session.authenticate_calls.append(
+                    {"url": url, "ephemeral": ephemeral}
+                )
+                qs = parse_qs(urlparse(url).query)
+                state = qs.get("state", [""])[0]
+                return (
+                    f"{self.session.redirect_url}?code=web-code&state={state}"
+                )
+
+            self.session.authenticate = authenticate  # type: ignore[method-assign]
+            return self.session
+
+    monkeypatch.setattr("flet.controls.page.WebAuth", _WebFake)
+    monkeypatch.setattr(
+        AuthorizationService, "request_token", AsyncMock(return_value=None)
+    )
+
+    await page.login(_make_provider())
+
+    fake = _WebFake.last
+    assert fake is not None
+    assert fake.session is not None
+    assert fake.session.redirect_url == "http://127.0.0.1:8550/oauth_callback"
+    assert len(conn.oauth_authorize_calls) == 1
+    assert "state" in conn.oauth_authorize_calls[0]
+    assert "redirect_uri=" in fake.session.authenticate_calls[-1]["url"]
+
+
+@pytest.mark.asyncio
+async def test_login_web_legacy_path_still_opens_window(monkeypatch):
     conn = _Conn()
     session = Session(conn)
     page = session.page
@@ -277,12 +322,13 @@ async def test_login_web_still_calls_oauth_authorize(monkeypatch):
         fake_open_window,
     )
 
-    await page.login(_make_provider())
+    async def custom_open(url: str) -> None:
+        opened.append(f"custom:{url}")
+
+    await page.login(_make_provider(), on_open_authorization_url=custom_open)
 
     assert len(conn.oauth_authorize_calls) == 1
-    assert "state" in conn.oauth_authorize_calls[0]
-    assert opened
-
+    assert any(u.startswith("custom:") for u in opened)
 
 @pytest.mark.asyncio
 async def test_logout_forces_ephemeral_reauth_on_next_login(monkeypatch):
@@ -343,19 +389,35 @@ async def test_logout_forces_ephemeral_reauth_on_next_login(monkeypatch):
 @pytest.mark.asyncio
 async def test_web_logout_reauth_does_not_mutate_provider(monkeypatch):
     conn = _Conn()
+    conn.page_url = "http://127.0.0.1:8550/"
     session = Session(conn)
     page = session.page
     page.web = True
     page.platform = PagePlatform.ANDROID
 
-    opened: list[str] = []
+    class _WebFake(_FakeWebAuth):
+        async def start(self, *, callback_scheme=None):
+            self.start_calls.append(callback_scheme)
+            self.session = _FakeWebAuthSession(
+                "http://127.0.0.1:8550/oauth_callback",
+            )
 
-    async def fake_open_window(self, url, **kwargs):
-        opened.append(url)
+            async def authenticate(url, *, ephemeral=False, timeout=300):
+                self.session.authenticate_calls.append(
+                    {"url": url, "ephemeral": ephemeral}
+                )
+                qs = parse_qs(urlparse(url).query)
+                state = qs.get("state", [""])[0]
+                return (
+                    f"{self.session.redirect_url}?code=web-code&state={state}"
+                )
 
+            self.session.authenticate = authenticate  # type: ignore[method-assign]
+            return self.session
+
+    monkeypatch.setattr("flet.controls.page.WebAuth", _WebFake)
     monkeypatch.setattr(
-        "flet.controls.page.UrlLauncher.open_window",
-        fake_open_window,
+        AuthorizationService, "request_token", AsyncMock(return_value=None)
     )
 
     provider = _make_provider(authorization_params={"resource": "api"})
@@ -363,7 +425,9 @@ async def test_web_logout_reauth_does_not_mutate_provider(monkeypatch):
     await page.login(provider)
 
     assert provider.authorization_params == {"resource": "api"}
-    assert opened
-    assert "prompt=login" in opened[0]
-    assert "max_age=0" in opened[0]
-    assert "resource=api" in opened[0]
+    fake = _WebFake.last
+    assert fake and fake.session
+    url = fake.session.authenticate_calls[-1]["url"]
+    assert "prompt=login" in url
+    assert "max_age=0" in url
+    assert "resource=api" in url
