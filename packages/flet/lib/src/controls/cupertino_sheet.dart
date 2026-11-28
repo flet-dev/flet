@@ -40,9 +40,9 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
   /// The page is a [Material], because the route is above the view's
   /// [Scaffold]. It pads for the on-screen keyboard and removes that inset from
   /// the content's [MediaQuery], so a scaffold in the content doesn't pad for
-  /// it again. With a drag handle, [_restoreSafeAreaPadding] gives the content
-  /// back the safe-area padding the route drops.
-  Widget _buildSheet(BuildContext context, bool showDragHandle) {
+  /// it again. [_safeAreaPadding] gives the content the safe-area padding of
+  /// the screen edges the sheet covers.
+  Widget _buildSheet(BuildContext context, double topGap) {
     if (!mounted) return const SizedBox.shrink();
     final control = widget.control;
     return ControlInheritedNotifier(
@@ -54,10 +54,10 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
         if (content == null) {
           return const ErrorControl("CupertinoSheet.content must be visible");
         }
-        var mediaQuery = MediaQuery.of(context);
-        if (showDragHandle) {
-          mediaQuery = _restoreSafeAreaPadding(mediaQuery);
-        }
+        final mediaQuery = _safeAreaPadding(
+            MediaQuery.of(context),
+            MediaQuery.viewPaddingOf(Navigator.of(context).context).top,
+            topGap);
         return Material(
           color: control.getColor("bgcolor", context,
               CupertinoColors.systemBackground.resolveFrom(context)),
@@ -73,16 +73,24 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
     );
   }
 
-  /// Returns [data] with the left, right and bottom padding that
-  /// [CupertinoSheetRoute] drops when it shows a drag handle, computed the way
-  /// the platform computes [MediaQueryData.padding].
-  static MediaQueryData _restoreSafeAreaPadding(MediaQueryData data) {
+  /// Returns [data] with the safe-area padding of the edges the sheet covers.
+  ///
+  /// [CupertinoSheetRoute] removes the top padding, and with a drag handle
+  /// replaces all padding with the handle's clearance. The left, right and
+  /// bottom padding are computed the way the platform computes
+  /// [MediaQueryData.padding]. The top keeps the handle's clearance and adds
+  /// the part of the screen's top inset [screenTopInset], such as the status
+  /// bar, that a sheet [topGap] from the top of the screen still covers.
+  static MediaQueryData _safeAreaPadding(
+      MediaQueryData data, double screenTopInset, double topGap) {
     final viewPadding = data.viewPadding;
     final viewInsets = data.viewInsets;
+    final coveredTop =
+        math.max(0.0, screenTopInset - topGap * data.size.height);
     return data.copyWith(
       padding: EdgeInsets.fromLTRB(
         math.max(0.0, viewPadding.left - viewInsets.left),
-        data.padding.top,
+        data.padding.top + coveredTop,
         math.max(0.0, viewPadding.right - viewInsets.right),
         math.max(0.0, viewPadding.bottom - viewInsets.bottom),
       ),
@@ -99,19 +107,33 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final control = widget.control;
-      final showDragHandle = control.getBool("show_drag_handle", false)!;
-      final route = CupertinoSheetRoute<void>(
+      late final CupertinoSheetRoute<void> route;
+      route = CupertinoSheetRoute<void>(
         scrollableBuilder: (context, scrollController) =>
-            _buildSheet(context, showDragHandle),
+            _buildSheet(context, route.topGap),
         enableDrag: control.getBool("enable_drag", true)!,
-        showDragHandle: showDragHandle,
+        showDragHandle: control.getBool("show_drag_handle", false)!,
         hasPlatformViews: control.getBool("has_platform_views", false)!,
         topGap: control.getDouble("top_gap"),
       );
       _route = route;
       Navigator.of(context).push(route);
+      route.popped.then((_) => _onRoutePopped(route, control));
       route.completed.then((_) => _onRouteCompleted(route, control));
     });
+  }
+
+  /// Marks the control closed as soon as the user pops [route], by a drag or
+  /// the back gesture, while its exit transition is still running.
+  ///
+  /// A view change during that transition then disposes this state with the
+  /// control closed, so the sheet is not shown again in the new view and the
+  /// route's completion still sends `dismiss`. `open` reaches Python with that event.
+  void _onRoutePopped(CupertinoSheetRoute<void> route, Control control) {
+    if (!mounted || !identical(route, _route)) return;
+    if (!control.getBool("open", false)!) return;
+    _lastOpen = false;
+    control.updateProperties({"open": false}, python: false);
   }
 
   /// Resets `open` and sends `dismiss` once [route] is popped and its exit
