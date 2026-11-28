@@ -14,7 +14,6 @@
 ### Bug fixes
 
 * Fix web `WebAuth` / `page.login()` failing with `Cannot derive OAuth callback URL from page.url='ws://…'`: FastAPI sessions now set `page.url` to the HTTP(S) origin (and WebAuth still maps `ws`/`wss` as a fallback).
-* Editable `flet-web` (empty `web/`) auto-resolves `client/build/web` in a Flet git checkout so `uv run flet run --web` works without setting `FLET_WEB_PATH`.
 * Fix Android WebAuth redirect capture: register `WebAuthRedirectActivity` for `webAuthCallbackScheme` as a backup when Auth Tab falls back to a plain Custom Tab on older Chrome.
 
 ## 1.1.3
