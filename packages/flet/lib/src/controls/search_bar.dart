@@ -140,6 +140,8 @@ class _SearchBarControlState extends State<SearchBarControl> {
     bool onSubmit = widget.control.hasEventHandler("submit");
     TextInputType keyboardType =
         widget.control.getTextInputType("keyboard_type", TextInputType.text)!;
+    var textInputAction =
+        widget.control.getTextInputAction("text_input_action");
 
     var focusValue = widget.control.getString("focus");
     var blurValue = widget.control.getString("blur");
@@ -193,10 +195,12 @@ class _SearchBarControlState extends State<SearchBarControl> {
             : null,
         textCapitalization: _textCapitalization,
         keyboardType: keyboardType,
+        textInputAction: textInputAction,
         builder: (BuildContext context, SearchController controller) {
           return SearchBar(
             controller: controller,
             keyboardType: keyboardType,
+            textInputAction: textInputAction,
             textCapitalization: _textCapitalization,
             autoFocus: widget.control.getBool("autofocus", false)!,
             focusNode: _focusNode,

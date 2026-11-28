@@ -1,3 +1,7 @@
+## 1.2.0
+
+* `SearchBar`, `Dropdown` and `AutoComplete` pass `text_input_action` to their text fields; `AutoComplete` handles the action in `onSubmitted` only, so Flutter's default focus handling applies to every action ([#7083](https://github.com/flet-dev/flet/issues/7083)) by @ndonkoHenri.
+
 ## 1.1.4
 
 * `openWebBrowser()` and `openWindow()` return whether they opened the URL: on web they refuse a URL whose scheme is in `blockedWebUrlSchemes` (`javascript`, `blob`, `filesystem`), read by `webUrlScheme()` the way a browser reads it; `isOpenableWebUrl()` is the check. `openWebBrowser(embedded: true)` turns a `_self`/`_parent`/`_top` target into `_blank` (`launchTarget()`), and every caller (`UrlLauncherService`, `runControlActions()`, text spans, `Markdown` links) passes `control.backend.isEmbedded`, a new public getter on `FletBackend`. `openWindow()` prefixes a window name starting with `_` with `flet` (`popupWindowName()`) ([#7136](https://github.com/flet-dev/flet/pull/7136)) by @FeodorFitsner.
