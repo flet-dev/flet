@@ -333,6 +333,7 @@ if TYPE_CHECKING:
     )
     from flet.controls.icon_data import IconData
     from flet.controls.id_counter import IdCounter
+    from flet.controls.keyboard_key import KeyboardKey, PhysicalKeyboardKey
     from flet.controls.keys import (
         Key,
         KeyValue,
@@ -589,6 +590,7 @@ if TYPE_CHECKING:
         FilePickerUploadFile,
         PickFiles,
     )
+    from flet.controls.services.file_storage import FileStorage
     from flet.controls.services.gyroscope import (
         Gyroscope,
         GyroscopeReadingEvent,
@@ -944,6 +946,7 @@ __all__ = [
     "FilePickerResultEvent",
     "FilePickerUploadEvent",
     "FilePickerUploadFile",
+    "FileStorage",
     "FilledButton",
     "FilledButtonTheme",
     "FilledIconButton",
@@ -997,6 +1000,7 @@ __all__ = [
     "KeyUpEvent",
     "KeyValue",
     "KeyboardEvent",
+    "KeyboardKey",
     "KeyboardListener",
     "KeyboardType",
     "LabelPosition",
@@ -1087,6 +1091,7 @@ __all__ = [
     "PaintSweepGradient",
     "PaintingStyle",
     "PastedFile",
+    "PhysicalKeyboardKey",
     "PickFiles",
     "Placeholder",
     "PlatformBrightnessChangeEvent",
@@ -1500,6 +1505,7 @@ _LAZY = {
     "FilePickerResultEvent": "flet.controls.services.file_picker",
     "FilePickerUploadEvent": "flet.controls.services.file_picker",
     "FilePickerUploadFile": "flet.controls.services.file_picker",
+    "FileStorage": "flet.controls.services.file_storage",
     "FilledButton": "flet.controls.material.filled_button",
     "FilledButtonTheme": "flet.controls.theme",
     "FilledIconButton": "flet.controls.material.icon_button",
@@ -1552,6 +1558,7 @@ _LAZY = {
     "KeyUpEvent": "flet.controls.core.keyboard_listener",
     "KeyValue": "flet.controls.keys",
     "KeyboardEvent": "flet.controls.page",
+    "KeyboardKey": "flet.controls.keyboard_key",
     "KeyboardListener": "flet.controls.core.keyboard_listener",
     "KeyboardType": "flet.controls.material.textfield",
     "LabelPosition": "flet.controls.types",
@@ -1641,6 +1648,7 @@ _LAZY = {
     "PaintRadialGradient": "flet.controls.painting",
     "PaintSweepGradient": "flet.controls.painting",
     "PaintingStyle": "flet.controls.painting",
+    "PhysicalKeyboardKey": "flet.controls.keyboard_key",
     "PickFiles": "flet.controls.services.file_picker",
     "Placeholder": "flet.controls.core.placeholder",
     "PlatformBrightnessChangeEvent": "flet.controls.page",
