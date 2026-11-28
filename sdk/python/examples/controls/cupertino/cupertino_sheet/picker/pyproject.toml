@@ -15,6 +15,7 @@ categories = ["Dialogs/CupertinoSheet"]
 
 [tool.flet.metadata]
 title = "CupertinoSheet picker"
+docs_intro = "Uses a sheet as a picker. A [`Pagelet`][flet.Pagelet] gives it a [`CupertinoAppBar`][flet.CupertinoAppBar] with a Cancel button above a scrollable list of cities. Tapping a city shows it on the page and closes the sheet."
 controls = ["Text", "CupertinoFilledButton", "CupertinoSheet", "Pagelet", "CupertinoAppBar", "CupertinoButton", "ListView", "CupertinoListTile"]
 layout_pattern = "dialog-flow"
 complexity = "basic"

@@ -15,6 +15,7 @@ categories = ["Dialogs/CupertinoSheet"]
 
 [tool.flet.metadata]
 title = "Stacked CupertinoSheets"
+docs_intro = "Each sheet can open another one on top of it. The sheet below shrinks back, so the sheets look stacked, and Close removes only the top one with [`pop_dialog()`][flet.BasePage.pop_dialog]."
 controls = ["CupertinoFilledButton", "CupertinoSheet", "SafeArea", "Column", "Text", "CupertinoButton"]
 layout_pattern = "dialog-flow"
 complexity = "basic"

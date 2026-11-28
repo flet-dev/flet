@@ -15,6 +15,7 @@ categories = ["Dialogs/CupertinoSheet"]
 
 [tool.flet.metadata]
 title = "CupertinoSheet"
+docs_intro = "Opens a sheet with a [drag handle][flet.CupertinoSheet.show_drag_handle] using [`show_dialog()`][flet.BasePage.show_dialog]. Drag it down or tap Close to dismiss it; each [`on_dismiss`][flet.DialogControl.on_dismiss] adds a line to the page."
 controls = ["SafeArea", "Column", "CupertinoFilledButton", "CupertinoSheet", "Container", "Text", "CupertinoButton"]
 layout_pattern = "single-panel"
 complexity = "basic"
