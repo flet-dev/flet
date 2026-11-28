@@ -822,6 +822,8 @@ class FletBackend extends ChangeNotifier {
           "Calling ${req.name} method of inexistent control: ${req.controlId}";
     }
 
+    // The guest session resolves connection-bound calls when it disconnects.
+    if (_disposed) return;
     _send(Message(
         action: MessageAction.invokeControlMethod,
         payload: InvokeMethodResponseBody(
@@ -889,6 +891,7 @@ class FletBackend extends ChangeNotifier {
       return;
     }
 
+    _hostRequests.cancelAll("unhandled", "The app was disconnected.");
     var nextReconnectDelayMs = _reconnectDelayMs;
     if (nextReconnectDelayMs == 0) {
       _reconnectStarted = DateTime.now().millisecondsSinceEpoch;

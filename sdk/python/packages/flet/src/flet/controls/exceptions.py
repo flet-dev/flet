@@ -53,7 +53,8 @@ class HostRequestError(FletException):
         What went wrong:
 
         - `"not_embedded"`: the app isn't embedded in another app;
-        - `"unhandled"`: the host app doesn't handle requests, or not this one;
+        - `"unhandled"`: the host has no handler for this request, or the
+          embedded app disconnected before it received the answer;
         - `"refused"`: the host app declined the request, for example because
           its user said no (it raised :class:`~flet.HostRequestRefused`);
         - `"failed"`: the host app failed to answer it, or the request was

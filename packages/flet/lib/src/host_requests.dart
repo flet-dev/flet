@@ -42,7 +42,7 @@ class HostRequests {
       return Future.value(hostRequestError("failed",
           "Too many requests are waiting on the host (at most $maxPending)."));
     }
-    if (approximateSize(args) > maxArgsSize) {
+    if (approximateSize(args, limit: maxArgsSize) > maxArgsSize) {
       return Future.value(hostRequestError("failed",
           "The request's args are too large (at most $maxArgsSize bytes)."));
     }
@@ -115,17 +115,46 @@ Map<String, dynamic> hostRequestError(String kind, String message) => {
 
 /// The rough size, in bytes, of a value made of maps, lists, strings,
 /// bytes, numbers, booleans and nulls.
-int approximateSize(dynamic value) {
-  if (value == null || value is bool || value is num) return 8;
-  if (value is String) return value.length;
-  if (value is Uint8List) return value.length;
-  if (value is Map) {
-    var size = 0;
-    value.forEach((k, v) => size += approximateSize(k) + approximateSize(v));
-    return size;
+/// Stops scanning as soon as the estimate exceeds [limit].
+int approximateSize(dynamic value, {int? limit}) {
+  var size = 0;
+  bool overLimit() => limit != null && size > limit;
+
+  void count(dynamic item) {
+    // Every MessagePack value has a tag, including empty strings and containers.
+    size++;
+    if (overLimit()) return;
+    if (item is Map) {
+      for (final entry in item.entries) {
+        count(entry.key);
+        if (overLimit()) break;
+        count(entry.value);
+        if (overLimit()) break;
+      }
+    } else if (item is Uint8List) {
+      size += item.length;
+    } else if (item is Iterable) {
+      for (final element in item) {
+        count(element);
+        if (overLimit()) break;
+      }
+    } else if (item is num) {
+      size += 8;
+    } else if (item != null && item is! bool) {
+      // Count UTF-8 bytes without allocating a second copy of a large string.
+      final text = item is String ? item : item.toString();
+      for (final rune in text.runes) {
+        size += switch (rune) {
+          < 0x80 => 1,
+          < 0x800 => 2,
+          < 0x10000 => 3,
+          _ => 4,
+        };
+        if (overLimit()) break;
+      }
+    }
   }
-  if (value is Iterable) {
-    return value.fold(0, (size, v) => size + approximateSize(v));
-  }
-  return value.toString().length;
+
+  count(value);
+  return size;
 }

@@ -44,6 +44,7 @@ from flet.controls.device_info import (
     WindowsDeviceInfo,
 )
 from flet.controls.exceptions import (
+    FletPageDisconnectedException,
     FletUnsupportedPlatformException,
     HostRequestError,
 )
@@ -1630,17 +1631,26 @@ class Page(BasePage):
             raise HostRequestError(
                 "not_embedded", "The app isn't embedded in another app."
             )
-        reply = await self._invoke_method(
-            "request_host",
-            arguments={
-                "name": name,
-                "args": args,
-                "timeout_ms": round(timeout * 1000) if timeout is not None else None,
-            },
-            # The client times the request out itself; this only covers a
-            # client that never answers.
-            timeout=timeout + 5 if timeout is not None else None,
-        )
+        try:
+            reply = await self.session.invoke_method(
+                self._i,
+                "request_host",
+                args={
+                    "name": name,
+                    "args": args,
+                    "timeout_ms": round(timeout * 1000)
+                    if timeout is not None
+                    else None,
+                },
+                # The client times the request out itself; this only covers a
+                # client that never answers.
+                timeout=timeout + 5 if timeout is not None else None,
+                connection_bound=True,
+            )
+        except TimeoutError as ex:
+            raise HostRequestError("timeout", "The host didn't answer in time.") from ex
+        except FletPageDisconnectedException as ex:
+            raise HostRequestError("unhandled", "The app was disconnected.") from ex
         error = reply.get("error") if isinstance(reply, dict) else None
         if error:
             raise HostRequestError(

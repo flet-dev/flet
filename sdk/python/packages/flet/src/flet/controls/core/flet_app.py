@@ -2,7 +2,7 @@ import inspect
 import logging
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from flet.controls.base_control import control
 from flet.controls.context import _context_page, context
@@ -16,7 +16,11 @@ from flet.controls.exceptions import HostRequestRefused
 from flet.controls.layout_control import LayoutControl
 from flet.controls.padding import PaddingValue
 from flet.controls.types import Brightness
+from flet.messaging.protocol import MsgpackEncodeError
 from flet.utils.object_model import get_param_count
+
+if TYPE_CHECKING:
+    from flet.messaging.session import Session
 
 __all__ = [
     "FletApp",
@@ -346,58 +350,64 @@ class FletApp(LayoutControl):
             args=event_data.get("args"),
             request_id=int(event_data.get("request_id") or 0),
         )
-        # Answered in a task of its own, so a handler that takes minutes
-        # doesn't hold up the host's other events.
-        self.page.run_task(self._answer_guest_request, event)
+        page = self.page
+        try:
+            handle_event = self.before_event(event)
+        except Exception as ex:
+            await self._send_guest_reply(event.request_id, _guest_request_exception(ex))
+            return
+        if handle_event is not None and not handle_event:
+            await self._send_guest_reply(event.request_id, _unhandled_request(event))
+            return
+        # A handler waiting for user input must leave dispatch free for other events.
+        page.run_task(self._answer_guest_request, event, page.session)
 
-    async def _answer_guest_request(self, e: FletAppGuestRequestEvent):
+    async def _answer_guest_request(
+        self, e: FletAppGuestRequestEvent, session: "Session"
+    ):
         """Runs `on_guest_request` for request `e` and sends its reply."""
         handler = self.on_guest_request
-        session = self.page.session
         reply: dict[str, Any]
+        _context_page.set(session.page)
+        context.reset_auto_update()
         try:
-            if not callable(handler):
+            try:
                 result = HostRequest.UNHANDLED
-            else:
-                _context_page.set(self.page)
-                context.reset_auto_update()
-                result = handler() if get_param_count(handler) == 0 else handler(e)
-                if inspect.isawaitable(result):
-                    result = await result
+                if callable(handler):
+                    result = handler() if get_param_count(handler) == 0 else handler(e)
+                    if inspect.isawaitable(result):
+                        result = await result
+            finally:
+                await session.after_event(session.index.get(self._i))
             if result is HostRequest.UNHANDLED:
-                reply = _guest_request_error(
-                    "unhandled", f"The host app doesn't handle {e.request!r}."
-                )
+                reply = _unhandled_request(e)
             else:
                 reply = {"result": result}
-        except HostRequestRefused as ex:
-            reply = _guest_request_error("refused", str(ex))
         except Exception as ex:
-            logger.error("Unhandled error in 'on_guest_request' handler", exc_info=True)
-            reply = _guest_request_error(
-                "failed", str(ex) or "The host app failed to answer."
-            )
-        await session.after_event(self)
-
-        try:
-            await self._send_guest_reply(e.request_id, reply)
-        except (TypeError, ValueError):
-            # The result can't be sent; the embedded app should still hear back.
-            await self._send_guest_reply(
-                e.request_id,
-                _guest_request_error(
-                    "failed", "The host app's answer can't be sent to the app."
-                ),
-            )
+            reply = _guest_request_exception(ex)
+        # A re-render may have replaced this Python object while keeping its
+        # client control ID. Send through the instance that owns the ID now.
+        current = session.index.get(self._i)
+        if isinstance(current, FletApp):
+            await current._send_guest_reply(e.request_id, reply)
 
     async def _send_guest_reply(self, request_id: int, reply: dict[str, Any]):
-        try:
+        async def send(payload):
             await self._invoke_method(
-                "reply_guest_request", arguments={"request_id": request_id, **reply}
+                "reply_guest_request", arguments={"request_id": request_id, **payload}
             )
+
+        try:
+            try:
+                await send(reply)
+            except (MsgpackEncodeError, TypeError, ValueError, OverflowError):
+                await send(
+                    _guest_request_error(
+                        "failed", "The host app's answer can't be sent to the app."
+                    )
+                )
         except RuntimeError:
-            # Removed, or the session closed, while answering: the embedded
-            # app has gone with it.
+            # Removed, or the session closed, while answering.
             logger.debug("FletApp: no one to answer guest request %s", request_id)
 
     async def wait_idle(
@@ -433,3 +443,16 @@ class FletApp(LayoutControl):
 
 def _guest_request_error(kind: str, message: str) -> dict[str, Any]:
     return {"error": {"kind": kind, "message": message}}
+
+
+def _unhandled_request(event: FletAppGuestRequestEvent) -> dict[str, Any]:
+    return _guest_request_error(
+        "unhandled", f"The host app doesn't handle {event.request!r}."
+    )
+
+
+def _guest_request_exception(ex: Exception) -> dict[str, Any]:
+    if isinstance(ex, HostRequestRefused):
+        return _guest_request_error("refused", str(ex))
+    logger.error("Unhandled error in 'on_guest_request' handler", exc_info=True)
+    return _guest_request_error("failed", str(ex) or "The host app failed to answer.")

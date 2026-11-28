@@ -23,6 +23,10 @@ def _get_root_dataclass_field(cls, field_name):
     return None
 
 
+class MsgpackEncodeError(RuntimeError):
+    """A value cannot be encoded by the Flet MessagePack encoder."""
+
+
 def configure_encode_object_for_msgpack(control_cls):
     """
     Builds an object encoder callback for Flet's MessagePack transport.
@@ -209,7 +213,7 @@ def configure_encode_object_for_msgpack(control_cls):
         elif isinstance(obj, Duration):
             return msgpack.ExtType(3, obj.in_microseconds)
         elif callable(obj):
-            raise RuntimeError(f"Cannot serialize method: {obj}") from None
+            raise MsgpackEncodeError(f"Cannot serialize method: {obj}") from None
         return obj
 
     return encode_object_for_msgpack

@@ -87,6 +87,33 @@ void main() {
     expect(sent, isEmpty);
   });
 
+  test("empty values and container tags count towards the args limit",
+      () async {
+    for (final value in ["", [], {}]) {
+      expect(
+          (await requests.request(
+              "a", {"items": List.filled(100, value)}))["error"]["kind"],
+          "failed");
+    }
+    expect((await requests.request("a", {"text": "界" * 34}))["error"]["kind"],
+        "failed");
+    expect(sent, isEmpty);
+    final reply = requests.request("a", {
+      "items": ["", [], {}]
+    });
+    requests.complete(sent.single[0], {"result": "ok"});
+    expect(await reply, {"result": "ok"});
+  });
+
+  test("size check stops traversing entries once over budget", () {
+    Iterable<String> entries() sync* {
+      yield "over budget";
+      throw StateError("size check read past the budget");
+    }
+
+    expect(approximateSize({"key": entries()}, limit: 8), greaterThan(8));
+  });
+
   test("cancelAll fails every pending request", () async {
     final a = requests.request("a", null);
     final b =
