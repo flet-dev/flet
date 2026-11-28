@@ -1,0 +1,158 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flet/src/controls/control_widget.dart';
+import 'package:flet/src/flet_backend.dart';
+import 'package:flet/src/flet_core_extension.dart';
+import 'package:flet/src/models/control.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+class _TestBackend extends FletBackend {
+  _TestBackend()
+      : super(
+            pageUri: Uri.parse('http://localhost'),
+            assetsDir: '',
+            extensions: [FletCoreExtension()],
+            multiView: false);
+}
+
+const _surfaceSize = Size(400, 800);
+
+/// Opens a `CupertinoBottomSheet` (id 1) with [props] and returns it.
+Future<Control> _pumpSheet(WidgetTester tester, _TestBackend backend,
+    Map<String, dynamic> props) async {
+  tester.view.devicePixelRatio = 1.0;
+  tester.view.physicalSize = _surfaceSize;
+  addTearDown(tester.view.reset);
+
+  final sheet = Control.fromMap(
+      {'_c': 'CupertinoBottomSheet', '_i': 1, 'open': true, ...props}, backend);
+  await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+    value: backend,
+    child: MaterialApp(
+      home: Scaffold(
+        body: Stack(children: [
+          const Center(child: Text('Page content')),
+          ControlWidget(control: sheet),
+        ]),
+      ),
+    ),
+  ));
+  await tester.pumpAndSettle();
+  return sheet;
+}
+
+/// The sheet's background, the nearest [ColoredBox] above [finder].
+Finder _sheetOf(Finder finder) =>
+    find.ancestor(of: finder, matching: find.byType(ColoredBox)).first;
+
+const _datePicker = {'_c': 'CupertinoDatePicker', '_i': 2};
+
+void main() {
+  late _TestBackend backend;
+  setUp(() => backend = _TestBackend());
+
+  testWidgets('CupertinoBottomSheet shows its content as it is by default',
+      (tester) async {
+    await _pumpSheet(tester, backend, {
+      'content': {'_c': 'Text', '_i': 2, 'value': 'Sheet content'},
+    });
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Sheet content'), findsOneWidget);
+    expect(
+        find.ancestor(
+            of: find.text('Sheet content'), matching: find.byType(ColoredBox)),
+        findsNothing);
+  });
+
+  testWidgets(
+      'CupertinoBottomSheet places a picker on a sheet of the given height',
+      (tester) async {
+    await _pumpSheet(tester, backend, {'height': 216, 'content': _datePicker});
+
+    expect(tester.takeException(), isNull);
+    final sheet = _sheetOf(find.byType(CupertinoDatePicker));
+    expect(tester.getSize(sheet).height, 216);
+    expect(tester.getRect(sheet).bottom, _surfaceSize.height);
+    expect(tester.widget<ColoredBox>(sheet).color,
+        isSameColorAs(CupertinoColors.white));
+  });
+
+  testWidgets(
+      'CupertinoBottomSheet places any content on a sheet, such as a picker '
+      'under a toolbar', (tester) async {
+    await _pumpSheet(tester, backend, {
+      'height': 260,
+      'content': {
+        '_c': 'Column',
+        '_i': 3,
+        '_internals': {'host_expanded': true},
+        'spacing': 0,
+        'controls': [
+          {'_c': 'Text', '_i': 4, 'value': 'Done'},
+          {..._datePicker, 'expand': true},
+        ],
+      },
+    });
+
+    expect(tester.takeException(), isNull);
+    final sheet = _sheetOf(find.byType(CupertinoDatePicker));
+    expect(tester.getSize(sheet).height, 260);
+    expect(tester.getRect(_sheetOf(find.text('Done'))), tester.getRect(sheet));
+    expect(
+        tester.getSize(find.byType(CupertinoDatePicker)).height, lessThan(260));
+  });
+
+  testWidgets('CupertinoBottomSheet applies padding and bgcolor',
+      (tester) async {
+    await _pumpSheet(tester, backend, {
+      'height': 216,
+      'padding': {'left': 0, 'top': 20, 'right': 0, 'bottom': 0},
+      'bgcolor': 'red',
+      'content': _datePicker,
+    });
+
+    final sheet = _sheetOf(find.byType(CupertinoDatePicker));
+    expect(tester.widget<ColoredBox>(sheet).color, Colors.red);
+    expect(tester.getTopLeft(find.byType(CupertinoDatePicker)).dy,
+        tester.getTopLeft(sheet).dy + 20);
+  });
+
+  testWidgets('CupertinoBottomSheet applies changes while it is open',
+      (tester) async {
+    final control = await _pumpSheet(
+        tester, backend, {'height': 216, 'content': _datePicker});
+
+    control.update({'height': 300, 'bgcolor': 'blue'}, shouldNotify: true);
+    await tester.pumpAndSettle();
+
+    final sheet = _sheetOf(find.byType(CupertinoDatePicker));
+    expect(tester.getSize(sheet).height, 300);
+    expect(tester.widget<ColoredBox>(sheet).color, Colors.blue);
+  });
+
+  testWidgets('CupertinoBottomSheet keeps the sheet above the keyboard',
+      (tester) async {
+    await _pumpSheet(tester, backend, {'height': 216, 'content': _datePicker});
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+
+    final sheet = _sheetOf(find.byType(CupertinoDatePicker));
+    expect(tester.getRect(sheet).bottom, _surfaceSize.height - 300);
+  });
+
+  testWidgets('CupertinoBottomSheet keeps its content in the bottom safe area',
+      (tester) async {
+    const safeArea = FakeViewPadding(bottom: 34);
+    tester.view.padding = safeArea;
+    tester.view.viewPadding = safeArea;
+    await _pumpSheet(tester, backend, {'height': 216, 'content': _datePicker});
+
+    final sheet = _sheetOf(find.byType(CupertinoDatePicker));
+    expect(tester.getRect(sheet).bottom, _surfaceSize.height);
+    expect(tester.getRect(find.byType(CupertinoDatePicker)).bottom,
+        _surfaceSize.height - safeArea.bottom);
+  });
+}

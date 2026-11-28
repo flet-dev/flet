@@ -13,7 +13,7 @@ async def test_cupertino_timer_picker_basic(flet_app: ftt.FletTestApp, request):
         mode=ft.CupertinoTimerPickerMode.HOUR_MINUTE_SECONDS,
     )
 
-    cupertino_bottom_sheet = ft.CupertinoBottomSheet(timer_picker)
+    cupertino_bottom_sheet = ft.CupertinoBottomSheet(timer_picker, height=220)
     flet_app.page.enable_screenshots = True
     flet_app.resize_page(400, 600)
     flet_app.page.show_dialog(cupertino_bottom_sheet)
