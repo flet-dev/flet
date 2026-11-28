@@ -14,7 +14,8 @@ dev = ["flet-cli", "flet-desktop", "flet-web"]
 categories = ["Dialogs/CupertinoActionSheet"]
 
 [tool.flet.metadata]
-title = "CupertinoActionSheet"
+title = "Action sheet in a bottom sheet"
+docs_intro = "Shows a [`CupertinoActionSheet`][flet.CupertinoActionSheet] with a title, a message, a default, a normal and a destructive action, and a Cancel button, in a [`CupertinoBottomSheet`][flet.CupertinoBottomSheet]. Tapping an action closes the sheet and shows which one was tapped."
 controls = ["SafeArea", "Column", "CupertinoFilledButton", "CupertinoBottomSheet", "CupertinoActionSheet", "CupertinoActionSheetAction", "Text", "Row", "Icon"]
 layout_pattern = "single-panel"
 complexity = "basic"
