@@ -28,6 +28,7 @@ if TYPE_CHECKING:
         use_effect,
     )
     from flet.components.hooks.use_memo import use_memo
+    from flet.components.hooks.use_page_size import use_page_size
     from flet.components.hooks.use_ref import use_ref
     from flet.components.hooks.use_state import use_state
     from flet.components.memo import memo
@@ -332,6 +333,7 @@ if TYPE_CHECKING:
     )
     from flet.controls.icon_data import IconData
     from flet.controls.id_counter import IdCounter
+    from flet.controls.keyboard_key import KeyboardKey, PhysicalKeyboardKey
     from flet.controls.keys import (
         Key,
         KeyValue,
@@ -998,6 +1000,7 @@ __all__ = [
     "KeyUpEvent",
     "KeyValue",
     "KeyboardEvent",
+    "KeyboardKey",
     "KeyboardListener",
     "KeyboardType",
     "LabelPosition",
@@ -1088,6 +1091,7 @@ __all__ = [
     "PaintSweepGradient",
     "PaintingStyle",
     "PastedFile",
+    "PhysicalKeyboardKey",
     "PickFiles",
     "Placeholder",
     "PlatformBrightnessChangeEvent",
@@ -1294,6 +1298,7 @@ __all__ = [
     "use_dialog",
     "use_effect",
     "use_memo",
+    "use_page_size",
     "use_ref",
     "use_route_loader_data",
     "use_route_location",
@@ -1553,6 +1558,7 @@ _LAZY = {
     "KeyUpEvent": "flet.controls.core.keyboard_listener",
     "KeyValue": "flet.controls.keys",
     "KeyboardEvent": "flet.controls.page",
+    "KeyboardKey": "flet.controls.keyboard_key",
     "KeyboardListener": "flet.controls.core.keyboard_listener",
     "KeyboardType": "flet.controls.material.textfield",
     "LabelPosition": "flet.controls.types",
@@ -1642,6 +1648,7 @@ _LAZY = {
     "PaintRadialGradient": "flet.controls.painting",
     "PaintSweepGradient": "flet.controls.painting",
     "PaintingStyle": "flet.controls.painting",
+    "PhysicalKeyboardKey": "flet.controls.keyboard_key",
     "PickFiles": "flet.controls.services.file_picker",
     "Placeholder": "flet.controls.core.placeholder",
     "PlatformBrightnessChangeEvent": "flet.controls.page",
@@ -1847,6 +1854,7 @@ _LAZY = {
     "use_dialog": "flet.components.hooks.use_dialog",
     "use_effect": "flet.components.hooks.use_effect",
     "use_memo": "flet.components.hooks.use_memo",
+    "use_page_size": "flet.components.hooks.use_page_size",
     "use_ref": "flet.components.hooks.use_ref",
     "use_route_loader_data": "flet.components.router",
     "use_route_location": "flet.components.router",
