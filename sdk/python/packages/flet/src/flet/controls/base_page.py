@@ -13,6 +13,7 @@ from flet.controls.adaptive_control import AdaptiveControl
 from flet.controls.animation import AnimationCurve, AnimationStyle
 from flet.controls.base_control import BaseControl, control
 from flet.controls.box import BoxDecoration
+from flet.controls.context import context
 from flet.controls.control import Control
 from flet.controls.control_event import (
     ControlEvent,
@@ -475,6 +476,10 @@ class BasePage(AdaptiveControl):
                 # dismissed without changing the value
             ):
                 await dialog._trigger_event("dismiss", e)
+                # The handler ran as its own event and got its own auto-update,
+                # which respects an explicit `.update()` it made, so the
+                # dismissal itself sends nothing more.
+                context.mark_update_called()
 
         setattr(dialog, _MANAGED_DIALOG_DISMISS_ORIGINAL, original_on_dismiss)
         setattr(dialog, _MANAGED_DIALOG_DISMISS_WRAPPER, wrapped_on_dismiss)

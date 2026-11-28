@@ -280,7 +280,7 @@ class FletTestApp:
                 self.__page = page
                 self.__tester = Tester()
                 page.theme_mode = ft.ThemeMode.LIGHT
-                page.update()
+                page._internal_update()
 
                 # In device mode the app under test runs on-device (embedded
                 # Python over dart_bridge); this session is tester-only and
