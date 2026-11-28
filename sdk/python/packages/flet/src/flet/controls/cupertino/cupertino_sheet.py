@@ -41,11 +41,9 @@ class CupertinoSheet(DialogControl):
     The control to be displayed in this sheet.
 
     Note:
-        With touch input, scrollable controls in it, such as
-        :class:`~flet.ListView`, handle vertical drags themselves, so dragging them
-        down scrolls them and does not close this sheet. The user can still close it
-        by dragging a part of it that does not scroll. A mouse drag closes the sheet
-        wherever it starts, since a mouse scrolls them with the wheel.
+        With touch input, dragging a scrollable control in it, such as
+        :class:`~flet.ListView`, scrolls that control instead of closing this sheet.
+        Dragging a part that doesn't scroll, or dragging with a mouse, closes it.
     """
 
     bgcolor: Optional[ColorValue] = None
@@ -59,19 +57,17 @@ class CupertinoSheet(DialogControl):
     """
     Whether the user can close this sheet by dragging it down.
 
-    It is read when this sheet opens, so changing it while this sheet is open takes
-    effect the next time it opens.
+    A change applies the next time this sheet opens.
     """
 
     show_drag_handle: bool = False
     """
     Whether to show a drag handle at the top of this sheet.
 
-    The handle is drawn over the top of :attr:`content`. A :class:`~flet.SafeArea` in
-    :attr:`content` keeps its content below the handle.
+    The handle is drawn over the top of :attr:`content`; a :class:`~flet.SafeArea`
+    in :attr:`content` keeps its content below it.
 
-    It is read when this sheet opens, so changing it while this sheet is open takes
-    effect the next time it opens.
+    A change applies the next time this sheet opens.
     """
 
     top_gap: Annotated[
@@ -85,8 +81,7 @@ class CupertinoSheet(DialogControl):
     For example, `0.0` makes this sheet reach the top of the screen and `0.9` makes it
     cover only the bottom 10% of the screen. If `None`, the gap is `0.08`.
 
-    It is read when this sheet opens, so changing it while this sheet is open takes
-    effect the next time it opens.
+    A change applies the next time this sheet opens.
 
     Note:
         When it is set, the page behind this sheet keeps its size and position.
@@ -100,11 +95,9 @@ class CupertinoSheet(DialogControl):
     Whether this sheet, or the page behind it, shows a native platform view, such as
     a `WebView` or an ad.
 
-    Set it to `True` when it does on iOS and macOS, and when it shows an ad on Android,
-    so that the native view moves with the rest of the page while this sheet opens and
-    closes. When it is `False`, the transition scales with higher-quality filtering,
-    which can make a native view appear detached.
+    Set it to `True` when it does on iOS and macOS, or when it shows an ad on Android,
+    so the native view moves with the rest of the page while this sheet opens and
+    closes.
 
-    It is read when this sheet opens, so changing it while this sheet is open takes
-    effect the next time it opens.
+    A change applies the next time this sheet opens.
     """

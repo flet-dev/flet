@@ -11,13 +11,12 @@ import '../utils/numbers.dart';
 import '../widgets/control_inherited_notifier.dart';
 import '../widgets/error.dart';
 
-/// Shows an iOS-style sheet by pushing a [CupertinoSheetRoute] onto the
-/// nearest [Navigator] while the control's `open` property is `true`.
+/// Shows an iOS-style sheet by pushing a [CupertinoSheetRoute] while the
+/// control's `open` property is `true`.
 ///
-/// The route belongs to this widget's state. When the state is disposed, for
-/// example because the control was removed, hidden or moved to another view,
-/// the route is removed with it, and a state that mounts the control again
-/// shows a new sheet if the control is still open.
+/// The route belongs to this widget's state and is removed when the state is
+/// disposed. A state that mounts the control again shows a new sheet if the
+/// control is still open.
 class CupertinoSheetControl extends StatefulWidget {
   final Control control;
 
@@ -28,46 +27,21 @@ class CupertinoSheetControl extends StatefulWidget {
 }
 
 class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
-  /// The `open` value this state last acted on.
-  ///
-  /// It is kept in the state rather than on the control, so that a state that
-  /// mounts an open control after the state that showed its sheet was
-  /// disposed shows the sheet again.
+  /// The `open` value this state last acted on. It is kept in the state, not on
+  /// the control, so a state that mounts an open control shows its sheet.
   bool _lastOpen = false;
 
-  /// The route of the sheet this state shows or is closing, tracked so that
-  /// closing the sheet pops exactly this route, never whatever route happens
-  /// to be on top.
-  ///
-  /// Only this route's completion resets `open` and sends the `dismiss` event.
-  /// A route that was replaced by reopening the sheet during its exit
-  /// transition, or abandoned when this state was disposed while the control
-  /// was still open, completes without either, so it cannot report the sheet
-  /// that is open now as dismissed. So does this route if it completes after
-  /// this state was disposed and the control has been opened again, because a
-  /// state that mounted the control since may show a new sheet for it.
+  /// The route of the sheet this state shows. Closing pops this route, never
+  /// whatever route is on top, and only its completion resets `open` and sends `dismiss`.
   CupertinoSheetRoute<void>? _route;
 
-  /// Builds the sheet's page.
+  /// Builds the sheet's page from the control, rebuilding when the control changes.
   ///
-  /// It reads [widget]'s control each time the route builds, and rebuilds when
-  /// that control changes, so `content` and `bgcolor` stay live while the
-  /// sheet is shown. Once this state is disposed it builds nothing, so a route
-  /// that is still running its exit transition does not build from it.
-  ///
-  /// The page is a [Material], because the route is not below the view's
-  /// [Scaffold] and Material controls in `content` need a [Material] ancestor.
-  /// It is padded by the bottom view inset so that the on-screen keyboard
-  /// does not cover the content. That inset is then removed from the content's
-  /// [MediaQuery], as [CupertinoPageScaffold] and [Scaffold] do, so that a
-  /// scaffold inside the content, such as a `Pagelet`, does not pad for the
-  /// keyboard a second time.
-  ///
-  /// When [showDragHandle] is `true`, [CupertinoSheetRoute] replaces the
-  /// content's [MediaQueryData.padding] with a top padding that clears the
-  /// handle, which would make a [SafeArea] in the content ignore the home
-  /// indicator and side notches. The content gets that padding back from
-  /// [_restoreSafeAreaPadding].
+  /// The page is a [Material], because the route is above the view's
+  /// [Scaffold]. It pads for the on-screen keyboard and removes that inset from
+  /// the content's [MediaQuery], so a scaffold in the content doesn't pad for
+  /// it again. With a drag handle, [_restoreSafeAreaPadding] gives the content
+  /// back the safe-area padding the route drops.
   Widget _buildSheet(BuildContext context, bool showDragHandle) {
     if (!mounted) return const SizedBox.shrink();
     final control = widget.control;
@@ -100,12 +74,8 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
   }
 
   /// Returns [data] with the left, right and bottom padding that
-  /// [CupertinoSheetRoute] drops when it shows a drag handle.
-  ///
-  /// They are computed from [MediaQueryData.viewPadding] and
-  /// [MediaQueryData.viewInsets], the way the platform computes
-  /// [MediaQueryData.padding]. The top padding, which clears the handle, is
-  /// kept.
+  /// [CupertinoSheetRoute] drops when it shows a drag handle, computed the way
+  /// the platform computes [MediaQueryData.padding].
   static MediaQueryData _restoreSafeAreaPadding(MediaQueryData data) {
     final viewPadding = data.viewPadding;
     final viewInsets = data.viewInsets;
@@ -119,14 +89,12 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
     );
   }
 
-  /// Pushes the sheet's route after the current frame and makes it [_route].
+  /// Pushes the sheet's route after the current frame.
   ///
   /// `enable_drag`, `show_drag_handle`, `top_gap` and `has_platform_views` are
   /// read here, so changes to them apply the next time the sheet opens.
-  ///
-  /// The route's scroll controller is not given to scrollable controls in
-  /// `content`, which keep their own controllers, so dragging them down
-  /// scrolls them rather than closing the sheet.
+  /// Scrollable controls in `content` keep their own controllers, so dragging
+  /// them scrolls them instead of closing the sheet.
   void _showSheet() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -146,13 +114,9 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
     });
   }
 
-  /// Resets `open` and sends the `dismiss` event once [route] has been popped,
-  /// by a drag, the back gesture or [_closeSheet], and its exit transition has
-  /// finished, unless it is no longer [_route].
-  ///
-  /// Once this state is disposed, a state that mounted the control since may
-  /// show a new sheet for it, so [route] then reports its dismissal only while
-  /// the control is closed.
+  /// Resets `open` and sends `dismiss` once [route] is popped and its exit
+  /// transition finishes, unless another route replaced it, or this state was
+  /// disposed and the control was opened again.
   void _onRouteCompleted(CupertinoSheetRoute<void> route, Control control) {
     if (!identical(route, _route)) return;
     if (!mounted && control.getBool("open", false)!) return;
@@ -162,13 +126,9 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
     control.triggerEvent("dismiss");
   }
 
-  /// Closes [_route] after the current frame.
-  ///
-  /// Popping during build throws "setState() called during build" when the
-  /// same frame also opens another route or overlay, such as a [SnackBar].
-  ///
-  /// [_route] is kept until it completes, so that its completion reports the
-  /// dismissal.
+  /// Pops [_route] after the current frame, because popping during build fails
+  /// when the same frame opens another route, such as a [SnackBar]. [_route]
+  /// stays set so its completion reports the dismissal.
   void _closeSheet() {
     final route = _route;
     if (route != null) {
@@ -179,18 +139,9 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
   }
 
   /// Removes [_route] after the current frame, without an exit transition,
-  /// because it must not outlive this state.
-  ///
-  /// It is removed after the frame because a route cannot be removed while
-  /// the widget tree is locked. A route that is already running its exit
-  /// transition finishes it.
-  ///
-  /// If the control is still open, the route is abandoned: its completion
-  /// neither resets `open` nor sends `dismiss`, and a state that mounts the
-  /// control again shows the sheet again. If the control was closed, `dismiss`
-  /// is still sent once the route is gone, because a sheet shown with
-  /// `page.show_dialog()` only leaves the page on that event, unless the
-  /// control has been opened again by then.
+  /// because it must not outlive this state. If the control is still open, the
+  /// route is abandoned, so a state that mounts the control again shows a new
+  /// sheet. Otherwise `dismiss` is still sent once the route is gone.
   @override
   void dispose() {
     final route = _route;
