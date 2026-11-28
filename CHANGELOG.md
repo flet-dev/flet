@@ -2,7 +2,7 @@
 
 ### Breaking changes
 
-* `CupertinoBottomSheet` no longer gives a `CupertinoPicker`, `CupertinoDatePicker` or `CupertinoTimerPicker` content a default height of 220 and a background: like any other content, a picker is placed on a sheet only when `height`, `padding` or `bgcolor` is set. To keep the previous look, set `height=220`. See the [CupertinoBottomSheet: a picker needs a height](/docs/updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height) guide ([#7153](https://github.com/flet-dev/flet/pull/7153)) by @ndonkoHenri.
+* `CupertinoBottomSheet` no longer gives a `CupertinoPicker`, `CupertinoDatePicker` or `CupertinoTimerPicker` content a default height of 220 and a background: like any other content, a picker is placed on a sheet only when `height`, `padding` or `bgcolor` is set. To keep the previous size, set `height=220`; `height`, `padding` and `bgcolor` set around other content, such as a `CupertinoActionSheet`, now apply too. See the [CupertinoBottomSheet: a picker needs a height](/docs/updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height) guide ([#7153](https://github.com/flet-dev/flet/pull/7153)) by @ndonkoHenri.
 
 ### New features
 

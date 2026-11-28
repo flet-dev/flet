@@ -42,7 +42,7 @@ bottom safe area.
 ## Migration guide
 
 Set a `height` on a `CupertinoBottomSheet` that shows a picker. `220` keeps the
-previous look; iOS pickers usually use `216` with a small top padding:
+previous size; iOS pickers usually use `216` with a small top padding:
 
 ```python
 page.show_dialog(
@@ -54,9 +54,14 @@ page.show_dialog(
 )
 ```
 
-Sheets that already set `height` don't need any change. Neither do sheets that
-show content with its own surface, such as a
-[`CupertinoActionSheet`][flet.CupertinoActionSheet].
+A sheet that shows a picker and already sets `height` needs no change. In dark
+mode, its default background is the elevated system background iOS uses for
+popups, a little lighter than before.
+
+`height`, `padding` and `bgcolor` used to be ignored for any other content. A
+sheet that sets them around content with its own surface, such as a
+[`CupertinoActionSheet`][flet.CupertinoActionSheet], now applies them: remove
+them to keep that content's own size and look.
 
 ## Timeline
 

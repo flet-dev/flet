@@ -38,6 +38,11 @@ class _CupertinoBottomSheetControlState
   /// and padding with a background (`CupertinoColors.systemBackground` by
   /// default), kept above the on-screen keyboard and inside the bottom safe
   /// area. A picker, which fills the height it is given, needs that box.
+  ///
+  /// The widget tree is the same with and without a sheet, so changing these
+  /// properties while the popup is open keeps the content's state, such as a
+  /// focused text field. The [Material] that Material controls draw their ink
+  /// on sits above the background, so the background doesn't hide it.
   static Widget _buildPopup(Control control) {
     return ControlInheritedNotifier(
       notifier: control,
@@ -47,24 +52,39 @@ class _CupertinoBottomSheetControlState
         if (content == null) {
           return const ErrorControl("CupertinoBottomSheet.content is empty.");
         }
-        Widget child = ControlWidget(control: content);
 
         final height = control.getDouble("height");
         final padding = control.getPadding("padding");
         final bgcolor = control.getColor("bgcolor", context);
-        if (height != null || padding != null || bgcolor != null) {
-          child = Container(
-            height: height,
-            padding: padding,
-            margin: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom),
-            color: bgcolor ??
-                CupertinoColors.systemBackground.resolveFrom(context),
-            child: SafeArea(top: false, child: child),
-          );
-        }
+        final onSheet = height != null || padding != null || bgcolor != null;
 
-        return Material(type: MaterialType.transparency, child: child);
+        return Padding(
+          padding: EdgeInsets.only(
+              bottom: onSheet ? MediaQuery.viewInsetsOf(context).bottom : 0),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+                color: onSheet
+                    ? CupertinoDynamicColor.resolve(
+                        bgcolor ?? CupertinoColors.systemBackground, context)
+                    : null),
+            child: SizedBox(
+              height: height,
+              child: Padding(
+                padding: padding ?? EdgeInsets.zero,
+                child: SafeArea(
+                  top: false,
+                  left: onSheet,
+                  right: onSheet,
+                  bottom: onSheet,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: ControlWidget(control: content),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
       }),
     );
   }
