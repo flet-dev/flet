@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Records the names of the events controls send to Python.
+/// Records the property updates and events controls send to Python.
 class _EventBackend extends FletBackend {
   _EventBackend()
       : super(
@@ -17,7 +17,15 @@ class _EventBackend extends FletBackend {
             extensions: [FletCoreExtension()],
             multiView: false);
 
+  final updates = <Map<String, dynamic>>[];
   final events = <String>[];
+
+  @override
+  void updateControl(int id, Map<String, dynamic> props,
+      {bool dart = true, bool python = true, bool notify = false}) {
+    if (python) updates.add(Map.of(props));
+    super.updateControl(id, props, dart: dart, python: false, notify: notify);
+  }
 
   @override
   void triggerControlEvent(Control control, String eventName, [dynamic data]) {
@@ -102,6 +110,35 @@ void main() {
           expect(controller.value, value);
         }
       }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+    });
+  }
+
+  for (final type in ['TextField', 'CupertinoTextField']) {
+    group('$type.clear()', () {
+      testWidgets('empties typed text and reports an empty value',
+          (tester) async {
+        final backend =
+            await _pumpField(tester, type, properties: {'on_change': true});
+        final field = backend.controlsIndex.get(1)!;
+        await tester.enterText(find.byType(EditableText), 'hello');
+        await tester.pump();
+        backend.updates.clear();
+        backend.events.clear();
+
+        await field.invokeMethod('clear', null, const Duration(seconds: 1));
+        await tester.pump();
+
+        expect(
+            tester
+                .widget<EditableText>(find.byType(EditableText))
+                .controller
+                .text,
+            isEmpty);
+        expect(backend.updates, [
+          {'value': ''}
+        ]);
+        expect(backend.events, isNot(contains('change')));
+      });
     });
   }
 
