@@ -17,21 +17,22 @@ async def _screenshot(flet_app: ftt.FletTestApp, name: str):
     )
 
 
-async def _tap_text(flet_app: ftt.FletTestApp, text: str):
-    """Taps the control that shows `text` and waits until the page settles."""
-    await flet_app.tester.tap(await flet_app.tester.find_by_text(text))
-    await flet_app.tester.pump_and_settle()
+async def _tap_text(flet_app: ftt.FletTestApp, text: str, *, last: bool = False):
+    """Taps the control that shows `text`, or the last one with `last`."""
+    finder = await flet_app.tester.find_by_text(text)
+    await flet_app.tester.tap(finder.last if last else finder)
 
 
-async def _wait_for_text(flet_app: ftt.FletTestApp, text: str) -> int:
-    """Settles the page until `text` shows, for changes made by Python in an event
-    handler, and returns how many controls show it."""
-    for _ in range(10):
+async def _wait_for_text(flet_app: ftt.FletTestApp, text: str, count: int) -> int:
+    """Settles the page until `count` controls show `text`, so that changes Python
+    makes in an event handler have arrived, and returns how many show it."""
+    found = -1
+    for _ in range(20):
         await flet_app.tester.pump_and_settle()
-        count = (await flet_app.tester.find_by_text(text)).count
-        if count:
-            return count
-    return 0
+        found = (await flet_app.tester.find_by_text(text)).count
+        if found == count:
+            break
+    return found
 
 
 async def _setup(flet_app: ftt.FletTestApp):
@@ -75,10 +76,11 @@ async def test_basic(flet_app_function: ftt.FletTestApp):
     await _screenshot(flet_app_function, "basic_1")
 
     await _tap_text(flet_app_function, "Open CupertinoSheet")
+    assert await _wait_for_text(flet_app_function, "Cupertino sheet", 1) == 1
     await _screenshot(flet_app_function, "basic_2")
 
     await _tap_text(flet_app_function, "Close")
-    assert await _wait_for_text(flet_app_function, "Sheet dismissed") == 1
+    assert await _wait_for_text(flet_app_function, "Sheet dismissed", 1) == 1
     await _screenshot(flet_app_function, "basic_3")
 
     flet_app_function.create_gif(
@@ -97,18 +99,16 @@ async def test_stacked_sheets(flet_app_function: ftt.FletTestApp):
     await _setup(flet_app_function)
 
     await _tap_text(flet_app_function, "Open sheet")
+    assert await _wait_for_text(flet_app_function, "Sheet 1", 1) == 1
     await _screenshot(flet_app_function, "stacked_sheets_1")
 
     await _tap_text(flet_app_function, "Open another sheet")
-    assert (await flet_app_function.tester.find_by_text("Sheet 2")).count == 1
+    assert await _wait_for_text(flet_app_function, "Sheet 2", 1) == 1
     await _screenshot(flet_app_function, "stacked_sheets_2")
 
     # Each sheet has a Close button; the last one is on the top sheet.
-    await flet_app_function.tester.tap(
-        (await flet_app_function.tester.find_by_text("Close")).last
-    )
-    await flet_app_function.tester.pump_and_settle()
-    assert (await flet_app_function.tester.find_by_text("Sheet 2")).count == 0
+    await _tap_text(flet_app_function, "Close", last=True)
+    assert await _wait_for_text(flet_app_function, "Sheet 2", 0) == 0
     assert (await flet_app_function.tester.find_by_text("Sheet 1")).count == 1
     await _screenshot(flet_app_function, "stacked_sheets_3")
 
@@ -130,12 +130,12 @@ async def test_picker(flet_app_function: ftt.FletTestApp):
     await _setup(flet_app_function)
 
     await _tap_text(flet_app_function, "Choose a city")
+    assert await _wait_for_text(flet_app_function, "Cancel", 1) == 1
     await _screenshot(flet_app_function, "picker_1")
 
     await _tap_text(flet_app_function, "Douala")
-    assert (
-        await flet_app_function.tester.find_by_text("Selected city: Douala")
-    ).count == 1
+    assert await _wait_for_text(flet_app_function, "Cancel", 0) == 0
+    assert await _wait_for_text(flet_app_function, "Selected city: Douala", 1) == 1
     await _screenshot(flet_app_function, "picker_2")
 
     flet_app_function.create_gif(

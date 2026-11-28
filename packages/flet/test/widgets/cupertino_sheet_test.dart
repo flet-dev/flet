@@ -683,4 +683,89 @@ void main() {
     expect(r.backend.events, ['dismiss']);
     expect(r.sheet.get<bool>('open'), isFalse);
   });
+
+  testWidgets('CupertinoSheet stays open after a short drag that snaps back',
+      (tester) async {
+    final r = await _pumpSheet(tester, props: {'open': true});
+    final route = _routeOf(tester, find.text('Sheet content'))!;
+
+    // A slow drag over a small part of the screen: the sheet moves back up.
+    await tester.timedDrag(find.text('Sheet content'), const Offset(0, 100),
+        const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Sheet content'), findsOneWidget);
+    expect(route.isCurrent, isTrue);
+    expect(r.sheet.get<bool>('open'), isTrue);
+    expect(r.backend.events, isEmpty);
+    expect(r.backend.pythonUpdates, isEmpty);
+
+    // It still closes normally afterwards.
+    await _patch(tester, r.sheet, {'open': false});
+    expect(find.text('Sheet content'), findsNothing);
+    expect(r.backend.events, ['dismiss']);
+  });
+
+  testWidgets(
+      'CupertinoSheet dragged down shortly before a view change sends '
+      'dismiss once and stays closed', (tester) async {
+    final r = await _pumpSheet(tester, props: {'open': true});
+
+    // The user drags the sheet down, and a view is pushed while the sheet is
+    // still sliding out.
+    await tester.drag(find.text('Sheet content'), const Offset(0, 600));
+    await tester.pump(const Duration(milliseconds: 50));
+    r.host.value = (views: 2, dialogs: true);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(_sheetContentAnywhere, findsNothing);
+    expect(r.sheet.get<bool>('open'), isFalse);
+    expect(r.backend.events, ['dismiss']);
+    expect(r.backend.pythonUpdates, [
+      {'open': false}
+    ]);
+  });
+
+  for (final showDragHandle in [false, true]) {
+    testWidgets(
+        'CupertinoSheet with top_gap=0 keeps its content below the status bar '
+        '(show_drag_handle=$showDragHandle)', (tester) async {
+      const safeArea = FakeViewPadding(top: 47, bottom: 34);
+      tester.view.padding = safeArea;
+      tester.view.viewPadding = safeArea;
+      await _pumpSheet(tester, props: {
+        'open': true,
+        'top_gap': 0.0,
+        'show_drag_handle': showDragHandle,
+        'content': {
+          '_c': 'SafeArea',
+          '_i': 3,
+          'content': {
+            '_c': 'Column',
+            '_i': 8,
+            'controls': [
+              {'_c': 'Text', '_i': 9, 'value': 'Sheet body'},
+            ],
+          },
+        },
+      });
+      final body = find
+          .ancestor(of: find.text('Sheet body'), matching: find.byType(Column))
+          .first;
+
+      expect(tester.takeException(), isNull);
+      final sheet = find
+          .ancestor(
+              of: find.text('Sheet body'), matching: find.byType(Material))
+          .first;
+      expect(tester.getTopLeft(sheet).dy, 0);
+      // The status bar, plus the handle's clearance when it is shown.
+      expect(
+          tester.getRect(body).top, safeArea.top + (showDragHandle ? 15 : 0));
+      expect(
+          tester.getRect(body).bottom, _surfaceSize.height - safeArea.bottom);
+    });
+  }
 }
