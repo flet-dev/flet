@@ -27,11 +27,13 @@
 * Add `text_input_action` to `SearchBar`, `Dropdown` and `AutoComplete` to choose the action button of the onscreen keyboard. Pressing Done or `Enter` in an `AutoComplete` selects the highlighted suggestion and removes focus from the field ([#7083](https://github.com/flet-dev/flet/issues/7083), [#7150](https://github.com/flet-dev/flet/pull/7150)) by @ndonkoHenri.
 * Add `FileStorage` for persistent files with atomic writes and named locks. Files live in the browser's OPFS on web and under the app support directory on desktop and mobile. Locks coordinate tabs on web and callers within a single client process elsewhere. Embedded apps use their configured storage prefix ([#7138](https://github.com/flet-dev/flet/pull/7138)) by @FeodorFitsner.
 * Add `FletApp.file_storage_quota` and `FletApp.shared_preferences_quota`: the most bytes an embedded app may keep in `FileStorage` (default 50 MB) and in `SharedPreferences` (default 1 MB). On web the host and its embedded apps share one `localStorage`, about 5 MB, so the default keeps an embedded app from filling it. Top-level apps have no limit ([#7138](https://github.com/flet-dev/flet/pull/7138)) by @FeodorFitsner.
+* Add `TextField.clear()` and `CupertinoTextField.clear()` to empty a field, including in a declarative app, where a field whose `value` is not bound to state can't be changed otherwise ([#5979](https://github.com/flet-dev/flet/issues/5979)) by @ndonkoHenri.
 
 ### Improvements
 
 * Bump the bundled Flutter to [3.50.1](https://github.com/flutter/flutter/blob/stable/CHANGELOG.md#3501) (from 3.47.9). Android builds use Gradle 9.5.0, Android Gradle Plugin 9.3.1 and Kotlin 2.4.20, with `android.newDsl=false` and `android.builtInKotlin=false` like Flutter's own app template; both can be overridden in `[tool.flet.android.gradle_properties]` ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
 * Add `blur()` to `TextField`, `CupertinoTextField`, `SearchBar`, `Dropdown` and `DropdownM2` to remove focus from code, which also hides the on-screen keyboard on mobile ([#6249](https://github.com/flet-dev/flet/issues/6249), [#7148](https://github.com/flet-dev/flet/pull/7148)) by @ndonkoHenri.
+* The error raised when code changes a control returned by a component names the control and the property, such as "TextField control is frozen and its `value` cannot be changed", and says to change the component's state instead by @ndonkoHenri.
 * A `Dropdown` without a `width` fills a non-wrapping `Column` or a `View` with `horizontal_alignment=STRETCH`. It also fills a vertical `ListView` ([#7115](https://github.com/flet-dev/flet/pull/7115)) by @FeodorFitsner.
 * flet-charts: Add fl_chart features to the existing charts ([#7066](https://github.com/flet-dev/flet/pull/7066)) by @ndonkoHenri:
   * `PieChart`: `PieChartSection.corner_radius` and stacked `PieChartSection.segments`.
@@ -185,8 +187,6 @@
 * `flet build`: add `[tool.flet.android]` settings for the app's [Java compile options](/docs/publish/android#java-compile-options) (`compile_options`), [Gradle dependencies](/docs/publish/android#gradle-dependencies) (`gradle_dependencies`), and manifest [receivers](/docs/publish/android#receivers) (`receiver`) and [services](/docs/publish/android#services) (`service`) ([#6999](https://github.com/flet-dev/flet/pull/6999)) by @ndonkoHenri.
 * Add `text_input_action` to `TextField` and `CupertinoTextField`, with the `TextInputAction` enum, to choose the action button of the onscreen keyboard: `TextInputAction.NEXT` moves focus to the next focusable control, keeping the keyboard open when that is another text field ([#6962](https://github.com/flet-dev/flet/issues/6962), [#7021](https://github.com/flet-dev/flet/pull/7021)) by @ndonkoHenri.
 * flet-audio: Add `Audio.context` (`AudioContext`, `AudioFocus`) to configure mobile audio focus and silent mode ([#7034](https://github.com/flet-dev/flet/issues/7034), [#7041](https://github.com/flet-dev/flet/pull/7041), [#7043](https://github.com/flet-dev/flet/pull/7043)) by @BartoszKog and @ndonkoHenri.
-
-* Add `TextField.clear()` and `CupertinoTextField.clear()` to empty a field, including in a component where the field's `value` is not bound to state ([#5979](https://github.com/flet-dev/flet/issues/5979)) by @ndonkoHenri.
 
 ### Improvements
 
