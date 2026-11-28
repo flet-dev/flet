@@ -2,8 +2,8 @@
 
 ### Breaking changes
 
-* Flutter 3.50 rejects Android Gradle Plugin versions below 9.1.1 and Kotlin below 2.4.10, so a custom build template (`--template` or `[tool.flet.template]`) that pins AGP 8.x or Kotlin 2.3 in `android/settings.gradle.kts` must raise them, and set `android.newDsl=false` and `android.builtInKotlin=false` in `gradle.properties` as the default template does by @FeodorFitsner.
-* `flet build apk` and `flet build aab` need JDK 21: the lint that AGP 9.3 runs on release builds crashes on JDK 17. `flet build` installs Temurin 21 into `~/java` when `JAVA_HOME` doesn't point to a JDK 21 by @FeodorFitsner.
+* Flutter 3.50 rejects Android Gradle Plugin versions below 9.1.1 and Kotlin below 2.4.10, so a custom build template (`--template` or `[tool.flet.template]`) that pins AGP 8.x or Kotlin 2.3 in `android/settings.gradle.kts` must raise them, and set `android.newDsl=false` and `android.builtInKotlin=false` in `gradle.properties` as the default template does ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
+* `flet build apk` and `flet build aab` need JDK 21: the lint that AGP 9.3 runs on release builds crashes on JDK 17. `flet build` installs Temurin 21 into `~/java` when `JAVA_HOME` doesn't point to a JDK 21 ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
 
 ### New features
 
@@ -17,7 +17,7 @@
 
 ### Improvements
 
-* Bump the bundled Flutter to [3.50.1](https://github.com/flutter/flutter/blob/stable/CHANGELOG.md#3501) (from 3.47.9). Android builds use Gradle 9.5.0, Android Gradle Plugin 9.3.1 and Kotlin 2.4.20, with `android.newDsl=false` and `android.builtInKotlin=false` like Flutter's own app template; both can be overridden in `[tool.flet.android.gradle_properties]` by @FeodorFitsner.
+* Bump the bundled Flutter to [3.50.1](https://github.com/flutter/flutter/blob/stable/CHANGELOG.md#3501) (from 3.47.9). Android builds use Gradle 9.5.0, Android Gradle Plugin 9.3.1 and Kotlin 2.4.20, with `android.newDsl=false` and `android.builtInKotlin=false` like Flutter's own app template; both can be overridden in `[tool.flet.android.gradle_properties]` ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
 * A `Dropdown` without a `width` fills a non-wrapping `Column` or a `View` with `horizontal_alignment=STRETCH`. It also fills a vertical `ListView` ([#7115](https://github.com/flet-dev/flet/pull/7115)) by @FeodorFitsner.
 * flet-charts: Add fl_chart features to the existing charts ([#7066](https://github.com/flet-dev/flet/pull/7066)) by @ndonkoHenri:
   * `PieChart`: `PieChartSection.corner_radius` and stacked `PieChartSection.segments`.
