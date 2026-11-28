@@ -1,6 +1,6 @@
 ## 1.2.0
 
-* `SearchBar`, `Dropdown` and `AutoComplete` pass `text_input_action` to their text fields; `AutoComplete` handles the action in `onSubmitted` only, so Flutter's default focus handling applies to every action ([#7083](https://github.com/flet-dev/flet/issues/7083)) by @ndonkoHenri.
+* `SearchBar`, `Dropdown` and `AutoComplete` pass `text_input_action` to their text fields; `AutoComplete` handles the action in `onSubmitted` only, so Flutter's default focus handling applies to every action ([#7083](https://github.com/flet-dev/flet/issues/7083), [#7150](https://github.com/flet-dev/flet/pull/7150)) by @ndonkoHenri.
 
 ## 1.1.4
 
