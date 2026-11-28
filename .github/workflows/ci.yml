@@ -185,6 +185,9 @@ jobs:
         working-directory: packages/flet
         run: flutter test
 
+      - name: Test JavaScript worker transports
+        run: node --test packages/flet/test/transport/*_test.mjs
+
       # Tests marked `@TestOn("browser")` are skipped by the VM run above and
       # only exercise code paths that differ on web (e.g. the embedded app
       # WebSocket endpoint, which reads the host document's configuration).

@@ -38,8 +38,7 @@ class FletApp extends StatefulWidget {
   /// for a top-level app, isolated for an embedded one.
   final String? storagePrefix;
 
-  /// See [FletBackend.isolated]; `null` means the default: from the page for
-  /// a top-level app, not isolated for an embedded one.
+  /// See [FletBackend.isolated] for page defaults and inherited isolation.
   final bool? isolated;
 
   /// Optional escape hatch for embedders that bring their own transport

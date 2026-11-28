@@ -166,24 +166,21 @@ class FletApp(LayoutControl):
     """
     Whether to run the embedded app's Python isolated from the host's page.
 
-    On web, an embedded app's Python runs in a worker on the host page's
-    origin. There it can use the page's cookies when it calls the host's own
-    server, open the origin's IndexedDB, Cache Storage and private file system,
-    and make `blob:` URLs with the page's origin. With `isolated=True` the worker
-    runs inside a hidden sandboxed frame with an opaque origin instead, so it
-    can do none of that: it reaches the host only through Flet, where
-    [`storage_prefix`][(c).] and the host's other limits apply.
+    On web, `isolated=True` runs the Pyodide worker in a sandboxed frame
+    with an opaque origin. This prevents access to the host page's IndexedDB,
+    Cache Storage and private file system. The worker creates `blob:` URLs
+    under its own origin. Nested apps inherit isolation. A page can also
+    isolate its top-level app with
+    `window.flet.isolated = true`.
 
-    The app runs as before otherwise. Its downloads (the Python runtime,
-    packages, the app itself) go through the host page, so they still use the
-    browser's cache. Requests the app makes with headers of its own, such as an
-    `Authorization` header, go straight from the worker and arrive with
-    `Origin: null`.
+    The host can cache approved runtime and package downloads. These requests
+    omit credentials and reject redirects. Other requests go directly from
+    the worker and follow browser CORS and cross-site cookie rules. Eligible
+    cookies can accompany a direct request that includes credentials.
 
-    Use it for apps you don't control, such as user code in an online editor.
-    It applies only when the embedded app's Python runs in the browser
-    (Pyodide); elsewhere it has no effect. A web page can isolate its
-    top-level app with `window.flet.isolated = true`.
+    With a self-hosted runtime (`--no-cdn`), serve `pyodide/*.mjs` with
+    CORS headers that allow the worker to import them. This setting only
+    applies to Python running in the browser.
     """
 
     reconnect_interval_ms: Optional[int] = None

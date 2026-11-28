@@ -76,16 +76,10 @@ class FletBackend extends ChangeNotifier {
   /// embedded app can never reach keys outside its host's space.
   final String storagePrefix;
 
-  /// Whether this app's Python runs isolated from the page (web, Pyodide
-  /// only): in a worker inside a hidden sandboxed frame with an opaque origin,
-  /// so it has no cookies, no storage and no same-origin `blob:` URLs of the
-  /// page's origin, and reaches the page only through Flet's protocol. Its
-  /// downloads go through the page (a fetch proxy), so they still use the
-  /// page's HTTP cache.
-  ///
-  /// A top-level app takes it from `window.flet.isolated`; an embedded app from
-  /// its `FletApp.isolated`. Off the web, and for an app whose Python doesn't
-  /// run in the browser, it has no effect.
+  /// Whether to run this app's Pyodide worker with an opaque origin on web.
+  /// A top-level app defaults to `window.flet.isolated`. Embedded apps can
+  /// opt in, and every descendant of an isolated backend inherits isolation.
+  /// Direct worker requests follow the browser's cross-site cookie rules.
   final bool isolated;
 
   /// Notifies the boot screen of the current [BootStatus] (stage, any startup
@@ -173,7 +167,8 @@ class FletBackend extends ChangeNotifier {
       FletBackend? parentFletBackend})
       : _parentFletBackend =
             parentFletBackend != null ? WeakReference(parentFletBackend) : null,
-        isolated = isolated ?? (parentFletBackend == null && getIsolatedPython()),
+        isolated = parentFletBackend?.isolated == true ||
+            (isolated ?? (parentFletBackend == null && getIsolatedPython())),
         storagePrefix = resolveStoragePrefix(
             storagePrefix: storagePrefix,
             parentPrefix: parentFletBackend?.storagePrefix,
@@ -382,13 +377,18 @@ class FletBackend extends ChangeNotifier {
             args: args ?? {},
             forcePyodide: forcePyodide == true,
             isolated: isolated,
+            // Only a trusted parent can designate an archive for the page to fetch.
+            allowAppPackageProxy: _parentFletBackend == null ||
+                _parentFletBackend?.target?.isolated == false,
             embedded: controlId != null,
             onDisconnect: onChannelDisconnect,
             onPacket: _onPacket);
       }
       await _backendChannel!.connect();
+      if (_disposed || connectionId != _connectionId) return;
       _registerClient();
     } on FletAppStartupException catch (e) {
+      if (_disposed || connectionId != _connectionId) return;
       debugPrint("Flet app failed to start: $e");
       isLoading = false;
       error = e.toString();
@@ -396,6 +396,7 @@ class FletBackend extends ChangeNotifier {
       errorsHandler?.onError(error);
       _failIdle(error);
     } catch (e) {
+      if (_disposed || connectionId != _connectionId) return;
       debugPrint("Error connecting to Flet backend: $e");
       error = e.toString();
       _onDisconnect();

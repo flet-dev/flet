@@ -44,6 +44,7 @@ class FletJavaScriptBackendChannel implements FletBackendChannel {
   /// Run the Python worker isolated from the page; see
   /// [FletBackend.isolated].
   final bool isolated;
+  final bool allowAppPackageProxy;
   final FletBackendChannelOnPacketCallback onPacket;
   final FletBackendChannelOnDisconnectCallback onDisconnect;
 
@@ -51,6 +52,7 @@ class FletJavaScriptBackendChannel implements FletBackendChannel {
       {required this.address,
       required this.args,
       this.isolated = false,
+      this.allowAppPackageProxy = false,
       required this.onDisconnect,
       required this.onPacket});
 
@@ -59,14 +61,14 @@ class FletJavaScriptBackendChannel implements FletBackendChannel {
     debugPrint("Connecting to Flet JavaScript channel $address...");
     try {
       await jsConnect(address, args.jsify()!, _onMessage.toJS,
-              {"isolated": isolated}.jsify()!)
+              {
+                "isolated": isolated,
+                "allowAppPackageProxy": allowAppPackageProxy,
+              }.jsify()!)
           .toDart;
     } catch (e) {
-      // `jsConnect` resolves as soon as the worker reports back, and rejects
-      // only when that report is an error — meaning Python already ran and
-      // failed (a bad import, a missing dependency, an app archive that would
-      // not download). There is no server here to come up later, so this is
-      // final rather than something to retry.
+      // Worker startup errors (including cancellation) are final for this
+      // connection. There is no remote server to reconnect to.
       throw FletAppStartupException(_stripNoUiSentinel(e.toString()));
     }
   }

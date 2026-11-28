@@ -1,7 +1,7 @@
 // Pyodide URL is injected per build by flet-web's patch_index.py
 // (sets flet.pyodideUrl). Falls back to the local pyodide/ directory that
 // flet build web / flet publish drop next to the page.
-let _apps = {};
+const _apps = Object.create(null);
 let _documentUrl = document.URL;
 
 // This method is called from Dart on backend.connect()
@@ -9,9 +9,9 @@ let _documentUrl = document.URL;
 // it accepts "data" of type JSUint8Array
 // options.isolated runs the worker isolated from the page (FletBackend.isolated).
 globalThis.jsConnect = async function (appId, args, dartOnMessage, options) {
-    let app = {
-        "dartOnMessage": dartOnMessage
-    };
+    if (_apps[appId]) jsDisconnect(appId);
+    const app = { controller: new AbortController() };
+    const { signal } = app.controller;
     console.log(`Starting up Python worker: ${appId}, args: ${args}`);
     _apps[appId] = app;
     const workerUrl = "python-worker.js";
@@ -29,45 +29,38 @@ globalThis.jsConnect = async function (appId, args, dartOnMessage, options) {
         pythonModuleName: flet.pythonModuleName
     };
 
-    if (isolated) {
-        init = _absoluteUrls(init);
-        app.worker = await _startIsolatedWorker(workerUrl, _designatedUrls(init));
-    } else {
-        // Module worker (type: "module") is required by Pyodide >= 0.29 — the
-        // runtime throws "Classic web workers are not supported" inside any
-        // worker where `importScripts` is callable. Module workers don't have
-        // `importScripts`, so the check passes. Older Pyodide lines (0.27.x)
-        // accept module workers too, so this is forward-compatible across all
-        // supported Python versions (3.12 → Pyodide 0.27.7, 3.13 → 0.29.4,
-        // 3.14 → 314.0.0).
-        app.worker = new Worker(workerUrl, { type: "module" });
-    }
-
-    var error;
-    app.worker.onmessage = (event) => {
-        if (typeof event.data === "string") {
-            if (event.data != "initialized") {
-                error = event.data;
-            }
-            app.onPythonInitialized();
+    try {
+        if (isolated) {
+            init = _absoluteUrls(init);
+            const response = await fetch(workerUrl, { signal });
+            if (!response.ok) throw new Error(`Failed to load ${workerUrl}: HTTP ${response.status}`);
+            const source = await response.text();
+            signal.throwIfAborted();
+            app.worker = _createIsolatedWorker(source, init, options.allowAppPackageProxy, signal);
         } else {
-            app.dartOnMessage(event.data);
+            // Pyodide >= 0.29 requires a module worker.
+            app.worker = new Worker(workerUrl, { type: "module" });
         }
-    };
 
-    let pythonInitialized = new Promise((resolveCallback) => app.onPythonInitialized = resolveCallback);
-
-    // initialize worker
-    app.worker.postMessage(init);
-
-    await pythonInitialized;
-
-    if (error) {
-        console.error("Python worker init error:", error);
-        await jsDisconnect(appId);
-        throw error;
-    } else {
+        await new Promise((resolve, reject) => {
+            app.cancelStartup = reject;
+            app.worker.onmessage = ({ data }) => {
+                if (typeof data !== "string") {
+                    dartOnMessage(data);
+                } else if (data === "initialized") {
+                    resolve();
+                } else {
+                    reject(data);
+                }
+            };
+            if (!isolated) app.worker.postMessage(init);
+        });
         console.log(`Python worker initialized: ${appId}`);
+    } catch (error) {
+        if (_apps[appId] === app) jsDisconnect(appId);
+        throw error;
+    } finally {
+        delete app.cancelStartup;
     }
 }
 
@@ -79,7 +72,7 @@ globalThis.jsSend = async function (appId, data) {
         // Transfer the converted array's actual buffer. On Wasm, converting
         // the Dart packet's buffer separately would produce a different copy.
         // The sender must not access data after this call.
-        app.worker.postMessage(data, [data.buffer]);
+        app.worker?.postMessage(data, [data.buffer]);
     }
 }
 
@@ -89,9 +82,9 @@ globalThis.jsDisconnect = async function (appId) {
         console.log(`Terminating Python worker: ${appId}`);
         const app = _apps[appId];
         delete _apps[appId];
-        app.worker.terminate();
-        app.worker.onmessage = null;
-        app.worker.onerror = null;
+        app.controller.abort();
+        app.cancelStartup?.(app.controller.signal.reason);
+        app.worker?.terminate();
     }
 }
 
@@ -99,14 +92,13 @@ globalThis.jsDisconnect = async function (appId) {
 //
 // An isolated app's Python runs in a worker inside a hidden
 // `<iframe sandbox="allow-scripts">` without `allow-same-origin`, so the
-// worker has an opaque origin: no cookies, IndexedDB, Cache Storage or OPFS
-// of the page's origin, and the `blob:` URLs it makes aren't the page's. It
-// reaches the page only through Flet's protocol, relayed below.
+// worker has an opaque origin, separate from the page's storage and blob URLs.
+// Direct network requests follow browser CORS and cross-site cookie rules.
 //
 // - A module worker made from a `blob:` URL doesn't start inside a sandboxed
 //   frame, so it's a classic one: the host fetches python-worker.js as text
 //   (same origin) and the relay starts it from a blob, after _ISOLATED_PRELUDE.
-// - An opaque origin gets a fresh HTTP cache partition each time, so plain
+// - An opaque origin gets a fresh HTTP cache partition each time, so approved
 //   downloads (Pyodide, wheels, the app package) go through the host (the
 //   fetch proxy), from and into the page's cache.
 
@@ -125,7 +117,8 @@ self.importScripts = undefined;
         const url = request ? request.url : String(input);
         const method = ((init && init.method) || (request && request.method) || "GET").toUpperCase();
         const headers = new Headers((init && init.headers) || (request && request.headers) || undefined);
-        if (method !== "GET" || (init && init.body) || [...headers].length > 0 || !/^https?:/i.test(url)) {
+        const credentials = init?.credentials ?? request?.credentials;
+        if (credentials === "include" || method !== "GET" || (init && init.body) || [...headers].length > 0 || !/^https?:/i.test(url)) {
             return realFetch(input, init);
         }
         const id = ++nextId;
@@ -183,9 +176,9 @@ const _ISOLATED_RELAY = `<!doctype html><script>
     parent.postMessage({ __fletReady: true }, "*");
 <\/script>`;
 
-// Starts an isolated worker; returns an object that stands in for the Worker.
-async function _startIsolatedWorker(workerUrl, designatedUrls) {
-    const source = await (await fetch(workerUrl)).text();
+// The relay sends init when ready. Return a terminable handle immediately.
+function _createIsolatedWorker(source, init, allowAppPackageProxy, signal) {
+    const downloads = _approvedDownloads(init, allowAppPackageProxy);
     const frame = document.createElement("iframe");
     frame.setAttribute("sandbox", "allow-scripts");
     frame.setAttribute("aria-hidden", "true");
@@ -193,22 +186,10 @@ async function _startIsolatedWorker(workerUrl, designatedUrls) {
     frame.style.display = "none";
     frame.srcdoc = _ISOLATED_RELAY;
 
-    let started = false;
-    let onReady;
-    const ready = new Promise((resolve) => onReady = resolve);
     const worker = {
         onmessage: null,
-        onerror: null,
         postMessage(data, transfer) {
-            if (!frame.contentWindow) return;
-            if (!started) {
-                // The first message is the worker's init.
-                started = true;
-                frame.contentWindow.postMessage(
-                    { __fletStart: { source: _ISOLATED_PRELUDE + source, init: data } }, "*");
-                return;
-            }
-            frame.contentWindow.postMessage(data, "*", transfer || []);
+            frame.contentWindow?.postMessage(data, "*", transfer || []);
         },
         terminate() {
             removeEventListener("message", onMessage);
@@ -220,9 +201,11 @@ async function _startIsolatedWorker(workerUrl, designatedUrls) {
         if (event.source !== frame.contentWindow) return;
         const data = event.data;
         if (data && data.__fletReady) {
-            onReady();
+            if (source === null) return;
+            worker.postMessage({ __fletStart: { source: _ISOLATED_PRELUDE + source, init } });
+            source = null;
         } else if (data && data.__fletFetch) {
-            _proxyFetch(data.__fletFetch.url, designatedUrls).then((reply) =>
+            _proxyFetch(data.__fletFetch.url, downloads, signal).then((reply) =>
                 worker.postMessage({ __fletFetched: { id: data.__fletFetch.id, ...reply } },
                     reply.body ? [reply.body] : []));
         } else if (worker.onmessage) {
@@ -231,29 +214,33 @@ async function _startIsolatedWorker(workerUrl, designatedUrls) {
     }
     addEventListener("message", onMessage);
     document.body.appendChild(frame);
-    await ready;
     return worker;
 }
 
-// Fetches a plain download for an isolated worker, from the page's HTTP cache.
-// Never with credentials. Cross-origin URLs, and of the page's own origin
-// only what the page itself chose: the app package and the Python runtime.
-// Anything else is refused, and the worker fetches it as its own origin.
-async function _proxyFetch(url, designatedUrls) {
+// Only the page decides which downloads can use its origin and HTTP cache.
+async function _proxyFetch(url, downloads, signal) {
     let u;
     try {
         u = new URL(url);
     } catch (e) {
         return { refused: true };
     }
-    const sameOrigin = u.origin === location.origin;
-    if (!/^https?:$/.test(u.protocol) ||
-        (sameOrigin && !designatedUrls.some((d) => d.endsWith("/") ? u.href.startsWith(d) : u.href === d))) {
+    if (!["https:", "http:"].includes(u.protocol) || u.username || u.password ||
+        !(downloads.urls.has(u.href) || _isPublicPyPiDownload(u))) {
         return { refused: true };
     }
     try {
-        const r = await fetch(u.href, { credentials: "omit" });
+        const r = await fetch(u.href, { credentials: "omit", redirect: "error", signal });
         const body = await r.arrayBuffer();
+        if (r.ok && u.href === downloads.lockfile) {
+            // Authorize only wheels named by the configured runtime's lockfile.
+            const lock = JSON.parse(new TextDecoder().decode(body));
+            for (const { file_name } of Object.values(lock.packages)) {
+                if (typeof file_name === "string" && /^[\w.+-]+\.whl$/.test(file_name)) {
+                    downloads.urls.add(new URL(file_name, u).href);
+                }
+            }
+        }
         return { status: r.status, statusText: r.statusText, headers: [...r.headers], body };
     } catch (e) {
         return { error: String(e) };
@@ -272,12 +259,33 @@ function _absoluteUrls(init) {
     });
 }
 
-// Same-origin URLs the proxy may fetch: chosen by the page, not the app.
-function _designatedUrls(init) {
-    const urls = [init.appPackageUrl, init.args && init.args.app_package_url].filter(Boolean);
-    if (init.pyodideUrl) {
-        // The runtime's folder, when the page serves it itself (--no-cdn).
-        urls.push(init.pyodideUrl.slice(0, init.pyodideUrl.lastIndexOf("/") + 1));
+// App arguments are trusted only when supplied by a non-isolated host.
+// A nested isolated app can still download its archive using its own origin.
+function _approvedDownloads(init, allowAppPackageProxy) {
+    const runtime = init.pyodideUrl;
+    const lockfile = new URL("pyodide-lock.json", runtime).href;
+    const urls = new Set([
+        lockfile,
+        new URL("pyodide.asm.wasm", runtime).href,
+        new URL("python_stdlib.zip", runtime).href,
+    ]);
+    // python-worker.js uses the adjacent precompiled stdlib on the official CDN.
+    if (/^https:\/\/cdn\.jsdelivr\.net\/pyodide\/v[^/]+\/full\/pyodide\.mjs$/.test(runtime)) {
+        urls.add(new URL("../pyc/python_stdlib.zip", runtime).href);
     }
-    return urls;
+    if (allowAppPackageProxy && !("script" in init.args)) {
+        const archive = init.args.app_package_url || init.appPackageUrl;
+        if (archive) urls.add(archive);
+    }
+    return { urls, lockfile };
+}
+
+// Public PyPI package metadata and wheel files used by micropip.
+function _isPublicPyPiDownload(url) {
+    if (url.search || url.hash) return false;
+    if (url.origin === "https://pypi.org") {
+        return /^\/pypi\/[\w.-]+(?:\/[\w.+!-]+)?\/json$/.test(url.pathname);
+    }
+    return url.origin === "https://files.pythonhosted.org" &&
+        /^\/packages\/(?:[\w-]+\/)+[\w.+-]+\.whl$/.test(url.pathname);
 }

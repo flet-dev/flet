@@ -9,6 +9,7 @@ class FletJavaScriptBackendChannel implements FletBackendChannel {
   /// Run the Python worker isolated from the page; see
   /// [FletBackend.isolated].
   final bool isolated;
+  final bool allowAppPackageProxy;
   final FletBackendChannelOnPacketCallback onPacket;
   final FletBackendChannelOnDisconnectCallback onDisconnect;
 
@@ -16,6 +17,7 @@ class FletJavaScriptBackendChannel implements FletBackendChannel {
       {required this.address,
       required this.args,
       this.isolated = false,
+      this.allowAppPackageProxy = false,
       required this.onDisconnect,
       required this.onPacket});
 
