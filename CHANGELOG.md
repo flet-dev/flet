@@ -8,6 +8,10 @@
 * An app embedded with `FletApp` opens a `_self`, `_parent` or `_top` link in a new tab instead of replacing its host's page, and on web its `WebView` (flet-webview) shows the page in a sandboxed frame, apart from the host's page ([#7136](https://github.com/flet-dev/flet/pull/7136)) by @FeodorFitsner.
 * Give each app embedded with `FletApp` its own `SharedPreferences` space: its keys go under a prefix set with the new `FletApp.storage_prefix`, by default one derived from its URL, so an embedded app and its host, or two embedded apps, keep separate keys; `get_keys()` and `clear()` only see the embedded app's own. `""` shares the host's keys as before. On web, a page can set the top-level app's prefix with `window.flet.storagePrefix`, and an embedded app's prefix nests under its host's. Data an embedded app saved before this change stays under the old, unprefixed keys ([#7135](https://github.com/flet-dev/flet/pull/7135)) by @FeodorFitsner.
 
+### Bug fixes
+
+* A web session whose last send failed as the browser left (a slow or busy tab closed during heavy updates) is now disconnected, expires after `session_timeout_seconds` and fires `page.on_close`, instead of running forever with no browser attached ([#7151](https://github.com/flet-dev/flet/issues/7151)).
+
 ## 1.1.3
 
 ### Documentation

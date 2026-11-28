@@ -145,14 +145,29 @@ class FletApp(Connection):
         await self.__websocket.accept()
         self.__send_queue = asyncio.Queue()
         send_loop_task = asyncio.create_task(self.__send_loop())
-        await self.__receive_loop()
-        await send_loop_task
+        receive_loop_task = asyncio.create_task(self.__receive_loop())
+        try:
+            # Whichever loop ends first (client closed, or a send failed)
+            # ends the connection; stop the other one so neither is left waiting.
+            await asyncio.wait(
+                {send_loop_task, receive_loop_task},
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+        finally:
+            for task in (send_loop_task, receive_loop_task):
+                task.cancel()
+            await asyncio.gather(
+                send_loop_task, receive_loop_task, return_exceptions=True
+            )
 
-        # disconnect this connection from a session
-        await app_manager.disconnect_session(
-            self.__get_unique_session_id(self.__session.id),
-            self.__session_timeout_seconds,
-        )
+            # disconnect this connection from a session, unless the session
+            # has already moved to another connection
+            session = self.__session
+            if session is not None and session.connection is self:
+                await app_manager.disconnect_session(
+                    self.__get_unique_session_id(session.id),
+                    self.__session_timeout_seconds,
+                )
 
     async def __on_session_created(self):
         """
@@ -214,19 +229,22 @@ class FletApp(Connection):
 
         assert self.__websocket
         assert self.__send_queue
-        while True:
-            message = await self.__send_queue.get()
-            if message is None:
-                break
+        try:
+            while True:
+                message = await self.__send_queue.get()
+                if message is None:
+                    break
 
-            try:
-                await self.__websocket.send_bytes(message)
-            except Exception:
-                # re-enqueue the message to repeat it when re-connected
-                # self.__send_queue.put_nowait(message)
-                raise
-        self.__websocket = None
-        self.__send_queue = None
+                try:
+                    await self.__websocket.send_bytes(message)
+                except Exception as e:
+                    # the client is gone; `handle()` disconnects the session
+                    if not isinstance(e, WebSocketDisconnect):
+                        logger.warning(f"Send loop error: {e}", exc_info=True)
+                    break
+        finally:
+            self.__websocket = None
+            self.__send_queue = None
 
     async def __receive_loop(self):
         """
@@ -434,6 +452,8 @@ class FletApp(Connection):
         """
 
         transport_log.debug("send_message: %s", message)
+        if self.__send_queue is None:
+            return  # client disconnected — the message is moot
         body = msgpack.packb(
             [message.action, message.body],
             default=configure_encode_object_for_msgpack(BaseControl),
