@@ -121,6 +121,7 @@ where it fixes the column's width instead of measuring it from its cells.
 ## References
 
 - Issue: [#7079](https://github.com/flet-dev/flet/issues/7079)
+- Pull request: [#7155](https://github.com/flet-dev/flet/pull/7155)
 - Docs: [`DataTable`][flet.DataTable], [Scrolling mode](../../../controls/datatable/index.md#scrolling-mode),
   [`DataColumnSize`][flet.DataColumnSize]
 - Release notes: [Flet 1.2.0](../../release-notes.md)
