@@ -95,6 +95,9 @@ typedef _Host = ({int views, bool dialogs});
 
 /// Pumps the dialog control (id 2) of [dialogType] in the top view of a
 /// Flet-like [Navigator] that the returned host notifier describes.
+///
+/// Each build mounts the control the backend has under id 2, so a control
+/// that replaces it, as one Python re-adds does, is the one mounted.
 Future<({_RecordingBackend backend, Control dialog, ValueNotifier<_Host> host})>
     _pumpDialog(WidgetTester tester, _DialogType dialogType,
         {bool open = true}) async {
@@ -127,7 +130,9 @@ Future<({_RecordingBackend backend, Control dialog, ValueNotifier<_Host> host})>
                   body: Stack(children: [
                     Center(child: Text('View $view content')),
                     if (view == h.views && h.dialogs)
-                      ControlWidget(key: const ValueKey(2), control: dialog),
+                      ControlWidget(
+                          key: const ValueKey(2),
+                          control: backend.controlsIndex.get(2)!),
                   ]),
                 ),
               ),
@@ -210,6 +215,33 @@ void main() {
         expect(r.backend.events, isEmpty);
 
         await _patch(tester, r.dialog, {'open': false});
+        expect(dialogType.shown, findsNothing);
+        expect(r.backend.events.where((e) => e == 'dismiss'), hasLength(1));
+      });
+
+      testWidgets(
+          'moves to a view pushed while open, as a new control with the same '
+          'id', (tester) async {
+        final r = await _pumpDialog(tester, dialogType);
+
+        // Python re-adds the open dialog as a new control with the same id.
+        final replacement = Control.fromMap({
+          '_c': dialogType.type,
+          '_i': 2,
+          'open': true,
+          'on_dismiss': true,
+          ...dialogType.props,
+        }, r.backend);
+
+        r.host.value = (views: 2, dialogs: true);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        // One popup: removing the old one doesn't reset the new control.
+        expect(dialogType.shown, findsOneWidget);
+        expect(r.backend.events, isEmpty);
+
+        await _patch(tester, replacement, {'open': false});
         expect(dialogType.shown, findsNothing);
         expect(r.backend.events.where((e) => e == 'dismiss'), hasLength(1));
       });

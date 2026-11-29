@@ -78,10 +78,10 @@ mixin DialogRouteOwner<T extends StatefulWidget> on State<T> {
       if (open) _abandoned[route] = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (route.isActive) route.navigator?.removeRoute(route);
-        if (open) {
-          control
-              .updateProperties({"_open": false}, python: false, notify: true);
-        }
+        // Updates this state's control itself, not the control the backend
+        // now has under its id: a control that replaced it, such as one
+        // re-added by Python, records its own route.
+        if (open) control.update({"_open": false}, shouldNotify: true);
       });
     }
     super.dispose();
