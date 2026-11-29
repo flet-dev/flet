@@ -2,14 +2,23 @@
 
 ### New features
 
-* Add core `WebAuth` service (Android Auth Tab / iOS `ASWebAuthenticationSession` / web popup + BroadcastChannel) and route Android/iOS/web `page.login()` through it with Python-owned PKCE, state, and token exchange (desktop WebAuth follows later).
-* Add `OIDCProvider` with `discover()` for OIDC issuer discovery (endpoints only; redirect comes from the WebAuth session). Keep `OAuthProvider` for explicit endpoint configuration.
-* Add `flet build --web-auth-callback-scheme` / `tool.flet.web_auth.callback_scheme` (default `<bundle id>.auth`) for mobile OAuth callback registration.
+* Add core `WebAuth` service and route `page.login()` through it on Android (Auth Tab), iOS (`ASWebAuthenticationSession`), web (popup + BroadcastChannel), and Windows/Linux/macOS (system browser + Python loopback), with Python-owned PKCE, state, and token exchange ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+* Add `OIDCProvider` with `discover()` for OIDC issuer discovery (endpoints only; redirect comes from the WebAuth session). Keep `OAuthProvider` for explicit endpoint configuration ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+* Add `flet build` / `flet debug` `--web-auth-callback-scheme` / `tool.flet.web_auth.callback_scheme` (default `<bundle id>.auth`) for mobile OAuth callback registration ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
 
 ### Improvements
 
-* `page.logout()` makes the next `page.login()` force interactive re-authentication for any IdP (ephemeral WebAuth session plus `prompt=login` on mobile; OIDC `prompt=login` / `max_age=0` on web), without mutating a shared `OAuthProvider`.
-* `flet build` / `flet debug` log the resolved WebAuth callback scheme and its source.
+* `page.logout()` makes the next `page.login()` force interactive re-authentication (ephemeral WebAuth session plus `prompt=login` on mobile; OIDC `prompt=login` / `max_age=0` on web) without mutating a shared `OAuthProvider` ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+* `flet build` / `flet debug` log the resolved WebAuth callback scheme and its source ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+
+## 1.1.4
+
+### Improvements
+
+* Give each app embedded with `FletApp` its own `SharedPreferences` space: its keys go under a prefix set with the new `FletApp.storage_prefix`, by default one derived from its URL, so an embedded app and its host, or two embedded apps, keep separate keys; `get_keys()` and `clear()` only see the embedded app's own. `""` shares the host's keys as before. On web, a page can set the top-level app's prefix with `window.flet.storagePrefix`, and an embedded app's prefix nests under its host's. Data an embedded app saved before this change stays under the old, unprefixed keys ([#7135](https://github.com/flet-dev/flet/pull/7135)) by @FeodorFitsner.
+* flet-secure-storage: an app embedded with `FletApp` gets its own `SecureStorage` space too, under the same prefix as its `SharedPreferences`: `get()`, `set()`, `contains_key()` and `remove()` use its own keys, `get_all()` lists only those, without the prefix, and `clear()` removes only those ([#7137](https://github.com/flet-dev/flet/pull/7137)) by @FeodorFitsner.
+* On web, don't open `javascript:`, `blob:` or `filesystem:` URLs from `UrlLauncher.launch_url()`, `UrlLauncher.open_window()`, a control's `url` or a `Markdown` link, and don't load them in a `WebView`; a scheme hidden behind leading spaces or tabs (`" java\tscript:"`) is recognized as the browser would. An `open_window()` `title` starting with `_` no longer acts as a browser target such as `_self` ([#7136](https://github.com/flet-dev/flet/pull/7136)) by @FeodorFitsner.
+* An app embedded with `FletApp` opens a `_self`, `_parent` or `_top` link in a new tab instead of replacing its host's page, and on web its `WebView` (flet-webview) shows the page in a sandboxed frame, apart from the host's page ([#7136](https://github.com/flet-dev/flet/pull/7136)) by @FeodorFitsner.
 
 ## 1.1.3
 
