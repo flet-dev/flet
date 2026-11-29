@@ -73,12 +73,19 @@ class _FakeWebAuth:
     def __init__(self):
         _FakeWebAuth.last = self
         self.start_calls: list[Optional[str]] = []
+        self.loopback_port_calls: list[Optional[int]] = []
         self._callback_url: Optional[str] = None
         self._raise_on_auth: Optional[str] = None
         self.session: Optional[_FakeWebAuthSession] = None
 
-    async def start(self, *, callback_scheme: Optional[str] = None):
+    async def start(
+        self,
+        *,
+        callback_scheme: Optional[str] = None,
+        loopback_port: Optional[int] = None,
+    ):
         self.start_calls.append(callback_scheme)
+        self.loopback_port_calls.append(loopback_port)
         if not callback_scheme:
             raise ValueError("callback_scheme is required on Android/iOS for WebAuth.")
         self.session = _FakeWebAuthSession(
@@ -138,8 +145,10 @@ async def test_login_android_webauth_success_skips_oauth_authorize(monkeypatch):
     captured: dict[str, Any] = {}
 
     class _DynamicFake(_FakeWebAuth):
-        async def start(self, *, callback_scheme=None):
-            session = await super().start(callback_scheme=callback_scheme)
+        async def start(self, *, callback_scheme=None, loopback_port=None):
+            session = await super().start(
+                callback_scheme=callback_scheme, loopback_port=loopback_port
+            )
 
             async def authenticate(url, *, ephemeral=False, timeout=300):
                 session.authenticate_calls.append(
@@ -246,17 +255,73 @@ async def test_login_android_webauth_cancelled_emits_error(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_login_desktop_raises_clear_error():
+async def test_login_macos_raises_clear_error():
     conn = _Conn()
     session = Session(conn)
     page = session.page
     page.web = False
-    page.platform = PagePlatform.WINDOWS
+    page.platform = PagePlatform.MACOS
 
     with pytest.raises(RuntimeError, match="not supported on this platform"):
         await page.login(_make_provider())
 
     assert conn.oauth_authorize_calls == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("platform", [PagePlatform.WINDOWS, PagePlatform.LINUX])
+async def test_login_desktop_uses_webauth(monkeypatch, platform):
+    conn = _Conn()
+    session = Session(conn)
+    page = session.page
+    page.web = False
+    page.platform = platform
+
+    login_events: list[LoginEvent] = []
+
+    async def on_login(e: LoginEvent):
+        login_events.append(e)
+
+    page.on_login = on_login
+
+    class _DesktopFake(_FakeWebAuth):
+        async def start(self, *, callback_scheme=None, loopback_port=None):
+            self.start_calls.append(callback_scheme)
+            self.loopback_port_calls.append(loopback_port)
+            self.session = _FakeWebAuthSession(
+                "http://127.0.0.1:9876/callback",
+                callback_url="http://127.0.0.1:9876/callback?code=desk&state=will-replace",
+            )
+
+            async def authenticate(url, *, ephemeral=False, timeout=300):
+                parsed = urlparse(url)
+                state = parse_qs(parsed.query).get("state", [None])[0]
+                self.session.authenticate_calls.append(
+                    {"url": url, "ephemeral": ephemeral}
+                )
+                return f"http://127.0.0.1:9876/callback?code=desk&state={state}"
+
+            self.session.authenticate = authenticate  # type: ignore[method-assign]
+            return self.session
+
+    def factory():
+        return _DesktopFake()
+
+    monkeypatch.setattr("flet.controls.page.WebAuth", factory)
+    request_token = AsyncMock()
+    monkeypatch.setattr(AuthorizationService, "request_token", request_token)
+
+    await page.login(_make_provider())
+    await asyncio.sleep(0)
+
+    fake = _FakeWebAuth.last
+    assert fake is not None
+    assert fake.start_calls == [None]
+    assert fake.loopback_port_calls == [None]
+    assert conn.oauth_authorize_calls == []
+    request_token.assert_awaited_once()
+    assert login_events
+    assert not login_events[0].error
 
 
 @pytest.mark.asyncio
@@ -269,8 +334,9 @@ async def test_login_web_uses_webauth_by_default(monkeypatch):
     page.platform = PagePlatform.ANDROID
 
     class _WebFake(_FakeWebAuth):
-        async def start(self, *, callback_scheme=None):
+        async def start(self, *, callback_scheme=None, loopback_port=None):
             self.start_calls.append(callback_scheme)
+            self.loopback_port_calls.append(loopback_port)
             self.session = _FakeWebAuthSession(
                 "http://127.0.0.1:8550/oauth_callback",
             )
@@ -339,8 +405,10 @@ async def test_logout_forces_ephemeral_reauth_on_next_login(monkeypatch):
     page.platform = PagePlatform.ANDROID
 
     class _DynamicFake(_FakeWebAuth):
-        async def start(self, *, callback_scheme=None):
-            sess = await super().start(callback_scheme=callback_scheme)
+        async def start(self, *, callback_scheme=None, loopback_port=None):
+            sess = await super().start(
+                callback_scheme=callback_scheme, loopback_port=loopback_port
+            )
 
             async def authenticate(url, *, ephemeral=False, timeout=300):
                 sess.authenticate_calls.append(
@@ -396,8 +464,9 @@ async def test_web_logout_reauth_does_not_mutate_provider(monkeypatch):
     page.platform = PagePlatform.ANDROID
 
     class _WebFake(_FakeWebAuth):
-        async def start(self, *, callback_scheme=None):
+        async def start(self, *, callback_scheme=None, loopback_port=None):
             self.start_calls.append(callback_scheme)
+            self.loopback_port_calls.append(loopback_port)
             self.session = _FakeWebAuthSession(
                 "http://127.0.0.1:8550/oauth_callback",
             )

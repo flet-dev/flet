@@ -1,9 +1,11 @@
 """
 Auth0 OAuth (PKCE, no client secret) via page.login + core WebAuth.
 
-Create a Native application in Auth0. Register:
+Create a Native application in Auth0. Register Allowed Callback URLs:
   Android/iOS: ``com.flet.webauth.auth://callback``
   Web: ``http://127.0.0.1:<port>/oauth_callback``
+  Windows/Linux: ``http://127.0.0.1:<port>/callback``
+    (use a fixed port via ``WEBAUTH_LOOPBACK_PORT`` if the IdP requires it)
 
 Copy ``.env.example`` → ``.env`` with AUTH0_DOMAIN / AUTH0_CLIENT_ID.
 
@@ -11,7 +13,7 @@ From the repo:
 
   cd sdk/python
   uv run flet run --web examples/apps/webauth
-  uv run flet run examples/apps/webauth          # desktop: WebAuth not supported yet
+  uv run flet run examples/apps/webauth          # Windows/Linux loopback
   cd examples/apps/webauth && uv run flet build apk -v --yes
 """
 
@@ -26,9 +28,11 @@ from dotenv import load_dotenv
 from flet.auth.providers import Auth0OAuthProvider
 from flet.auth.user import User
 
-CALLBACK_SCHEME = os.environ.get("WEBAUTH_CALLBACK_SCHEME", "com.flet.webauth.auth")
-
 load_dotenv(Path(__file__).resolve().parent / ".env")
+
+CALLBACK_SCHEME = os.environ.get("WEBAUTH_CALLBACK_SCHEME", "com.flet.webauth.auth")
+_LOOPBACK_PORT_RAW = os.environ.get("WEBAUTH_LOOPBACK_PORT", "").strip()
+LOOPBACK_PORT = int(_LOOPBACK_PORT_RAW) if _LOOPBACK_PORT_RAW else None
 
 
 def build_provider() -> Auth0OAuthProvider:
@@ -117,14 +121,23 @@ async def main(page: ft.Page) -> None:
     error = ft.Text("", color=ft.Colors.RED)
     profile_slot = ft.Column(tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
 
+    is_mobile = page.platform in {
+        ft.PagePlatform.ANDROID,
+        ft.PagePlatform.IOS,
+        "android",
+        "ios",
+    }
     if page.web and page.url:
         parsed = urlparse(page.url)
         scheme = {"ws": "http", "wss": "https"}.get(parsed.scheme, parsed.scheme)
         redirect_hint = urlunparse(
             (scheme, parsed.netloc, "/oauth_callback", "", "", "")
         )
-    else:
+    elif is_mobile:
         redirect_hint = f"{CALLBACK_SCHEME}://callback"
+    else:
+        port = LOOPBACK_PORT if LOOPBACK_PORT else "<ephemeral-port>"
+        redirect_hint = f"http://127.0.0.1:{port}/callback"
 
     async def on_login(e: ft.LoginEvent) -> None:
         if e.error:
@@ -154,8 +167,10 @@ async def main(page: ft.Page) -> None:
             page.update()
             return
         login_kwargs: dict = {"fetch_user": True}
-        if not page.web:
+        if is_mobile:
             login_kwargs["callback_scheme"] = CALLBACK_SCHEME
+        elif not page.web and LOOPBACK_PORT is not None:
+            login_kwargs["loopback_port"] = LOOPBACK_PORT
         await page.login(provider, **login_kwargs)
 
     def logout_click(_e: ft.ControlEvent) -> None:

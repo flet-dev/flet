@@ -2,17 +2,23 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Optional
-from urllib.parse import urlparse, urlunparse
 
 from flet.controls.base_control import control
 from flet.controls.exceptions import FletUnsupportedPlatformException
 from flet.controls.services.service import Service
+from flet.controls.services.web_auth_desktop import LoopbackCapture, authenticate_loopback
+from flet.controls.services.web_auth_web import derive_web_redirect_url
 from flet.controls.types import PagePlatform
+from flet.utils.browser import open_in_browser
 
 __all__ = ["WebAuth", "WebAuthSession"]
 
-_OAUTH_CALLBACK_PATH = "/oauth_callback"
-
+_DESKTOP_PLATFORMS = {
+    PagePlatform.WINDOWS,
+    PagePlatform.LINUX,
+    "windows",
+    "linux",
+}
 
 @dataclass
 class WebAuthSession:
@@ -29,6 +35,7 @@ class WebAuthSession:
 
     _web_auth: "WebAuth" = field(repr=False)
     _callback_scheme: Optional[str] = field(default=None, repr=False)
+    _loopback: Optional[LoopbackCapture] = field(default=None, repr=False)
     _done: bool = field(default=False, repr=False)
 
     async def authenticate(
@@ -46,13 +53,14 @@ class WebAuthSession:
                 state, and PKCE).
             ephemeral: Prefer an ephemeral browser session when supported
                 (iOS ``ASWebAuthenticationSession``;
-                Android Auth Tab ephemeral browsing). Ignored on web.
+                Android Auth Tab ephemeral browsing). Ignored on web/desktop.
             timeout: Seconds to wait for the redirect before failing.
 
         Returns:
             The full callback URL including query string
-            (e.g. ``com.example.app.auth://callback?code=...&state=...``
-            or ``https://app.example/oauth_callback?code=...``).
+            (e.g. ``com.example.app.auth://callback?code=...&state=...``,
+            ``https://app.example/oauth_callback?code=...``, or
+            ``http://127.0.0.1:<port>/callback?code=...``).
 
         Raises:
             RuntimeError: If the session was already used or authentication
@@ -61,13 +69,20 @@ class WebAuthSession:
         if self._done:
             raise RuntimeError("WebAuthSession.authenticate() can only be called once.")
         self._done = True
-        raw = await self._web_auth._authenticate(
-            url=url,
-            redirect_url=self.redirect_url,
-            callback_scheme=self._callback_scheme,
-            ephemeral=ephemeral,
-            timeout=timeout,
-        )
+        if self._loopback is not None:
+            raw = await self._web_auth._authenticate_loopback(
+                url=url,
+                loopback=self._loopback,
+                timeout=timeout,
+            )
+        else:
+            raw = await self._web_auth._authenticate(
+                url=url,
+                redirect_url=self.redirect_url,
+                callback_scheme=self._callback_scheme,
+                ephemeral=ephemeral,
+                timeout=timeout,
+            )
         if isinstance(raw, dict):
             error = raw.get("error")
             if error:
@@ -82,6 +97,9 @@ class WebAuthSession:
 
     async def cancel(self) -> None:
         """Cancel an in-flight authenticate (best-effort)."""
+        if self._loopback is not None:
+            await self._loopback.cancel()
+            return
         await self._web_auth._cancel()
 
 
@@ -90,9 +108,12 @@ class WebAuth(Service):
     """
     Protocol-agnostic service: open a sign-in page and capture the redirect URL.
 
-    Knows nothing about OAuth. Used by :meth:`flet.Page.login` on Android/iOS
-    and web. Desktop loopback follows in a later phase.
+    Knows nothing about OAuth. Used by :meth:`flet.Page.login` on Android/iOS,
+    web, Windows, and Linux.
     """
+
+    def _is_desktop_loopback_platform(self) -> bool:
+        return not self.page.web and self.page.platform in _DESKTOP_PLATFORMS
 
     def _ensure_supported(self) -> None:
         if self.page.web:
@@ -104,35 +125,22 @@ class WebAuth(Service):
             "ios",
         }:
             return
+        if self._is_desktop_loopback_platform():
+            return
         raise FletUnsupportedPlatformException(
-            "WebAuth is supported on Android, iOS, and web in this release. "
-            "Desktop WebAuth (Windows/Linux/macOS) will follow in a later phase."
+            "WebAuth is supported on Android, iOS, web, Windows, and Linux. "
+            "macOS WebAuth will follow in a later phase."
         )
 
     @staticmethod
     def _web_redirect_url(page_url: Optional[str], page_base_path: str = "/") -> str:
-        if not page_url:
-            raise ValueError(
-                "page.url is required for WebAuth on web "
-                "(app must be served over HTTP)."
-            )
-        parsed = urlparse(page_url)
-        # Prefer http(s); map ws(s) if a connection still exposes the transport URL.
-        scheme = {"ws": "http", "wss": "https"}.get(
-            parsed.scheme.lower(), parsed.scheme.lower()
-        )
-        if scheme not in {"http", "https"} or not parsed.netloc:
-            raise ValueError(
-                f"Cannot derive OAuth callback URL from page.url={page_url!r}."
-            )
-        base_path = (page_base_path or "/").rstrip("/")
-        path = f"{base_path}{_OAUTH_CALLBACK_PATH}" if base_path else _OAUTH_CALLBACK_PATH
-        return urlunparse((scheme, parsed.netloc, path, "", "", ""))
+        return derive_web_redirect_url(page_url, page_base_path)
 
     async def start(
         self,
         *,
         callback_scheme: Optional[str] = None,
+        loopback_port: Optional[int] = None,
     ) -> WebAuthSession:
         """
         Begin a WebAuth session and return the platform redirect URL.
@@ -141,8 +149,11 @@ class WebAuth(Service):
             callback_scheme: Custom URI scheme for mobile redirects
                 (e.g. ``com.example.myapp.auth``). Required on Android/iOS.
                 Must match the scheme registered at build time (default
-                ``<bundle id>.auth``). Ignored on web (app-origin
-                ``/oauth_callback`` is used).
+                ``<bundle id>.auth``). Ignored on web and desktop.
+            loopback_port: Optional fixed port for desktop loopback redirects
+                (``http://127.0.0.1:<port>/callback``). When omitted, an
+                ephemeral OS-assigned port is used. Ignored on mobile/web.
+                Provisional API — may be removed after IdP smoke testing.
 
         Returns:
             A :class:`WebAuthSession` with ``redirect_url`` set.
@@ -164,6 +175,17 @@ class WebAuth(Service):
                 redirect_url=redirect_url,
                 _web_auth=self,
                 _callback_scheme=None,
+            )
+
+        if self._is_desktop_loopback_platform():
+            if loopback_port is not None and loopback_port <= 0:
+                raise ValueError("loopback_port must be a positive integer.")
+            loopback = await LoopbackCapture.bind(port=loopback_port)
+            return WebAuthSession(
+                redirect_url=loopback.redirect_url,
+                _web_auth=self,
+                _callback_scheme=None,
+                _loopback=loopback,
             )
 
         scheme = (callback_scheme or "").strip().lower().rstrip(":/")
@@ -203,6 +225,21 @@ class WebAuth(Service):
         if isinstance(raw, dict):
             return raw
         return {"callback_url": raw}
+
+    async def _authenticate_loopback(
+        self,
+        *,
+        url: str,
+        loopback: LoopbackCapture,
+        timeout: float,
+    ) -> dict:
+        self._ensure_supported()
+        return await authenticate_loopback(
+            url=url,
+            loopback=loopback,
+            timeout=timeout,
+            open_browser=open_in_browser,
+        )
 
     async def _cancel(self) -> None:
         try:

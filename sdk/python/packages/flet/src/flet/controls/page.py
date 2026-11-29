@@ -1318,7 +1318,7 @@ class Page(BasePage):
     def _is_webauth_login_platform(self) -> bool:
         """
         Whether this page should complete OAuth via core WebAuth
-        (Android/iOS/web).
+        (Android/iOS/web/Windows/Linux).
         """
         if self.web:
             return True
@@ -1326,8 +1326,13 @@ class Page(BasePage):
         if platform is None:
             return False
         if isinstance(platform, PagePlatform):
-            return platform in {PagePlatform.ANDROID, PagePlatform.IOS}
-        return platform in {"android", "ios"}
+            return platform in {
+                PagePlatform.ANDROID,
+                PagePlatform.IOS,
+                PagePlatform.WINDOWS,
+                PagePlatform.LINUX,
+            }
+        return platform in {"android", "ios", "windows", "linux"}
 
     def _use_legacy_web_login(
         self,
@@ -1361,6 +1366,7 @@ class Page(BasePage):
         authorization: "Optional[type[AT]]" = None,
         *,
         callback_scheme: Optional[str] = None,
+        loopback_port: Optional[int] = None,
     ) -> "AT":
         """
         Signs the user in with an OAuth provider.
@@ -1378,7 +1384,11 @@ class Page(BasePage):
         ``ASWebAuthenticationSession``). Pass `callback_scheme` (default
         ``<bundle id>.auth`` at build time).
 
-        Desktop `page.login()` OAuth is not supported yet.
+        On **Windows/Linux**, completes via WebAuth system browser + Python
+        loopback (``http://127.0.0.1:<port>/callback``). Optional
+        `loopback_port` fixes the port for IdP registration.
+
+        macOS `page.login()` OAuth is not supported yet.
 
         With `saved_token`, this restores an earlier sign-in instead, without
         opening any page: it refreshes the token if it has expired and can be
@@ -1412,7 +1422,9 @@ class Page(BasePage):
                 [`AuthorizationService`][flet.auth.AuthorizationService].
             callback_scheme: Custom URI scheme for mobile WebAuth redirects
                 (e.g. ``com.example.myapp.auth``). Required on Android/iOS;
-                ignored on web.
+                ignored on web/desktop.
+            loopback_port: Optional fixed loopback port for Windows/Linux
+                WebAuth (provisional). Ignored on mobile/web.
 
         Returns:
             The authorization, also available as [`auth`][flet.Page.auth].
@@ -1442,6 +1454,7 @@ class Page(BasePage):
                     prefer_ephemeral_session=prefer_ephemeral,
                     reauth_params=reauth_params,
                     callback_scheme=callback_scheme,
+                    loopback_port=loopback_port,
                 )
             elif use_legacy_web:
                 authorization_url, state = (
@@ -1477,7 +1490,8 @@ class Page(BasePage):
             else:
                 raise RuntimeError(
                     "page.login() OAuth is not supported on this platform yet. "
-                    "Use web, or Android/iOS with WebAuth (pass callback_scheme)."
+                    "Use web, Android/iOS (callback_scheme), or Windows/Linux "
+                    "WebAuth loopback."
                 )
         else:
             # Restore the saved sign-in; there is no redirect to wait for.
@@ -1495,13 +1509,17 @@ class Page(BasePage):
         prefer_ephemeral_session: bool = False,
         reauth_params: Optional[dict[str, str]] = None,
         callback_scheme: Optional[str] = None,
+        loopback_port: Optional[int] = None,
     ) -> None:
-        """Complete OAuth via WebAuth + AuthorizationService (Android/iOS/web)."""
+        """Complete OAuth via WebAuth + AuthorizationService."""
         assert self.__authorization
 
         web_auth = WebAuth()
         try:
-            session = await web_auth.start(callback_scheme=callback_scheme)
+            session = await web_auth.start(
+                callback_scheme=callback_scheme,
+                loopback_port=loopback_port,
+            )
         except (ValueError, FletUnsupportedPlatformException):
             raise
         except Exception as ex:

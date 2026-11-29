@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import re
 from typing import Any
 from unittest.mock import AsyncMock
+from urllib.parse import urlparse
+from urllib.request import urlopen
 
 import msgpack
 import pytest
@@ -41,6 +45,14 @@ class _Conn(Connection):
     def send_message(self, message):
         _wire([message.action, message.body])
         self.messages.append(message)
+
+
+def _desktop_session(platform: PagePlatform):
+    s = Session(_Conn())
+    _wire(s.get_page_patch())
+    s.page.web = False
+    s.page.platform = platform
+    return s
 
 
 @pytest.fixture
@@ -139,15 +151,80 @@ async def test_start_on_web_maps_wss_page_url_to_https_callback():
 
 
 @pytest.mark.asyncio
-async def test_unsupported_on_desktop():
-    s = Session(_Conn())
-    _wire(s.get_page_patch())
-    s.page.web = False
-    s.page.platform = PagePlatform.WINDOWS
+async def test_unsupported_on_macos():
+    s = _desktop_session(PagePlatform.MACOS)
     token = _context_page.set(s.page)
     try:
         web_auth = WebAuth()
-        with pytest.raises(FletUnsupportedPlatformException):
-            await web_auth.start(callback_scheme="com.example.app.auth")
+        with pytest.raises(FletUnsupportedPlatformException, match="macOS|Desktop"):
+            await web_auth.start()
+    finally:
+        _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("platform", [PagePlatform.WINDOWS, PagePlatform.LINUX])
+async def test_start_on_desktop_uses_loopback_callback(platform):
+    s = _desktop_session(platform)
+    token = _context_page.set(s.page)
+    try:
+        web_auth = WebAuth()
+        session = await web_auth.start()
+        parsed = urlparse(session.redirect_url)
+        assert parsed.scheme == "http"
+        assert parsed.hostname == "127.0.0.1"
+        assert parsed.path == "/callback"
+        assert parsed.port is not None and parsed.port > 0
+        await session.cancel()
+    finally:
+        _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_start_on_desktop_optional_loopback_port():
+    s = _desktop_session(PagePlatform.WINDOWS)
+    token = _context_page.set(s.page)
+    try:
+        web_auth = WebAuth()
+        session = await web_auth.start(loopback_port=8765)
+        assert session.redirect_url == "http://127.0.0.1:8765/callback"
+        await session.cancel()
+    finally:
+        _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_authenticate_desktop_loopback_captures_callback(monkeypatch):
+    s = _desktop_session(PagePlatform.WINDOWS)
+    token = _context_page.set(s.page)
+    opened: list[str] = []
+
+    def fake_open(url: str) -> None:
+        opened.append(url)
+
+    monkeypatch.setattr(
+        "flet.controls.services.web_auth.open_in_browser",
+        fake_open,
+    )
+    try:
+        web_auth = WebAuth()
+        session = await web_auth.start()
+        redirect = session.redirect_url
+        auth_url = "https://idp.example/authorize?x=1"
+
+        async def hit_callback() -> None:
+            await asyncio.sleep(0.05)
+            await asyncio.to_thread(
+                urlopen, f"{redirect}?code=abc&state=xyz", timeout=5
+            )
+
+        task = asyncio.create_task(hit_callback())
+        callback = await session.authenticate(auth_url, timeout=10)
+        await task
+        assert opened == [auth_url]
+        assert "code=abc" in callback
+        assert "state=xyz" in callback
+        assert callback.startswith("http://127.0.0.1:")
+        assert "/callback?" in callback or re.search(r"/callback\?", callback)
     finally:
         _context_page.reset(token)

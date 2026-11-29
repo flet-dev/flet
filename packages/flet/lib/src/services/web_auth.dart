@@ -1,15 +1,13 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../flet_service.dart';
+import 'web_auth_native.dart' as web_auth_native;
 import 'web_auth_stub.dart'
     if (dart.library.js_interop) 'web_auth_web.dart' as web_auth_impl;
 
 /// Opens a sign-in URL and returns the redirect callback URL (no OAuth logic).
 class WebAuthService extends FletService {
-  static const _channel = MethodChannel('dev.flet/web_auth');
-
   WebAuthService({required super.control});
 
   @override
@@ -31,35 +29,13 @@ class WebAuthService extends FletService {
             timeoutSeconds: timeout is num ? timeout.toDouble() : null,
           );
         }
-        try {
-          final result = await _channel.invokeMethod<Map>("authenticate", {
-            "url": args["url"],
-            "redirect_url": args["redirect_url"],
-            "callback_scheme": args["callback_scheme"],
-            "ephemeral": args["ephemeral"] == true,
-            "timeout": args["timeout"],
-          });
-          if (result == null) {
-            return {
-              "error": "authenticate_failed",
-              "error_description": "Native WebAuth returned null.",
-            };
-          }
-          return Map<String, dynamic>.from(result);
-        } on PlatformException catch (e) {
-          return {
-            "error": e.code,
-            "error_description": e.message ?? e.code,
-          };
-        }
+        return web_auth_native.authenticateOnNative(args: args);
       case "cancel":
         if (kIsWeb) {
           await web_auth_impl.cancelWebAuth();
           return null;
         }
-        try {
-          await _channel.invokeMethod("cancel");
-        } catch (_) {}
+        await web_auth_native.cancelOnNative();
         return null;
       default:
         throw Exception("Unknown WebAuth method: $name");
