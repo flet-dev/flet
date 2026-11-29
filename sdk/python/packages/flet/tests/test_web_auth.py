@@ -14,7 +14,6 @@ import pytest
 
 from flet.controls.base_control import BaseControl
 from flet.controls.context import _context_page
-from flet.controls.exceptions import FletUnsupportedPlatformException
 from flet.controls.services.web_auth import WebAuth
 from flet.controls.types import PagePlatform
 from flet.messaging.connection import Connection
@@ -151,19 +150,10 @@ async def test_start_on_web_maps_wss_page_url_to_https_callback():
 
 
 @pytest.mark.asyncio
-async def test_unsupported_on_macos():
-    s = _desktop_session(PagePlatform.MACOS)
-    token = _context_page.set(s.page)
-    try:
-        web_auth = WebAuth()
-        with pytest.raises(FletUnsupportedPlatformException, match="macOS|Desktop"):
-            await web_auth.start()
-    finally:
-        _context_page.reset(token)
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("platform", [PagePlatform.WINDOWS, PagePlatform.LINUX])
+@pytest.mark.parametrize(
+    "platform",
+    [PagePlatform.WINDOWS, PagePlatform.LINUX, PagePlatform.MACOS],
+)
 async def test_start_on_desktop_uses_loopback_callback(platform):
     s = _desktop_session(platform)
     token = _context_page.set(s.page)

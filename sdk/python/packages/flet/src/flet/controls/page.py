@@ -1318,7 +1318,7 @@ class Page(BasePage):
     def _is_webauth_login_platform(self) -> bool:
         """
         Whether this page should complete OAuth via core WebAuth
-        (Android/iOS/web/Windows/Linux).
+        (Android/iOS/web/Windows/Linux/macOS).
         """
         if self.web:
             return True
@@ -1331,8 +1331,9 @@ class Page(BasePage):
                 PagePlatform.IOS,
                 PagePlatform.WINDOWS,
                 PagePlatform.LINUX,
+                PagePlatform.MACOS,
             }
-        return platform in {"android", "ios", "windows", "linux"}
+        return platform in {"android", "ios", "windows", "linux", "macos"}
 
     def _use_legacy_web_login(
         self,
@@ -1384,11 +1385,9 @@ class Page(BasePage):
         ``ASWebAuthenticationSession``). Pass `callback_scheme` (default
         ``<bundle id>.auth`` at build time).
 
-        On **Windows/Linux**, completes via WebAuth system browser + Python
-        loopback (default ``http://127.0.0.1:8550/oauth_callback``). Optional
-        `loopback_port` overrides the port for IdP registration.
-
-        macOS `page.login()` OAuth is not supported yet.
+        On **Windows/Linux/macOS**, completes via WebAuth system browser +
+        Python loopback (default ``http://127.0.0.1:8550/oauth_callback``).
+        Optional `loopback_port` overrides the port for IdP registration.
 
         With `saved_token`, this restores an earlier sign-in instead, without
         opening any page: it refreshes the token if it has expired and can be
@@ -1423,8 +1422,8 @@ class Page(BasePage):
             callback_scheme: Custom URI scheme for mobile WebAuth redirects
                 (e.g. ``com.example.myapp.auth``). Required on Android/iOS;
                 ignored on web/desktop.
-            loopback_port: Optional loopback port for Windows/Linux WebAuth
-                (default ``8550``). Ignored on mobile/web.
+            loopback_port: Optional loopback port for desktop WebAuth
+                (Windows/Linux/macOS; default ``8550``). Ignored on mobile/web.
 
         Returns:
             The authorization, also available as [`auth`][flet.Page.auth].
@@ -1490,8 +1489,8 @@ class Page(BasePage):
             else:
                 raise RuntimeError(
                     "page.login() OAuth is not supported on this platform yet. "
-                    "Use web, Android/iOS (callback_scheme), or Windows/Linux "
-                    "WebAuth loopback."
+                    "Use web, Android/iOS (callback_scheme), or desktop "
+                    "WebAuth loopback (Windows/Linux/macOS)."
                 )
         else:
             # Restore the saved sign-in; there is no redirect to wait for.

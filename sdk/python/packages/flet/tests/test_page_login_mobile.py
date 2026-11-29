@@ -255,21 +255,10 @@ async def test_login_android_webauth_cancelled_emits_error(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_login_macos_raises_clear_error():
-    conn = _Conn()
-    session = Session(conn)
-    page = session.page
-    page.web = False
-    page.platform = PagePlatform.MACOS
-
-    with pytest.raises(RuntimeError, match="not supported on this platform"):
-        await page.login(_make_provider())
-
-    assert conn.oauth_authorize_calls == []
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("platform", [PagePlatform.WINDOWS, PagePlatform.LINUX])
+@pytest.mark.parametrize(
+    "platform",
+    [PagePlatform.WINDOWS, PagePlatform.LINUX, PagePlatform.MACOS],
+)
 async def test_login_desktop_uses_webauth(monkeypatch, platform):
     conn = _Conn()
     session = Session(conn)

@@ -7,7 +7,7 @@ import {ClassAll, CodeExample, Image} from '@site/src/components/crocodocs';
 
 Protocol-agnostic service that opens a system sign-in page and returns the
 redirect callback URL. Used by [`page.login`](../../cookbook/authentication.md)
-on Android, iOS, web, Windows, and Linux.
+on Android, iOS, web, Windows, Linux, and macOS.
 
 `WebAuth` knows nothing about OAuth. URL building, CSRF `state`, PKCE, and
 token exchange stay in Python (`AuthorizationService` /
@@ -23,17 +23,15 @@ Chrome for the best experience. The OAuth redirect URI
 a manifest intent-filter for that capture. On **iOS**, it uses
 `ASWebAuthenticationSession`. On **web**, it opens a popup and the
 `/oauth_callback` page posts the full callback URL over
-`BroadcastChannel('flet_web_auth')`. On **Windows/Linux**, Python binds a
-loopback listener and opens the system browser; the redirect is
+`BroadcastChannel('flet_web_auth')`. On **Windows/Linux/macOS**, Python binds
+a loopback listener and opens the system browser; the redirect is
 `http://127.0.0.1:8550/oauth_callback` by default (override with `loopback_port`).
-
-macOS WebAuth is planned for a later release.
 
 ## Platform Support
 
 | Platform  | Windows | macOS | Linux | iOS | Android | Web |
 |-----------|---------|-------|-------|-----|---------|-----|
-| Supported | ✅       | ❌     | ✅     | ✅   | ✅       | ✅   |
+| Supported | ✅       | ✅     | ✅     | ✅   | ✅       | ✅   |
 
 ## Usage
 
@@ -48,7 +46,7 @@ session = await ft.WebAuth().start(callback_scheme="com.example.myapp.auth")
 session = await ft.WebAuth().start()
 # session.redirect_url == "https://your.app/oauth_callback"
 
-# Windows / Linux (Python loopback; default port 8550)
+# Windows / Linux / macOS (Python loopback; default port 8550)
 session = await ft.WebAuth().start()  # or loopback_port=8765
 # session.redirect_url == "http://127.0.0.1:8550/oauth_callback"
 
@@ -117,8 +115,8 @@ com.example.myapp.auth://callback
 http://127.0.0.1:8550/oauth_callback
 ```
 
-Mobile uses `<callback_scheme>://callback`. Web and Windows/Linux use
-`/oauth_callback` (desktop defaults to `http://127.0.0.1:8550/oauth_callback`).
+Mobile uses `<callback_scheme>://callback`. Web and desktop (Windows/Linux/macOS)
+use `/oauth_callback` (desktop defaults to `http://127.0.0.1:8550/oauth_callback`).
 
 <Image src="/docs/assets/services/webauth/auth0-urls-callbacks.png" width="85%" caption="Allowed Callback / Logout URLs on the URLs tab" />
 

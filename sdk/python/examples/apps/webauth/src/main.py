@@ -4,7 +4,7 @@ Auth0 OAuth (PKCE, no client secret) via page.login + core WebAuth.
 Create a Native application in Auth0. Register Allowed Callback URLs:
   Android/iOS: ``com.flet.webauth.auth://callback``
   Web: ``http://127.0.0.1:<port>/oauth_callback``
-  Windows/Linux: ``http://127.0.0.1:8550/oauth_callback``
+  Windows/Linux/macOS: ``http://127.0.0.1:8550/oauth_callback``
     (override with ``WEBAUTH_LOOPBACK_PORT`` if needed)
 
 Copy ``.env.example`` → ``.env`` with AUTH0_DOMAIN / AUTH0_CLIENT_ID.

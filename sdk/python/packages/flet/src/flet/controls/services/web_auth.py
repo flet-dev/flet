@@ -20,8 +20,10 @@ __all__ = ["WebAuth", "WebAuthSession"]
 _DESKTOP_PLATFORMS = {
     PagePlatform.WINDOWS,
     PagePlatform.LINUX,
+    PagePlatform.MACOS,
     "windows",
     "linux",
+    "macos",
 }
 
 @dataclass
@@ -113,7 +115,7 @@ class WebAuth(Service):
     Protocol-agnostic service: open a sign-in page and capture the redirect URL.
 
     Knows nothing about OAuth. Used by :meth:`flet.Page.login` on Android/iOS,
-    web, Windows, and Linux.
+    web, Windows, Linux, and macOS.
     """
 
     def _is_desktop_loopback_platform(self) -> bool:
@@ -132,8 +134,7 @@ class WebAuth(Service):
         if self._is_desktop_loopback_platform():
             return
         raise FletUnsupportedPlatformException(
-            "WebAuth is supported on Android, iOS, web, Windows, and Linux. "
-            "macOS WebAuth will follow in a later phase."
+            "WebAuth is supported on Android, iOS, web, Windows, Linux, and macOS."
         )
 
     @staticmethod

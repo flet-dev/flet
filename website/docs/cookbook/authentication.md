@@ -18,7 +18,7 @@ Flet authentication features:
 
 * **Web:** core [`WebAuth`](../services/webauth/index.md) (popup + `/oauth_callback` BroadcastChannel); Python owns PKCE, state, and token exchange.
 * **Android/iOS:** core [`WebAuth`](../services/webauth/index.md) for native sign-in UI + redirect capture; Python owns PKCE, state, and token exchange.
-* **Windows/Linux:** core [`WebAuth`](../services/webauth/index.md) system browser + Python loopback (`http://127.0.0.1:8550/oauth_callback` by default); optional `loopback_port`.
+* **Windows/Linux/macOS:** core [`WebAuth`](../services/webauth/index.md) system browser + Python loopback (`http://127.0.0.1:8550/oauth_callback` by default); optional `loopback_port`.
 * Using multiple authentication providers in one app.
 * Built-in OAuth providers with automatic user details fetching:
   * GitHub
@@ -69,14 +69,13 @@ Flet authentication features:
   **web only** (ignored on mobile).
 * See [WebAuth](../services/webauth/index.md) for build and API details.
 
-### Windows / Linux (WebAuth)
+### Windows / Linux / macOS (WebAuth)
 
 * No custom URI scheme or pyproject registration — pure runtime loopback.
 * Call `await page.login(provider)` (or `loopback_port=...` to override the
   default ``8550``). Register `http://127.0.0.1:8550/oauth_callback` with the IdP.
 * Flet opens the system browser; Python captures the redirect on loopback and
   exchanges the code (same PKCE / state path as mobile/web).
-* macOS is not enabled yet.
 
 ## Configuring OAuth provider
 
