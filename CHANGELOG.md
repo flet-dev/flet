@@ -32,6 +32,7 @@
 
 ### Bug fixes
 
+* Fix `flet build apk` and `flet build aab` sometimes failing on a first build with "Unable to determine the current character, it is not a string, number, array, or object" while downloading the Python runtime: update serious_python to `6.1.4` ([flet-dev/serious-python#264](https://github.com/flet-dev/serious-python/pull/264), [#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
 * Fix `View.on_size_change` never firing; it reports the size of the view's body, the area between the app bar and the bottom navigation bar ([#6363](https://github.com/flet-dev/flet/issues/6363), [#7088](https://github.com/flet-dev/flet/pull/7088)) by @ndonkoHenri.
 
 ## 1.1.4
