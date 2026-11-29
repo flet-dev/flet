@@ -1385,8 +1385,8 @@ class Page(BasePage):
         ``<bundle id>.auth`` at build time).
 
         On **Windows/Linux**, completes via WebAuth system browser + Python
-        loopback (``http://127.0.0.1:<port>/callback``). Optional
-        `loopback_port` fixes the port for IdP registration.
+        loopback (default ``http://127.0.0.1:8550/oauth_callback``). Optional
+        `loopback_port` overrides the port for IdP registration.
 
         macOS `page.login()` OAuth is not supported yet.
 
@@ -1423,8 +1423,8 @@ class Page(BasePage):
             callback_scheme: Custom URI scheme for mobile WebAuth redirects
                 (e.g. ``com.example.myapp.auth``). Required on Android/iOS;
                 ignored on web/desktop.
-            loopback_port: Optional fixed loopback port for Windows/Linux
-                WebAuth (provisional). Ignored on mobile/web.
+            loopback_port: Optional loopback port for Windows/Linux WebAuth
+                (default ``8550``). Ignored on mobile/web.
 
         Returns:
             The authorization, also available as [`auth`][flet.Page.auth].

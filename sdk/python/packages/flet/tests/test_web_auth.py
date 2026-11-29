@@ -173,8 +173,8 @@ async def test_start_on_desktop_uses_loopback_callback(platform):
         parsed = urlparse(session.redirect_url)
         assert parsed.scheme == "http"
         assert parsed.hostname == "127.0.0.1"
-        assert parsed.path == "/callback"
-        assert parsed.port is not None and parsed.port > 0
+        assert parsed.path == "/oauth_callback"
+        assert parsed.port == 8550
         await session.cancel()
     finally:
         _context_page.reset(token)
@@ -187,7 +187,7 @@ async def test_start_on_desktop_optional_loopback_port():
     try:
         web_auth = WebAuth()
         session = await web_auth.start(loopback_port=8765)
-        assert session.redirect_url == "http://127.0.0.1:8765/callback"
+        assert session.redirect_url == "http://127.0.0.1:8765/oauth_callback"
         await session.cancel()
     finally:
         _context_page.reset(token)
@@ -225,6 +225,8 @@ async def test_authenticate_desktop_loopback_captures_callback(monkeypatch):
         assert "code=abc" in callback
         assert "state=xyz" in callback
         assert callback.startswith("http://127.0.0.1:")
-        assert "/callback?" in callback or re.search(r"/callback\?", callback)
+        assert "/oauth_callback?" in callback or re.search(
+            r"/oauth_callback\?", callback
+        )
     finally:
         _context_page.reset(token)

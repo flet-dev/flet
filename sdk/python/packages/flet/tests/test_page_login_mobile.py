@@ -289,8 +289,10 @@ async def test_login_desktop_uses_webauth(monkeypatch, platform):
             self.start_calls.append(callback_scheme)
             self.loopback_port_calls.append(loopback_port)
             self.session = _FakeWebAuthSession(
-                "http://127.0.0.1:9876/callback",
-                callback_url="http://127.0.0.1:9876/callback?code=desk&state=will-replace",
+                "http://127.0.0.1:8550/oauth_callback",
+                callback_url=(
+                    "http://127.0.0.1:8550/oauth_callback?code=desk&state=will-replace"
+                ),
             )
 
             async def authenticate(url, *, ephemeral=False, timeout=300):
@@ -299,7 +301,9 @@ async def test_login_desktop_uses_webauth(monkeypatch, platform):
                 self.session.authenticate_calls.append(
                     {"url": url, "ephemeral": ephemeral}
                 )
-                return f"http://127.0.0.1:9876/callback?code=desk&state={state}"
+                return (
+                    f"http://127.0.0.1:8550/oauth_callback?code=desk&state={state}"
+                )
 
             self.session.authenticate = authenticate  # type: ignore[method-assign]
             return self.session

@@ -25,7 +25,7 @@ a manifest intent-filter for that capture. On **iOS**, it uses
 `/oauth_callback` page posts the full callback URL over
 `BroadcastChannel('flet_web_auth')`. On **Windows/Linux**, Python binds a
 loopback listener and opens the system browser; the redirect is
-`http://127.0.0.1:<port>/callback` (optional fixed `loopback_port`).
+`http://127.0.0.1:8550/oauth_callback` by default (override with `loopback_port`).
 
 macOS WebAuth is planned for a later release.
 
@@ -48,9 +48,9 @@ session = await ft.WebAuth().start(callback_scheme="com.example.myapp.auth")
 session = await ft.WebAuth().start()
 # session.redirect_url == "https://your.app/oauth_callback"
 
-# Windows / Linux (Python loopback; optional fixed port)
+# Windows / Linux (Python loopback; default port 8550)
 session = await ft.WebAuth().start()  # or loopback_port=8765
-# session.redirect_url == "http://127.0.0.1:<port>/callback"
+# session.redirect_url == "http://127.0.0.1:8550/oauth_callback"
 
 callback_url = await session.authenticate(auth_url, ephemeral=False)
 ```
@@ -115,12 +115,10 @@ Examples:
 ```text
 com.example.myapp.auth://callback
 http://127.0.0.1:8550/oauth_callback
-http://127.0.0.1:8765/callback
 ```
 
-Mobile uses `<callback_scheme>://callback`. Web uses app-origin
-`/oauth_callback`. Windows/Linux use `http://127.0.0.1:<port>/callback`
-(set a fixed `loopback_port` when registering a concrete Auth0 URL).
+Mobile uses `<callback_scheme>://callback`. Web and Windows/Linux use
+`/oauth_callback` (desktop defaults to `http://127.0.0.1:8550/oauth_callback`).
 
 <Image src="/docs/assets/services/webauth/auth0-urls-callbacks.png" width="85%" caption="Allowed Callback / Logout URLs on the URLs tab" />
 

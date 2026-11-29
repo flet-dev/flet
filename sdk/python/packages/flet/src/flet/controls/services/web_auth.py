@@ -6,7 +6,11 @@ from typing import Optional
 from flet.controls.base_control import control
 from flet.controls.exceptions import FletUnsupportedPlatformException
 from flet.controls.services.service import Service
-from flet.controls.services.web_auth_desktop import LoopbackCapture, authenticate_loopback
+from flet.controls.services.web_auth_desktop import (
+    DEFAULT_LOOPBACK_PORT,
+    LoopbackCapture,
+    authenticate_loopback,
+)
 from flet.controls.services.web_auth_web import derive_web_redirect_url
 from flet.controls.types import PagePlatform
 from flet.utils.browser import open_in_browser
@@ -60,7 +64,7 @@ class WebAuthSession:
             The full callback URL including query string
             (e.g. ``com.example.app.auth://callback?code=...&state=...``,
             ``https://app.example/oauth_callback?code=...``, or
-            ``http://127.0.0.1:<port>/callback?code=...``).
+            ``http://127.0.0.1:8550/oauth_callback?code=...``).
 
         Raises:
             RuntimeError: If the session was already used or authentication
@@ -150,10 +154,9 @@ class WebAuth(Service):
                 (e.g. ``com.example.myapp.auth``). Required on Android/iOS.
                 Must match the scheme registered at build time (default
                 ``<bundle id>.auth``). Ignored on web and desktop.
-            loopback_port: Optional fixed port for desktop loopback redirects
-                (``http://127.0.0.1:<port>/callback``). When omitted, an
-                ephemeral OS-assigned port is used. Ignored on mobile/web.
-                Provisional API — may be removed after IdP smoke testing.
+            loopback_port: TCP port for desktop loopback redirects
+                (``http://127.0.0.1:<port>/oauth_callback``). Defaults to
+                ``8550`` when omitted. Ignored on mobile/web.
 
         Returns:
             A :class:`WebAuthSession` with ``redirect_url`` set.
@@ -178,9 +181,14 @@ class WebAuth(Service):
             )
 
         if self._is_desktop_loopback_platform():
-            if loopback_port is not None and loopback_port <= 0:
+            port = (
+                DEFAULT_LOOPBACK_PORT
+                if loopback_port is None
+                else int(loopback_port)
+            )
+            if port <= 0:
                 raise ValueError("loopback_port must be a positive integer.")
-            loopback = await LoopbackCapture.bind(port=loopback_port)
+            loopback = await LoopbackCapture.bind(port=port)
             return WebAuthSession(
                 redirect_url=loopback.redirect_url,
                 _web_auth=self,

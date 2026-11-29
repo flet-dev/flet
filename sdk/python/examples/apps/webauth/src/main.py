@@ -4,8 +4,8 @@ Auth0 OAuth (PKCE, no client secret) via page.login + core WebAuth.
 Create a Native application in Auth0. Register Allowed Callback URLs:
   Android/iOS: ``com.flet.webauth.auth://callback``
   Web: ``http://127.0.0.1:<port>/oauth_callback``
-  Windows/Linux: ``http://127.0.0.1:<port>/callback``
-    (use a fixed port via ``WEBAUTH_LOOPBACK_PORT`` if the IdP requires it)
+  Windows/Linux: ``http://127.0.0.1:8550/oauth_callback``
+    (override with ``WEBAUTH_LOOPBACK_PORT`` if needed)
 
 Copy ``.env.example`` → ``.env`` with AUTH0_DOMAIN / AUTH0_CLIENT_ID.
 
@@ -32,7 +32,7 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 
 CALLBACK_SCHEME = os.environ.get("WEBAUTH_CALLBACK_SCHEME", "com.flet.webauth.auth")
 _LOOPBACK_PORT_RAW = os.environ.get("WEBAUTH_LOOPBACK_PORT", "").strip()
-LOOPBACK_PORT = int(_LOOPBACK_PORT_RAW) if _LOOPBACK_PORT_RAW else None
+LOOPBACK_PORT = int(_LOOPBACK_PORT_RAW) if _LOOPBACK_PORT_RAW else 8550
 
 
 def build_provider() -> Auth0OAuthProvider:
@@ -136,8 +136,7 @@ async def main(page: ft.Page) -> None:
     elif is_mobile:
         redirect_hint = f"{CALLBACK_SCHEME}://callback"
     else:
-        port = LOOPBACK_PORT if LOOPBACK_PORT else "<ephemeral-port>"
-        redirect_hint = f"http://127.0.0.1:{port}/callback"
+        redirect_hint = f"http://127.0.0.1:{LOOPBACK_PORT}/oauth_callback"
 
     async def on_login(e: ft.LoginEvent) -> None:
         if e.error:
@@ -169,7 +168,7 @@ async def main(page: ft.Page) -> None:
         login_kwargs: dict = {"fetch_user": True}
         if is_mobile:
             login_kwargs["callback_scheme"] = CALLBACK_SCHEME
-        elif not page.web and LOOPBACK_PORT is not None:
+        elif not page.web:
             login_kwargs["loopback_port"] = LOOPBACK_PORT
         await page.login(provider, **login_kwargs)
 

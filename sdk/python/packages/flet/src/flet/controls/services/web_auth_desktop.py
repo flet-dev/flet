@@ -7,7 +7,8 @@ from urllib.parse import urlparse
 
 from flet.utils.browser import open_in_browser
 
-_DESKTOP_CALLBACK_PATH = "/callback"
+_DESKTOP_CALLBACK_PATH = "/oauth_callback"
+DEFAULT_LOOPBACK_PORT = 8550
 
 _LOOPBACK_COMPLETE_HTML = (
     "<!DOCTYPE html><html><head><meta charset='utf-8'>"
