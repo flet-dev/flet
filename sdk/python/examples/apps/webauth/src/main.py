@@ -2,7 +2,7 @@
 Auth0 OAuth (PKCE, no client secret) via page.login + core WebAuth.
 
 Create a Native application in Auth0. Register Allowed Callback URLs:
-  Android/iOS: ``com.flet.webauth.auth://callback``
+  Android/iOS: ``com.flet.webauth.auth://oauth_callback``
   Web: ``http://127.0.0.1:<port>/oauth_callback``
   Windows/Linux/macOS: ``http://127.0.0.1:8550/oauth_callback``
     (override with ``WEBAUTH_LOOPBACK_PORT`` if needed)
@@ -48,7 +48,7 @@ def build_provider() -> Auth0OAuthProvider:
         domain=domain,
         client_id=client_id,
         client_secret="",  # public native client + PKCE
-        redirect_url=f"{CALLBACK_SCHEME}://callback",
+        redirect_url=f"{CALLBACK_SCHEME}://oauth_callback",
         audience=audience,
     )
 
@@ -134,7 +134,7 @@ async def main(page: ft.Page) -> None:
             (scheme, parsed.netloc, "/oauth_callback", "", "", "")
         )
     elif is_mobile:
-        redirect_hint = f"{CALLBACK_SCHEME}://callback"
+        redirect_hint = f"{CALLBACK_SCHEME}://oauth_callback"
     else:
         redirect_hint = f"http://127.0.0.1:{LOOPBACK_PORT}/oauth_callback"
 

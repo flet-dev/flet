@@ -34,7 +34,7 @@ import io.flutter.plugin.common.MethodChannel.Result;
  * <a href="https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab">Auth Tab</a>
  * when a launcher is available (Chrome 137+). Per Chrome docs, AuthTabIntent
  * falls back to a Custom Tab automatically on older browsers. OAuth still requires a
- * redirect URI ({@code <scheme>://callback}); Auth Tab captures it without an
+ * redirect URI ({@code <scheme>://oauth_callback}); Auth Tab captures it without an
  * intent-filter when Auth Tab is supported.
  */
 public class FletWebAuthPlugin

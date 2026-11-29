@@ -8,7 +8,7 @@ import android.os.Bundle;
 import androidx.annotation.Nullable;
 
 /**
- * Receives custom-scheme OAuth redirects ({@code <scheme>://callback}) when
+ * Receives custom-scheme OAuth redirects ({@code <scheme>://oauth_callback}) when
  * WebAuth falls back to an external browser (Auth Tab unavailable).
  *
  * <p>AppAuth used {@code RedirectUriReceiverActivity} + {@code

@@ -16,7 +16,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="${webAuthCallbackScheme}" android:host="callback" />
+                <data android:scheme="${webAuthCallbackScheme}" android:host="oauth_callback" />
             </intent-filter>
         </activity>
     </application>

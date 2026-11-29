@@ -1573,7 +1573,7 @@ yields a valid scheme, fallback is `flet.auth`.
 `WebAuth callback scheme: com.example.myapp.auth (from bundle id (…))`.
 
 Pass the same scheme to `page.login(..., callback_scheme=...)` and register
-`<scheme>://callback` with your IdP.
+`<scheme>://oauth_callback` with your IdP.
 
 #### Resolution order
 
@@ -1590,7 +1590,7 @@ callback_scheme = "com.example.myapp.auth"
 ```
 
 Then match `page.login(callback_scheme=...)` and the IdP callback URI
-(e.g. `com.example.myapp.auth://callback`).
+(e.g. `com.example.myapp.auth://oauth_callback`).
 
 Auth0 Native + PKCE walkthrough:
 [WebAuth — Auth0 native](../services/webauth/index.md#auth0-native-pkce-on-android--ios).

@@ -1,7 +1,7 @@
 from typing import Optional
 from urllib.parse import urlparse, urlunparse
 
-_OAUTH_CALLBACK_PATH = "/oauth_callback"
+from flet.controls.services.web_auth_desktop import OAUTH_CALLBACK_PATH
 
 
 def derive_web_redirect_url(page_url: Optional[str], page_base_path: str = "/") -> str:
@@ -16,5 +16,5 @@ def derive_web_redirect_url(page_url: Optional[str], page_base_path: str = "/") 
     if scheme not in {"http", "https"} or not parsed.netloc:
         raise ValueError(f"Cannot derive OAuth callback URL from page.url={page_url!r}.")
     base_path = (page_base_path or "/").rstrip("/")
-    path = f"{base_path}{_OAUTH_CALLBACK_PATH}" if base_path else _OAUTH_CALLBACK_PATH
+    path = f"{base_path}{OAUTH_CALLBACK_PATH}" if base_path else OAUTH_CALLBACK_PATH
     return urlunparse((scheme, parsed.netloc, path, "", "", ""))

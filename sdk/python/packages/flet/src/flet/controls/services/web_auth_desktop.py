@@ -7,7 +7,8 @@ from urllib.parse import urlparse
 
 from flet.utils.browser import open_in_browser
 
-_DESKTOP_CALLBACK_PATH = "/oauth_callback"
+# Shared callback segment: path on http(s)/loopback, host on mobile custom schemes.
+OAUTH_CALLBACK_PATH = "/oauth_callback"
 DEFAULT_LOOPBACK_PORT = 8550
 
 _LOOPBACK_COMPLETE_HTML = (
@@ -24,7 +25,7 @@ class LoopbackCapture:
 
     host: str = "127.0.0.1"
     port: int = 0
-    path: str = _DESKTOP_CALLBACK_PATH
+    path: str = OAUTH_CALLBACK_PATH
     redirect_url: str = ""
     _server: Optional[asyncio.AbstractServer] = field(default=None, repr=False)
     _result: asyncio.Future[str] = field(default=None, repr=False)  # type: ignore[assignment]
@@ -35,7 +36,7 @@ class LoopbackCapture:
         cls,
         *,
         port: Optional[int] = None,
-        path: str = _DESKTOP_CALLBACK_PATH,
+        path: str = OAUTH_CALLBACK_PATH,
     ) -> "LoopbackCapture":
         capture = cls(port=0 if port is None else int(port), path=path)
         capture._result = asyncio.get_running_loop().create_future()

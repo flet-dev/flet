@@ -76,7 +76,7 @@ async def test_start_requires_callback_scheme_on_mobile(mobile_session):
 async def test_start_sets_redirect_url_from_scheme(mobile_session):
     web_auth = WebAuth()
     session = await web_auth.start(callback_scheme="com.example.app.auth")
-    assert session.redirect_url == "com.example.app.auth://callback"
+    assert session.redirect_url == "com.example.app.auth://oauth_callback"
 
 
 @pytest.mark.asyncio
@@ -84,7 +84,7 @@ async def test_authenticate_returns_callback_url(mobile_session):
     web_auth = WebAuth()
     web_auth._invoke_method = AsyncMock(  # type: ignore[method-assign]
         return_value={
-            "callback_url": "com.example.app.auth://callback?code=abc&state=xyz"
+            "callback_url": "com.example.app.auth://oauth_callback?code=abc&state=xyz"
         }
     )
     session = await web_auth.start(callback_scheme="com.example.app.auth")
@@ -96,7 +96,7 @@ async def test_authenticate_returns_callback_url(mobile_session):
     call = web_auth._invoke_method.await_args
     assert call.args[0] == "authenticate"
     assert call.args[1]["ephemeral"] is True
-    assert call.args[1]["redirect_url"] == "com.example.app.auth://callback"
+    assert call.args[1]["redirect_url"] == "com.example.app.auth://oauth_callback"
 
 
 @pytest.mark.asyncio

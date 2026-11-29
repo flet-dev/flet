@@ -51,7 +51,7 @@ Flet authentication features:
 * Callback scheme defaults to `<bundle id>.auth`. Check the
   `WebAuth callback scheme: …` line in `flet build` output. Override with
   `[tool.flet.web_auth] callback_scheme` or `--web-auth-callback-scheme`.
-  Register `<scheme>://callback` with the IdP and pass the same scheme to
+  Register `<scheme>://oauth_callback` with the IdP and pass the same scheme to
   `page.login(..., callback_scheme=...)`.
 * For Auth0, create a **Native** (public) app and use PKCE with empty
   `client_secret`. Register callback URIs on the Auth0 **URLs** tab —

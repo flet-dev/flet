@@ -16,10 +16,10 @@ token exchange stay in Python (`AuthorizationService` /
 On **Android**, authenticate always uses Chrome
 [Auth Tab](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab)
 via `AuthTabIntent` (pins Chrome when installed). With **Chrome 137+**, a slim
-Auth Tab captures `<scheme>://callback` and returns to the app automatically.
+Auth Tab captures `<scheme>://oauth_callback` and returns to the app automatically.
 On older Chrome, Auth Tab falls back to a Custom Tab per Chrome’s docs — update
 Chrome for the best experience. The OAuth redirect URI
-(`<scheme>://callback`) is still required with the IdP; Auth Tab does not need
+(`<scheme>://oauth_callback`) is still required with the IdP; Auth Tab does not need
 a manifest intent-filter for that capture. On **iOS**, it uses
 `ASWebAuthenticationSession`. On **web**, it opens a popup and the
 `/oauth_callback` page posts the full callback URL over
@@ -40,7 +40,7 @@ a loopback listener and opens the system browser; the redirect is
 ```python
 # Mobile
 session = await ft.WebAuth().start(callback_scheme="com.example.myapp.auth")
-# session.redirect_url == "com.example.myapp.auth://callback"
+# session.redirect_url == "com.example.myapp.auth://oauth_callback"
 
 # Web (no scheme; app-origin callback)
 session = await ft.WebAuth().start()
@@ -76,7 +76,7 @@ flet build apk --web-auth-callback-scheme com.example.myapp.auth
 
 Pass the **same** scheme to `page.login(callback_scheme=...)` or
 `WebAuth().start(callback_scheme=...)`. Register
-`<scheme>://callback` with your IdP.
+`<scheme>://oauth_callback` with your IdP.
 
 See [Publishing — WebAuth callback scheme](../../publish/index.md#webauth-callback-scheme).
 
@@ -111,11 +111,11 @@ Open the **URLs** tab. Add the same URI to **Allowed Callback URLs** and
 Examples:
 
 ```text
-com.example.myapp.auth://callback
+com.example.myapp.auth://oauth_callback
 http://127.0.0.1:8550/oauth_callback
 ```
 
-Mobile uses `<callback_scheme>://callback`. Web and desktop (Windows/Linux/macOS)
+Mobile uses `<callback_scheme>://oauth_callback`. Web and desktop (Windows/Linux/macOS)
 use `/oauth_callback` (desktop defaults to `http://127.0.0.1:8550/oauth_callback`).
 
 <Image src="/docs/assets/services/webauth/auth0-urls-callbacks.png" width="85%" caption="Allowed Callback / Logout URLs on the URLs tab" />

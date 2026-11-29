@@ -89,7 +89,7 @@ class _FakeWebAuth:
         if not callback_scheme:
             raise ValueError("callback_scheme is required on Android/iOS for WebAuth.")
         self.session = _FakeWebAuthSession(
-            f"{callback_scheme}://callback",
+            f"{callback_scheme}://oauth_callback",
             callback_url=self._callback_url,
             raise_error=self._raise_on_auth,
         )
@@ -214,7 +214,7 @@ async def test_login_android_invalid_state_skips_token(monkeypatch):
 
     _install_fake_webauth(
         monkeypatch,
-        callback_url="com.example.app.auth://callback?code=auth-code&state=wrong",
+        callback_url="com.example.app.auth://oauth_callback?code=auth-code&state=wrong",
     )
     request_token = AsyncMock()
     monkeypatch.setattr(AuthorizationService, "request_token", request_token)
