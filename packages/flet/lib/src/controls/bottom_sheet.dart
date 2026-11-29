@@ -8,6 +8,7 @@ import '../utils/box.dart';
 import '../utils/colors.dart';
 import '../utils/misc.dart';
 import '../utils/numbers.dart';
+import '../widgets/dialog_route_owner.dart';
 import '../widgets/error.dart';
 
 class BottomSheetControl extends StatefulWidget {
@@ -20,10 +21,10 @@ class BottomSheetControl extends StatefulWidget {
   State<BottomSheetControl> createState() => _BottomSheetControlState();
 }
 
-class _BottomSheetControlState extends State<BottomSheetControl> {
-  // The modal route this control pushed, tracked so the close path can pop
-  // exactly this route (never whatever happens to be topmost) after the frame.
-  ModalRoute? _sheetRoute;
+class _BottomSheetControlState extends State<BottomSheetControl>
+    with DialogRouteOwner {
+  @override
+  Control get dialogControl => widget.control;
 
   @override
   Widget build(BuildContext context) {
@@ -42,70 +43,51 @@ class _BottomSheetControlState extends State<BottomSheetControl> {
     if (open && !lastOpen) {
       control.updateProperties({"_open": open}, python: false);
 
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!context.mounted) return;
-        showModalBottomSheet<void>(
-                context: context,
-                builder: (context) {
-                  _sheetRoute = ModalRoute.of(context);
-                  var content = control.buildWidget("content");
+      showDialogRoute<void>(
+          (context, builder) => showModalBottomSheet<void>(
+              context: context,
+              builder: builder,
+              isDismissible: control.getBool("dismissible", true)!,
+              backgroundColor: control.getColor("bgcolor", context),
+              elevation: control.getDouble("elevation"),
+              isScrollControlled: scrollable,
+              enableDrag: draggable,
+              barrierColor: control.getColor("barrier_color", context),
+              sheetAnimationStyle: control.getAnimationStyle("animation_style"),
+              constraints: fullscreen
+                  ? null
+                  : control.getBoxConstraints("size_constraints"),
+              showDragHandle: control.getBool("show_drag_handle", false)!,
+              clipBehavior: control.getClipBehavior("clip_behavior"),
+              shape: control.getOutlinedBorder("shape", Theme.of(context)),
+              useSafeArea: control.getBool("use_safe_area", true)!), (context) {
+        var content = control.buildWidget("content");
 
-                  if (content == null) {
-                    return const ErrorControl(
-                        "BottomSheet.content must be visible");
-                  }
+        if (content == null) {
+          return const ErrorControl("BottomSheet.content must be visible");
+        }
 
-                  if (maintainBottomViewInsetsPadding) {
-                    content = Padding(
-                      padding: EdgeInsets.only(
-                          bottom: MediaQuery.of(context).viewInsets.bottom),
-                      child: content,
-                    );
-                  }
+        if (maintainBottomViewInsetsPadding) {
+          content = Padding(
+            padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom),
+            child: content,
+          );
+        }
 
-                  if (fullscreen) {
-                    content = SizedBox.expand(child: content);
-                  }
+        if (fullscreen) {
+          content = SizedBox.expand(child: content);
+        }
 
-                  return content;
-                },
-                isDismissible: control.getBool("dismissible", true)!,
-                backgroundColor: control.getColor("bgcolor", context),
-                elevation: control.getDouble("elevation"),
-                isScrollControlled: scrollable,
-                enableDrag: draggable,
-                barrierColor: control.getColor("barrier_color", context),
-                sheetAnimationStyle:
-                    control.getAnimationStyle("animation_style"),
-                constraints: fullscreen
-                    ? null
-                    : control.getBoxConstraints("size_constraints"),
-                showDragHandle: control.getBool("show_drag_handle", false)!,
-                clipBehavior: control.getClipBehavior("clip_behavior"),
-                shape: control.getOutlinedBorder("shape", Theme.of(context)),
-                useSafeArea: control.getBool("use_safe_area", true)!)
-            .then((value) {
-          (_sheetRoute?.completed ?? Future.value()).then((_) {
-            _sheetRoute = null;
-            control.updateProperties({"_open": false}, python: false);
-            control.updateProperties({"open": false});
-            control.triggerEvent("dismiss");
-          });
-        });
+        return content;
+      }, (_) {
+        control.updateProperties({"_open": false}, python: false);
+        control.updateProperties({"open": false});
+        control.triggerEvent("dismiss");
       });
     } else if (open != lastOpen && lastOpen) {
-      // Mark closed now so this branch doesn't re-fire, then close after the
-      // frame. Popping during build throws "setState()/markNeedsBuild() called
-      // during build" when the same frame also opens another route/overlay
-      // (e.g. a SnackBar shown right after dismissing this sheet).
       control.updateProperties({"_open": open}, python: false);
-      final route = _sheetRoute;
-      _sheetRoute = null;
-      if (route != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          closeModalRoute(route);
-        });
-      }
+      closeDialogRoute();
     }
 
     return const SizedBox.shrink();

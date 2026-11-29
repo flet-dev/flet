@@ -5,8 +5,8 @@ import '../controls/control_widget.dart';
 import '../models/control.dart';
 import '../utils/colors.dart';
 import '../utils/edge_insets.dart';
-import '../utils/misc.dart';
 import '../utils/numbers.dart';
+import '../widgets/dialog_route_owner.dart';
 import '../widgets/error.dart';
 
 class CupertinoBottomSheetControl extends StatefulWidget {
@@ -23,10 +23,9 @@ class CupertinoBottomSheetControl extends StatefulWidget {
 }
 
 class _CupertinoBottomSheetControlState
-    extends State<CupertinoBottomSheetControl> {
-  // The modal route this control pushed, tracked so the close path can pop
-  // exactly this route (never whatever happens to be topmost) after the frame.
-  ModalRoute? _popupRoute;
+    extends State<CupertinoBottomSheetControl> with DialogRouteOwner {
+  @override
+  Control get dialogControl => widget.control;
 
   Widget _createDialog(BuildContext context) {
     final control = widget.control;
@@ -77,36 +76,20 @@ class _CupertinoBottomSheetControlState
 
       control.updateProperties({"_open": open}, python: false);
 
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!context.mounted) return;
-        showCupertinoModalPopup(
-            barrierDismissible: !control.getBool("modal", false)!,
-            useRootNavigator: false,
-            context: context,
-            builder: (context) {
-              _popupRoute = ModalRoute.of(context);
-              return dialog;
-            }).then((value) {
-          (_popupRoute?.completed ?? Future.value()).then((_) {
-            _popupRoute = null;
-            control.updateProperties({"_open": false}, python: false);
-            control.updateProperties({"open": false});
-            control.triggerEvent("dismiss");
-          });
-        });
+      showDialogRoute<void>(
+          (context, builder) => showCupertinoModalPopup<void>(
+              barrierDismissible: !control.getBool("modal", false)!,
+              useRootNavigator: false,
+              context: context,
+              builder: builder),
+          (context) => dialog, (_) {
+        control.updateProperties({"_open": false}, python: false);
+        control.updateProperties({"open": false});
+        control.triggerEvent("dismiss");
       });
     } else if (open != lastOpen && lastOpen) {
-      // Mark closed now so this branch doesn't re-fire, then close after the
-      // frame. Popping during build throws "setState() called during build"
-      // when the same frame also opens another route/overlay (e.g. a SnackBar).
       control.updateProperties({"_open": open}, python: false);
-      final route = _popupRoute;
-      _popupRoute = null;
-      if (route != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          closeModalRoute(route);
-        });
-      }
+      closeDialogRoute();
     }
 
     return const SizedBox.shrink();
