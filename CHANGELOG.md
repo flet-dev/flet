@@ -26,8 +26,8 @@
 
 ### Bug fixes
 
-* Fix an open dialog staying on screen, and no longer closing, when its control is hidden, removed or moved to another view; `AlertDialog`, `CupertinoAlertDialog`, `BottomSheet`, `CupertinoBottomSheet`, `DatePicker`, `TimePicker` and `DateRangePicker` remove their popup with the control and show it again when an open control comes back by @ndonkoHenri.
-* Fix `DatePicker`, `TimePicker` and `DateRangePicker` not closing when `open` is set to `False`, such as with `page.pop_dialog()` by @ndonkoHenri.
+* Fix an open dialog staying on screen, and no longer closing, when its control is hidden, removed or moved to another view; `AlertDialog`, `CupertinoAlertDialog`, `BottomSheet`, `CupertinoBottomSheet`, `DatePicker`, `TimePicker` and `DateRangePicker` remove their popup with the control and show it again when an open control comes back ([#7158](https://github.com/flet-dev/flet/pull/7158)) by @ndonkoHenri.
+* Fix `DatePicker`, `TimePicker` and `DateRangePicker` not closing when `open` is set to `False`, such as with `page.pop_dialog()` ([#7158](https://github.com/flet-dev/flet/pull/7158)) by @ndonkoHenri.
 * Fix `View.on_size_change` never firing; it reports the size of the view's body, the area between the app bar and the bottom navigation bar ([#6363](https://github.com/flet-dev/flet/issues/6363), [#7088](https://github.com/flet-dev/flet/pull/7088)) by @ndonkoHenri.
 
 ## 1.1.4
