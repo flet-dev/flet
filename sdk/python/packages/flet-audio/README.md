@@ -53,7 +53,7 @@ To install the `flet-audio` package and add it to your project dependencies:
 > sudo apt install libmpv2 gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 > ```
 >
-> On Debian 11 and Ubuntu 20.04/22.04, install `libmpv1` instead of `libmpv2`. For more formats, also install
+> On Ubuntu 22.04, install `libmpv1` instead of `libmpv2`. For more formats, also install
 > `gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav`.
 > If you receive `error while loading shared libraries: libgstapp-1.0.so.0`, GStreamer is not installed.
 

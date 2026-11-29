@@ -33,7 +33,7 @@ on, has no Windows on ARM wheels for them.
 
 #### Linux
 
-Flet supports Debian 10, 11 and 12 and Ubuntu 20.04, 22.04 and 24.04 LTS. On ARM64, Debian 10 isn't supported: the oldest supported release there is Debian 11 or Ubuntu 20.04.
+Flet supports Ubuntu 22.04 and 24.04 LTS, Debian 12 and other distributions with glibc 2.35 or newer, on x86-64 and ARM64. On a system with an older glibc, such as Debian 11, Ubuntu 20.04 or Rocky Linux, AlmaLinux and RHEL 9, the Flet desktop client can't run, and `flet run` stops with an error naming the glibc it needs. You can still package an app for such a system with [`flet build linux`](../publish/linux.md) on the system itself.
 
 <details>
 <summary>Desktop flavor (audio & video support)</summary>

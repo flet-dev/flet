@@ -2,6 +2,7 @@
 
 ### Breaking changes
 
+* The Flet desktop client for Linux needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12 or later): it is no longer built for Debian 10 and Ubuntu 20.04 (the Flutter 3.50 SDK needs glibc 2.34 to run on ARM64). `flet run` on a system with an older glibc, such as Debian 11, Ubuntu 20.04 or Rocky Linux, AlmaLinux and RHEL 9, now stops with an error naming the glibc it needs; `flet build linux` on the system itself still packages an app for it ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
 * Flutter 3.50 rejects Android Gradle Plugin versions below 9.1.1 and Kotlin below 2.4.10, so a custom build template (`--template` or `[tool.flet.template]`) that pins AGP 8.x or Kotlin 2.3 in `android/settings.gradle.kts` must raise them, and set `android.newDsl=false` and `android.builtInKotlin=false` in `gradle.properties` as the default template does ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
 * `flet build apk` and `flet build aab` need JDK 21: the lint that AGP 9.3 runs on release builds crashes on JDK 17. `flet build` installs Temurin 21 into `~/java` when `JAVA_HOME` doesn't point to a JDK 21 ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
 

@@ -1,8 +1,8 @@
 """Choosing the Linux desktop client to download.
 
-The client is built against several glibc versions, but not every one of
-them for every architecture: there is no Debian 10 (glibc 2.28) build for
-arm64, so an arm64 system with an older glibc has no client to run.
+The client is built against several glibc versions, the oldest being
+Ubuntu 22.04 (glibc 2.35), so a system with an older glibc has no client to
+run.
 """
 
 import pytest
@@ -27,9 +27,8 @@ def linux(monkeypatch):
 @pytest.mark.parametrize(
     "arch, glibc, filename",
     [
-        ("amd64", (2, 28), "flet-linux-debian10-amd64.tar.gz"),
-        ("amd64", (2, 31), "flet-linux-ubuntu20.04-amd64.tar.gz"),
-        ("arm64", (2, 31), "flet-linux-ubuntu20.04-arm64.tar.gz"),
+        ("amd64", (2, 35), "flet-linux-ubuntu22.04-amd64.tar.gz"),
+        ("arm64", (2, 35), "flet-linux-ubuntu22.04-arm64.tar.gz"),
         ("arm64", (2, 36), "flet-linux-debian12-arm64.tar.gz"),
         ("arm64", (2, 41), "flet-linux-ubuntu24.04-arm64.tar.gz"),
     ],
@@ -39,15 +38,17 @@ def test_picks_newest_build_the_system_can_run(linux, arch, glibc, filename):
     assert flet_desktop.get_artifact_filename() == filename
 
 
-def test_arm64_with_glibc_older_than_any_arm64_build_fails(linux):
-    linux("arm64", (2, 28))
-    with pytest.raises(RuntimeError, match=r"Linux arm64 requires glibc 2\.31"):
+@pytest.mark.parametrize("arch", ["amd64", "arm64"])
+@pytest.mark.parametrize("glibc", [(2, 28), (2, 31), (2, 34)])
+def test_glibc_older_than_any_build_fails(linux, arch, glibc):
+    linux(arch, glibc)
+    with pytest.raises(RuntimeError, match=rf"Linux {arch} requires glibc 2\.35"):
         flet_desktop.get_artifact_filename()
 
 
 def test_undetected_glibc_falls_back_to_oldest_build_for_arch(linux):
     linux("arm64", (0, 0))
-    assert flet_desktop.get_artifact_filename() == "flet-linux-ubuntu20.04-arm64.tar.gz"
+    assert flet_desktop.get_artifact_filename() == "flet-linux-ubuntu22.04-arm64.tar.gz"
 
 
 def test_architecture_without_builds_fails(linux):
@@ -57,6 +58,6 @@ def test_architecture_without_builds_fails(linux):
 
 
 def test_flet_linux_distro_overrides_detection(linux, monkeypatch):
-    linux("arm64", (2, 28))
-    monkeypatch.setenv("FLET_LINUX_DISTRO", "debian10")
-    assert flet_desktop.get_artifact_filename() == "flet-linux-debian10-arm64.tar.gz"
+    linux("arm64", (2, 36))
+    monkeypatch.setenv("FLET_LINUX_DISTRO", "ubuntu22.04")
+    assert flet_desktop.get_artifact_filename() == "flet-linux-ubuntu22.04-arm64.tar.gz"
