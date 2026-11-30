@@ -57,9 +57,12 @@ def test_glibc_older_than_any_build_fails(linux, arch, glibc, minimum):
 @pytest.mark.parametrize(
     "arch, distro", [("amd64", "ubuntu20.04"), ("arm64", "ubuntu22.04")]
 )
-def test_undetected_glibc_falls_back_to_oldest_build_for_arch(linux, arch, distro):
+def test_undetected_glibc_falls_back_to_oldest_build_for_arch(
+    linux, arch, distro, caplog
+):
     linux(arch, (0, 0))
     assert flet_desktop.get_artifact_filename() == f"flet-linux-{distro}-{arch}.tar.gz"
+    assert "Could not detect glibc version" in caplog.text
 
 
 def test_architecture_without_builds_fails(linux):
@@ -72,3 +75,18 @@ def test_flet_linux_distro_overrides_detection(linux, monkeypatch):
     linux("arm64", (2, 36))
     monkeypatch.setenv("FLET_LINUX_DISTRO", "ubuntu22.04")
     assert flet_desktop.get_artifact_filename() == "flet-linux-ubuntu22.04-arm64.tar.gz"
+
+
+@pytest.mark.parametrize(
+    "arch, override, available",
+    [("amd64", "debian10", "ubuntu20.04"), ("arm64", "ubuntu20.04", "ubuntu22.04")],
+)
+def test_unavailable_flet_linux_distro_fails(
+    linux, monkeypatch, arch, override, available
+):
+    linux(arch, (2, 39))
+    monkeypatch.setenv("FLET_LINUX_DISTRO", override)
+    with pytest.raises(RuntimeError) as exc:
+        flet_desktop.get_artifact_filename()
+    assert f"FLET_LINUX_DISTRO={override}" in str(exc.value)
+    assert available in str(exc.value)

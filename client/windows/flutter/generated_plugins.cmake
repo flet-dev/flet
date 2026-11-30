@@ -19,6 +19,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   url_launcher_windows
   share_plus
   media_kit_video
+  webview_all_windows
   window_manager
 )
 
