@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Annotated, Optional, Union
 
@@ -832,7 +832,7 @@ class TextField(FormFieldControl, AdaptiveControl):
         details.
     """
 
-    text_input_action: Optional[TextInputAction] = None
+    text_input_action: Optional[TextInputAction] = field(default=None, kw_only=True)
     """
     The action button of the onscreen keyboard.
 

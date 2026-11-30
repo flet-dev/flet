@@ -303,7 +303,9 @@ class SearchBar(LayoutControl):
 
     Every action also calls :attr:`on_submit`.
 
-    If not set, :attr:`~flet.TextInputAction.DONE` is used.
+    If unset, the action defaults to :attr:`flet.TextInputAction.DONE` unless
+    :attr:`keyboard_type` is :attr:`flet.KeyboardType.MULTILINE`, in which case
+    it defaults to :attr:`flet.TextInputAction.NEWLINE`.
     """
 
     def __contains__(self, item):
