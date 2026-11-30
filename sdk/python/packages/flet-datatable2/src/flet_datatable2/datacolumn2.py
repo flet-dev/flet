@@ -1,45 +1,50 @@
-from enum import Enum
 from typing import Optional
 
 import flet as ft
+from flet.utils.deprecated import deprecated_class
+
+from ._compat import legacy_positional
 
 __all__ = ["DataColumn2", "DataColumnSize"]
 
-
-class DataColumnSize(Enum):
-    """
-    Relative size of a column determines the share of total table
-    width allocated to each individual column.
-
-    When determining column widths, ratios between `S`, `M` and `L`
-    columns are kept (i.e. Large columns are set to 1.2x width of Medium ones).
-
-    See :attr:`flet_datatable2.DataTable2.sm_ratio`, \
-    :attr:`flet_datatable2.DataTable2.lm_ratio`.
-    """
-
-    S = "s"
-    M = "m"
-    L = "l"
+DataColumnSize = ft.DataColumnSize
+"""
+Deprecated alias of :class:`flet.DataColumnSize`.
+"""
 
 
-@ft.control("DataColumn2")
+@deprecated_class(
+    reason="Use ft.DataColumn instead: fixed_width is now width.",
+    docs_reason="Use :class:`~flet.DataColumn` instead: `fixed_width` is now "
+    ":attr:`~flet.DataColumn.width`.",
+    version="1.2.0",
+    delete_version="1.5.0",
+)
+@legacy_positional(
+    "label",
+    "numeric",
+    "heading_row_alignment",
+    "on_sort",
+    "fixed_width",
+    "size",
+)
+@ft.control
 class DataColumn2(ft.DataColumn):
     """
-    Extends :class:`flet.DataColumn`,
-    adding the ability to set relative column size and fixed column width.
+    A column of a :class:`~flet_datatable2.DataTable2`.
 
-    Meant to be used as an item of :attr:`flet_datatable2.DataTable2.columns`.
+    `DataColumn2` sends a :class:`~flet.DataColumn`, with :attr:`fixed_width`
+    as :attr:`flet.DataColumn.width`.
     """
 
     fixed_width: Optional[ft.Number] = None
     """
-    Defines absolute width of the column in pixels
-    (as opposed to relative :attr:`size` used by default).
+    The fixed width of the column, in virtual pixels.
+
+    Use :attr:`flet.DataColumn.width` instead.
     """
 
-    size: Optional[DataColumnSize] = DataColumnSize.S
+    size: Optional[ft.DataColumnSize] = ft.DataColumnSize.S
     """
-    Column sizes are determined based on available width by distributing
-    it to individual columns accounting for their relative sizes.
+    The share of the table width the column gets, relative to other columns.
     """

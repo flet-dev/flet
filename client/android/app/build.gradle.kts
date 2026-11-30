@@ -1,8 +1,7 @@
 plugins {
     id("com.android.application")
-    // Kotlin is provided by the Flutter Gradle Plugin (Built-in Kotlin), so the
-    // app no longer applies the Kotlin Gradle Plugin itself.
-    // The Flutter Gradle Plugin must be applied after the Android Gradle plugin.
+    // The Flutter Gradle Plugin applies the Kotlin Gradle Plugin
+    // (android.builtInKotlin=false) and must be applied after the Android Gradle plugin.
     id("dev.flutter.flutter-gradle-plugin")
 }
 

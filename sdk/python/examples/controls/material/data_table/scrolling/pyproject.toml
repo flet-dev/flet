@@ -1,0 +1,27 @@
+[project]
+name = "data-table-scrolling"
+version = "1.0.0"
+description = "A scrolling DataTable with a fixed header, fixed left columns, sortable nutrition columns and selectable rows."
+requires-python = ">=3.10"
+keywords = ["data table", "scrolling", "fixed header", "fixed columns", "sorting", "selection"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Layout/DataTable"]
+
+[tool.flet.metadata]
+title = "Scrolling, sorting and selection"
+docs_intro = "With `scroll` set, the table fills its parent and scrolls itself: the header row stays on top and `fixed_left_columns` stay on the left."
+controls = ["SafeArea", "DataTable", "DataColumn", "DataRow", "DataCell", "Text"]
+layout_pattern = "table-view"
+complexity = "basic"
+features = ["scrolling mode", "fixed header", "fixed columns", "column sorting", "row selection"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"
