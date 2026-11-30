@@ -450,6 +450,7 @@ docs:
       Clipboard: services/clipboard.md
       Connectivity: services/connectivity.md
       FilePicker: services/filepicker.md
+      FileStorage: services/filestorage.md
       Flashlight: services/flashlight/index.md
       Geolocator: services/geolocator/index.md
       Gyroscope: services/gyroscope.md
@@ -950,8 +951,10 @@ docs:
       - types/floatingactionbuttonlocation.md
       - types/fontweight.md
       - types/gradienttilemode.md
+      - types/hostrequest.md
       - types/icons.md
       - types/imagerepeat.md
+      - types/keyboardkey.md
       - types/keyboardtype.md
       - types/labelposition.md
       - types/listtilestyle.md
@@ -968,6 +971,7 @@ docs:
       - types/overlayvisibilitymode.md
       - types/pageplatform.md
       - types/paintingstyle.md
+      - types/physicalkeyboardkey.md
       - types/pointerdevicetype.md
       - types/pointmode.md
       - types/popupmenuposition.md
@@ -1041,6 +1045,7 @@ docs:
       - types/expansionpanellistchangeevent.md
       - types/filepickerresultevent.md
       - types/filepickeruploadevent.md
+      - types/fletappguestrequestevent.md
       - types/gyroscopereadingevent.md
       - types/hoverevent.md
       - types/keyboardevent.md
@@ -1085,6 +1090,8 @@ docs:
         FletPageDisconnectedException: types/fletpagedisconnectedexception.md
         FletUnimplementedPlatformException: types/fletunimplementedplatformexception.md
         FletUnsupportedPlatformException: types/fletunsupportedplatformexception.md
+        HostRequestError: types/hostrequesterror.md
+        HostRequestRefused: types/hostrequestrefused.md
         LocalAuthException: services/localauthentication/types/localauthexception.md
       FastAPI:
       - fastapi/app.md

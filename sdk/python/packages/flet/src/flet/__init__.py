@@ -159,8 +159,10 @@ if TYPE_CHECKING:
     from flet.controls.core.draggable import Draggable
     from flet.controls.core.flet_app import (
         FletApp,
+        FletAppGuestRequestEvent,
         FletAppOutputEvent,
         FletAppWindowEvent,
+        HostRequest,
     )
     from flet.controls.core.gesture_detector import GestureDetector
     from flet.controls.core.grid_view import GridView
@@ -320,6 +322,8 @@ if TYPE_CHECKING:
         FletPageDisconnectedException,
         FletUnimplementedPlatformException,
         FletUnsupportedPlatformException,
+        HostRequestError,
+        HostRequestRefused,
     )
     from flet.controls.geometry import (
         Rect,
@@ -334,6 +338,7 @@ if TYPE_CHECKING:
     )
     from flet.controls.icon_data import IconData
     from flet.controls.id_counter import IdCounter
+    from flet.controls.keyboard_key import KeyboardKey, PhysicalKeyboardKey
     from flet.controls.keys import (
         Key,
         KeyValue,
@@ -590,6 +595,7 @@ if TYPE_CHECKING:
         FilePickerUploadFile,
         PickFiles,
     )
+    from flet.controls.services.file_storage import FileStorage
     from flet.controls.services.gyroscope import (
         Gyroscope,
         GyroscopeReadingEvent,
@@ -946,6 +952,7 @@ __all__ = [
     "FilePickerResultEvent",
     "FilePickerUploadEvent",
     "FilePickerUploadFile",
+    "FileStorage",
     "FilledButton",
     "FilledButtonTheme",
     "FilledIconButton",
@@ -953,6 +960,7 @@ __all__ = [
     "FilledTonalIconButton",
     "FilterQuality",
     "FletApp",
+    "FletAppGuestRequestEvent",
     "FletAppOutputEvent",
     "FletAppWindowEvent",
     "FletException",
@@ -974,6 +982,9 @@ __all__ = [
     "GyroscopeReadingEvent",
     "HapticFeedback",
     "Hero",
+    "HostRequest",
+    "HostRequestError",
+    "HostRequestRefused",
     "HoverEvent",
     "Icon",
     "IconButton",
@@ -999,6 +1010,7 @@ __all__ = [
     "KeyUpEvent",
     "KeyValue",
     "KeyboardEvent",
+    "KeyboardKey",
     "KeyboardListener",
     "KeyboardType",
     "LabelPosition",
@@ -1089,6 +1101,7 @@ __all__ = [
     "PaintSweepGradient",
     "PaintingStyle",
     "PastedFile",
+    "PhysicalKeyboardKey",
     "PickFiles",
     "Placeholder",
     "PlatformBrightnessChangeEvent",
@@ -1503,6 +1516,7 @@ _LAZY = {
     "FilePickerResultEvent": "flet.controls.services.file_picker",
     "FilePickerUploadEvent": "flet.controls.services.file_picker",
     "FilePickerUploadFile": "flet.controls.services.file_picker",
+    "FileStorage": "flet.controls.services.file_storage",
     "FilledButton": "flet.controls.material.filled_button",
     "FilledButtonTheme": "flet.controls.theme",
     "FilledIconButton": "flet.controls.material.icon_button",
@@ -1510,12 +1524,16 @@ _LAZY = {
     "FilledTonalIconButton": "flet.controls.material.icon_button",
     "FilterQuality": "flet.controls.box",
     "FletApp": "flet.controls.core.flet_app",
+    "FletAppGuestRequestEvent": "flet.controls.core.flet_app",
     "FletAppOutputEvent": "flet.controls.core.flet_app",
     "FletAppWindowEvent": "flet.controls.core.flet_app",
     "FletException": "flet.controls.exceptions",
     "FletPageDisconnectedException": "flet.controls.exceptions",
     "FletUnimplementedPlatformException": "flet.controls.exceptions",
     "FletUnsupportedPlatformException": "flet.controls.exceptions",
+    "HostRequest": "flet.controls.core.flet_app",
+    "HostRequestError": "flet.controls.exceptions",
+    "HostRequestRefused": "flet.controls.exceptions",
     "Flip": "flet.controls.transform",
     "FloatingActionButton": "flet.controls.material.floating_action_button",
     "FloatingActionButtonLocation": "flet.controls.types",
@@ -1555,6 +1573,7 @@ _LAZY = {
     "KeyUpEvent": "flet.controls.core.keyboard_listener",
     "KeyValue": "flet.controls.keys",
     "KeyboardEvent": "flet.controls.page",
+    "KeyboardKey": "flet.controls.keyboard_key",
     "KeyboardListener": "flet.controls.core.keyboard_listener",
     "KeyboardType": "flet.controls.material.textfield",
     "LabelPosition": "flet.controls.types",
@@ -1644,6 +1663,7 @@ _LAZY = {
     "PaintRadialGradient": "flet.controls.painting",
     "PaintSweepGradient": "flet.controls.painting",
     "PaintingStyle": "flet.controls.painting",
+    "PhysicalKeyboardKey": "flet.controls.keyboard_key",
     "PickFiles": "flet.controls.services.file_picker",
     "Placeholder": "flet.controls.core.placeholder",
     "PlatformBrightnessChangeEvent": "flet.controls.page",

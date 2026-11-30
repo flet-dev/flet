@@ -16,6 +16,7 @@ from flet.controls.base_page import BasePage
 from flet.controls.context import _context_page, context
 from flet.controls.core.window import Window
 from flet.controls.dialog_control import DialogControl
+from flet.controls.exceptions import FletPageDisconnectedException
 from flet.controls.object_patch import ObjectPatch, Operation
 from flet.controls.page import Page
 from flet.controls.services.service import Service
@@ -201,6 +202,7 @@ class Session:
         self.__store: SessionStore = SessionStore()
         self.__pubsub_client = PubSubClient(conn.pubsubhub, self.__id)
         self.__method_calls: dict[str, asyncio.Future] = {}
+        self.__connection_bound_calls: set[asyncio.Future] = set()
         self.__updates_lock = Lock()
         """Guards the update and effect queues and the state that decides whether
         they accept work (`conn`, `expires_at`, `closed`), which worker threads
@@ -376,6 +378,7 @@ class Session:
         del discarded
         self.__send_buffer.clear()
         self.__updates_ready.clear()
+        self.__fail_connection_bound_calls()
         if conn:
             conn.dispose()
         await self.__dispatch_page_event("disconnect")
@@ -397,6 +400,7 @@ class Session:
         if self.__updates_task and not self.__updates_task.done():
             self.__updates_task.cancel()
         self.__pubsub_client.unsubscribe_all()
+        self.__fail_connection_bound_calls()
         self.__cancel_method_calls()
         asyncio.create_task(self.__dispatch_page_event("close"))
 
@@ -802,6 +806,8 @@ class Session:
         method_name: str,
         args: Any,
         timeout: Optional[float] = None,
+        *,
+        connection_bound: bool = False,
     ):
         """
         Invokes a client-side control method and waits for the response.
@@ -811,17 +817,22 @@ class Session:
             method_name: Method name to invoke on the client.
             args: Method arguments payload.
             timeout: Optional timeout in seconds.
+            connection_bound: End the call when its client disconnects.
 
         Returns:
             Result returned by the client-side method invocation.
 
         Raises:
             TimeoutError: If no invoke-method response is received before timeout.
+            FletPageDisconnectedException: If a connection-bound call loses its client
+                or starts after disconnection.
             RuntimeError: If the client reports an invocation error, or the
                 session is closed before or while waiting for the response.
             asyncio.CancelledError: If the calling task is cancelled while
                 waiting; a response that arrives afterwards is dropped.
         """
+        if connection_bound and (self.__closed or self.__conn is None):
+            raise FletPageDisconnectedException("The client disconnected.")
         if self.__closed:
             raise RuntimeError("Session closed")
 
@@ -831,6 +842,8 @@ class Session:
         loop = asyncio.get_running_loop()
         fut = loop.create_future()
         self.__method_calls[call_id] = fut
+        if connection_bound:
+            self.__connection_bound_calls.add(fut)
         timeout_handle: Optional[asyncio.TimerHandle] = None
 
         def expire():
@@ -867,6 +880,8 @@ class Session:
         finally:
             if timeout_handle is not None:
                 timeout_handle.cancel()
+            if connection_bound:
+                self.__connection_bound_calls.discard(fut)
             self.__method_calls.pop(call_id, None)
             if not fut.cancel() and not fut.cancelled():
                 # Done but not consumed (cancelled or failed caller): mark an
@@ -912,6 +927,14 @@ class Session:
             fut.set_exception(RuntimeError(error))
         else:
             fut.set_result(result)
+
+    def __fail_connection_bound_calls(self):
+        for fut in self.__connection_bound_calls:
+            if not fut.done():
+                fut.set_exception(
+                    FletPageDisconnectedException("The client disconnected.")
+                )
+        self.__connection_bound_calls.clear()
 
     def __cancel_method_calls(self):
         """
