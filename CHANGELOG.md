@@ -46,6 +46,7 @@
 
 ### Bug fixes
 
+* A web session whose last send failed as the browser left (a slow or busy tab closed during heavy updates) is now disconnected, expires after `session_timeout_seconds` and fires `page.on_close`, instead of running forever with no browser attached ([#7151](https://github.com/flet-dev/flet/issues/7151)).
 * Fix Enter submitting a `TextField` or `CupertinoTextField` with `shift_enter=True` while an input method (IME) is still composing text, such as pinyin not yet turned into Chinese characters; while it composes, Enter, and the up and down keys with `ignore_up_down_keys=True`, go to the input method ([#7128](https://github.com/flet-dev/flet/pull/7128)) by @cqxbj.
 * Fix `flet build apk` and `flet build aab` sometimes failing on a first build with "Unable to determine the current character, it is not a string, number, array, or object" while downloading the Python runtime: update serious_python to `6.1.4` ([flet-dev/serious-python#264](https://github.com/flet-dev/serious-python/pull/264), [#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
 * Fix a connected client being able to change control state that only Python should set, and to trigger events a real client can't send by @ndonkoHenri.
