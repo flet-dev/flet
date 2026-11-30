@@ -1,5 +1,5 @@
 from dataclasses import field
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 from flet_fluent_ui.types import FlyoutPlacementMode
@@ -56,7 +56,9 @@ class DropDownButton(ft.LayoutControl):
     Whether this button should be focused on initial display.
     """
 
-    on_open: Optional[ft.ControlEventHandler["DropDownButton"]] = None
+    on_open: Annotated[
+        Optional[ft.ControlEventHandler["DropDownButton"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the menu opens.
     """
@@ -106,7 +108,9 @@ class SplitButton(ft.LayoutControl):
     example a grid of colors to pick from.
     """
 
-    checked: Optional[bool] = None
+    checked: Annotated[
+        Optional[bool], ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Whether the button is on, for a toggle split button.
 
@@ -115,12 +119,16 @@ class SplitButton(ft.LayoutControl):
     accent color while it is on.
     """
 
-    on_click: Optional[ft.ControlEventHandler["SplitButton"]] = None
+    on_click: Annotated[
+        Optional[ft.ControlEventHandler["SplitButton"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the main part of the button is clicked.
     """
 
-    on_change: Optional[ft.ControlEventHandler["SplitButton"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["SplitButton"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user turns a toggle split button on or off.
 

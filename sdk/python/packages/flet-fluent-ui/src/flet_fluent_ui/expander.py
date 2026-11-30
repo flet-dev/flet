@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 from flet_fluent_ui.types import ExpanderDirection
@@ -42,7 +42,9 @@ class Expander(ft.LayoutControl):
     A control shown at the end of the header, before the chevron.
     """
 
-    expanded: bool = False
+    expanded: Annotated[
+        bool, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+    ] = False
     """
     Whether :attr:`content` is shown.
     """
@@ -57,7 +59,9 @@ class Expander(ft.LayoutControl):
     The padding around :attr:`content`.
     """
 
-    on_change: Optional[ft.ControlEventHandler["Expander"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["Expander"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the expander opens or closes.
 

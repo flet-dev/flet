@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 
@@ -25,7 +25,9 @@ class ToggleButton(ft.LayoutControl):
     If a string is provided, it is wrapped in a :class:`~flet.Text` control.
     """
 
-    checked: bool = False
+    checked: Annotated[bool, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY] = (
+        False
+    )
     """
     Whether this button is on.
     """
@@ -35,7 +37,9 @@ class ToggleButton(ft.LayoutControl):
     Whether this button should be focused on initial display.
     """
 
-    on_change: Optional[ft.ControlEventHandler["ToggleButton"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["ToggleButton"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when :attr:`checked` changes.
 
@@ -57,7 +61,9 @@ class Checkbox(ft.LayoutControl):
     ```
     """
 
-    value: Optional[bool] = None
+    value: Annotated[
+        Optional[bool], ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Whether this checkbox is checked.
 
@@ -81,7 +87,9 @@ class Checkbox(ft.LayoutControl):
     Whether this checkbox should be focused on initial display.
     """
 
-    on_change: Optional[ft.ControlEventHandler["Checkbox"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["Checkbox"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when :attr:`value` changes.
 
@@ -103,7 +111,9 @@ class ToggleSwitch(ft.LayoutControl):
     ```
     """
 
-    value: bool = False
+    value: Annotated[bool, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY] = (
+        False
+    )
     """
     Whether this switch is on.
     """
@@ -123,7 +133,9 @@ class ToggleSwitch(ft.LayoutControl):
     Whether this switch should be focused on initial display.
     """
 
-    on_change: Optional[ft.ControlEventHandler["ToggleSwitch"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["ToggleSwitch"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when :attr:`value` changes.
 

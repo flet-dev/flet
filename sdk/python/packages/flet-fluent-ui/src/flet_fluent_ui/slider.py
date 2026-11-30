@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 
@@ -16,7 +16,9 @@ class Slider(ft.LayoutControl):
     ```
     """
 
-    value: ft.Number = 0
+    value: Annotated[
+        ft.Number, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+    ] = 0
     """
     The current value.
 
@@ -57,7 +59,9 @@ class Slider(ft.LayoutControl):
     Whether this slider should be focused on initial display.
     """
 
-    on_change: Optional[ft.ControlEventHandler["Slider"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["Slider"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called while the value changes.
 
@@ -65,12 +69,16 @@ class Slider(ft.LayoutControl):
     contains the new value.
     """
 
-    on_change_start: Optional[ft.ControlEventHandler["Slider"]] = None
+    on_change_start: Annotated[
+        Optional[ft.ControlEventHandler["Slider"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user starts changing the value.
     """
 
-    on_change_end: Optional[ft.ControlEventHandler["Slider"]] = None
+    on_change_end: Annotated[
+        Optional[ft.ControlEventHandler["Slider"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user stops changing the value.
 

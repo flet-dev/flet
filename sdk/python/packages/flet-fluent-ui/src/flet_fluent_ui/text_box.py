@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 
@@ -17,7 +17,7 @@ class TextBox(ft.LayoutControl):
     ```
     """
 
-    value: str = ""
+    value: Annotated[str, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY] = ""
     """
     The current text of this text box.
     """
@@ -95,7 +95,9 @@ class TextBox(ft.LayoutControl):
     to hide it.
     """
 
-    on_change: Optional[ft.ControlEventHandler["TextBox"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["TextBox"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the text changes.
 
@@ -103,7 +105,9 @@ class TextBox(ft.LayoutControl):
     contains the new text.
     """
 
-    on_submit: Optional[ft.ControlEventHandler["TextBox"]] = None
+    on_submit: Annotated[
+        Optional[ft.ControlEventHandler["TextBox"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user submits the text, for example by pressing `Enter`.
     """

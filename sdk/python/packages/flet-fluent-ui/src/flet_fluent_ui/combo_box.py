@@ -1,5 +1,5 @@
 from dataclasses import field
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 
@@ -54,7 +54,9 @@ class ComboBox(ft.LayoutControl):
     The options to choose from.
     """
 
-    value: Optional[str] = None
+    value: Annotated[
+        Optional[str], ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     The :attr:`~flet_fluent_ui.ComboBoxItem.value` of the chosen option.
 
@@ -85,7 +87,9 @@ class ComboBox(ft.LayoutControl):
     to hide it.
     """
 
-    on_change: Optional[ft.ControlEventHandler["ComboBox"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["ComboBox"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the chosen option changes.
 
@@ -93,7 +97,9 @@ class ComboBox(ft.LayoutControl):
     contains the new :attr:`value`.
     """
 
-    on_open: Optional[ft.ControlEventHandler["ComboBox"]] = None
+    on_open: Annotated[
+        Optional[ft.ControlEventHandler["ComboBox"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the list of options opens.
     """
@@ -130,7 +136,7 @@ class EditableComboBox(ft.LayoutControl):
     into the box, so the values should read well.
     """
 
-    value: str = ""
+    value: Annotated[str, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY] = ""
     """
     The text in the box.
 
@@ -152,7 +158,10 @@ class EditableComboBox(ft.LayoutControl):
     doesn't get a red underline.
     """
 
-    on_change: Optional[ft.ControlEventHandler["EditableComboBox"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["EditableComboBox"]],
+        ft.ClientPolicy.ENABLED_ONLY,
+    ] = None
     """
     Called when the user picks an option or enters other text.
 

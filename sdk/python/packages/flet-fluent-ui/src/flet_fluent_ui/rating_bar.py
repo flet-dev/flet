@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 
@@ -17,7 +17,9 @@ class RatingBar(ft.LayoutControl):
     ```
     """
 
-    value: ft.Number = 0
+    value: Annotated[
+        ft.Number, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+    ] = 0
     """
     The rating, from `0` to :attr:`max`. Fractional ratings fill stars
     partially.
@@ -60,7 +62,9 @@ class RatingBar(ft.LayoutControl):
     Whether this rating bar should be focused on initial display.
     """
 
-    on_change: Optional[ft.ControlEventHandler["RatingBar"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["RatingBar"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user changes the rating.
 

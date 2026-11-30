@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 from flet_fluent_ui.types import ColorSpectrumShape
@@ -18,7 +18,9 @@ class ColorPicker(ft.LayoutControl):
     ```
     """
 
-    value: Optional[ft.ColorValue] = None
+    value: Annotated[
+        Optional[ft.ColorValue], ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     The selected color.
 
@@ -110,7 +112,9 @@ class ColorPicker(ft.LayoutControl):
     The largest brightness offered, from `0` to `100`.
     """
 
-    on_change: Optional[ft.ControlEventHandler["ColorPicker"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["ColorPicker"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user changes the color.
 

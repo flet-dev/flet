@@ -1,5 +1,5 @@
 from dataclasses import field
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 from flet_fluent_ui.types import PaneDisplayMode
@@ -74,7 +74,9 @@ class PaneItem(ft.Control):
     A control shown at the end of the item.
     """
 
-    on_click: Optional[ft.ControlEventHandler["PaneItem"]] = None
+    on_click: Annotated[
+        Optional[ft.ControlEventHandler["PaneItem"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when this item is clicked.
     """
@@ -161,7 +163,9 @@ class NavigationView(ft.LayoutControl):
     The items at the bottom of the pane, such as Settings.
     """
 
-    selected_index: Optional[int] = None
+    selected_index: Annotated[
+        Optional[int], ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     The index of the selected page.
 
@@ -184,7 +188,9 @@ class NavigationView(ft.LayoutControl):
     A title or control shown at the top of the pane.
     """
 
-    on_change: Optional[ft.ControlEventHandler["NavigationView"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["NavigationView"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user selects another page.
 

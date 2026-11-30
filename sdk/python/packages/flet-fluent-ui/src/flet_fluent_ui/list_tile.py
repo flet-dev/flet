@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 from flet_fluent_ui.types import ListTileSelectionMode
@@ -53,7 +53,9 @@ class ListTile(ft.LayoutControl):
     Whether and how this tile can be selected.
     """
 
-    selected: bool = False
+    selected: Annotated[
+        bool, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+    ] = False
     """
     Whether this tile is selected. Only used when :attr:`selection_mode` is not
     :attr:`~flet_fluent_ui.ListTileSelectionMode.NONE`.
@@ -67,12 +69,16 @@ class ListTile(ft.LayoutControl):
     Whether this tile should be focused on initial display.
     """
 
-    on_click: Optional[ft.ControlEventHandler["ListTile"]] = None
+    on_click: Annotated[
+        Optional[ft.ControlEventHandler["ListTile"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when this tile is clicked.
     """
 
-    on_selection_change: Optional[ft.ControlEventHandler["ListTile"]] = None
+    on_selection_change: Annotated[
+        Optional[ft.ControlEventHandler["ListTile"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user selects or deselects this tile.
 

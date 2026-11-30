@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 from flet_fluent_ui.types import CalendarDisplayMode, CalendarSelectionMode
@@ -39,7 +39,11 @@ class CalendarView(ft.LayoutControl):
     ```
     """
 
-    value: Optional[ft.DateTimeValue] = None
+    value: Annotated[
+        Optional[ft.DateTimeValue],
+        ft.ClientPolicy.WRITABLE,
+        ft.ClientPolicy.ENABLED_ONLY,
+    ] = None
     """
     The selected date, or the start of the selected range when
     :attr:`selection_mode` is :attr:`~flet_fluent_ui.CalendarSelectionMode.RANGE`.
@@ -48,7 +52,11 @@ class CalendarView(ft.LayoutControl):
     local time: use `value.astimezone()` to get the local date.
     """
 
-    end_value: Optional[ft.DateTimeValue] = None
+    end_value: Annotated[
+        Optional[ft.DateTimeValue],
+        ft.ClientPolicy.WRITABLE,
+        ft.ClientPolicy.ENABLED_ONLY,
+    ] = None
     """
     The end of the selected range, when :attr:`selection_mode` is
     :attr:`~flet_fluent_ui.CalendarSelectionMode.RANGE`.
@@ -105,7 +113,9 @@ class CalendarView(ft.LayoutControl):
     year or the years of a decade.
     """
 
-    on_change: Optional[ft.EventHandler[CalendarViewChangeEvent]] = None
+    on_change: Annotated[
+        Optional[ft.EventHandler[CalendarViewChangeEvent]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user changes the selection.
 
@@ -128,7 +138,11 @@ class CalendarDatePicker(ft.LayoutControl):
     ```
     """
 
-    value: Optional[ft.DateTimeValue] = None
+    value: Annotated[
+        Optional[ft.DateTimeValue],
+        ft.ClientPolicy.WRITABLE,
+        ft.ClientPolicy.ENABLED_ONLY,
+    ] = None
     """
     The selected date.
 
@@ -184,7 +198,10 @@ class CalendarDatePicker(ft.LayoutControl):
     Whether the calendar closes when the user picks a date.
     """
 
-    on_change: Optional[ft.ControlEventHandler["CalendarDatePicker"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["CalendarDatePicker"]],
+        ft.ClientPolicy.ENABLED_ONLY,
+    ] = None
     """
     Called when the user picks a date.
 

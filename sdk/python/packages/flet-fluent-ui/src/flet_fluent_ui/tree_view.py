@@ -1,5 +1,5 @@
 from dataclasses import field
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 from flet_fluent_ui.types import TreeViewSelectionMode
@@ -37,14 +37,14 @@ class TreeViewItem(ft.Control):
     The subitems of this item, shown below it when it is expanded.
     """
 
-    expanded: bool = False
+    expanded: Annotated[bool, ft.ClientPolicy.WRITABLE] = False
     """
     Whether the subitems are shown.
 
     Updated when the user expands or collapses this item.
     """
 
-    selected: Optional[bool] = False
+    selected: Annotated[Optional[bool], ft.ClientPolicy.WRITABLE] = False
     """
     Whether this item is selected.
 
@@ -100,7 +100,9 @@ class TreeView(ft.LayoutControl):
     How items can be selected.
     """
 
-    on_selection_change: Optional[ft.ControlEventHandler["TreeView"]] = None
+    on_selection_change: Annotated[
+        Optional[ft.ControlEventHandler["TreeView"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user selects or deselects items.
 

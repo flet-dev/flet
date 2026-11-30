@@ -1,5 +1,5 @@
 from dataclasses import field
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 from flet_fluent_ui.types import CommandBarOverflowBehavior
@@ -40,7 +40,10 @@ class CommandBarButton(ft.Control):
     In the "More" menu, it is also shown at the end of the item.
     """
 
-    on_click: Optional[ft.ControlEventHandler["CommandBarButton"]] = None
+    on_click: Annotated[
+        Optional[ft.ControlEventHandler["CommandBarButton"]],
+        ft.ClientPolicy.ENABLED_ONLY,
+    ] = None
     """
     Called when this command is clicked.
     """

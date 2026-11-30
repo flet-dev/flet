@@ -1,5 +1,5 @@
 from dataclasses import field
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 from flet_fluent_ui.types import CloseButtonVisibilityMode, TabWidthBehavior
@@ -74,7 +74,7 @@ class TabView(ft.LayoutControl):
     The tabs.
     """
 
-    selected_index: int = 0
+    selected_index: Annotated[int, ft.ClientPolicy.WRITABLE] = 0
     """
     The index of the selected tab in :attr:`tabs`.
     """

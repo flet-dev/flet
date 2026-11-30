@@ -1,5 +1,5 @@
 from dataclasses import field
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 
@@ -57,7 +57,7 @@ class AutoSuggestBox(ft.LayoutControl):
     The suggestions.
     """
 
-    value: str = ""
+    value: Annotated[str, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY] = ""
     """
     The text in the box.
     """
@@ -95,7 +95,9 @@ class AutoSuggestBox(ft.LayoutControl):
     to hide it.
     """
 
-    on_change: Optional[ft.ControlEventHandler["AutoSuggestBox"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["AutoSuggestBox"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the text changes, by typing, choosing a suggestion or
     clearing.
@@ -104,7 +106,9 @@ class AutoSuggestBox(ft.LayoutControl):
     contains the new text.
     """
 
-    on_select: Optional[ft.ControlEventHandler["AutoSuggestBox"]] = None
+    on_select: Annotated[
+        Optional[ft.ControlEventHandler["AutoSuggestBox"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user chooses a suggestion.
 

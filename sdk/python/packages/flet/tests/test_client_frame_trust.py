@@ -6,6 +6,7 @@ import logging
 import weakref
 from typing import Annotated, ClassVar, Optional
 
+import flet_fluent_ui as fluent
 import msgpack
 import pytest
 
@@ -1639,3 +1640,45 @@ class TestControlDeclarations:
             @ft.control("Bad")
             class Bad(ft.LayoutControl):
                 value: Annotated[int, ft.ClientPolicy.SERVER_ONLY_EVENT] = 0
+
+
+class TestFluentControls:
+    @pytest.mark.asyncio
+    async def test_text_box_input_follows_parent_enabled_state(self, session):
+        values = []
+        box = fluent.TextBox(on_change=lambda e: values.append(e.control.value))
+        parent = ft.Column([box], disabled=True)
+        _mount(session, parent)
+
+        session.apply_patch(box._i, {"value": "first"})
+        await session.dispatch_event(box._i, "change", "first")
+        assert box.value == ""
+        assert values == []
+
+        parent.disabled = False
+        session.apply_patch(box._i, {"value": "second", "placeholder": "hint"})
+        await session.dispatch_event(box._i, "change", "second")
+        assert values == ["second"]
+        assert box.placeholder is None
+
+    @pytest.mark.asyncio
+    async def test_radio_menu_can_clear_a_disabled_sibling(self, session):
+        changes = []
+        item = fluent.RadioMenuFlyoutItem(
+            "First", checked=True, disabled=True, on_change=changes.append
+        )
+        _mount(session, fluent.DropDownButton("Options", items=[item]))
+
+        session.apply_patch(item._i, {"checked": False})
+        await session.dispatch_event(item._i, "change", False)
+        assert item.checked is False
+        assert changes == []
+
+    def test_content_dialog_can_report_dismissal_while_disabled(self, session):
+        dialog = fluent.ContentDialog("Title", open=True, disabled=True)
+        _mount(session, dialog)
+
+        session.apply_patch(dialog._i, {"open": False})
+        assert dialog.open is False
+        session.apply_patch(dialog._i, {"open": True})
+        assert dialog.open is False

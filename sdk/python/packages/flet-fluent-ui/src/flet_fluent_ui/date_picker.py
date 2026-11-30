@@ -1,5 +1,5 @@
 from datetime import time
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 
@@ -18,7 +18,11 @@ class DatePicker(ft.LayoutControl):
     ```
     """
 
-    value: Optional[ft.DateTimeValue] = None
+    value: Annotated[
+        Optional[ft.DateTimeValue],
+        ft.ClientPolicy.WRITABLE,
+        ft.ClientPolicy.ENABLED_ONLY,
+    ] = None
     """
     The selected date.
 
@@ -68,7 +72,9 @@ class DatePicker(ft.LayoutControl):
     Whether this picker should be focused on initial display.
     """
 
-    on_change: Optional[ft.ControlEventHandler["DatePicker"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["DatePicker"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user picks a date and confirms it.
 
@@ -88,7 +94,9 @@ class TimePicker(ft.LayoutControl):
     ```
     """
 
-    value: Optional[time] = None
+    value: Annotated[
+        Optional[time], ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     The selected time.
 
@@ -118,7 +126,9 @@ class TimePicker(ft.LayoutControl):
     Whether this picker should be focused on initial display.
     """
 
-    on_change: Optional[ft.ControlEventHandler["TimePicker"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["TimePicker"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user picks a time and confirms it.
 

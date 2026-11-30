@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 
@@ -22,7 +22,9 @@ class NumberBox(ft.LayoutControl):
     ```
     """
 
-    value: Optional[ft.Number] = None
+    value: Annotated[
+        Optional[ft.Number], ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     The current number.
 
@@ -100,7 +102,9 @@ class NumberBox(ft.LayoutControl):
     to hide it.
     """
 
-    on_change: Optional[ft.ControlEventHandler["NumberBox"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["NumberBox"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when :attr:`value` changes.
 

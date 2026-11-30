@@ -1,5 +1,5 @@
 from dataclasses import field
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 
@@ -29,6 +29,8 @@ class ContentDialog(ft.DialogControl):
     )
     ```
     """
+
+    open: Annotated[bool, ft.ClientPolicy.WRITABLE] = field(default=False, kw_only=True)
 
     title: Optional[ft.StrOrControl] = None
     """

@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 from flet_fluent_ui.types import PasswordRevealMode
@@ -21,7 +21,7 @@ class PasswordBox(ft.LayoutControl):
     ```
     """
 
-    value: str = ""
+    value: Annotated[str, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY] = ""
     """
     The current password.
     """
@@ -59,7 +59,9 @@ class PasswordBox(ft.LayoutControl):
     to hide it.
     """
 
-    on_change: Optional[ft.ControlEventHandler["PasswordBox"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["PasswordBox"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the password changes.
 
@@ -67,7 +69,9 @@ class PasswordBox(ft.LayoutControl):
     contains the new password.
     """
 
-    on_submit: Optional[ft.ControlEventHandler["PasswordBox"]] = None
+    on_submit: Annotated[
+        Optional[ft.ControlEventHandler["PasswordBox"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the user submits the password, for example by pressing `Enter`.
     """

@@ -1,5 +1,5 @@
 from dataclasses import field
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 from flet_fluent_ui.types import FlyoutPlacementMode
@@ -36,7 +36,7 @@ class Flyout(ft.LayoutControl):
     The control shown in the popup.
     """
 
-    open: bool = False
+    open: Annotated[bool, ft.ClientPolicy.WRITABLE] = False
     """
     Whether the flyout is shown.
 
@@ -119,7 +119,7 @@ class TeachingTip(ft.LayoutControl):
     It is not shown when the tip has :attr:`buttons`.
     """
 
-    open: bool = False
+    open: Annotated[bool, ft.ClientPolicy.WRITABLE] = False
     """
     Whether the tip is shown.
 

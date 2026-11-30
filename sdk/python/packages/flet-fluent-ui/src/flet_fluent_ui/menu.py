@@ -1,5 +1,5 @@
 from dataclasses import field
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 
@@ -75,7 +75,9 @@ class MenuFlyoutItem(ft.Control):
     Whether clicking this item closes the menu.
     """
 
-    on_click: Optional[ft.ControlEventHandler["MenuFlyoutItem"]] = None
+    on_click: Annotated[
+        Optional[ft.ControlEventHandler["MenuFlyoutItem"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when this item is clicked.
     """
@@ -98,7 +100,9 @@ class ToggleMenuFlyoutItem(ft.Control):
     The label of this item.
     """
 
-    value: bool = False
+    value: Annotated[bool, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY] = (
+        False
+    )
     """
     Whether the option is on.
     """
@@ -114,7 +118,10 @@ class ToggleMenuFlyoutItem(ft.Control):
     Whether clicking this item closes the menu.
     """
 
-    on_change: Optional[ft.ControlEventHandler["ToggleMenuFlyoutItem"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["ToggleMenuFlyoutItem"]],
+        ft.ClientPolicy.ENABLED_ONLY,
+    ] = None
     """
     Called when the user turns the option on or off.
 
@@ -149,7 +156,7 @@ class RadioMenuFlyoutItem(ft.Control):
     The label of this item.
     """
 
-    checked: bool = False
+    checked: Annotated[bool, ft.ClientPolicy.WRITABLE] = False
     """
     Whether this option is chosen.
     """
@@ -173,7 +180,10 @@ class RadioMenuFlyoutItem(ft.Control):
     Whether clicking this item closes the menu.
     """
 
-    on_change: Optional[ft.ControlEventHandler["RadioMenuFlyoutItem"]] = None
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["RadioMenuFlyoutItem"]],
+        ft.ClientPolicy.ENABLED_ONLY,
+    ] = None
     """
     Called when the user chooses this option.
 
@@ -220,7 +230,9 @@ class ContextMenu(ft.LayoutControl):
     :class:`~flet_fluent_ui.MenuFlyoutSeparator` controls.
     """
 
-    on_open: Optional[ft.ControlEventHandler["ContextMenu"]] = None
+    on_open: Annotated[
+        Optional[ft.ControlEventHandler["ContextMenu"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the menu opens.
     """
