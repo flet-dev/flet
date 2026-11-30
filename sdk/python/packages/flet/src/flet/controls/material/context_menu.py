@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Annotated, Optional
 
+from flet.components.public_utils import unwrap_component
 from flet.controls.base_control import control
 from flet.controls.control import Control
 from flet.controls.control_event import Event, EventHandler
@@ -87,8 +88,22 @@ class ContextMenuSelectEvent(ContextMenuDismissEvent):
 
     @property
     def item(self) -> Optional[PopupMenuItem]:
-        """The selected menu item."""
-        return self.page.get_control(self.item_id)
+        """The selected menu item, or `None` if it isn't an item of this menu."""
+        menu = self.control
+        for group in (
+            menu.items,
+            menu.primary_items,
+            menu.secondary_items,
+            menu.tertiary_items,
+        ):
+            entries = unwrap_component(group)
+            if not isinstance(entries, list):
+                entries = [entries]
+            for entry in entries:
+                item = unwrap_component(entry)
+                if isinstance(item, PopupMenuItem) and item._i == self.item_id:
+                    return item
+        return None
 
 
 @control("ContextMenu")

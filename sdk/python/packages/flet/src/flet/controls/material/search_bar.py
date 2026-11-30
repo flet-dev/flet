@@ -1,7 +1,7 @@
 from dataclasses import field
-from typing import Optional
+from typing import Annotated, Optional
 
-from flet.controls.base_control import control
+from flet.controls.base_control import ClientPolicy, control
 from flet.controls.border import BorderSide
 from flet.controls.box import BoxConstraints
 from flet.controls.buttons import OutlinedBorder
@@ -40,7 +40,7 @@ class SearchBar(LayoutControl):
     in a :class:`~flet.ListView`.
     """
 
-    value: str = ""
+    value: Annotated[str, ClientPolicy.WRITABLE] = ""
     """
     The text in the search bar.
     """
@@ -302,6 +302,14 @@ class SearchBar(LayoutControl):
     async def focus(self):
         """Requests focus for this control."""
         await self._invoke_method("focus")
+
+    async def blur(self):
+        """
+        Removes focus from this control, including the text field of its open view.
+
+        On mobile, this also hides the on-screen keyboard.
+        """
+        await self._invoke_method("blur")
 
     async def open_view(self):
         """Opens the search view."""

@@ -495,6 +495,41 @@ Common pitfalls:
 
 You can find source code for this example [here](https://github.com/flet-dev/flet-spinkit).
 
+### Sending values to Python
+
+When a user changes something in the widget, send the new value to the Python control
+with `updateProperties()`, then call `triggerEvent()` to run the `on_*` handler:
+
+```dart
+widget.control.updateProperties({"stars": stars});
+widget.control.triggerEvent("change", stars);
+```
+
+Mark each field the Dart code sends with `Annotated[..., ft.ClientPolicy.WRITABLE]`.
+Add `ft.ClientPolicy.ENABLED_ONLY` to each field or handler that the widget updates or calls
+only while enabled.
+
+```python
+from typing import Annotated, Optional
+
+import flet as ft
+
+
+@ft.control("Rating")
+class Rating(ft.LayoutControl):
+    stars: Annotated[int, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY] = 0
+    on_change: Annotated[
+        Optional[ft.ControlEventHandler["Rating"]], ft.ClientPolicy.ENABLED_ONLY
+    ] = None
+```
+
+For events that only Python dispatches, mark the `on_*` handler with
+`ft.ClientPolicy.SERVER_ONLY_EVENT`. Subclasses inherit both restrictions.
+
+Python ignores any other property it receives, because a client can send anything. Treat
+a marked field as user input in the same way as the data of an event: it can hold any
+value, not only the ones the widget produces.
+
 ## Dedicated data channels
 
 Property updates and method calls between Python and Dart go over Flet's MsgPack-framed control protocol. That works well for widget state and small events but caps at ~1 GB/s with several allocations per frame. For widgets that need to move **bulk binary data** — image frames, audio buffers, file blobs, ML inference tensors — Flet provides **dedicated `DataChannel`s** that bypass MsgPack entirely and reach memory-bandwidth-class throughput on every supported platform.
@@ -899,6 +934,41 @@ The [`flet-spinkit`](../controls/spinkit/index.md#boot-screen) extension ships a
 complete `spinkit` boot screen built exactly this way — see
 [`boot_screen.dart`](https://github.com/flet-dev/flet/blob/main/sdk/python/packages/flet-spinkit/src/flutter/flet_spinkit/lib/src/boot_screen.dart)
 and its [`extension.dart`](https://github.com/flet-dev/flet/blob/main/sdk/python/packages/flet-spinkit/src/flutter/flet_spinkit/lib/src/extension.dart).
+:::
+
+## App-wide widgets
+
+Some Flutter packages expect an ancestor that a whole app provides, such as a
+design system's theme or its localizations. A widget placed around a single
+control is enough for the control itself, but not for the dialogs and popups
+the package opens: they are shown on the app's navigator, above every control.
+
+Override `wrapApp` on your `FletExtension` to wrap the app's content. It is
+called with a context below the app's Material theme and localizations, and its
+result goes above the navigator, so everything the app shows can find the
+widgets it adds:
+
+```dart
+class Extension extends FletExtension {
+  @override
+  Widget wrapApp(BuildContext context, Widget child) {
+    return MyDesignTheme(
+      data: MyDesignThemeData(brightness: Theme.of(context).brightness),
+      child: child,
+    );
+  }
+}
+```
+
+Every page of every app built with your extension is wrapped, whether or not it
+uses your controls, so keep the wrapper cheap and make sure it doesn't change how
+other controls look: an inherited theme is fine, but a widget that sets the
+default text style or icon theme would restyle Flet's own controls.
+
+:::tip[Real-world example]
+The [`flet-fluent-ui`](../controls/fluentui/index.md) extension provides a Fluent
+theme and localizations this way, so that its date and time picker popups work;
+see its [`utils/theme.dart`](https://github.com/flet-dev/flet/blob/main/sdk/python/packages/flet-fluent-ui/src/flutter/flet_fluent_ui/lib/src/utils/theme.dart).
 :::
 
 ## Examples

@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'flet_backend_channel.dart';
 
 @JS()
-external JSPromise jsConnect(
-    String appId, JSAny args, JSExportedDartFunction onMessage);
+external JSPromise jsConnect(String appId, JSAny args,
+    JSExportedDartFunction onMessage, JSAny options);
 
 /// Transfers `data`'s JavaScript buffer to the Python worker without copying it
 /// across the worker boundary. Callers must not access the packet after sending:
@@ -40,12 +40,19 @@ String _stripNoUiSentinel(String error) {
 class FletJavaScriptBackendChannel implements FletBackendChannel {
   final String address;
   final Map<String, dynamic> args;
+
+  /// Run the Python worker isolated from the page; see
+  /// [FletBackend.isolated].
+  final bool isolated;
+  final bool allowAppPackageProxy;
   final FletBackendChannelOnPacketCallback onPacket;
   final FletBackendChannelOnDisconnectCallback onDisconnect;
 
   FletJavaScriptBackendChannel(
       {required this.address,
       required this.args,
+      this.isolated = false,
+      this.allowAppPackageProxy = false,
       required this.onDisconnect,
       required this.onPacket});
 
@@ -53,13 +60,15 @@ class FletJavaScriptBackendChannel implements FletBackendChannel {
   connect() async {
     debugPrint("Connecting to Flet JavaScript channel $address...");
     try {
-      await jsConnect(address, args.jsify()!, _onMessage.toJS).toDart;
+      await jsConnect(address, args.jsify()!, _onMessage.toJS,
+              {
+                "isolated": isolated,
+                "allowAppPackageProxy": allowAppPackageProxy,
+              }.jsify()!)
+          .toDart;
     } catch (e) {
-      // `jsConnect` resolves as soon as the worker reports back, and rejects
-      // only when that report is an error — meaning Python already ran and
-      // failed (a bad import, a missing dependency, an app archive that would
-      // not download). There is no server here to come up later, so this is
-      // final rather than something to retry.
+      // Worker startup errors (including cancellation) are final for this
+      // connection. There is no remote server to reconnect to.
       throw FletAppStartupException(_stripNoUiSentinel(e.toString()));
     }
   }

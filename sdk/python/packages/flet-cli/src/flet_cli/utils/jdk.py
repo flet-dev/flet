@@ -12,9 +12,9 @@ from rich.progress import Progress
 from flet_cli.utils.distros import download_with_progress, extract_with_progress
 
 # Constants
-JDK_MAJOR_VER = 17
-JDK_RELEASE = "17.0.13"
-JDK_BUILD = "11"
+JDK_MAJOR_VER = 21
+JDK_RELEASE = "21.0.13.1"
+JDK_BUILD = "2"
 JDK_DIR_NAME = f"{JDK_RELEASE}+{JDK_BUILD}"
 
 

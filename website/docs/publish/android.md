@@ -24,12 +24,12 @@ Complementary and more general information is available [here](index.md).
 
 ### Android SDK
 
-The build process requires both **Java** (JDK 17) and the **Android SDK**.
+The build process requires both **Java** (JDK 21) and the **Android SDK**.
 
 If either component is missing or an incompatible version is detected, the required tools will be
 **automatically installed** during the first run of the [`flet build`](../cli/flet-build.md) command.
 
-- The JDK is installed in `$HOME/java/<version>` (for example, `17.0.13+11`).
+- The JDK is installed in `$HOME/java/<version>` (for example, `21.0.13.1+2`).
 - If [**Android Studio**](https://developer.android.com/studio) is installed, Flet CLI will use its SDK:
     - macOS: `~/Library/Android/sdk`
     - Windows: `%LOCALAPPDATA%\Android\Sdk`
