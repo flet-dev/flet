@@ -38,6 +38,27 @@ def test_simple_patch_dataclass():
     assert settings.config.timeout == 2.5
 
 
+def test_patch_optional_dataclass_with_union_operator():
+    @dataclass
+    class Point:
+        x: int
+        y: int
+
+    @dataclass
+    class Marker:
+        point: Point | None = None
+
+    marker = Marker()
+    patch_dataclass(marker, {"point": {"x": 1, "y": 2}})
+    assert marker.point == Point(1, 2)
+
+    patch_dataclass(marker, {"point": {"y": 3}})
+    assert marker.point == Point(1, 3)
+
+    patch_dataclass(marker, {"point": None})
+    assert marker.point is None
+
+
 def test_patch_existing_slotted_dataclass():
     @dataclass(slots=True)
     class Point:

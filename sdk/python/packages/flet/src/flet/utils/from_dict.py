@@ -1,5 +1,7 @@
 import dataclasses
 import sys
+import types
+from collections.abc import Callable
 from enum import Enum
 from typing import (
     Any,
@@ -16,7 +18,9 @@ from flet.utils.typing_utils import eval_type
 T = TypeVar("T")
 
 
-def from_dict(cls: type[T], data: Any) -> T:
+def from_dict(
+    cls: type[T], data: Any, *, build_nested: Callable[[type, dict], Any] | None = None
+) -> T:
     """
     Converts `data` into an instance of `cls`.
 
@@ -26,6 +30,7 @@ def from_dict(cls: type[T], data: Any) -> T:
     Args:
         cls: Target type to construct.
         data: Input value to convert.
+        build_nested: Optional constructor for nested dataclass values.
 
     Returns:
         Converted value as an instance of `cls` (or compatible type).
@@ -61,7 +66,7 @@ def from_dict(cls: type[T], data: Any) -> T:
 
             if data_field_name in data:
                 value = data[data_field_name]
-                converted = convert_value(field_type, value)
+                converted = convert_value(field_type, value, build_nested=build_nested)
                 init_values[field_name] = converted
 
                 # set _prev_* values
@@ -78,10 +83,15 @@ def from_dict(cls: type[T], data: Any) -> T:
         return instance
 
     else:
-        return convert_value(cls, data)
+        return convert_value(cls, data, build_nested=build_nested)
 
 
-def convert_value(field_type: type, value: Any) -> Any:
+def convert_value(
+    field_type: type,
+    value: Any,
+    *,
+    build_nested: Callable[[type, dict], Any] | None = None,
+) -> Any:
     """
     Converts a value to its appropriate type based on the field_type.
     Handles nested dataclasses, enums, lists, dicts, and optionals.
@@ -89,6 +99,7 @@ def convert_value(field_type: type, value: Any) -> Any:
     Args:
         field_type: The type to convert the value to.
         value: The value to convert.
+        build_nested: Optional constructor for nested dataclass values.
 
     Returns:
         The converted value.
@@ -97,11 +108,13 @@ def convert_value(field_type: type, value: Any) -> Any:
     args = get_args(field_type)
 
     # Optional[T]
-    if origin is Union and type(None) in args:
+    if (origin is Union or (origin is types.UnionType and len(args) == 2)) and type(
+        None
+    ) in args:
         inner_type = [arg for arg in args if arg is not type(None)][0]
         if value is None:
             return None
-        return convert_value(inner_type, value)
+        return convert_value(inner_type, value, build_nested=build_nested)
 
     # Enum
     if isinstance(field_type, type) and issubclass(field_type, Enum):
@@ -109,18 +122,22 @@ def convert_value(field_type: type, value: Any) -> Any:
 
     # Dataclass
     if dataclasses.is_dataclass(field_type) and isinstance(value, dict):
-        return from_dict(field_type, value)
+        return (build_nested or from_dict)(field_type, value)
 
     # List[T]
     if origin is list and isinstance(value, list):
         item_type = args[0]
-        return [convert_value(item_type, item) for item in value]
+        return [
+            convert_value(item_type, item, build_nested=build_nested) for item in value
+        ]
 
     # Dict[K, V]
     if origin is dict and isinstance(value, dict):
         key_type, val_type = args
         return {
-            convert_value(key_type, k): convert_value(val_type, v)
+            convert_value(key_type, k, build_nested=build_nested): convert_value(
+                val_type, v, build_nested=build_nested
+            )
             for k, v in value.items()
         }
 

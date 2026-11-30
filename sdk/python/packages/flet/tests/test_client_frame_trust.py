@@ -10,8 +10,9 @@ import msgpack
 import pytest
 
 import flet as ft
-from flet.controls.base_control import BaseControl
+from flet.controls.base_control import BaseControl, ClientPolicy
 from flet.controls.context import _context_page
+from flet.controls.control_event import ControlEventHandler as Handler
 from flet.controls.object_patch import ObjectPatch
 from flet.messaging.connection import Connection
 from flet.messaging.protocol import (
@@ -27,6 +28,18 @@ from flet.pubsub.pubsub_hub import PubSubHub
 from flet.utils.validation import V, validate
 
 SHARED_STYLE = ft.TextStyle(size=10)
+
+
+@ft.control("Chooser")
+class _Chooser(ft.LayoutControl):
+    choice: "Annotated[_LaterChoice | None, ft.ClientPolicy.WRITABLE]" = None
+    on_change: "Annotated[Handler[_Chooser], ClientPolicy.ENABLED_ONLY]" = None
+    on_saved: "Annotated[Handler[_Chooser], ClientPolicy.SERVER_ONLY_EVENT]" = None
+
+
+@ft.value
+class _LaterChoice:
+    index: int
 
 
 def _encode(value) -> bytes:
@@ -851,6 +864,35 @@ class TestNestedDeclarations:
         assert inner.value == "kept"
         assert inner.data == "server"
 
+    @pytest.mark.parametrize("state", ["enabled", "disabled", "hidden", "read_only"])
+    def test_nested_input_uses_the_same_policy_as_direct_input(self, session, state):
+        @ft.value
+        class Editor:
+            field: ft.TextField
+
+        @ft.control("EditorView")
+        class EditorView(ft.LayoutControl):
+            editor: Annotated[Editor, ft.ClientPolicy.WRITABLE]
+
+        field = ft.TextField(
+            value="initial", read_only=state == "read_only", visible=state != "hidden"
+        )
+        host = EditorView(editor=Editor(field), disabled=state == "disabled")
+        _mount(session, host)
+        session.connection.messages.clear()
+
+        session.apply_patch(host._i, {"editor": {"field": {"value": "updated"}}})
+
+        assert host.editor.field is field
+        if state == "enabled":
+            assert field.value == "updated"
+            assert session.connection.messages == []
+        else:
+            assert field.value == "initial"
+            (reply,) = session.connection.messages
+            assert reply.body.id == field._i
+            assert reply.body.patch[1][2:] == ["value", "initial"]
+
     def test_control_cannot_be_built_from_client_data(self, session):
         """A client can't create a control through an empty field of a value."""
 
@@ -866,6 +908,24 @@ class TestNestedDeclarations:
         _mount(session, control)
         session.apply_patch(control._i, {"label": {"value": "forged"}})
         assert control.label is None
+
+    def test_constructing_a_nested_value_only_creates_value_objects(self, session):
+        @ft.value
+        class Entry:
+            title: str
+            field: ft.TextField | None = None
+
+        @ft.control("EntryList")
+        class EntryList(ft.LayoutControl):
+            entries: Annotated[list[Entry], ft.ClientPolicy.WRITABLE]
+
+        host = EntryList(entries=[])
+        _mount(session, host)
+        session.apply_patch(host._i, {"entries": [{"title": "first"}]})
+        assert host.entries == [Entry("first")]
+
+        session.apply_patch(host._i, {"entries": [{"title": "second", "field": {}}]})
+        assert host.entries == [Entry("first")]
 
     def test_class_level_annotations_are_not_writable(self, session):
         """A nested patch only writes dataclass fields, not `ClassVar` names."""
@@ -1380,26 +1440,46 @@ class TestClientEvents:
         """A context menu event resolves `item` only among the items of that menu."""
         secret = ft.TextField(data={"api_key": "secret"})
         item = ft.PopupMenuItem(content="item")
+        item_from_component = ft.PopupMenuItem(content="primary")
+        rendered = ft.PopupMenuItem(content="rendered")
         foreign = ft.PopupMenuItem(content="foreign")
         calls = []
         menu = ft.ContextMenu(
             content=ft.Text("m"),
             items=[item],
+            primary_items=ft.Component(fn=lambda: [item_from_component]),
+            secondary_items=[ft.Component(fn=lambda: rendered)],
             on_select=lambda e: calls.append(e.item),
         )
         other_menu = ft.ContextMenu(content=ft.Text("o"), items=[foreign])
         _mount(session, secret, menu, other_menu)
 
         position = {"x": 0, "y": 0}
-        for item_id in (item._i, foreign._i, secret._i):
+        for item_id in (
+            item._i,
+            rendered._i,
+            item_from_component._i,
+            foreign._i,
+            secret._i,
+        ):
             await session.dispatch_event(
                 menu._i, "select", {"id": item_id, "g": position, "l": position}
             )
 
-        assert calls == [item, None, None]
+        assert calls == [item, rendered, item_from_component, None, None]
 
 
 class TestControlDeclarations:
+    def test_postponed_client_policies_survive_forward_references(self, session):
+        assert _Chooser._client_writable == {"choice"}
+        assert _Chooser._enabled_only == {"on_change"}
+        assert _Chooser._server_events == {"saved"}
+
+        chooser = _Chooser()
+        _mount(session, chooser)
+        session.apply_patch(chooser._i, {"choice": {"index": 2}})
+        assert chooser.choice == _LaterChoice(2)
+
     def test_custom_control_with_a_declaration_receives_values(self, session):
         """Only marked fields receive updates from the widget."""
 

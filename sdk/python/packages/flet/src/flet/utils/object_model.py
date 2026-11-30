@@ -6,7 +6,7 @@ import inspect
 import logging
 import sys
 import types
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from enum import Enum
 from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
@@ -29,7 +29,12 @@ _SCALAR_TYPES = (
 """Types whose fields can't hold a `dict` or a `list`."""
 
 
-def patch_dataclass(obj: Any, patch: dict):
+def patch_dataclass(
+    obj: Any,
+    patch: dict,
+    *,
+    patch_control: Callable[[Any, dict], None] | None = None,
+):
     """
     Applies a partial update to a dataclass instance in place.
 
@@ -51,6 +56,7 @@ def patch_dataclass(obj: Any, patch: dict):
     Args:
         obj: Dataclass instance to patch.
         patch: Mapping of field names to new values.
+        patch_control: Applies session input policies to an existing child control.
     """
     cls = obj.__class__
 
@@ -103,22 +109,31 @@ def patch_dataclass(obj: Any, patch: dict):
         is_optional = actual_type is not field_type
 
         try:
-            # Nested dataclass patching
-            if dataclasses.is_dataclass(actual_type):
+            if _is_control(current_value):
                 if isinstance(value, dict):
-                    nested_patch = _public_keys(value)
-                    if _is_control(current_value):
+                    if patch_control is not None:
+                        patch_control(current_value, value)
+                    else:
                         patch_dataclass(
                             current_value,
                             {
-                                name: nested_value
-                                for name, nested_value in nested_patch.items()
-                                if name in current_value._client_writable
+                                k: v
+                                for k, v in value.items()
+                                if k in current_value._client_writable
                             },
                         )
-                    elif current_value is not None:
+                continue
+
+            # Nested dataclass patching
+            if dataclasses.is_dataclass(actual_type):
+                if isinstance(value, dict):
+                    if current_value is not None:
                         patched_copy = _copy_value(current_value)
-                        patch_dataclass(patched_copy, nested_patch)
+                        patch_dataclass(
+                            patched_copy,
+                            _public_keys(value),
+                            patch_control=patch_control,
+                        )
                         _write(field_name, patched_copy, partial=True)
                         # Keep an unsent Python replacement distinct from its
                         # snapshot. An in-place edit follows the copy's change log.
@@ -128,9 +143,7 @@ def patch_dataclass(obj: Any, patch: dict):
                     elif not _is_control(actual_type):
                         _write(
                             field_name,
-                            from_dict(
-                                actual_type, _typed_items(actual_type, nested_patch)
-                            ),
+                            _build_client_value(actual_type, value),
                         )
                 elif isinstance(value, actual_type) or (value is None and is_optional):
                     _write(field_name, value)
@@ -143,7 +156,8 @@ def patch_dataclass(obj: Any, patch: dict):
                         continue
                     if dataclasses.is_dataclass(item_type):
                         _write(
-                            field_name, [from_dict(item_type, item) for item in value]
+                            field_name,
+                            [_build_client_value(item_type, item) for item in value],
                         )
                     elif _admits_container(item_type) or not any(
                         isinstance(item, (dict, list)) for item in value
@@ -199,6 +213,15 @@ def _admits_container(tp: Any) -> bool:
         tp in _SCALAR_TYPES
         or dataclasses.is_dataclass(tp)
         or (isinstance(tp, type) and issubclass(tp, Enum))
+    )
+
+
+def _build_client_value(cls: type, data: dict) -> Any:
+    """Construct value objects recursively. Only Python can create a control."""
+    if _is_control(cls):
+        raise ValueError("A client patch cannot construct a control")
+    return from_dict(
+        cls, _typed_items(cls, _public_keys(data)), build_nested=_build_client_value
     )
 
 
@@ -278,7 +301,7 @@ def resolve_actual_type(tp: Any) -> Any:
     origin = get_origin(tp)
     args = get_args(tp)
 
-    if origin is Union and len(args) == 2 and type(None) in args:
+    if origin in (Union, types.UnionType) and len(args) == 2 and type(None) in args:
         # It's Optional[T]
         return args[0] if args[1] is type(None) else args[1]
 

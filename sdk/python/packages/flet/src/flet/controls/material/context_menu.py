@@ -1,8 +1,8 @@
-import itertools
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Annotated, Optional
 
+from flet.components.public_utils import unwrap_component
 from flet.controls.base_control import control
 from flet.controls.control import Control
 from flet.controls.control_event import Event, EventHandler
@@ -90,11 +90,19 @@ class ContextMenuSelectEvent(ContextMenuDismissEvent):
     def item(self) -> Optional[PopupMenuItem]:
         """The selected menu item, or `None` if it isn't an item of this menu."""
         menu = self.control
-        for item in itertools.chain(
-            menu.items, menu.primary_items, menu.secondary_items, menu.tertiary_items
+        for group in (
+            menu.items,
+            menu.primary_items,
+            menu.secondary_items,
+            menu.tertiary_items,
         ):
-            if item._i == self.item_id:
-                return item
+            entries = unwrap_component(group)
+            if not isinstance(entries, list):
+                entries = [entries]
+            for entry in entries:
+                item = unwrap_component(entry)
+                if isinstance(item, PopupMenuItem) and item._i == self.item_id:
+                    return item
         return None
 
 

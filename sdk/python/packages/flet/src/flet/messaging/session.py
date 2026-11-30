@@ -481,7 +481,7 @@ class Session:
             patch: Property/value mapping to apply.
         """
         if control := self.__index.get(control_id):
-            self.__apply_client_patch(control, patch, control._client_writable)
+            self.__apply_client_patch(control, patch, warn=True)
 
     def apply_page_patch(self, patch: dict[str, Any]):
         """
@@ -499,14 +499,14 @@ class Session:
         if not self.__page_registered:
             self.__page_registered = True
             writable |= _PAGE_ENVIRONMENT_FIELDS
-        self.__apply_client_patch(self.__page, patch, writable, warn=False)
+        self.__apply_client_patch(self.__page, patch, writable)
 
     def __apply_client_patch(
         self,
         control: BaseControl,
         patch: Any,
-        writable: frozenset[str],
-        warn: bool = True,
+        writable: frozenset[str] | None = None,
+        warn: bool = False,
     ) -> None:
         """
         Applies the part of a client's patch that the client is allowed to change.
@@ -523,6 +523,8 @@ class Session:
         if not isinstance(patch, dict):
             return
 
+        if writable is None:
+            writable = control._client_writable
         allowed = {}
         rejected = []
         for name, value in patch.items():
@@ -536,13 +538,9 @@ class Session:
             ):
                 logger.debug("Ignored a client's value of %s.%s", control, name)
                 rejected.append(name)
-            elif isinstance(nested := getattr(control, name, None), BaseControl):
-                self.__apply_client_patch(
-                    nested, value, nested._client_writable, warn=False
-                )
             else:
                 allowed[name] = value
-        patch_dataclass(control, allowed)
+        patch_dataclass(control, allowed, patch_control=self.__apply_client_patch)
 
         if rejected:
             self.__schedule_field_values(control, rejected)
