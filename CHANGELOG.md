@@ -55,6 +55,8 @@
 * Fix a connected client being able to change control state that only Python should set, and to trigger events a real client can't send by @ndonkoHenri.
 * Fix a disabled `Checkbox`, `Switch`, `CupertinoCheckbox` or `CupertinoSwitch` toggling when its `ListTile` with `toggle_inputs=True` is clicked by @ndonkoHenri.
 * Fix `SnackBarAction` showing despite `visible=False` by @ndonkoHenri.
+* Fix a list a client changes, such as the selection of a `SegmentedButton`, being sent back to the client as a duplicate on the next update by @ndonkoHenri.
+* flet-color-pickers: Fix `ColorPicker.color` and `SlidePicker.color` not updating when the user picks a color by @ndonkoHenri.
 * Fix an editable `Dropdown` with `autofocus=True` taking focus back right after being unfocused, e.g. by `blur()` or a click outside it on desktop ([#7148](https://github.com/flet-dev/flet/pull/7148)) by @ndonkoHenri.
 * Fix a control losing its state when its `badge` is added or removed, such as a `PopupMenuButton` whose `badge` changes in `on_open` never calling `on_cancel` or `on_select` ([#7144](https://github.com/flet-dev/flet/issues/7144), [#7147](https://github.com/flet-dev/flet/pull/7147)) by @ndonkoHenri.
 * Fix `flet publish` ignoring `[tool.flet.web].pwa_short_name` for the installed web app’s label. `--app-short-name` takes precedence, and the label defaults to the full app name ([#7140](https://github.com/flet-dev/flet/issues/7140), [#7142](https://github.com/flet-dev/flet/pull/7142)) by @ZYZ666-RGB.

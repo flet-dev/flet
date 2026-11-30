@@ -79,6 +79,10 @@ class ClientPolicy(Enum):
     SERVER_ONLY_EVENT = "server_only_event"
     """Reserve this `on_*` handler for events dispatched by Python."""
 
+    CLOSE_ONLY = "close_only"
+    """Accept only `False` from the client for this `bool` field, such as `open` of a
+    control a user can close but not open."""
+
 
 def skip_field():
     """
@@ -186,40 +190,59 @@ def control(
     return wrapper
 
 
-def _merge_inherited(cls: type, attribute: str, names: set[str]) -> frozenset[str]:
+def _declared_hints(cls: type):
     """
-    Merges `names` with the values the classes in the MRO of `cls` set for a class
-    `attribute`, keeping a declaration inherited through any base.
+    Yields the name and annotation of every dataclass field declared by `cls` or a
+    base, including a declaration a subclass replaced.
     """
-    inherited = (vars(base).get(attribute, ()) for base in cls.__mro__[1:])
-    return frozenset(names).union(*inherited)
+    seen = set()
+    for base in cls.__mro__:
+        for f in vars(base).get("__dataclass_fields__", {}).values():
+            if id(f) not in seen:
+                seen.add(id(f))
+                yield f.name, field_annotation(cls, f)
+
+
+def _markers(hint: Any) -> tuple:
+    """Returns the `Annotated` metadata of `hint`, or nothing."""
+    return get_args(hint)[1:] if get_origin(hint) is Annotated else ()
 
 
 def _collect_client_rules(cls: type) -> None:
-    """Read field markers and retain restrictions when a subclass redeclares a field."""
-    writable = set()
+    """
+    Read field markers. `WRITABLE` follows the field's effective declaration, while a
+    restriction holds when any declaration of the field in the MRO marks it, so a
+    subclass that redeclares a field can't drop it.
+    """
+    writable = {
+        f.name
+        for f in fields(cls)
+        if ClientPolicy.WRITABLE in _markers(field_annotation(cls, f))
+    }
     enabled_only = set()
     server_events = set()
-    for f in fields(cls):
-        hint = field_annotation(cls, f)
-        if get_origin(hint) is not Annotated:
+    close_only = set()
+    names = {f.name for f in fields(cls)}
+    for name, hint in _declared_hints(cls):
+        if name not in names:
             continue
-        for marker in get_args(hint)[1:]:
-            if marker is ClientPolicy.WRITABLE:
-                writable.add(f.name)
-            elif marker is ClientPolicy.ENABLED_ONLY:
-                enabled_only.add(f.name)
+        for marker in _markers(hint):
+            if marker is ClientPolicy.ENABLED_ONLY:
+                enabled_only.add(name)
+            elif marker is ClientPolicy.CLOSE_ONLY:
+                close_only.add(name)
             elif marker is ClientPolicy.SERVER_ONLY_EVENT:
-                if not f.name.startswith("on_"):
+                if not name.startswith("on_"):
                     raise ValueError(
-                        f"{cls.__qualname__}.{f.name}: "
+                        f"{cls.__qualname__}.{name}: "
                         "ClientPolicy.SERVER_ONLY_EVENT requires an on_* handler"
                     )
-                server_events.add(f.name.removeprefix("on_"))
+                server_events.add(name.removeprefix("on_"))
 
     cls._client_writable = frozenset(writable)
-    cls._enabled_only = _merge_inherited(cls, "_enabled_only", enabled_only)
-    cls._server_events = _merge_inherited(cls, "_server_events", server_events)
+    cls._enabled_only = frozenset(enabled_only)
+    cls._server_events = frozenset(server_events)
+    cls._client_close_only = frozenset(close_only)
 
 
 def _apply_control(
@@ -279,6 +302,11 @@ class BaseControl:
     _server_events: ClassVar[frozenset[str]] = frozenset()
     """
     Wire names of events marked with `ClientPolicy.SERVER_ONLY_EVENT`.
+    """
+
+    _client_close_only: ClassVar[frozenset[str]] = frozenset()
+    """
+    Names of the fields marked with `ClientPolicy.CLOSE_ONLY`.
     """
 
     # ------------------------------------------------------------------
@@ -497,6 +525,20 @@ class BaseControl:
 
         Return `False` to cancel dispatch. Return `True` or `None` to continue
         normal event processing.
+        """
+        return True
+
+    def _client_renders(self, child: "BaseControl") -> bool:
+        """
+        Whether the client renders `child`, a control this control holds, in its
+        current state. A client sends no input for a control it doesn't render.
+        """
+        return True
+
+    def _accepts_client_event(self, name: str, data: Any) -> bool:
+        """
+        Whether a real client could send event `name` with payload `data` for this
+        control in its current state, after the checks every control gets.
         """
         return True
 

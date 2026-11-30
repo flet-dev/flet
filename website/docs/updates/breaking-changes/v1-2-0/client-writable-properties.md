@@ -74,7 +74,10 @@ constructor options.
 Add `ft.ClientPolicy.ENABLED_ONLY` to each field or handler the widget updates or
 calls only while enabled. Flet checks both the control and its ancestors.
 Use `ft.ClientPolicy.SERVER_ONLY_EVENT` for events dispatched exclusively by Python,
-such as a notification that the server has saved a rating.
+such as a notification that the server has saved a rating. Add
+`ft.ClientPolicy.CLOSE_ONLY` to a `bool` field the widget only sets to `False`, such as
+the `open` of a panel a user can close but not open; Python ignores a `True` from the
+client. The `open` of a `DialogControl` subclass already has it.
 
 ```python
 from typing import Annotated, Optional
@@ -93,8 +96,8 @@ class Rating(ft.LayoutControl):
     ] = None
 ```
 
-Subclasses retain inherited `ENABLED_ONLY` and `SERVER_ONLY_EVENT` restrictions
-when they redeclare a field to change its default or refine its handler type.
+Subclasses retain inherited `ENABLED_ONLY`, `SERVER_ONLY_EVENT` and `CLOSE_ONLY`
+restrictions when they redeclare a field to change its default or refine its handler type.
 
 An extension using these policies needs `flet>=1.2.0`.
 

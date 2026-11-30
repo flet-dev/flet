@@ -94,6 +94,18 @@ def patch_dataclass(
                 changes = getattr(obj, log_name, None)
                 if changes:
                     changes.pop(field_name, None)
+            # The next diff compares a list or dict with the snapshot of what the
+            # client last received, which is now this value.
+            for snapshots_name, kind in (
+                ("__prev_lists", list),
+                ("__prev_dicts", dict),
+            ):
+                snapshots = getattr(obj, snapshots_name, None)
+                if snapshots is not None and field_name in snapshots:
+                    if isinstance(value, kind):
+                        snapshots[field_name] = kind(value)
+                    else:
+                        del snapshots[field_name]
 
     field_names = {f.name for f in dataclasses.fields(cls)}
 

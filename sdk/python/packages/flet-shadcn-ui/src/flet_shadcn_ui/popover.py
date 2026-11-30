@@ -34,7 +34,7 @@ class Popover(ft.LayoutControl):
     The control shown in the floating panel.
     """
 
-    open: Annotated[bool, ft.ClientPolicy.WRITABLE] = False
+    open: Annotated[bool, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.CLOSE_ONLY] = False
     """
     Whether the popover is shown.
     """
@@ -50,3 +50,6 @@ class Popover(ft.LayoutControl):
 
     :attr:`open` is set to `False` before this is called.
     """
+
+    def _client_renders(self, child: ft.BaseControl) -> bool:
+        return self.open or child is not self.popover

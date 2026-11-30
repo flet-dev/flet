@@ -1804,6 +1804,44 @@ def _compile_class_spec(model_cls: type[Any]) -> _ClassValidationSpec:
     return _ClassValidationSpec(tuple(field_rules), tuple(class_rules))
 
 
+def fields_with_rules(model_cls: type[Any]) -> frozenset[str]:
+    """
+    Names of the fields of `model_cls` that have field-level rules.
+
+    Args:
+        model_cls: Class whose validation rules to read.
+
+    Returns:
+        The names of the fields with at least one :class:`FieldRule`.
+    """
+    return frozenset(name for name, _ in _compile_class_spec(model_cls).field_rules)
+
+
+def invalid_fields(instance: Any, names: Iterable[str]) -> set[str]:
+    """
+    Runs the field-level rules of the named fields of one instance.
+
+    Unlike :func:`validate`, a failure doesn't stop the run, and class-level rules
+    aren't evaluated.
+
+    Args:
+        instance: Instance whose current field values to check.
+        names: Names of the fields to check.
+
+    Returns:
+        The names of the fields whose current value a rule rejects.
+    """
+    names = set(names)
+    invalid = set()
+    for field_name, rule in _compile_class_spec(instance.__class__).field_rules:
+        if field_name in names and field_name not in invalid:
+            try:
+                rule.validate(instance, field_name, getattr(instance, field_name))
+            except ValueError:
+                invalid.add(field_name)
+    return invalid
+
+
 def validate(instance: Any, *, suppress_repeated_errors: bool = False) -> None:
     """
     Run all compiled validators for one instance.

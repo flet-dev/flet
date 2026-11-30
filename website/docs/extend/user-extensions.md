@@ -524,7 +524,9 @@ class Rating(ft.LayoutControl):
 ```
 
 For events that only Python dispatches, mark the `on_*` handler with
-`ft.ClientPolicy.SERVER_ONLY_EVENT`. Subclasses inherit both restrictions.
+`ft.ClientPolicy.SERVER_ONLY_EVENT`. For a `bool` field the widget only ever sets to `False`,
+such as an `open` the user can close but not open, add `ft.ClientPolicy.CLOSE_ONLY`.
+Subclasses inherit these restrictions.
 
 Python ignores any other property it receives, because a client can send anything. Treat
 a marked field as user input in the same way as the data of an event: it can hold any

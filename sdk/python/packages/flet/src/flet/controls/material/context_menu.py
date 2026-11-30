@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Annotated, Optional
+from typing import Annotated, Any, Optional
 
 from flet.components.public_utils import unwrap_component
 from flet.controls.base_control import control
@@ -88,22 +88,11 @@ class ContextMenuSelectEvent(ContextMenuDismissEvent):
 
     @property
     def item(self) -> Optional[PopupMenuItem]:
-        """The selected menu item, or `None` if it isn't an item of this menu."""
-        menu = self.control
-        for group in (
-            menu.items,
-            menu.primary_items,
-            menu.secondary_items,
-            menu.tertiary_items,
-        ):
-            entries = unwrap_component(group)
-            if not isinstance(entries, list):
-                entries = [entries]
-            for entry in entries:
-                item = unwrap_component(entry)
-                if isinstance(item, PopupMenuItem) and item._i == self.item_id:
-                    return item
-        return None
+        """
+        The selected menu item, or `None` if it isn't a visible, enabled item of the
+        list shown for :attr:`button`.
+        """
+        return self.control._selectable_item(self.item_id, self.button)
 
 
 @control("ContextMenu")
@@ -191,6 +180,41 @@ class ContextMenu(LayoutControl):
     Fires when the menu is dismissed without a selection, or when an attempt is made \
     to open the menu but no items are available.
     """
+
+    def _selectable_item(
+        self, item_id: Any, button: Optional[str]
+    ) -> Optional[PopupMenuItem]:
+        """
+        Returns the visible, enabled item with ID `item_id` from the list the client
+        shows for `button`, or `None`.
+        """
+        group = {
+            "primary": self.primary_items,
+            "secondary": self.secondary_items,
+            "tertiary": self.tertiary_items,
+        }.get(button, self.items)
+        entries = unwrap_component(group)
+        if not isinstance(entries, list):
+            entries = [entries]
+        for entry in entries:
+            item = unwrap_component(entry)
+            if isinstance(item, PopupMenuItem) and item._i == item_id and item.visible:
+                current = item
+                while current is not None:
+                    if getattr(current, "disabled", False) is True:
+                        return None
+                    current = current.parent
+                return item
+        return None
+
+    def _accepts_client_event(self, name: str, data: Any) -> bool:
+        if name != "select":
+            return True
+        if not isinstance(data, dict) or not isinstance(
+            data.get("b"), (str, type(None))
+        ):
+            return False
+        return self._selectable_item(data.get("id"), data.get("b")) is not None
 
     async def open(
         self,
