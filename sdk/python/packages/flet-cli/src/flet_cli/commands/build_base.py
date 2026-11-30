@@ -3515,7 +3515,10 @@ class BaseBuildCommand(BaseFlutterCommand):
         `kotlin.incremental` is off because Kotlin's incremental compiler
         stores plugin sources relative to the Android project and fails the
         build when they sit on another Windows drive, e.g. the pub cache on
-        `C:` and the app on `D:`.
+        `C:` and the app on `D:`. `android.newDsl` and `android.builtInKotlin`
+        are off, as in Flutter's app template: with AGP 9's defaults, plugins
+        that use the old `LibraryExtension` DSL (android_file_picker) or apply
+        the Kotlin Gradle Plugin themselves fail to configure.
 
         Returns:
             Property names mapped to their values.
@@ -3529,6 +3532,8 @@ class BaseBuildCommand(BaseFlutterCommand):
                     "-XX:ReservedCodeCacheSize=512m -XX:+HeapDumpOnOutOfMemoryError"
                 ),
                 "android.useAndroidX": "true",
+                "android.newDsl": "false",
+                "android.builtInKotlin": "false",
                 "kotlin.incremental": "false",
             },
             self.get_pyproject("tool.flet.android.gradle_properties") or {},

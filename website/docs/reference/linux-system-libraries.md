@@ -57,7 +57,7 @@ sudo apt install libmpv2 libgstreamer-plugins-base1.0-0 libwebkit2gtk-4.1-0
 sudo apt install libmpv1 libgstreamer-plugins-base1.0-0 libwebkit2gtk-4.1-0
 ```
 </TabItem>
-<TabItem value="debian11" label="Debian 11, Ubuntu 20.04">
+<TabItem value="debian11" label="Debian 11, Ubuntu 20.04 (x86-64)">
 
 The full client has no `WebView` on these releases:
 
@@ -79,14 +79,15 @@ sudo zypper install libmpv2 libgstapp-1_0-0 libwebkit2gtk-4_1-0
 </TabItem>
 <TabItem value="rhel" label="Rocky Linux, AlmaLinux 9">
 
-With EPEL and CRB enabled:
+With EPEL and RPM Fusion enabled:
 
 ```bash
 sudo dnf install mpv-libs gstreamer1-plugins-base
 ```
 
-These releases have glibc 2.34. The compatible prebuilt full client expects
-`libmpv.so.1`, while their repositories ship `libmpv.so.2`. To use audio or video,
+These releases have glibc 2.34. On x86-64 the full client expects
+`libmpv.so.1`, while their repositories ship `libmpv.so.2`. On ARM64 the oldest
+prebuilt client requires glibc 2.35. To use audio or video on either architecture,
 build your app with [`flet build linux`](../publish/linux.md#prerequisites)
 against the installed libraries. Setting
 [`FLET_LINUX_DISTRO=debian12`](environment-variables.md#flet_linux_distro) does

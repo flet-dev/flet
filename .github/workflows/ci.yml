@@ -104,12 +104,13 @@ jobs:
         run: |
           uv run .github/scripts/generate_icon_docs_images.py --verify
 
-      - name: Check icons are up to date
+      - name: Check icons and keyboard keys are up to date
         if: matrix.python-version == '3.12'
         shell: bash
         run: |
           uv run .github/scripts/generate_icons.py --verify
           uv run .github/scripts/generate_icon_fonts.py --verify
+          uv run .github/scripts/generate_keyboard_keys.py --verify
 
       - name: Run docs-coverage
         if: matrix.python-version == '3.12'
@@ -184,6 +185,9 @@ jobs:
         shell: bash
         working-directory: packages/flet
         run: flutter test
+
+      - name: Test JavaScript worker transports
+        run: node --test packages/flet/test/transport/*_test.mjs
 
       # Tests marked `@TestOn("browser")` are skipped by the VM run above and
       # only exercise code paths that differ on web (e.g. the embedded app
@@ -491,16 +495,6 @@ jobs:
             rive_enabled: false
             webview_enabled: false
             title: Ubuntu 20.04 AMD64
-          - distro_id: ubuntu20.04
-            container: ubuntu:20.04
-            manylinux_tag: manylinux_2_31
-            arch: arm64
-            runner: ubuntu-24.04-arm
-            build_arch: arm64
-            platform_arch: aarch64
-            rive_enabled: false
-            webview_enabled: false
-            title: Ubuntu 20.04 ARM64
           - distro_id: ubuntu22.04
             container: ubuntu:22.04
             manylinux_tag: manylinux_2_35

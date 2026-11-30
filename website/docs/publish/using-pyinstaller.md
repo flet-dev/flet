@@ -179,7 +179,7 @@ extensions. It reads `desktop_flavor` from the `pyproject.toml` of the folder yo
 it from, or [`FLET_DESKTOP_FLAVOR`](../reference/environment-variables.md#flet_desktop_flavor).
 `flet pack` warns when your app imports an extension the bundled client leaves out.
 
-The bundled client needs glibc 2.31 or newer
+The oldest bundled client needs glibc 2.31 on x86-64 or 2.35 on ARM64
 ([supported distributions](../getting-started/installation.md#linux)) on every
 machine the app runs on, and with the full flavor, the client's
 [system libraries](../reference/linux-system-libraries.md#full-desktop-client) too.

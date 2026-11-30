@@ -201,6 +201,11 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          # Emulator 37.2.13. The action installs the latest stable emulator
+          # by default; with 37.3.10 the device drops right after the app
+          # starts or a test ends ("registerService: Service connection
+          # disposed", "adb: device offline"). Same pin as serious-python#265.
+          emulator-build: 16740729
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
