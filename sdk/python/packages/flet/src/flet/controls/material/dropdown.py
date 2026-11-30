@@ -1,7 +1,7 @@
 from dataclasses import field
 from typing import Annotated, Optional
 
-from flet.controls.base_control import control
+from flet.controls.base_control import ClientPolicy, control
 from flet.controls.border_radius import BorderRadiusValue
 from flet.controls.buttons import ButtonStyle
 from flet.controls.control import Control
@@ -93,9 +93,9 @@ class Dropdown(LayoutControl):
     A dropdown control that allows users to select a single option from a list of \
     :attr:`options`.
 
-    Without a :attr:`width`, a dropdown is as wide as its widest option, except
-    when its parent stretches it. It fills the width of a non-wrapping
-    :class:`~flet.Column` or a :class:`~flet.View` with
+    Without a :attr:`~flet.LayoutControl.width`, a dropdown is as wide as its
+    widest option, except when its parent stretches it. It fills the width of a
+    non-wrapping :class:`~flet.Column` or a :class:`~flet.View` with
     `horizontal_alignment=CrossAxisAlignment.STRETCH`, and the width of a
     vertical :class:`~flet.ListView`.
 
@@ -112,7 +112,9 @@ class Dropdown(LayoutControl):
     ```
     """
 
-    value: Optional[str] = None
+    value: Annotated[
+        Optional[str], ClientPolicy.WRITABLE, ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     The :attr:`flet.DropdownOption.key` of the dropdown :attr:`options`
     corresponding to the selected option.
@@ -123,7 +125,7 @@ class Dropdown(LayoutControl):
     A list of options to display in the dropdown.
     """
 
-    text: Optional[str] = None
+    text: Annotated[Optional[str], ClientPolicy.WRITABLE] = None
     """
     The text entered in the text field.
     """
@@ -191,7 +193,7 @@ class Dropdown(LayoutControl):
     expanded_insets: Optional[PaddingValue] = None
     """
     The insets for the expanded dropdown menu: the horizontal space it leaves
-    on each side when :attr:`expand` is set.
+    on each side when :attr:`~flet.Control.expand` is set.
     """
 
     selected_suffix: Optional[Control] = None
@@ -234,7 +236,9 @@ class Dropdown(LayoutControl):
     states.
     """
 
-    on_select: Optional[ControlEventHandler["Dropdown"]] = None
+    on_select: Annotated[
+        Optional[ControlEventHandler["Dropdown"]], ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the selected item of this dropdown has changed.
     """
@@ -468,3 +472,11 @@ class Dropdown(LayoutControl):
     async def focus(self):
         """Requests focus for this control."""
         await self._invoke_method("focus")
+
+    async def blur(self):
+        """
+        Removes focus from this control.
+
+        On mobile, this also hides the on-screen keyboard.
+        """
+        await self._invoke_method("blur")

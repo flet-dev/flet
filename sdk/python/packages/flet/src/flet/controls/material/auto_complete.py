@@ -1,8 +1,8 @@
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Annotated, Optional
 
 from flet import LayoutControl
-from flet.controls.base_control import control, value
+from flet.controls.base_control import ClientPolicy, control, value
 from flet.controls.control_event import ControlEventHandler, Event, EventHandler
 from flet.controls.material.textfield import TextInputAction
 from flet.controls.types import Number
@@ -44,7 +44,7 @@ class AutoComplete(LayoutControl):
     list of displayed options.
     """
 
-    value: str = ""
+    value: Annotated[str, ClientPolicy.WRITABLE] = ""
     """
     Current text displayed in the input field.
 
@@ -91,6 +91,13 @@ class AutoComplete(LayoutControl):
     If not set, :attr:`~flet.TextInputAction.DONE` is used.
     """
 
+    _selected_index: Annotated[Optional[int], ClientPolicy.WRITABLE] = field(
+        default=None, init=False, repr=False, compare=False, metadata={"skip": True}
+    )
+    """
+    The value of :attr:`selected_index`, which only the client sets.
+    """
+
     @property
     def selected_index(self) -> Optional[int]:
         """
@@ -101,4 +108,4 @@ class AutoComplete(LayoutControl):
         Note:
             This property is read-only.
         """
-        return getattr(self, "_selected_index", None)
+        return self._selected_index
