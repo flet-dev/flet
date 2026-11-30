@@ -11,7 +11,7 @@ import flet.utils.pip
 import flet_web
 from flet_cli.commands.publish import Command
 
-PACKAGE_WEB_DIR = Path(flet_web.get_package_web_dir())
+CLIENT_WEB_DIR = Path(__file__).resolve().parents[5] / "client" / "web"
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def publish(tmp_path, monkeypatch):
     web_dir = tmp_path / "web"
     web_dir.mkdir()
     for name in ("index.html", "manifest.json"):
-        shutil.copy(PACKAGE_WEB_DIR / name, web_dir / name)
+        shutil.copy(CLIENT_WEB_DIR / name, web_dir / name)
     monkeypatch.setattr(flet_web, "get_package_web_dir", lambda: str(web_dir))
     monkeypatch.setattr(
         flet.utils.pip, "ensure_flet_web_package_installed", lambda: None
