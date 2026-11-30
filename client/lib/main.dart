@@ -10,7 +10,6 @@ import 'package:flet_charts/flet_charts.dart' as flet_charts;
 import 'package:flet_code_editor/flet_code_editor.dart' as flet_code_editor;
 import 'package:flet_color_pickers/flet_color_pickers.dart'
     as flet_color_picker;
-import 'package:flet_datatable2/flet_datatable2.dart' as flet_datatable2;
 import "package:flet_flashlight/flet_flashlight.dart" as flet_flashlight;
 import "package:flet_fluent_ui/flet_fluent_ui.dart" as flet_fluent_ui;
 import 'package:flet_geolocator/flet_geolocator.dart' as flet_geolocator;
@@ -60,7 +59,6 @@ void main([List<String>? args]) async {
     flet_charts.Extension(),
     flet_code_editor.Extension(),
     flet_color_picker.Extension(),
-    flet_datatable2.Extension(),
     flet_flashlight.Extension(),
     flet_fluent_ui.Extension(),
     flet_geolocator.Extension(),

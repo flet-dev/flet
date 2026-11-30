@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 import flet as ft
-import flet_datatable2 as ftd
 
 
 @dataclass
@@ -56,7 +55,7 @@ def main(page: ft.Page):
 
     sorted_desserts = list(desserts)
 
-    def handle_row_selection_change(e: ft.Event[ftd.DataRow2]) -> None:
+    def handle_row_selection_change(e: ft.Event[ft.DataRow]) -> None:
         e.control.selected = not e.control.selected
         e.control.update()
 
@@ -77,40 +76,40 @@ def main(page: ft.Page):
         table.sort_ascending = e.ascending
         table.update()
 
-    def get_data_columns() -> list[ftd.DataColumn2]:
+    def get_data_columns() -> list[ft.DataColumn]:
         return [
-            ftd.DataColumn2(
+            ft.DataColumn(
                 label=ft.Text("Name"),
-                size=ftd.DataColumnSize.L,
+                size=ft.DataColumnSize.L,
                 on_sort=sort_column,
                 heading_row_alignment=ft.MainAxisAlignment.START,
             ),
-            ftd.DataColumn2(
+            ft.DataColumn(
                 label=ft.Text("Calories"),
                 on_sort=sort_column,
                 numeric=True,
                 heading_row_alignment=ft.MainAxisAlignment.END,
             ),
-            ftd.DataColumn2(label=ft.Text("Fat"), on_sort=sort_column, numeric=True),
-            ftd.DataColumn2(label=ft.Text("Carbs"), on_sort=sort_column, numeric=True),
-            ftd.DataColumn2(
+            ft.DataColumn(label=ft.Text("Fat"), on_sort=sort_column, numeric=True),
+            ft.DataColumn(label=ft.Text("Carbs"), on_sort=sort_column, numeric=True),
+            ft.DataColumn(
                 label=ft.Text("Protein"),
                 on_sort=sort_column,
                 numeric=True,
             ),
-            ftd.DataColumn2(label=ft.Text("Sodium"), on_sort=sort_column, numeric=True),
-            ftd.DataColumn2(
+            ft.DataColumn(label=ft.Text("Sodium"), on_sort=sort_column, numeric=True),
+            ft.DataColumn(
                 label=ft.Text("Calcium"),
                 on_sort=sort_column,
                 numeric=True,
             ),
-            ftd.DataColumn2(label=ft.Text("Iron"), on_sort=sort_column, numeric=True),
+            ft.DataColumn(label=ft.Text("Iron"), on_sort=sort_column, numeric=True),
         ]
 
-    def get_data_rows(items: list) -> list[ftd.DataRow2]:
+    def get_data_rows(items: list) -> list[ft.DataRow]:
         return [
-            ftd.DataRow2(
-                specific_row_height=50,
+            ft.DataRow(
+                height=50,
                 on_select_change=handle_row_selection_change,
                 cells=[
                     ft.DataCell(content=ft.Text(dessert.name)),
@@ -126,16 +125,19 @@ def main(page: ft.Page):
             for dessert in items
         ]
 
-    table = ftd.DataTable2(
+    table = ft.DataTable(
+        scroll=ft.ScrollMode.AUTO,
         expand=True,
+        # Keep the checkbox and Name columns in view while scrolling sideways.
+        fixed_left_columns=2,
         show_checkbox_column=True,
         column_spacing=0,
         heading_row_color=ft.Colors.SECONDARY_CONTAINER,
         horizontal_margin=12,
         sort_ascending=True,
-        bottom_margin=10,
-        min_width=600,
-        on_select_all=lambda _: print("All selected"),
+        bottom_padding=10,
+        min_content_width=900,
+        on_select_all=lambda: print("All selected"),
         columns=get_data_columns(),
         rows=get_data_rows(sorted_desserts),
     )

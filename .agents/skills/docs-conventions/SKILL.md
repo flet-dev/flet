@@ -221,7 +221,7 @@ Reference → Controls has six folders, in this order: **Core**, **Material**, *
 
 - `flet/controls/core` → **Core**; `flet/controls/material` → **Material**; `flet/controls/cupertino` → **Cupertino**.
 - Built-in controls outside those packages (`Page`, `MultiView`, `Router`) → **Core**.
-- Controls from extension packages (`flet-charts`, `flet-map`, `flet-datatable2`, ...) → **Extensions**, even when they look Material (for example DataTable2).
+- Controls from extension packages (`flet-charts`, `flet-map`, `flet-color-pickers`, ...) → **Extensions**, even when they look Material (for example ColorPicker).
 - `flet-shadcn-ui` controls → **Shadcn** (label is capitalized "Shadcn").
 - `flet-fluent-ui` controls → **Fluent**.
 - Exception: `Container` lives in `flet/controls/material` but is listed under **Core**.

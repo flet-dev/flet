@@ -77,6 +77,7 @@ docs:
     Breaking changes and deprecations:
       _index: updates/breaking-changes/index.md
       v1.2.0:
+        "DataTable2 is now DataTable with scroll": updates/breaking-changes/v1-2-0/datatable2-merged-into-datatable.md
         "Extensions: properties sent from Dart must be declared": updates/breaking-changes/v1-2-0/client-writable-properties.md
         "View: layout properties are deprecated": updates/breaking-changes/v1-2-0/view-layout-properties.md
       v1.1.0:
@@ -1033,8 +1034,7 @@ docs:
       - types/cupertinodatepickermode.md
       - types/cupertinoicons.md
       - types/cupertinotimerpickermode.md
-      - DataTable2:
-        - controls/datatable2/types/datacolumnsize.md
+      - types/datacolumnsize.md
       - types/datepickerentrymode.md
       - types/datepickermode.md
       - types/dismissdirection.md

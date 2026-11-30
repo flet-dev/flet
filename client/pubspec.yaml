@@ -61,8 +61,6 @@ dependencies:
   flet_color_pickers:
     path: ../sdk/python/packages/flet-color-pickers/src/flutter/flet_color_pickers
 
-  flet_datatable2:
-    path: ../sdk/python/packages/flet-datatable2/src/flutter/flet_datatable2
 
   flet_flashlight:
     path: ../sdk/python/packages/flet-flashlight/src/flutter/flet_flashlight

@@ -828,7 +828,6 @@ jobs:
             flet-charts
             flet-code-editor
             flet-color-pickers
-            flet-datatable2
             flet-flashlight
             flet-fluent-ui
             flet-geolocator
@@ -905,6 +904,9 @@ jobs:
           uv build --package flet
           uv build --package flet-desktop
           uv build --package flet-platform-assets
+          # Python-only: deprecated shims over flet.DataTable.
+          patch_toml_versions "packages/flet-datatable2/pyproject.toml" "$PYPI_VER"
+          uv build --package flet-datatable2
 
       - name: Upload artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

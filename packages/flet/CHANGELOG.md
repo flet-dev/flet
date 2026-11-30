@@ -1,5 +1,6 @@
 ## 1.2.0
 
+* `DataTableControl` renders a table with `scroll` set with `DataTable2`, copied from data_table_2 3.0.0 into `lib/src/controls/data_table_2/` (moved from flet-datatable2, not exported). `DataTable2.scrollbarThickness` sets both scroll bars' thickness, so `ScrollMode.HIDDEN` hides them, and the null-aware list elements are spelled out for the package's Dart 3.0 floor. `DataColumn.width` sets `columnWidth` (in every chunk of a lazy table), and `empty` shows under the header of a table with no rows ([#7079](https://github.com/flet-dev/flet/issues/7079), [#7155](https://github.com/flet-dev/flet/pull/7155)) by @FeodorFitsner.
 * Add `FletExtension.wrapApp(context, child)` so extensions can provide themes and localizations above the navigator, including for dialogs and popups ([#7145](https://github.com/flet-dev/flet/pull/7145)) by @InesaFitsner.
 * Flutter updated to [3.50.1](https://github.com/flutter/flutter/blob/stable/CHANGELOG.md#3501) ([#7156](https://github.com/flet-dev/flet/pull/7156)).
 * Python ignores a property sent by `Control.updateProperties()` unless the Python field is marked with `Annotated[..., ft.ClientPolicy.WRITABLE]` by @ndonkoHenri.
