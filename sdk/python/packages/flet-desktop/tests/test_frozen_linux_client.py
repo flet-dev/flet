@@ -104,22 +104,22 @@ class TestBundledClientFromAnotherDistro:
 
     def test_light_client_from_older_distro_is_used(self, frozen_linux):
         """A light client built on an older glibc runs here without a download."""
-        _bundle(frozen_linux, "flet-linux-ubuntu20.04-light-amd64.tar.gz")
+        _bundle(frozen_linux, "flet-linux-ubuntu22.04-light-amd64.tar.gz")
 
         assert flet_desktop.get_artifact_filename() == (
-            "flet-linux-ubuntu20.04-light-amd64.tar.gz"
+            "flet-linux-ubuntu22.04-light-amd64.tar.gz"
         )
         cache = flet_desktop.ensure_client_cached()
-        assert cache.name.startswith("flet-desktop-light-ubuntu20.04-")
+        assert cache.name.startswith("flet-desktop-light-ubuntu22.04-")
         assert (cache / "flet" / "flet").read_bytes() == b"bundled client"
 
     def test_newest_usable_light_client_is_used(self, frozen_linux):
         """Of several bundled light clients, the newest one this glibc runs wins."""
-        for distro in ("ubuntu20.04", "ubuntu22.04", "ubuntu24.04"):
+        for distro in ("ubuntu22.04", "debian12", "ubuntu24.04"):
             _bundle(frozen_linux, f"flet-linux-{distro}-light-amd64.tar.gz")
 
         assert flet_desktop.get_artifact_filename() == (
-            "flet-linux-ubuntu22.04-light-amd64.tar.gz"
+            "flet-linux-debian12-light-amd64.tar.gz"
         )
 
     def test_light_client_from_newer_distro_is_downloaded(self, frozen_linux):
@@ -133,21 +133,21 @@ class TestBundledClientFromAnotherDistro:
         self, frozen_linux, caplog
     ):
         """A full client for another distro downloads this distro's full client."""
-        _bundle(frozen_linux, "flet-linux-ubuntu20.04-amd64.tar.gz")
+        _bundle(frozen_linux, "flet-linux-ubuntu22.04-amd64.tar.gz")
 
         with (
             caplog.at_level(logging.WARNING, logger=flet_desktop.__name__),
             pytest.raises(_Downloaded, match="flet-linux-debian12-amd64.tar.gz"),
         ):
             flet_desktop.ensure_client_cached()
-        assert "built for ubuntu20.04" in caplog.text
+        assert "built for ubuntu22.04" in caplog.text
         assert "only runs on the distro it was built for" in caplog.text
 
     def test_flavor_from_environment_skips_bundled_light_client(
         self, frozen_linux, monkeypatch
     ):
         """`FLET_DESKTOP_FLAVOR=full` doesn't reuse a bundled light client."""
-        _bundle(frozen_linux, "flet-linux-ubuntu20.04-light-amd64.tar.gz")
+        _bundle(frozen_linux, "flet-linux-ubuntu22.04-light-amd64.tar.gz")
         monkeypatch.setenv("FLET_DESKTOP_FLAVOR", "full")
 
         assert flet_desktop.get_artifact_filename() == (
@@ -158,7 +158,7 @@ class TestBundledClientFromAnotherDistro:
         self, frozen_linux, monkeypatch, caplog
     ):
         """The warning blames the selected flavor when it differs from the bundle."""
-        _bundle(frozen_linux, "flet-linux-ubuntu20.04-light-amd64.tar.gz")
+        _bundle(frozen_linux, "flet-linux-ubuntu22.04-light-amd64.tar.gz")
         monkeypatch.setenv("FLET_DESKTOP_FLAVOR", "full")
 
         with (
@@ -170,7 +170,7 @@ class TestBundledClientFromAnotherDistro:
 
     def test_unfrozen_app_ignores_bundle_dir(self, frozen_linux, monkeypatch):
         """Outside a frozen app the client is picked from the system glibc only."""
-        _bundle(frozen_linux, "flet-linux-ubuntu20.04-light-amd64.tar.gz")
+        _bundle(frozen_linux, "flet-linux-ubuntu22.04-light-amd64.tar.gz")
         monkeypatch.setattr(sys, "frozen", False)
 
         assert flet_desktop.get_artifact_filename() == (
@@ -195,14 +195,14 @@ class TestBundledClientFromAnotherDistro:
     ):
         """The warning blames `FLET_LINUX_DISTRO`, not the system."""
         _bundle(frozen_linux, "flet-linux-debian12-light-amd64.tar.gz")
-        monkeypatch.setenv("FLET_LINUX_DISTRO", "ubuntu20.04")
+        monkeypatch.setenv("FLET_LINUX_DISTRO", "ubuntu22.04")
 
         with (
             caplog.at_level(logging.WARNING, logger=flet_desktop.__name__),
-            pytest.raises(_Downloaded, match="flet-linux-ubuntu20.04-light-amd64"),
+            pytest.raises(_Downloaded, match="flet-linux-ubuntu22.04-light-amd64"),
         ):
             flet_desktop.ensure_client_cached()
-        assert "FLET_LINUX_DISTRO selects ubuntu20.04" in caplog.text
+        assert "FLET_LINUX_DISTRO selects ubuntu22.04" in caplog.text
 
 
 class TestUndetectedGlibc:

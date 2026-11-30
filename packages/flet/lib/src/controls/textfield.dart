@@ -45,12 +45,17 @@ class _TextFieldControlState extends State<TextFieldControl> {
 
   KeyEventResult _handleTextFieldKeyEvent(KeyEvent event,
       {required bool submitOnEnter}) {
+    final isComposing = !_controller.value.composing.isCollapsed;
+
     // ignore up/down arrow keys if flag is set
     if ((event is KeyDownEvent || event is KeyRepeatEvent) &&
         widget.control.getBool("ignore_up_down_keys", false)! &&
         (event.logicalKey == LogicalKeyboardKey.arrowUp ||
             event.logicalKey == LogicalKeyboardKey.arrowDown)) {
-      return KeyEventResult.handled;
+      // Let the IME navigate candidates before Flutter shortcuts move the caret.
+      return isComposing
+          ? KeyEventResult.skipRemainingHandlers
+          : KeyEventResult.handled;
     }
 
     // Ctrl/Cmd+V: report a clipboard image to `on_paste_files` (native;
@@ -71,6 +76,7 @@ class _TextFieldControlState extends State<TextFieldControl> {
         !HardwareKeyboard.instance.isShiftPressed &&
         (event.logicalKey == LogicalKeyboardKey.enter ||
             event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
+      if (isComposing) return KeyEventResult.skipRemainingHandlers;
       widget.control.triggerEvent("submit");
       return KeyEventResult.handled;
     }
@@ -115,6 +121,9 @@ class _TextFieldControlState extends State<TextFieldControl> {
     switch (name) {
       case "focus":
         _focusNode.requestFocus();
+      case "blur":
+        _focusNode.unfocus();
+        _shiftEnterfocusNode.unfocus();
       default:
         throw Exception("Unknown TextField method: $name");
     }
