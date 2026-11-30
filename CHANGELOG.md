@@ -6,6 +6,7 @@
 
 ### New features
 
+* Add the `flet-fluent-ui` extension with Windows-style Fluent controls, accent color themes, and the `FluentIcons` icon set ([#7145](https://github.com/flet-dev/flet/pull/7145)) by @InesaFitsner.
 * An app embedded with `FletApp` can ask its host to do something for it with the new `page.request_host(name, args)`, and the host answers in `FletApp.on_guest_request`: the handler's return value (including `None`) comes back to the app. Returning `ft.HostRequest.UNHANDLED` or omitting the handler declines the request. Raising `ft.HostRequestRefused` refuses it. On failure, the app gets `ft.HostRequestError` with a `kind` (`not_embedded`, `unhandled`, `refused`, `failed`, `timeout`). The host decides on every request by its name; nothing is allowed by default. A handler may take as long as it needs without holding up the host's other events, and an app may have at most 16 requests waiting, of about 64 KB each ([#7141](https://github.com/flet-dev/flet/pull/7141)) by @FeodorFitsner.
 * Add `FletApp.isolated` to run an embedded Pyodide app and its descendants with an opaque browser origin. A page can also enable isolation with `window.flet.isolated = true`. Host-proxied downloads omit credentials. Direct worker requests follow the browser’s cross-site cookie rules. Self-hosted runtimes (`--no-cdn`) must allow CORS for `pyodide/*.mjs` ([#7139](https://github.com/flet-dev/flet/pull/7139)) by @FeodorFitsner.
 * Add `FletApp.describe()` and `FletApp.act()`, so a host can see and use the app it embeds the way a person would: `describe()` lists the controls on screen (type, `key`, text, value, events, position, and whether a dialog covers them), and `act()` taps them by key, text, tooltip or type, types into text fields (firing `on_change`, and `on_submit` with `submit`), long-presses, taps a point, then waits until the app has reacted. A disabled or covered control fails the step instead of tapping whatever is on top. For previews and galleries, for example an AI agent checking an app it just built ([#7131](https://github.com/flet-dev/flet/pull/7131)) by @FeodorFitsner.
@@ -52,11 +53,6 @@
 * Give each app embedded with `FletApp` its own `SharedPreferences` space: its keys go under a prefix set with the new `FletApp.storage_prefix`, by default one derived from its URL, so an embedded app and its host, or two embedded apps, keep separate keys; `get_keys()` and `clear()` only see the embedded app's own. `""` shares the host's keys as before. On web, a page can set the top-level app's prefix with `window.flet.storagePrefix`, and an embedded app's prefix nests under its host's. Data an embedded app saved before this change stays under the old, unprefixed keys ([#7135](https://github.com/flet-dev/flet/pull/7135)) by @FeodorFitsner.
 
 ## 1.1.3
-
-### New features
-
-* Add the `flet-fluent-ui` extension: controls styled after Microsoft's Fluent Design for Windows, built on the Flutter [`fluent_ui`](https://pub.dev/packages/fluent_ui) package, with `Theme` accent colors and the `FluentIcons` icon set. It includes `Button`, `FilledButton`, `OutlinedButton`, `HyperlinkButton`, `IconButton`, `ToggleButton`, `Checkbox`, `ToggleSwitch`, `RadioGroup`, `Slider`, `TextBox`, `ComboBox`, `ProgressBar`, `ProgressRing`, `InfoBar`, `Expander`, `Card`, `Tooltip`, `ContentDialog`, `PasswordBox`, `NumberBox`, `AutoSuggestBox`, `InfoLabel`, `RatingBar`, `Divider`, `ListTile`, `InfoBadge`, `DatePicker`, `TimePicker`, `CalendarView`, `CalendarDatePicker`, `ColorPicker`, `Flyout`, `TeachingTip`, `ContextMenu`, `MenuBar`, `DropDownButton`, `SplitButton`, `CommandBar`, `TabView`, `TreeView`, `BreadcrumbBar`, `NavigationView`, `ScaffoldPage` and `EditableComboBox`, with `error_text` on the input controls, by @InesaFitsner.
-* Extensions can wrap the whole app with the new `FletExtension.wrapApp` method, to provide widgets that dialogs and popups also need, such as a design system's theme by @InesaFitsner.
 
 ### Documentation
 
