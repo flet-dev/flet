@@ -27,7 +27,7 @@ async def test_color_picker(flet_app_function: ftt.FletTestApp):
     tester = flet_app_function.tester
     flet_app_function.page.theme_mode = ft.ThemeMode.LIGHT
     flet_app_function.page.enable_screenshots = True
-    flet_app_function.resize_page(480, 760)
+    flet_app_function.resize_page(480, 600)
     flet_app_function.page.update()
     await tester.pump_and_settle()
     flet_app_function.assert_screenshot(

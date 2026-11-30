@@ -13,9 +13,10 @@ import flet.testing as ftt
 async def test_fluent_showcase(flet_app_function: ftt.FletTestApp):
     page = flet_app_function.page
     page.enable_screenshots = True
-    flet_app_function.resize_page(1360, 900)
+    flet_app_function.resize_page(1360, 640)
     page.update()
     await flet_app_function.tester.pump_and_settle()
+    assert (page.width, page.height) == (1360, 640)
     flet_app_function.assert_screenshot(
         "fluent_showcase",
         await page.take_screenshot(

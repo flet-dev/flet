@@ -169,12 +169,33 @@ async def test_combo_box_pick(flet_app: ftt.FletTestApp):
     flet_app.page.update()
     await flet_app.tester.pump_and_settle()
 
+    combo.items[1].text = "Conference pear"
+    combo.items[1].update()
+    await flet_app.tester.pump_and_settle()
     await flet_app.tester.tap(await flet_app.tester.find_by_text("Pick a fruit"))
     await flet_app.tester.pump_and_settle()
-    await flet_app.tester.tap(await flet_app.tester.find_by_text("Pear"))
+    await flet_app.tester.tap(await flet_app.tester.find_by_text("Conference pear"))
     await flet_app.tester.pump_and_settle()
 
     assert combo.value == "pear"
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_auto_suggest_box_item_update(flet_app: ftt.FletTestApp):
+    item = fluent.AutoSuggestBoxItem(value="pear", label="Pear")
+    box = fluent.AutoSuggestBox(key="search", width=240, items=[item])
+    flet_app.page.controls = [box]
+    flet_app.page.update()
+    await flet_app.tester.pump_and_settle()
+
+    item.label = "Conference pear"
+    item.update()
+    await flet_app.tester.pump_and_settle()
+    await flet_app.tester.enter_text(
+        await flet_app.tester.find_by_key("search"), "Conf"
+    )
+    await flet_app.tester.pump_and_settle()
+    assert (await flet_app.tester.find_by_text("Conference pear")).count == 1
 
 
 @pytest.mark.asyncio(loop_scope="module")

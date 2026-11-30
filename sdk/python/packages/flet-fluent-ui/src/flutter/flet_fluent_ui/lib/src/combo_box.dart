@@ -7,16 +7,18 @@ import 'utils/theme.dart';
 
 /// Builds fluent_ui's typed items from the `ComboBoxItem` controls, which are
 /// not rendered themselves.
-List<ComboBoxItem<String>> _buildItems(List<Control> items) => [
-  for (final item in items)
-    ComboBoxItem<String>(
+List<ComboBoxItem<String>> _buildItems(List<Control> items) {
+  return items.map((item) {
+    item.notifyParent = true;
+    return ComboBoxItem<String>(
       value: item.getString("value", "")!,
       enabled: !item.disabled,
       child:
           item.buildWidget("content") ??
           Text(item.getString("text") ?? item.getString("value", "")!),
-    ),
-];
+    );
+  }).toList();
+}
 
 class FluentComboBoxControl extends StatelessWidget {
   final Control control;

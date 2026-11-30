@@ -24,6 +24,7 @@ Issues = "https://github.com/flet-dev/flet/issues"
 "flutter.flet_fluent_ui" = [
     "pubspec.yaml",
     "lib/**",
+    "fonts/*",
 ]
 
 [build-system]

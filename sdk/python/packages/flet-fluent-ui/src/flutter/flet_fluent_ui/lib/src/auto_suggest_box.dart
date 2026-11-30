@@ -41,14 +41,14 @@ class _FluentAutoSuggestBoxControlState
 
     // Item controls are not rendered directly: AutoSuggestBox needs typed
     // AutoSuggestBoxItem<String> entries, built from each item's properties.
-    final items = [
-      for (final item in control.children("items"))
-        AutoSuggestBoxItem<String>(
-          value: item.getString("value", "")!,
-          label: item.getString("label") ?? item.getString("value", "")!,
-          child: item.buildWidget("content"),
-        ),
-    ];
+    final items = control.children("items").map((item) {
+      item.notifyParent = true;
+      return AutoSuggestBoxItem<String>(
+        value: item.getString("value", "")!,
+        label: item.getString("label") ?? item.getString("value", "")!,
+        child: item.buildWidget("content"),
+      );
+    }).toList();
 
     return LayoutControl(
       control: control,
