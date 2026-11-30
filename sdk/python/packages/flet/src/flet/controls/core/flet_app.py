@@ -3,9 +3,9 @@ import inspect
 import logging
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Annotated, Any, Optional
 
-from flet.controls.base_control import BaseControl, control
+from flet.controls.base_control import BaseControl, ClientPolicy, control
 from flet.controls.context import _context_page, context
 from flet.controls.control_event import (
     ControlEvent,
@@ -113,7 +113,7 @@ class FletApp(LayoutControl):
     Optional dictionary of arguments to pass to the Flet app.
     """
 
-    route: Optional[str] = None
+    route: Annotated[Optional[str], ClientPolicy.WRITABLE] = None
     """
     The embedded app's current route.
 
@@ -127,7 +127,7 @@ class FletApp(LayoutControl):
         bar or the platform's deep links, both of which belong to the host app.
     """
 
-    title: Optional[str] = None
+    title: Annotated[Optional[str], ClientPolicy.WRITABLE] = None
     """
     The embedded app's `page.title`.
 

@@ -1,5 +1,9 @@
 ## 1.2.0
 
+### Breaking changes
+
+* Extensions must mark each Python field their Dart widget updates with `Annotated[..., ft.ClientPolicy.WRITABLE]` so the field receives updates from the client. See the [Extensions: properties sent from Dart must be declared](/docs/updates/breaking-changes/v1-2-0/client-writable-properties) guide by @ndonkoHenri.
+
 ### New features
 
 * An app embedded with `FletApp` can ask its host to do something for it with the new `page.request_host(name, args)`, and the host answers in `FletApp.on_guest_request`: the handler's return value (including `None`) comes back to the app. Returning `ft.HostRequest.UNHANDLED` or omitting the handler declines the request. Raising `ft.HostRequestRefused` refuses it. On failure, the app gets `ft.HostRequestError` with a `kind` (`not_embedded`, `unhandled`, `refused`, `failed`, `timeout`). The host decides on every request by its name; nothing is allowed by default. A handler may take as long as it needs without holding up the host's other events, and an app may have at most 16 requests waiting, of about 64 KB each ([#7141](https://github.com/flet-dev/flet/pull/7141)) by @FeodorFitsner.
@@ -29,6 +33,9 @@
 
 ### Bug fixes
 
+* Fix a connected client being able to change control state that only Python should set, and to trigger events a real client can't send by @ndonkoHenri.
+* Fix a disabled `Checkbox`, `Switch`, `CupertinoCheckbox` or `CupertinoSwitch` toggling when its `ListTile` with `toggle_inputs=True` is clicked by @ndonkoHenri.
+* Fix `SnackBarAction` showing despite `visible=False` by @ndonkoHenri.
 * Fix an editable `Dropdown` with `autofocus=True` taking focus back right after being unfocused, e.g. by `blur()` or a click outside it on desktop ([#7148](https://github.com/flet-dev/flet/pull/7148)) by @ndonkoHenri.
 * Fix a control losing its state when its `badge` is added or removed, such as a `PopupMenuButton` whose `badge` changes in `on_open` never calling `on_cancel` or `on_select` ([#7144](https://github.com/flet-dev/flet/issues/7144), [#7147](https://github.com/flet-dev/flet/pull/7147)) by @ndonkoHenri.
 * Fix `flet publish` ignoring `[tool.flet.web].pwa_short_name` for the installed web app’s label. `--app-short-name` takes precedence, and the label defaults to the full app name ([#7140](https://github.com/flet-dev/flet/issues/7140), [#7142](https://github.com/flet-dev/flet/pull/7142)) by @ZYZ666-RGB.
