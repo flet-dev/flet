@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
@@ -81,6 +82,24 @@ class FletBackend extends ChangeNotifier {
   /// opt in, and every descendant of an isolated backend inherits isolation.
   /// Direct worker requests follow the browser's cross-site cookie rules.
   final bool isolated;
+
+  /// Most bytes this app may keep in `ft.FileStorage`, or `null` for no limit.
+  /// A top-level app has none; an embedded one gets
+  /// [defaultEmbeddedFileStorageQuota] unless its host sets one.
+  final int? fileStorageQuota;
+
+  /// Most bytes this app may keep in `ft.SharedPreferences` (keys and values
+  /// under its [storagePrefix]), or `null` for no limit. A top-level app has
+  /// none; an embedded one gets [defaultEmbeddedSharedPreferencesQuota]
+  /// unless its host sets one, so it can't fill the store its host shares
+  /// (on web, the origin's `localStorage`, about 5 MB).
+  final int? sharedPreferencesQuota;
+
+  /// Quotas on ancestor prefixes whose usage includes this app's keys.
+  final Map<String, int> ancestorPreferenceQuotas;
+
+  static const defaultEmbeddedFileStorageQuota = 50 * 1024 * 1024;
+  static const defaultEmbeddedSharedPreferencesQuota = 1024 * 1024;
 
   /// Notifies the boot screen of the current [BootStatus] (stage, any startup
   /// error, and whether boot is done). Kept in sync with [isLoading]/[error].
@@ -164,6 +183,8 @@ class FletBackend extends ChangeNotifier {
       DataChannelFactory? dataChannelFactory,
       String? storagePrefix,
       bool? isolated,
+      int? fileStorageQuota,
+      int? sharedPreferencesQuota,
       FletBackend? parentFletBackend})
       : _parentFletBackend =
             parentFletBackend != null ? WeakReference(parentFletBackend) : null,
@@ -173,6 +194,24 @@ class FletBackend extends ChangeNotifier {
             storagePrefix: storagePrefix,
             parentPrefix: parentFletBackend?.storagePrefix,
             pageUri: pageUri),
+        fileStorageQuota = _storageQuota(
+            fileStorageQuota,
+            defaultEmbeddedFileStorageQuota,
+            parentFletBackend,
+            storagePrefix,
+            parentFletBackend?.fileStorageQuota),
+        sharedPreferencesQuota = _storageQuota(
+            sharedPreferencesQuota,
+            defaultEmbeddedSharedPreferencesQuota,
+            parentFletBackend,
+            storagePrefix,
+            parentFletBackend?.sharedPreferencesQuota),
+        ancestorPreferenceQuotas = Map.unmodifiable({
+          ...?parentFletBackend?.ancestorPreferenceQuotas,
+          if (parentFletBackend?.sharedPreferencesQuota != null)
+            parentFletBackend!.storagePrefix:
+                parentFletBackend.sharedPreferencesQuota!,
+        }),
         _reconnectTimeoutMs = reconnectTimeoutMs,
         _reconnectIntervalMs = reconnectIntervalMs,
         _channelBuilder = channelBuilder,
@@ -219,6 +258,15 @@ class FletBackend extends ChangeNotifier {
         });
       }
     }
+  }
+
+  static int? _storageQuota(int? requested, int embeddedDefault,
+      FletBackend? parent, String? prefix, int? parentLimit) {
+    if (parent == null) return requested;
+    final limit = requested ?? embeddedDefault;
+    return prefix == "" && parentLimit != null
+        ? math.min(limit, parentLimit)
+        : limit;
   }
 
   /// The [storagePrefix] for a backend.
@@ -286,8 +334,11 @@ class FletBackend extends ChangeNotifier {
   /// Only for embedded apps (a [FletApp] control inside another Flet app):
   /// it lets the host know when the embedded app is ready, e.g. before a
   /// screenshot. Costs nothing unless a call is pending.
+  ///
+  /// With [requireUpdate] `false`, the app also counts as idle when it sends
+  /// no update at all for [idleMs], e.g. after a tap that changes nothing.
   Future<Map<String, dynamic>> waitIdle(
-      {int idleMs = 300, int timeoutMs = 30000}) {
+      {int idleMs = 300, int timeoutMs = 30000, bool requireUpdate = true}) {
     if (!_isEmbedded) {
       return Future.value({
         "status": "error",
@@ -304,6 +355,8 @@ class FletBackend extends ChangeNotifier {
         Duration(milliseconds: timeoutMs), () => _completeIdle(waiter, "timeout"));
     if (!isLoading && error.isNotEmpty) {
       _completeIdle(waiter, "error", error);
+    } else if (!requireUpdate) {
+      _restartIdleTimer(waiter);
     }
     return waiter.completer.future;
   }
