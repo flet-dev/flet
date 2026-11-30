@@ -480,6 +480,15 @@ jobs:
             platform_arch: aarch64
             rive_enabled: false
             title: Debian 12 ARM64
+          - distro_id: ubuntu20.04
+            container: ubuntu:20.04
+            manylinux_tag: manylinux_2_31
+            arch: amd64
+            runner: ubuntu-24.04
+            build_arch: x64
+            platform_arch: x86_64
+            rive_enabled: false
+            title: Ubuntu 20.04 AMD64
           - distro_id: ubuntu22.04
             container: ubuntu:22.04
             manylinux_tag: manylinux_2_35

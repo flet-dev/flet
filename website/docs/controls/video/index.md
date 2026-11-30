@@ -107,7 +107,7 @@ Debian 12 and later, Ubuntu 24.04 and later, Raspberry Pi OS (Bookworm):
 sudo apt install libmpv2 libgstreamer-plugins-base1.0-0
 ```
 
-Ubuntu 22.04:
+Ubuntu 22.04 (both architectures), Ubuntu 20.04 and Debian 11 (x86-64):
 
 ```bash
 sudo apt install libmpv1 libgstreamer-plugins-base1.0-0
@@ -131,11 +131,11 @@ Rocky Linux and AlmaLinux 9 (EPEL and RPM Fusion enabled):
 sudo dnf install mpv-libs gstreamer1-plugins-base
 ```
 
-Rocky Linux and AlmaLinux 9 have glibc 2.34, older than every prebuilt Flet client
-needs (2.35). Build the app locally with
-[`flet build linux`](../../publish/linux.md#prerequisites) against the installed
-libraries. `FLET_LINUX_DISTRO` can't help here: every build it selects needs
-glibc 2.35 or newer.
+Rocky Linux and AlmaLinux 9 have glibc 2.34. On x86-64, Flet selects the Ubuntu
+20.04 client, whose full flavor needs `libmpv.so.1`. The repositories above
+provide `libmpv.so.2`. On ARM64, the oldest prebuilt client needs glibc 2.35.
+To use video on either architecture, build the app against the installed
+libraries with [`flet build linux`](../../publish/linux.md#prerequisites).
 
 On the other distributions above, the client build Flet downloads expects the
 `libmpv` version the distribution ships, so no `libmpv.so.1` symlink is needed.

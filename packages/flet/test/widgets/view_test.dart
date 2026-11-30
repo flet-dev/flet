@@ -3,6 +3,8 @@ import 'package:flet/src/controls/view.dart';
 import 'package:flet/src/flet_backend.dart';
 import 'package:flet/src/flet_core_extension.dart';
 import 'package:flet/src/models/control.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -61,6 +63,30 @@ Future<void> _setSurfaceSize(WidgetTester tester, Size size) async {
 
 void main() {
   group('View', () {
+    testWidgets('discards a pending window resize after backend disposal',
+        (tester) async {
+      const channel = MethodChannel('window_manager');
+      var readBounds = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+          (call) async {
+        if (call.method == 'getBounds') {
+          readBounds = true;
+          return {'x': 0.0, 'y': 0.0, 'width': 600.0, 'height': 450.0};
+        }
+        if (call.method == 'getOpacity') return 1.0;
+        return false;
+      });
+
+      final backend = _EventBackend();
+      backend.updatePageSize(const Size(600, 450));
+      backend.dispose();
+      await tester.pump();
+
+      expect(readBounds, isTrue);
+      expect(backend.pageSizeUpdated.isCompleted, isFalse);
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS), skip: kIsWeb);
+
     testWidgets('reports its body size through on_size_change', (tester) async {
       await _setSurfaceSize(tester, const Size(800, 600));
       final backend = _EventBackend();

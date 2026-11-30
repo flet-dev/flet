@@ -1,8 +1,7 @@
 """Choosing the Linux desktop client to download.
 
-The client is built against several glibc versions, the oldest being
-Ubuntu 22.04 (glibc 2.35), so a system with an older glibc has no client to
-run.
+The oldest build is Ubuntu 20.04 (glibc 2.31) on amd64 and Ubuntu 22.04
+(glibc 2.35) on arm64.
 """
 
 import pytest
@@ -27,6 +26,8 @@ def linux(monkeypatch):
 @pytest.mark.parametrize(
     "arch, glibc, filename",
     [
+        ("amd64", (2, 31), "flet-linux-ubuntu20.04-amd64.tar.gz"),
+        ("amd64", (2, 34), "flet-linux-ubuntu20.04-amd64.tar.gz"),
         ("amd64", (2, 35), "flet-linux-ubuntu22.04-amd64.tar.gz"),
         ("arm64", (2, 35), "flet-linux-ubuntu22.04-arm64.tar.gz"),
         ("arm64", (2, 36), "flet-linux-debian12-arm64.tar.gz"),
@@ -38,17 +39,27 @@ def test_picks_newest_build_the_system_can_run(linux, arch, glibc, filename):
     assert flet_desktop.get_artifact_filename() == filename
 
 
-@pytest.mark.parametrize("arch", ["amd64", "arm64"])
-@pytest.mark.parametrize("glibc", [(2, 28), (2, 31), (2, 34)])
-def test_glibc_older_than_any_build_fails(linux, arch, glibc):
+@pytest.mark.parametrize(
+    "arch, glibc, minimum",
+    [
+        ("amd64", (2, 30), "2.31"),
+        ("arm64", (2, 31), "2.35"),
+        ("arm64", (2, 34), "2.35"),
+    ],
+)
+def test_glibc_older_than_any_build_fails(linux, arch, glibc, minimum):
     linux(arch, glibc)
-    with pytest.raises(RuntimeError, match=rf"Linux {arch} requires glibc 2\.35"):
+    with pytest.raises(RuntimeError) as exc:
         flet_desktop.get_artifact_filename()
+    assert f"Linux {arch} requires glibc {minimum} or newer" in str(exc.value)
 
 
-def test_undetected_glibc_falls_back_to_oldest_build_for_arch(linux):
-    linux("arm64", (0, 0))
-    assert flet_desktop.get_artifact_filename() == "flet-linux-ubuntu22.04-arm64.tar.gz"
+@pytest.mark.parametrize(
+    "arch, distro", [("amd64", "ubuntu20.04"), ("arm64", "ubuntu22.04")]
+)
+def test_undetected_glibc_falls_back_to_oldest_build_for_arch(linux, arch, distro):
+    linux(arch, (0, 0))
+    assert flet_desktop.get_artifact_filename() == f"flet-linux-{distro}-{arch}.tar.gz"
 
 
 def test_architecture_without_builds_fails(linux):
