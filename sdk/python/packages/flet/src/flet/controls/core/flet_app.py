@@ -68,7 +68,7 @@ class FletAppWindowEvent(Event["FletApp"]):
 class FletAppGuestRequestEvent(Event["FletApp"]):
     """
     The embedded app asked its host to do something, with
-    :meth:`Page.request_host() <flet.Page.request_host>`.
+    :meth:`flet.Page.request_host`.
 
     `control` is the [`FletApp`][flet.FletApp] that runs the app that asked.
     """
@@ -93,7 +93,7 @@ class HostRequest(Enum):
 
     UNHANDLED = "unhandled"
     """The host doesn't handle this request: the embedded app's
-    :meth:`Page.request_host() <flet.Page.request_host>` raises
+    :meth:`flet.Page.request_host` raises
     :class:`~flet.HostRequestError` with `kind` `"unhandled"`."""
 
 
@@ -353,7 +353,7 @@ class FletApp(LayoutControl):
     on_guest_request: Optional[EventHandler[FletAppGuestRequestEvent]] = None
     """
     Called when the embedded app asks its host to do something, with
-    :meth:`Page.request_host() <flet.Page.request_host>`.
+    :meth:`flet.Page.request_host`.
 
     The handler's return value is the reply, which the embedded app gets back
     from `request_host()`. It can be anything Flet can send: `None`, numbers,
