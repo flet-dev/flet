@@ -2,7 +2,7 @@
 
 ### Bug fixes
 
-* flet-web: disconnect a web session when a send fails as the browser leaves. The failed send ended the connection before the session was marked disconnected, so it never expired, `page.on_close` never fired and the app kept updating it for the life of the process. A connection that closes before the client registers no longer leaves its handler waiting forever ([#7151](https://github.com/flet-dev/flet/issues/7151), [#PR](https://github.com/flet-dev/flet/pull/PR)) by @joaoaracheski.
+* flet-web: disconnect a web session when a send fails as the browser leaves. The failed send ended the connection before the session was marked disconnected, so it never expired, `page.on_close` never fired and the app kept updating it for the life of the process. A connection that closes before the client registers no longer leaves its handler waiting forever ([#7151](https://github.com/flet-dev/flet/issues/7151), [#7162](https://github.com/flet-dev/flet/pull/7162)) by @joaoaracheski.
 
 ## 1.1.4
 
