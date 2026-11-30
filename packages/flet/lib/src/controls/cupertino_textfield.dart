@@ -45,12 +45,17 @@ class _CupertinoTextFieldControlState extends State<CupertinoTextFieldControl> {
 
   KeyEventResult _handleTextFieldKeyEvent(KeyEvent event,
       {required bool submitOnEnter}) {
+    final isComposing = !_controller.value.composing.isCollapsed;
+
     // ignore up/down arrow keys if flag is set
     if ((event is KeyDownEvent || event is KeyRepeatEvent) &&
         widget.control.getBool("ignore_up_down_keys", false)! &&
         (event.logicalKey == LogicalKeyboardKey.arrowUp ||
             event.logicalKey == LogicalKeyboardKey.arrowDown)) {
-      return KeyEventResult.handled;
+      // Let the IME navigate candidates before Flutter shortcuts move the caret.
+      return isComposing
+          ? KeyEventResult.skipRemainingHandlers
+          : KeyEventResult.handled;
     }
 
     // submit on Enter if flag is set and shift is not pressed
@@ -59,6 +64,7 @@ class _CupertinoTextFieldControlState extends State<CupertinoTextFieldControl> {
         !HardwareKeyboard.instance.isShiftPressed &&
         (event.logicalKey == LogicalKeyboardKey.enter ||
             event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
+      if (isComposing) return KeyEventResult.skipRemainingHandlers;
       widget.control.triggerEvent("submit");
       return KeyEventResult.handled;
     }
