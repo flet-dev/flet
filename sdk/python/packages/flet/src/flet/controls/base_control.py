@@ -436,6 +436,22 @@ class BaseControl:
         """
         pass
 
+    def _build_safe(self):
+        """
+        Run `build()` while preserving the frozen marker.
+
+        Internal runtime helper. It temporarily removes `_frozen` so the hook
+        can set properties and then restores the previous frozen state.
+        """
+        frozen = getattr(self, "_frozen", None)
+        if frozen is not None:
+            del self._frozen
+        try:
+            self.build()
+        finally:
+            if frozen is not None:
+                self._frozen = frozen
+
     def _before_update_safe(self):
         """
         Run `before_update()` while preserving the frozen marker.
