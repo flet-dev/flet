@@ -162,6 +162,27 @@ class FletApp(LayoutControl):
     `"app.1.preview."`, so it can never reach outside its host's space.
     """
 
+    isolated: bool = False
+    """
+    Whether to run the embedded app's Python isolated from the host's page.
+
+    On web, `isolated=True` runs the Pyodide worker in a sandboxed frame
+    with an opaque origin. This prevents access to the host page's IndexedDB,
+    Cache Storage and private file system. The worker creates `blob:` URLs
+    under its own origin. Nested apps inherit isolation. A page can also
+    isolate its top-level app with
+    `window.flet.isolated = true`.
+
+    The host can cache approved runtime and package downloads. These requests
+    omit credentials and reject redirects. Other requests go directly from
+    the worker and follow browser CORS and cross-site cookie rules. Eligible
+    cookies can accompany a direct request that includes credentials.
+
+    With a self-hosted runtime (`--no-cdn`), serve `pyodide/*.mjs` with
+    CORS headers that allow the worker to import them. This setting only
+    applies to Python running in the browser.
+    """
+
     file_storage_quota: Optional[int] = None
     """
     Most bytes the embedded app may keep in

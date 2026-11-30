@@ -143,6 +143,7 @@ class _FletAppControlState extends State<FletAppControl> {
         pageUrl: url,
         assetsDir: assetsDir,
         storagePrefix: storagePrefix,
+        isolated: widget.control.getBool("isolated"),
         fileStorageQuota: widget.control.getInt("file_storage_quota"),
         sharedPreferencesQuota:
             widget.control.getInt("shared_preferences_quota"),
