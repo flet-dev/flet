@@ -32,6 +32,28 @@ void main() {
     expect(requests.pendingCount, 0);
   });
 
+  testWidgets("a failed send releases the slot and cancels its timer",
+      (tester) async {
+    var fail = true;
+    late int id;
+    requests = HostRequests(
+        maxPending: 1,
+        send: (requestId, name, args) {
+          id = requestId;
+          if (fail) throw StateError("transport closed");
+        });
+    final failed =
+        await requests.request("a", null, timeout: const Duration(minutes: 1));
+    expect(failed["error"]["kind"], "failed");
+    expect(requests.pendingCount, 0);
+    expect(requests.complete(id, {"result": "late"}), isFalse);
+
+    fail = false;
+    final next = requests.request("b", null);
+    requests.complete(id, {"result": "ok"});
+    expect(await next, {"result": "ok"});
+  });
+
   test("the host's error keeps its kind; an unknown kind is failed", () async {
     final refused = requests.request("a", null);
     final odd = requests.request("b", null);

@@ -1,10 +1,11 @@
+import asyncio
 import inspect
 import logging
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Optional
 
-from flet.controls.base_control import control
+from flet.controls.base_control import BaseControl, control
 from flet.controls.context import _context_page, context
 from flet.controls.control_event import (
     ControlEvent,
@@ -12,7 +13,7 @@ from flet.controls.control_event import (
     Event,
     EventHandler,
 )
-from flet.controls.exceptions import HostRequestRefused
+from flet.controls.exceptions import FletPageDisconnectedException, HostRequestRefused
 from flet.controls.layout_control import LayoutControl
 from flet.controls.padding import PaddingValue
 from flet.controls.types import Brightness
@@ -20,6 +21,7 @@ from flet.messaging.protocol import MsgpackEncodeError
 from flet.utils.object_model import get_param_count
 
 if TYPE_CHECKING:
+    from flet.messaging.connection import Connection
     from flet.messaging.session import Session
 
 __all__ = [
@@ -31,6 +33,7 @@ __all__ = [
 ]
 
 logger = logging.getLogger("flet")
+_MAX_GUEST_REQUESTS = 16
 
 
 @dataclass
@@ -355,7 +358,10 @@ class FletApp(LayoutControl):
     The handler's return value is the reply, which the embedded app gets back
     from `request_host()`. It can be anything Flet can send: `None`, numbers,
     strings, bytes, lists and dicts of them. The handler may be async and may
-    take as long as it needs, for example while the user signs in.
+    take as long as it needs, for example while the user signs in. Each
+    `FletApp` can handle up to 16 requests at once. If the guest times out,
+    its handler can finish normally and occupies a slot until it finishes.
+    Additional requests while all slots are in use fail with `"failed"`.
 
     - Return [`HostRequest.UNHANDLED`][flet.HostRequest.UNHANDLED] for a
       request this host doesn't handle.
@@ -382,6 +388,19 @@ class FletApp(LayoutControl):
         ```
     """
 
+    _guest_request_slots: asyncio.BoundedSemaphore = field(
+        default_factory=lambda: asyncio.BoundedSemaphore(_MAX_GUEST_REQUESTS),
+        init=False,
+        repr=False,
+        compare=False,
+        metadata={"skip": True},
+    )
+
+    def _migrate_state(self, other: BaseControl):
+        super()._migrate_state(other)
+        if isinstance(other, FletApp):
+            self._guest_request_slots = other._guest_request_slots
+
     async def _trigger_event(
         self, event_name: str, event_data: Any, e: Optional[ControlEvent] = None
     ):
@@ -397,21 +416,40 @@ class FletApp(LayoutControl):
         page = self.page
         try:
             handle_event = self.before_event(event)
-        except Exception as ex:
+        except (Exception, asyncio.CancelledError) as ex:
             await self._send_guest_reply(event.request_id, _guest_request_exception(ex))
             return
         if handle_event is not None and not handle_event:
             await self._send_guest_reply(event.request_id, _unhandled_request(event))
             return
         # A handler waiting for user input must leave dispatch free for other events.
-        page.run_task(self._answer_guest_request, event, page.session)
+        session = page.session
+        page.run_task(self._answer_guest_request, event, session, session.connection)
 
     async def _answer_guest_request(
-        self, e: FletAppGuestRequestEvent, session: "Session"
+        self, e: FletAppGuestRequestEvent, session: "Session", connection: "Connection"
     ):
         """Runs `on_guest_request` for request `e` and sends its reply."""
+        if session.connection is not connection:
+            return
+        # No waiters: a retry must not queue more work behind long-lived handlers.
+        if self._guest_request_slots.locked():
+            reply = _guest_request_error(
+                "failed", "The host is handling too many requests."
+            )
+        else:
+            async with self._guest_request_slots:
+                reply = await self._run_guest_request_handler(e, session)
+        # A re-render may have replaced this Python object while keeping its
+        # client control ID. Send through the instance that owns the ID now.
+        current = session.index.get(self._i)
+        if isinstance(current, FletApp) and session.connection is connection:
+            await current._send_guest_reply(e.request_id, reply)
+
+    async def _run_guest_request_handler(
+        self, e: FletAppGuestRequestEvent, session: "Session"
+    ) -> dict[str, Any]:
         handler = self.on_guest_request
-        reply: dict[str, Any]
         _context_page.set(session.page)
         context.reset_auto_update()
         try:
@@ -424,21 +462,18 @@ class FletApp(LayoutControl):
             finally:
                 await session.after_event(session.index.get(self._i))
             if result is HostRequest.UNHANDLED:
-                reply = _unhandled_request(e)
-            else:
-                reply = {"result": result}
-        except Exception as ex:
-            reply = _guest_request_exception(ex)
-        # A re-render may have replaced this Python object while keeping its
-        # client control ID. Send through the instance that owns the ID now.
-        current = session.index.get(self._i)
-        if isinstance(current, FletApp):
-            await current._send_guest_reply(e.request_id, reply)
+                return _unhandled_request(e)
+            return {"result": result}
+        except (Exception, asyncio.CancelledError) as ex:
+            return _guest_request_exception(ex)
 
     async def _send_guest_reply(self, request_id: int, reply: dict[str, Any]):
         async def send(payload):
-            await self._invoke_method(
-                "reply_guest_request", arguments={"request_id": request_id, **payload}
+            await self.page.session.invoke_method(
+                self._i,
+                "reply_guest_request",
+                {"request_id": request_id, **payload},
+                connection_bound=True,
             )
 
         try:
@@ -450,7 +485,7 @@ class FletApp(LayoutControl):
                         "failed", "The host app's answer can't be sent to the app."
                     )
                 )
-        except RuntimeError:
+        except (FletPageDisconnectedException, RuntimeError):
             # Removed, or the session closed, while answering.
             logger.debug("FletApp: no one to answer guest request %s", request_id)
 
@@ -592,7 +627,9 @@ def _unhandled_request(event: FletAppGuestRequestEvent) -> dict[str, Any]:
     )
 
 
-def _guest_request_exception(ex: Exception) -> dict[str, Any]:
+def _guest_request_exception(ex: Exception | asyncio.CancelledError) -> dict[str, Any]:
+    if isinstance(ex, asyncio.CancelledError):
+        return _guest_request_error("failed", "The host request handler was cancelled.")
     if isinstance(ex, HostRequestRefused):
         return _guest_request_error("refused", str(ex))
     logger.error("Unhandled error in 'on_guest_request' handler", exc_info=True)

@@ -57,7 +57,12 @@ class HostRequests {
         }
       });
     }
-    send(id, name, args);
+    try {
+      send(id, name, args);
+    } catch (_) {
+      complete(id,
+          hostRequestError("failed", "Couldn't send the request to the host."));
+    }
     return pending.completer.future;
   }
 

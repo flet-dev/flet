@@ -198,18 +198,110 @@ async def test_request_host_outside_an_embedded_app():
 
 
 @pytest.mark.asyncio
-async def test_reply_after_the_host_went_away_is_dropped(monkeypatch):
-    app = ft.FletApp(url="", on_guest_request=lambda e: "late")
-    await _host(app)
+async def test_cancelled_handler_replies_to_the_guest():
+    cancelled = asyncio.get_running_loop().create_future()
+    cancelled.cancel()
 
-    async def gone(self, method_name, arguments=None, timeout=None):
-        raise RuntimeError("Session closed")
+    async def answer(e):
+        if e.request == "cancel":
+            await cancelled
+        return "ok"
 
-    monkeypatch.setattr(ft.FletApp, "_invoke_method", gone)
+    app = ft.FletApp(on_guest_request=answer)
+    replies = await _host(app)
+    assert (await _ask(app, replies, "cancel"))["error"]["kind"] == "failed"
+    assert await _ask(app, replies) == {"result": "ok"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reconnect", [False, True])
+async def test_disconnect_while_handler_is_running_drops_reply(reconnect):
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def answer():
+        started.set()
+        await release.wait()
+        return "late"
+
+    app = ft.FletApp(on_guest_request=answer)
+    replies = await _host(app)
+    session = app.page.session
     event = ft.FletAppGuestRequestEvent(
         control=app, name="guest_request", request="x", request_id=3
     )
-    await app._answer_guest_request(event, app.page.session)  # doesn't raise
+    task = asyncio.create_task(
+        app._answer_guest_request(event, session, session.connection)
+    )
+    await asyncio.wait_for(started.wait(), 1)
+    await session.disconnect(session_timeout_seconds=3600)
+    if reconnect:
+        new_connection = _Connection()
+        new_connection.session = session
+        session.attach_connection(new_connection)
+    release.set()
+    await asyncio.wait_for(task, 1)
+    assert replies == []
+    if reconnect:
+        assert new_connection.replies == []
+
+
+@pytest.mark.asyncio
+async def test_disconnect_while_waiting_for_reply_ack_ends_send(monkeypatch):
+    app = ft.FletApp()
+    replies = await _host(app)
+    session = app.page.session
+    # The host sent its reply, but the client disconnects before acknowledging it.
+    monkeypatch.setattr(session, "handle_invoke_method_results", lambda *args: None)
+    task = asyncio.create_task(app._send_guest_reply(3, {"result": "ok"}))
+    await asyncio.sleep(0)
+    assert len(replies) == 1
+    assert not task.done()
+    await session.disconnect(session_timeout_seconds=3600)
+    await asyncio.wait_for(task, 1)
+
+
+@pytest.mark.asyncio
+async def test_guest_handler_limit_is_per_control_and_releases_capacity():
+    started = []
+    full = asyncio.Event()
+    release = asyncio.Event()
+
+    async def answer(e):
+        started.append(e.request_id)
+        if len(started) == 16:
+            full.set()
+        await release.wait()
+        return "ok"
+
+    app = ft.FletApp(on_guest_request=answer)
+    replies = await _host(app)
+    session = app.page.session
+    sibling = ft.FletApp(on_guest_request=lambda: "sibling")
+    session.page.add(sibling)
+    running = [
+        asyncio.create_task(
+            app._answer_guest_request(
+                ft.FletAppGuestRequestEvent(
+                    control=app, name="guest_request", request="slow", request_id=i
+                ),
+                session,
+                session.connection,
+            )
+        )
+        for i in range(16)
+    ]
+    try:
+        await asyncio.wait_for(full.wait(), 1)
+        assert (await _ask(app, replies, request_id=16))["error"]["kind"] == "failed"
+        assert len(started) == 16
+        assert await _ask(sibling, replies, request_id=17) == {"result": "sibling"}
+    finally:
+        release.set()
+        await asyncio.wait_for(asyncio.gather(*running), 1)
+    assert len(replies) == 16
+    replies.clear()
+    assert await _ask(app, replies, request_id=18) == {"result": "ok"}
 
 
 @pytest.mark.asyncio
@@ -230,7 +322,8 @@ async def test_before_event_can_decline_guest_request(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_guest_request_replies_after_component_rerender():
+async def test_guest_request_replies_after_component_rerender(monkeypatch):
+    monkeypatch.setattr("flet.controls.core.flet_app._MAX_GUEST_REQUESTS", 1)
     connection = _Connection()
     connection.loop = asyncio.get_running_loop()
     session = Session(connection)
@@ -260,7 +353,11 @@ async def test_guest_request_replies_after_component_rerender():
             app._i, "guest_request", {"request_id": 3, "request": "share"}
         )
         await asyncio.wait_for(rendered.wait(), 1)
-        assert session.index[app._i] is not app
+        current = session.index[app._i]
+        assert current is not app
+        assert (await _ask(current, connection.replies, request_id=4))["error"][
+            "kind"
+        ] == "failed"
         release.set()
         for _ in range(10):
             await asyncio.sleep(0)
