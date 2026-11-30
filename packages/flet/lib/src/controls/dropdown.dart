@@ -301,6 +301,7 @@ class _DropdownControlState extends State<DropdownControl> {
       expandedInsets: expandedInsets,
       inputDecorationTheme: inputDecorationTheme,
       inputFormatters: inputFormatters.isEmpty ? null : inputFormatters,
+      textInputAction: widget.control.getTextInputAction("text_input_action"),
       onSelected: widget.control.disabled
           ? null
           : (String? selection) {
