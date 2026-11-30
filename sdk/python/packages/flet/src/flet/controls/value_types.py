@@ -35,17 +35,15 @@ def frozen_error(obj: Any, prop: Optional[str] = None) -> RuntimeError:
         prop: The property being set, or `None` for an update of the whole
             object.
     """
+    from flet.controls.base_control import BaseControl
+
     name = type(obj).__qualname__
-    # `BaseControl` imports this module, so it is matched by name.
-    if any(
-        c.__name__ == "BaseControl" and c.__module__ == "flet.controls.base_control"
-        for c in type(obj).__mro__
-    ):
+    if isinstance(obj, BaseControl):
         name += " control"
     change = f"its `{prop}` cannot be changed" if prop else "cannot be updated"
     return RuntimeError(
-        f"{name} is frozen and {change}. Controls returned by a component are "
-        "read-only: change the component's state instead."
+        f"{name} is frozen and {change}. If a component supplies this value, "
+        "change the component's state instead."
     )
 
 

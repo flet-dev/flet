@@ -536,6 +536,13 @@ class Control extends ChangeNotifier {
       String name, dynamic args, Duration timeout) async {
     debugPrint("$type($id).$name($args)");
 
+    // A hidden or lazily built field has a value even without a mounted widget.
+    if (name == "clear" &&
+        (type == "TextField" || type == "CupertinoTextField")) {
+      updateProperties({"value": ""}, notify: true);
+      return null;
+    }
+
     // If no listeners, wait until one is added or timeout occurs
     if (_invokeMethodListeners.isEmpty) {
       _listenerAddedCompleter ??= Completer<void>();

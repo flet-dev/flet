@@ -115,6 +115,48 @@ void main() {
 
   for (final type in ['TextField', 'CupertinoTextField']) {
     group('$type.clear()', () {
+      testWidgets('clears a hidden field before it is shown', (tester) async {
+        final backend = _EventBackend();
+        final row = Control.fromMap({
+          '_c': 'Row',
+          '_i': 1,
+          'controls': [
+            {
+              '_c': type,
+              '_i': 2,
+              'visible': false,
+              'value': 'hello',
+              'on_change': true,
+            }
+          ],
+        }, backend);
+        await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+            value: backend,
+            child: MaterialApp(
+                home: Scaffold(body: ControlWidget(control: row)))));
+        final field = row.children('controls', visibleOnly: false).single;
+        expect(find.byType(EditableText), findsNothing);
+        expect(field.hasInvokeMethodListeners, isFalse);
+
+        final cleared = field.invokeMethod('clear', null, Duration.zero);
+        await tester.pump();
+        await cleared;
+        expect(field.get<String>('value'), '');
+        expect(backend.updates, [
+          {'value': ''}
+        ]);
+
+        field.updateProperties({'visible': true}, python: false, notify: true);
+        await tester.pump();
+        expect(
+            tester
+                .widget<EditableText>(find.byType(EditableText))
+                .controller
+                .text,
+            isEmpty);
+        expect(backend.events, isNot(contains('change')));
+      });
+
       testWidgets('empties typed text and reports an empty value',
           (tester) async {
         final backend =

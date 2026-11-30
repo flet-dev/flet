@@ -111,17 +111,9 @@ class _CupertinoTextFieldControlState extends State<CupertinoTextFieldControl> {
       case "blur":
         _focusNode.unfocus();
         _shiftEnterfocusNode.unfocus();
-      case "clear":
-        _clear();
       default:
         throw Exception("Unknown CupertinoTextField method: $name");
     }
-  }
-
-  /// Sets `value` to an empty string, as if Python had set it, so `on_change`
-  /// doesn't fire.
-  void _clear() {
-    widget.control.updateProperties({"value": ""}, notify: true);
   }
 
   void _onShiftEnterFocusChange() {

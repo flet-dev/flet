@@ -452,9 +452,14 @@ class TextField(FormFieldControl, AdaptiveControl):
     ```
     """
 
-    value: Annotated[str, ClientPolicy.WRITABLE, ClientPolicy.ENABLED_ONLY] = ""
+    value: Annotated[
+        Optional[str], ClientPolicy.WRITABLE, ClientPolicy.ENABLED_ONLY
+    ] = ""
     """
     Current value of this text field.
+
+    In a declarative component, pass `None` to preserve the user's input when
+    the component re-renders. The field initially displays empty text.
     """
 
     selection: Annotated[Optional[TextSelection], ClientPolicy.WRITABLE] = None
@@ -881,7 +886,7 @@ class TextField(FormFieldControl, AdaptiveControl):
         ) and self.filled is None:
             self.filled = True  # required to display any of the above colors
 
-    async def clear(self):
+    async def clear(self) -> None:
         """
         Clears the text of this field.
 
