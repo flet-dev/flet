@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flet/flet.dart';
@@ -12,7 +13,9 @@ class _FailingChannel implements FletBackendChannel {
   final Object failure;
   int connectAttempts = 0;
 
-  _FailingChannel(this.failure);
+  final Completer<void>? pendingStartup;
+
+  _FailingChannel(this.failure, {this.pendingStartup});
 
   FletBackendChannelBuilder get builder => ({
         required FletBackendChannelOnPacketCallback onPacket,
@@ -23,6 +26,7 @@ class _FailingChannel implements FletBackendChannel {
   @override
   Future connect() async {
     connectAttempts++;
+    await pendingStartup?.future;
     throw failure;
   }
 
@@ -66,6 +70,22 @@ void main() {
       expect(channel.connectAttempts, 1);
 
       backend.dispose();
+    });
+
+    test('ignores a startup failure after the backend has been disposed',
+        () async {
+      final pending = Completer<void>();
+      final errors = FletAppErrorsHandler();
+      final channel = _FailingChannel(const FletAppStartupException("closed"),
+          pendingStartup: pending);
+      final backend = _backend(channel, errorsHandler: errors);
+      final connecting = backend.connect();
+
+      backend.dispose();
+      pending.complete();
+      await connecting;
+
+      expect(errors.error, isNull);
     });
 
     test('reaches the boot screen', () async {

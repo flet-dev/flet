@@ -1,6 +1,7 @@
 import dataclasses
 import sys
 import types
+from collections.abc import Callable
 from enum import Enum
 from typing import (
     Any,
@@ -17,7 +18,9 @@ from flet.utils.typing_utils import eval_type
 T = TypeVar("T")
 
 
-def from_dict(cls: type[T], data: Any) -> T:
+def from_dict(
+    cls: type[T], data: Any, *, build_nested: Callable[[type, dict], Any] | None = None
+) -> T:
     """
     Converts `data` into an instance of `cls`.
 
@@ -27,6 +30,7 @@ def from_dict(cls: type[T], data: Any) -> T:
     Args:
         cls: Target type to construct.
         data: Input value to convert.
+        build_nested: Optional constructor for nested dataclass values.
 
     Returns:
         Converted value as an instance of `cls` (or compatible type).
@@ -62,7 +66,7 @@ def from_dict(cls: type[T], data: Any) -> T:
 
             if data_field_name in data:
                 value = data[data_field_name]
-                converted = convert_value(field_type, value)
+                converted = convert_value(field_type, value, build_nested=build_nested)
                 init_values[field_name] = converted
 
                 # set _prev_* values
@@ -79,10 +83,15 @@ def from_dict(cls: type[T], data: Any) -> T:
         return instance
 
     else:
-        return convert_value(cls, data)
+        return convert_value(cls, data, build_nested=build_nested)
 
 
-def convert_value(field_type: type, value: Any) -> Any:
+def convert_value(
+    field_type: type,
+    value: Any,
+    *,
+    build_nested: Callable[[type, dict], Any] | None = None,
+) -> Any:
     """
     Converts a value to its appropriate type based on the field_type.
     Handles nested dataclasses, enums, lists, dicts, optionals and unions,
@@ -91,6 +100,7 @@ def convert_value(field_type: type, value: Any) -> Any:
     Args:
         field_type: The type to convert the value to.
         value: The value to convert.
+        build_nested: Optional constructor for nested dataclass values.
 
     Returns:
         The converted value.
@@ -106,7 +116,7 @@ def convert_value(field_type: type, value: Any) -> Any:
             args = tuple(arg for arg in args if arg is not type(None))
             # Optional[T] uses T's normal conversion, including enum validation.
             if len(args) == 1:
-                return convert_value(args[0], value)
+                return convert_value(args[0], value, build_nested=build_nested)
 
         # In KeyboardKey | str, known labels become enum members and
         # layout-specific labels fall through as strings.
@@ -128,11 +138,11 @@ def convert_value(field_type: type, value: Any) -> Any:
                 or (wire_type is dict and dataclasses.is_dataclass(arg))
             ]
             if len(candidates) == 1:
-                return convert_value(candidates[0], value)
+                return convert_value(candidates[0], value, build_nested=build_nested)
             # A dict can represent either a dataclass or a mapping. If several
             # members fit, honor the legacy first non-None member when it fits.
             if args[0] in candidates:
-                return convert_value(args[0], value)
+                return convert_value(args[0], value, build_nested=build_nested)
         return value
 
     # Enum
@@ -141,18 +151,22 @@ def convert_value(field_type: type, value: Any) -> Any:
 
     # Dataclass
     if dataclasses.is_dataclass(field_type) and isinstance(value, dict):
-        return from_dict(field_type, value)
+        return (build_nested or from_dict)(field_type, value)
 
     # List[T]
     if origin is list and isinstance(value, list):
         item_type = args[0]
-        return [convert_value(item_type, item) for item in value]
+        return [
+            convert_value(item_type, item, build_nested=build_nested) for item in value
+        ]
 
     # Dict[K, V]
     if origin is dict and isinstance(value, dict):
         key_type, val_type = args
         return {
-            convert_value(key_type, k): convert_value(val_type, v)
+            convert_value(key_type, k, build_nested=build_nested): convert_value(
+                val_type, v, build_nested=build_nested
+            )
             for k, v in value.items()
         }
 

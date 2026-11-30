@@ -69,6 +69,7 @@ if TYPE_CHECKING:
     )
     from flet.controls.base_control import (
         BaseControl,
+        ClientPolicy,
         Value,
         control,
         value,
@@ -158,8 +159,10 @@ if TYPE_CHECKING:
     from flet.controls.core.draggable import Draggable
     from flet.controls.core.flet_app import (
         FletApp,
+        FletAppGuestRequestEvent,
         FletAppOutputEvent,
         FletAppWindowEvent,
+        HostRequest,
     )
     from flet.controls.core.gesture_detector import GestureDetector
     from flet.controls.core.grid_view import GridView
@@ -319,6 +322,8 @@ if TYPE_CHECKING:
         FletPageDisconnectedException,
         FletUnimplementedPlatformException,
         FletUnsupportedPlatformException,
+        HostRequestError,
+        HostRequestRefused,
     )
     from flet.controls.geometry import (
         Rect,
@@ -835,6 +840,7 @@ __all__ = [
     "CircleBorder",
     "CircularRectangleNotchShape",
     "ClientAction",
+    "ClientPolicy",
     "ClipBehavior",
     "Clipboard",
     "ColorFilter",
@@ -954,6 +960,7 @@ __all__ = [
     "FilledTonalIconButton",
     "FilterQuality",
     "FletApp",
+    "FletAppGuestRequestEvent",
     "FletAppOutputEvent",
     "FletAppWindowEvent",
     "FletException",
@@ -975,6 +982,9 @@ __all__ = [
     "GyroscopeReadingEvent",
     "HapticFeedback",
     "Hero",
+    "HostRequest",
+    "HostRequestError",
+    "HostRequestRefused",
     "HoverEvent",
     "Icon",
     "IconButton",
@@ -1392,6 +1402,7 @@ _LAZY = {
     "CircleBorder": "flet.controls.buttons",
     "CircularRectangleNotchShape": "flet.controls.types",
     "ClientAction": "flet.controls.client_action",
+    "ClientPolicy": "flet.controls.base_control",
     "ClipBehavior": "flet.controls.types",
     "Clipboard": "flet.controls.services.clipboard",
     "ColorFilter": "flet.controls.box",
@@ -1513,12 +1524,16 @@ _LAZY = {
     "FilledTonalIconButton": "flet.controls.material.icon_button",
     "FilterQuality": "flet.controls.box",
     "FletApp": "flet.controls.core.flet_app",
+    "FletAppGuestRequestEvent": "flet.controls.core.flet_app",
     "FletAppOutputEvent": "flet.controls.core.flet_app",
     "FletAppWindowEvent": "flet.controls.core.flet_app",
     "FletException": "flet.controls.exceptions",
     "FletPageDisconnectedException": "flet.controls.exceptions",
     "FletUnimplementedPlatformException": "flet.controls.exceptions",
     "FletUnsupportedPlatformException": "flet.controls.exceptions",
+    "HostRequest": "flet.controls.core.flet_app",
+    "HostRequestError": "flet.controls.exceptions",
+    "HostRequestRefused": "flet.controls.exceptions",
     "Flip": "flet.controls.transform",
     "FloatingActionButton": "flet.controls.material.floating_action_button",
     "FloatingActionButtonLocation": "flet.controls.types",

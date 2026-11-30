@@ -66,6 +66,12 @@ class _FletAppControlState extends State<FletAppControl> {
         return backend.waitIdle(
             idleMs: parseInt(args["idle_ms"], 300)!,
             timeoutMs: parseInt(args["timeout_ms"], 30000)!);
+      case "reply_guest_request":
+        // A reply to a request of an earlier run of the embedded app, or to
+        // one that timed out, is dropped.
+        _backend?.completeHostRequest(
+            parseInt(args["request_id"], 0)!, Map.from(args));
+        return null;
       case "describe":
         final app = _appKey.currentContext as Element?;
         if (app == null) {
@@ -143,6 +149,7 @@ class _FletAppControlState extends State<FletAppControl> {
         pageUrl: url,
         assetsDir: assetsDir,
         storagePrefix: storagePrefix,
+        isolated: widget.control.getBool("isolated"),
         fileStorageQuota: widget.control.getInt("file_storage_quota"),
         sharedPreferencesQuota:
             widget.control.getInt("shared_preferences_quota"),

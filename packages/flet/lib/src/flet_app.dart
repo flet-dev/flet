@@ -38,6 +38,9 @@ class FletApp extends StatefulWidget {
   /// for a top-level app, isolated for an embedded one.
   final String? storagePrefix;
 
+  /// See [FletBackend.isolated] for page defaults and inherited isolation.
+  final bool? isolated;
+
   /// See [FletBackend.fileStorageQuota]; `null` means the default.
   final int? fileStorageQuota;
 
@@ -80,6 +83,7 @@ class FletApp extends StatefulWidget {
       this.tester,
       this.multiView = false,
       this.storagePrefix,
+      this.isolated,
       this.fileStorageQuota,
       this.sharedPreferencesQuota,
       this.channelBuilder,
@@ -122,6 +126,7 @@ class _FletAppState extends State<FletApp> {
             channelBuilder: widget.channelBuilder,
             dataChannelFactory: widget.dataChannelFactory,
             storagePrefix: widget.storagePrefix,
+            isolated: widget.isolated,
             fileStorageQuota: widget.fileStorageQuota,
             sharedPreferencesQuota: widget.sharedPreferencesQuota,
             parentFletBackend:

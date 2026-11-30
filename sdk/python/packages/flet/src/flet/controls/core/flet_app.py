@@ -1,13 +1,39 @@
+import asyncio
+import inspect
+import logging
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from enum import Enum
+from typing import TYPE_CHECKING, Annotated, Any, Optional
 
-from flet.controls.base_control import control
-from flet.controls.control_event import ControlEventHandler, Event, EventHandler
+from flet.controls.base_control import BaseControl, ClientPolicy, control
+from flet.controls.context import _context_page, context
+from flet.controls.control_event import (
+    ControlEvent,
+    ControlEventHandler,
+    Event,
+    EventHandler,
+)
+from flet.controls.exceptions import FletPageDisconnectedException, HostRequestRefused
 from flet.controls.layout_control import LayoutControl
 from flet.controls.padding import PaddingValue
 from flet.controls.types import Brightness
+from flet.messaging.protocol import MsgpackEncodeError
+from flet.utils.object_model import get_param_count
 
-__all__ = ["FletApp", "FletAppOutputEvent", "FletAppWindowEvent"]
+if TYPE_CHECKING:
+    from flet.messaging.connection import Connection
+    from flet.messaging.session import Session
+
+__all__ = [
+    "FletApp",
+    "FletAppGuestRequestEvent",
+    "FletAppOutputEvent",
+    "FletAppWindowEvent",
+    "HostRequest",
+]
+
+logger = logging.getLogger("flet")
+_MAX_GUEST_REQUESTS = 16
 
 
 @dataclass
@@ -38,6 +64,39 @@ class FletAppWindowEvent(Event["FletApp"]):
     """Method arguments, or the properties written when `action` is `"set"`."""
 
 
+@dataclass
+class FletAppGuestRequestEvent(Event["FletApp"]):
+    """
+    The embedded app asked its host to do something, with
+    :meth:`Page.request_host() <flet.Page.request_host>`.
+
+    `control` is the [`FletApp`][flet.FletApp] that runs the app that asked.
+    """
+
+    request: str
+    """The request's name, for example `"fletbase.oauth"`. Names are chosen by
+    the embedded app; by convention `package.action`."""
+
+    args: Optional[dict[str, Any]] = None
+    """The request's arguments. They come from the embedded app: treat them as
+    untrusted input."""
+
+    request_id: int = field(default=0, repr=False)
+    """Identifies the request between the host and the embedded app."""
+
+
+class HostRequest(Enum):
+    """
+    Special answers of a [`FletApp.on_guest_request`][flet.FletApp.on_guest_request]
+    handler.
+    """
+
+    UNHANDLED = "unhandled"
+    """The host doesn't handle this request: the embedded app's
+    :meth:`Page.request_host() <flet.Page.request_host>` raises
+    :class:`~flet.HostRequestError` with `kind` `"unhandled"`."""
+
+
 @control("FletApp")
 class FletApp(LayoutControl):
     """
@@ -54,7 +113,7 @@ class FletApp(LayoutControl):
     Optional dictionary of arguments to pass to the Flet app.
     """
 
-    route: Optional[str] = None
+    route: Annotated[Optional[str], ClientPolicy.WRITABLE] = None
     """
     The embedded app's current route.
 
@@ -68,7 +127,7 @@ class FletApp(LayoutControl):
         bar or the platform's deep links, both of which belong to the host app.
     """
 
-    title: Optional[str] = None
+    title: Annotated[Optional[str], ClientPolicy.WRITABLE] = None
     """
     The embedded app's `page.title`.
 
@@ -160,6 +219,27 @@ class FletApp(LayoutControl):
     The prefix nests under the host's own: if the host app itself runs under
     `"app.1."`, an embedded app with `"preview."` stores keys under
     `"app.1.preview."`, so it can never reach outside its host's space.
+    """
+
+    isolated: bool = False
+    """
+    Whether to run the embedded app's Python isolated from the host's page.
+
+    On web, `isolated=True` runs the Pyodide worker in a sandboxed frame
+    with an opaque origin. This prevents access to the host page's IndexedDB,
+    Cache Storage and private file system. The worker creates `blob:` URLs
+    under its own origin. Nested apps inherit isolation. A page can also
+    isolate its top-level app with
+    `window.flet.isolated = true`.
+
+    The host can cache approved runtime and package downloads. These requests
+    omit credentials and reject redirects. Other requests go directly from
+    the worker and follow browser CORS and cross-site cookie rules. Eligible
+    cookies can accompany a direct request that includes credentials.
+
+    With a self-hosted runtime (`--no-cdn`), serve `pyodide/*.mjs` with
+    CORS headers that allow the worker to import them. This setting only
+    applies to Python running in the browser.
     """
 
     file_storage_quota: Optional[int] = None
@@ -269,6 +349,145 @@ class FletApp(LayoutControl):
     `force_pyodide=True`; root-level Pyodide pages have nowhere to
     bubble the event.
     """
+
+    on_guest_request: Optional[EventHandler[FletAppGuestRequestEvent]] = None
+    """
+    Called when the embedded app asks its host to do something, with
+    :meth:`Page.request_host() <flet.Page.request_host>`.
+
+    The handler's return value is the reply, which the embedded app gets back
+    from `request_host()`. It can be anything Flet can send: `None`, numbers,
+    strings, bytes, lists and dicts of them. The handler may be async and may
+    take as long as it needs, for example while the user signs in. Each
+    `FletApp` can handle up to 16 requests at once. If the guest times out,
+    its handler can finish normally and occupies a slot until it finishes.
+    Additional requests while all slots are in use fail with `"failed"`.
+
+    - Return [`HostRequest.UNHANDLED`][flet.HostRequest.UNHANDLED] for a
+      request this host doesn't handle.
+    - Raise :class:`~flet.HostRequestRefused` to decline it, for example when
+      the user said no.
+    - Any other exception fails the request; the embedded app gets its message,
+      never the traceback.
+
+    While this is not set, every request of the embedded app fails with
+    `"unhandled"`, without reaching the host. Nothing is allowed by default:
+    decide on each request by its name, and treat its `args` as untrusted
+    input. Never let them choose what the host acts on.
+
+    Example:
+        ```python
+        async def on_request(e: ft.FletAppGuestRequestEvent):
+            if e.request != "share":
+                return ft.HostRequest.UNHANDLED
+            if not await confirm(f"Share {e.args.get('title')!r}?"):
+                raise ft.HostRequestRefused("The user said no.")
+            return {"shared": True}
+
+        ft.FletApp(url=..., on_guest_request=on_request)
+        ```
+    """
+
+    _guest_request_slots: asyncio.BoundedSemaphore = field(
+        default_factory=lambda: asyncio.BoundedSemaphore(_MAX_GUEST_REQUESTS),
+        init=False,
+        repr=False,
+        compare=False,
+        metadata={"skip": True},
+    )
+
+    def _migrate_state(self, other: BaseControl):
+        super()._migrate_state(other)
+        if isinstance(other, FletApp):
+            self._guest_request_slots = other._guest_request_slots
+
+    async def _trigger_event(
+        self, event_name: str, event_data: Any, e: Optional[ControlEvent] = None
+    ):
+        if event_name != "guest_request" or not isinstance(event_data, dict):
+            return await super()._trigger_event(event_name, event_data, e)
+        event = FletAppGuestRequestEvent(
+            control=self,
+            name=event_name,
+            request=str(event_data.get("request") or ""),
+            args=event_data.get("args"),
+            request_id=int(event_data.get("request_id") or 0),
+        )
+        page = self.page
+        try:
+            handle_event = self.before_event(event)
+        except (Exception, asyncio.CancelledError) as ex:
+            await self._send_guest_reply(event.request_id, _guest_request_exception(ex))
+            return
+        if handle_event is not None and not handle_event:
+            await self._send_guest_reply(event.request_id, _unhandled_request(event))
+            return
+        # A handler waiting for user input must leave dispatch free for other events.
+        session = page.session
+        page.run_task(self._answer_guest_request, event, session, session.connection)
+
+    async def _answer_guest_request(
+        self, e: FletAppGuestRequestEvent, session: "Session", connection: "Connection"
+    ):
+        """Runs `on_guest_request` for request `e` and sends its reply."""
+        if session.connection is not connection:
+            return
+        # No waiters: a retry must not queue more work behind long-lived handlers.
+        if self._guest_request_slots.locked():
+            reply = _guest_request_error(
+                "failed", "The host is handling too many requests."
+            )
+        else:
+            async with self._guest_request_slots:
+                reply = await self._run_guest_request_handler(e, session)
+        # A re-render may have replaced this Python object while keeping its
+        # client control ID. Send through the instance that owns the ID now.
+        current = session.index.get(self._i)
+        if isinstance(current, FletApp) and session.connection is connection:
+            await current._send_guest_reply(e.request_id, reply)
+
+    async def _run_guest_request_handler(
+        self, e: FletAppGuestRequestEvent, session: "Session"
+    ) -> dict[str, Any]:
+        handler = self.on_guest_request
+        _context_page.set(session.page)
+        context.reset_auto_update()
+        try:
+            try:
+                result = HostRequest.UNHANDLED
+                if callable(handler):
+                    result = handler() if get_param_count(handler) == 0 else handler(e)
+                    if inspect.isawaitable(result):
+                        result = await result
+            finally:
+                await session.after_event(session.index.get(self._i))
+            if result is HostRequest.UNHANDLED:
+                return _unhandled_request(e)
+            return {"result": result}
+        except (Exception, asyncio.CancelledError) as ex:
+            return _guest_request_exception(ex)
+
+    async def _send_guest_reply(self, request_id: int, reply: dict[str, Any]):
+        async def send(payload):
+            await self.page.session.invoke_method(
+                self._i,
+                "reply_guest_request",
+                {"request_id": request_id, **payload},
+                connection_bound=True,
+            )
+
+        try:
+            try:
+                await send(reply)
+            except (MsgpackEncodeError, TypeError, ValueError, OverflowError):
+                await send(
+                    _guest_request_error(
+                        "failed", "The host app's answer can't be sent to the app."
+                    )
+                )
+        except (FletPageDisconnectedException, RuntimeError):
+            # Removed, or the session closed, while answering.
+            logger.debug("FletApp: no one to answer guest request %s", request_id)
 
     async def wait_idle(
         self, idle_ms: int = 300, timeout_ms: int = 30000
@@ -396,3 +615,22 @@ class FletApp(LayoutControl):
             },
             timeout=timeout_seconds + max(30, len(steps) * step_budget + 5),
         )
+
+
+def _guest_request_error(kind: str, message: str) -> dict[str, Any]:
+    return {"error": {"kind": kind, "message": message}}
+
+
+def _unhandled_request(event: FletAppGuestRequestEvent) -> dict[str, Any]:
+    return _guest_request_error(
+        "unhandled", f"The host app doesn't handle {event.request!r}."
+    )
+
+
+def _guest_request_exception(ex: Exception | asyncio.CancelledError) -> dict[str, Any]:
+    if isinstance(ex, asyncio.CancelledError):
+        return _guest_request_error("failed", "The host request handler was cancelled.")
+    if isinstance(ex, HostRequestRefused):
+        return _guest_request_error("refused", str(ex))
+    logger.error("Unhandled error in 'on_guest_request' handler", exc_info=True)
+    return _guest_request_error("failed", str(ex) or "The host app failed to answer.")
