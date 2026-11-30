@@ -4,6 +4,7 @@ import asyncio
 import datetime
 import logging
 import weakref
+from dataclasses import dataclass
 from typing import Annotated, ClassVar, Optional
 
 import flet_fluent_ui as fluent
@@ -399,7 +400,7 @@ class TestLegitimateClientUpdates:
             ),
             (lambda: ft.AlertDialog(title="t", open=True), {"open": False}),
             (lambda: ft.SnackBar(ft.Text("s"), open=True), {"open": False}),
-            (lambda: ft.DatePicker(), {"open": False, "entry_mode": "input"}),
+            (lambda: ft.DatePicker(open=True), {"open": False, "entry_mode": "input"}),
         ],
     )
     def test_field_sent_by_the_dart_client_is_applied(self, session, make, patch):
@@ -1438,7 +1439,7 @@ class TestClientEvents:
 
     @pytest.mark.asyncio
     async def test_context_menu_item_must_belong_to_the_menu(self, session):
-        """A context menu event resolves `item` only among the items of that menu."""
+        """A context menu selects only an item of the list shown for the button."""
         secret = ft.TextField(data={"api_key": "secret"})
         item = ft.PopupMenuItem(content="item")
         item_from_component = ft.PopupMenuItem(content="primary")
@@ -1456,18 +1457,47 @@ class TestClientEvents:
         _mount(session, secret, menu, other_menu)
 
         position = {"x": 0, "y": 0}
-        for item_id in (
-            item._i,
-            rendered._i,
-            item_from_component._i,
-            foreign._i,
-            secret._i,
+        for item_id, button in (
+            (item._i, None),
+            (rendered._i, "secondary"),
+            (item_from_component._i, "primary"),
+            (foreign._i, None),
+            (secret._i, None),
+            (rendered._i, None),
         ):
+            await session.dispatch_event(
+                menu._i,
+                "select",
+                {"id": item_id, "b": button, "g": position, "l": position},
+            )
+
+        assert calls == [item, rendered, item_from_component]
+
+    @pytest.mark.asyncio
+    async def test_context_menu_drops_a_hidden_or_disabled_item(self, session):
+        """A client can't select a menu item that isn't shown or can't be picked."""
+        shown = ft.PopupMenuItem(content="shown")
+        hidden = ft.PopupMenuItem(content="hidden", visible=False)
+        disabled = ft.PopupMenuItem(content="disabled", disabled=True)
+        calls = []
+        menu = ft.ContextMenu(
+            content=ft.Text("m"),
+            items=[shown, hidden, disabled],
+            on_select=lambda e: calls.append(e.item),
+        )
+        _mount(session, menu)
+
+        position = {"x": 0, "y": 0}
+        for item_id in (hidden._i, disabled._i, shown._i):
             await session.dispatch_event(
                 menu._i, "select", {"id": item_id, "g": position, "l": position}
             )
+        menu.disabled = True
+        await session.dispatch_event(
+            menu._i, "select", {"id": shown._i, "g": position, "l": position}
+        )
 
-        assert calls == [item, rendered, item_from_component, None, None]
+        assert calls == [shown]
 
 
 class TestControlDeclarations:
@@ -1536,6 +1566,33 @@ class TestControlDeclarations:
 
         assert CodeField._client_writable == {"language", "selection", "value"}
         assert PlainSubclass._client_writable == CodeField._client_writable
+
+    def test_restriction_on_a_plain_base_survives_redeclaring(self, session):
+        """A subclass that redeclares a field keeps a restriction its base declares."""
+
+        @dataclass(kw_only=True)
+        class Expandable(ft.LayoutControl):
+            expanded: Annotated[bool, ft.ClientPolicy.CLOSE_ONLY] = False
+            on_toggle: Annotated[Handler["Expandable"], ClientPolicy.ENABLED_ONLY] = (
+                None
+            )
+
+        @ft.control("Drawer")
+        class Drawer(Expandable):
+            expanded: Annotated[bool, ft.ClientPolicy.WRITABLE] = False
+            on_toggle: Optional[Handler["Drawer"]] = None
+
+        assert Drawer._client_writable == {"expanded"}
+        assert Drawer._client_close_only == {"expanded"}
+        assert Drawer._enabled_only == {"on_toggle"}
+
+        opened = Drawer(expanded=True)
+        closed = Drawer()
+        _mount(session, opened, closed)
+        session.apply_patch(opened._i, {"expanded": False})
+        session.apply_patch(closed._i, {"expanded": True})
+        assert opened.expanded is False
+        assert closed.expanded is False
 
     def test_python_only_composite_control_has_no_writable_fields(self):
         """A field added by a Python-only control isn't writable by a client."""
@@ -1682,3 +1739,177 @@ class TestFluentControls:
         assert dialog.open is False
         session.apply_patch(dialog._i, {"open": True})
         assert dialog.open is False
+
+
+class TestClosedOverlays:
+    @pytest.mark.asyncio
+    async def test_picker_that_was_never_opened_ignores_input(self, session):
+        """A closed picker shows no dialog, so no value or `change` comes from it."""
+        calls = []
+        picker = ft.DatePicker(on_change=calls.append)
+        _mount(session, picker)
+        when = datetime.datetime(2001, 1, 1, tzinfo=datetime.timezone.utc)
+
+        session.apply_patch(picker._i, {"value": when})
+        await session.dispatch_event(picker._i, "change", when.isoformat())
+
+        assert picker.value is None
+        assert calls == []
+
+    @pytest.mark.asyncio
+    async def test_picker_closed_by_the_user_reports_its_value_once(self, session):
+        """The close, `change` and `dismiss` a picker sends all reach Python once."""
+        changes, dismisses = [], []
+        picker = ft.DatePicker(
+            open=True, on_change=changes.append, on_dismiss=dismisses.append
+        )
+        _mount(session, picker)
+        when = datetime.datetime(2026, 5, 20, tzinfo=datetime.timezone.utc)
+
+        session.apply_patch(picker._i, {"value": when, "open": False})
+        await session.dispatch_event(picker._i, "change", when.isoformat())
+        await session.dispatch_event(picker._i, "change", when.isoformat())
+        await session.dispatch_event(picker._i, "dismiss", False)
+
+        assert picker.value == when
+        assert picker.open is False
+        assert len(changes) == 1
+        assert len(dismisses) == 1
+
+    @pytest.mark.asyncio
+    async def test_dismissed_picker_allows_no_later_change(self, session):
+        """After `dismiss` ends a close, a `change` can't come from the picker."""
+        changes = []
+        picker = ft.TimePicker(open=True, on_change=changes.append)
+        _mount(session, picker)
+
+        session.apply_patch(picker._i, {"open": False})
+        await session.dispatch_event(picker._i, "dismiss", True)
+        await session.dispatch_event(picker._i, "change", "10:00")
+
+        assert changes == []
+
+    def test_picker_closed_by_python_ignores_a_value(self, session):
+        """A picker Python closed sends its old value, which the server keeps."""
+        picker = ft.DatePicker(open=True)
+        _mount(session, picker)
+        picker.open = False
+        _patch_ops(session)
+        when = datetime.datetime(2001, 1, 1, tzinfo=datetime.timezone.utc)
+
+        session.apply_patch(picker._i, {"value": when, "open": False})
+
+        assert picker.value is None
+
+    def test_popover_can_be_closed_but_not_opened(self, session):
+        """A client only reports a popover closing, so it can't open one."""
+        from flet_shadcn_ui import Popover
+
+        closed = Popover(content=ft.Text("a"), popover=ft.Text("p"))
+        opened = Popover(content=ft.Text("b"), popover=ft.Text("q"), open=True)
+        _mount(session, closed, opened)
+
+        session.apply_patch(closed._i, {"open": True})
+        session.apply_patch(opened._i, {"open": False})
+
+        assert closed.open is False
+        assert opened.open is False
+
+    @pytest.mark.asyncio
+    async def test_closed_popover_panel_ignores_input(self, session):
+        """The panel of a closed popover isn't shown; its anchor still is."""
+        from flet_shadcn_ui import Popover
+
+        clicks = []
+        anchor = ft.Button("anchor", on_click=lambda e: clicks.append("anchor"))
+        inside = ft.Button("inside", on_click=lambda e: clicks.append("inside"))
+        popover = Popover(content=anchor, popover=inside)
+        _mount(session, popover)
+
+        await session.dispatch_event(inside._i, "click", None)
+        await session.dispatch_event(anchor._i, "click", None)
+        popover.open = True
+        await session.dispatch_event(inside._i, "click", None)
+
+        assert clicks == ["anchor", "inside"]
+
+
+class TestFieldRules:
+    def test_value_outside_the_field_rules_is_sent_back(self, session):
+        """A client value the field's rules reject is replaced with the server's."""
+        slider = ft.Slider(min=0, max=10, value=5)
+        _mount(session, slider)
+        session.connection.messages.clear()
+
+        session.apply_patch(slider._i, {"value": 999})
+
+        assert slider.value == 5
+        operation = session.connection.messages[0].body.patch[1]
+        assert operation[2:] == ["value", 5]
+
+    def test_related_values_are_checked_together(self, session):
+        """A range moved past its old end is valid once both ends are applied."""
+        range_slider = ft.RangeSlider(min=0, max=10, start_value=2, end_value=4)
+        _mount(session, range_slider)
+
+        session.apply_patch(range_slider._i, {"start_value": 6, "end_value": 8})
+
+        assert (range_slider.start_value, range_slider.end_value) == (6, 8)
+
+    def test_invalid_pair_restores_both_values(self, session):
+        """When related values are invalid together, both keep the server's values."""
+        range_slider = ft.RangeSlider(min=0, max=10, start_value=2, end_value=4)
+        _mount(session, range_slider)
+
+        session.apply_patch(range_slider._i, {"start_value": 8, "end_value": 6})
+
+        assert (range_slider.start_value, range_slider.end_value) == (2, 4)
+
+    def test_field_python_left_invalid_still_accepts_input(self, session):
+        """A rule Python's own state already breaks doesn't block every client value."""
+        slider = ft.Slider(min=0, max=10, value=8)
+        _mount(session, slider)
+        slider.max = 5
+
+        session.apply_patch(slider._i, {"value": 7})
+
+        assert slider.value == 7
+
+
+class TestDiffAfterClientUpdates:
+    def test_accepted_list_is_not_sent_back(self, session):
+        """A list the client sent is what it has, so the next update sends nothing."""
+        button = ft.SegmentedButton(
+            allow_multiple_selection=True,
+            selected=["a"],
+            segments=[
+                ft.Segment(value="a", label="a"),
+                ft.Segment(value="b", label="b"),
+            ],
+        )
+        _mount(session, button)
+
+        session.apply_patch(button._i, {"selected": ["a", "b"]})
+
+        assert button.selected == ["a", "b"]
+        assert _patch_ops(session) == []
+
+    def test_python_edit_after_an_accepted_list_is_sent(self, session):
+        """A later Python edit of the list is diffed against the client's list."""
+        button = ft.SegmentedButton(
+            allow_multiple_selection=True,
+            selected=["a"],
+            segments=[
+                ft.Segment(value="a", label="a"),
+                ft.Segment(value="b", label="b"),
+                ft.Segment(value="c", label="c"),
+            ],
+        )
+        _mount(session, button)
+        session.apply_patch(button._i, {"selected": ["a", "b"]})
+
+        button.selected.append("c")
+        [message] = _patch_ops(session)
+
+        [operation] = message.body.patch[1:]
+        assert operation[2:] == [2, "c"]
