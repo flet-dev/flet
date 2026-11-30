@@ -2,7 +2,33 @@
 
 ### New features
 
-* An app embedded with `FletApp` can ask its host to do something for it with the new `page.request_host(name, args)`, and the host answers in `FletApp.on_guest_request`: its handler's return value comes back to the app, `ft.HostRequest.UNHANDLED` or a handler without one declines it, and `ft.HostRequestRefused` refuses it; the app gets `ft.HostRequestError` with a `kind` (`not_embedded`, `unhandled`, `refused`, `failed`, `timeout`). The host decides on every request by its name; nothing is allowed by default. A handler may take as long as it needs without holding up the host's other events, and an app may have at most 16 requests waiting, of about 64 KB each ([#7141](https://github.com/flet-dev/flet/pull/7141)) by @FeodorFitsner.
+* An app embedded with `FletApp` can ask its host to do something for it with the new `page.request_host(name, args)`, and the host answers in `FletApp.on_guest_request`: the handler's return value (including `None`) comes back to the app. Returning `ft.HostRequest.UNHANDLED` or omitting the handler declines the request. Raising `ft.HostRequestRefused` refuses it. On failure, the app gets `ft.HostRequestError` with a `kind` (`not_embedded`, `unhandled`, `refused`, `failed`, `timeout`). The host decides on every request by its name; nothing is allowed by default. A handler may take as long as it needs without holding up the host's other events, and an app may have at most 16 requests waiting, of about 64 KB each ([#7141](https://github.com/flet-dev/flet/pull/7141)) by @FeodorFitsner.
+* Add `FletApp.isolated` to run an embedded Pyodide app and its descendants with an opaque browser origin. A page can also enable isolation with `window.flet.isolated = true`. Host-proxied downloads omit credentials. Direct worker requests follow the browser’s cross-site cookie rules. Self-hosted runtimes (`--no-cdn`) must allow CORS for `pyodide/*.mjs` ([#7139](https://github.com/flet-dev/flet/pull/7139)) by @FeodorFitsner.
+* Add `FletApp.describe()` and `FletApp.act()`, so a host can see and use the app it embeds the way a person would: `describe()` lists the controls on screen (type, `key`, text, value, events, position, and whether a dialog covers them), and `act()` taps them by key, text, tooltip or type, types into text fields (firing `on_change`, and `on_submit` with `submit`), long-presses, taps a point, then waits until the app has reacted. A disabled or covered control fails the step instead of tapping whatever is on top. For previews and galleries, for example an AI agent checking an app it just built ([#7131](https://github.com/flet-dev/flet/pull/7131)) by @FeodorFitsner.
+* flet-charts: Add `GaugeChart` for progress gauges, activity rings and speedometers, built from progress and zone rings with ticks, labels, markers and needle or circle pointers. See [GaugeChart](https://flet.dev/docs/controls/charts/gaugechart) ([#7066](https://github.com/flet-dev/flet/pull/7066)) by @ndonkoHenri.
+* Add `ft.use_page_size()`, a hook that returns the page size and re-renders the component when it changes; `ft.use_page_size(lambda size: size.width < 600)` re-renders only when the selected value changes, for layouts that switch at a breakpoint. Any number of components can use it, and `page.on_resize` stays free for the app ([#7115](https://github.com/flet-dev/flet/pull/7115)) by @FeodorFitsner.
+* Add `KeyboardKey`, so keyboard handlers can compare `e.key == ft.KeyboardKey.ARROW_RIGHT` instead of `"Arrow Right"`; comparisons with plain strings keep working ([#7123](https://github.com/flet-dev/flet/pull/7123)) by @ndonkoHenri.
+* Add `physical_key` to keyboard events and `PhysicalKeyboardKey`, so games and other position-based controls can read keys by their place on the keyboard, such as WASD that stays in place on AZERTY keyboards ([#7125](https://github.com/flet-dev/flet/pull/7125)) by @ndonkoHenri.
+* Add `FileStorage` for persistent files with atomic writes and named locks. Files live in the browser's OPFS on web and under the app support directory on desktop and mobile. Locks coordinate tabs on web and callers within a single client process elsewhere. Embedded apps use their configured storage prefix ([#7138](https://github.com/flet-dev/flet/pull/7138)) by @FeodorFitsner.
+* Add `FletApp.file_storage_quota` and `FletApp.shared_preferences_quota`: the most bytes an embedded app may keep in `FileStorage` (default 50 MB) and in `SharedPreferences` (default 1 MB). On web the host and its embedded apps share one `localStorage`, about 5 MB, so the default keeps an embedded app from filling it. Top-level apps have no limit ([#7138](https://github.com/flet-dev/flet/pull/7138)) by @FeodorFitsner.
+
+### Improvements
+
+* A `Dropdown` without a `width` fills a non-wrapping `Column` or a `View` with `horizontal_alignment=STRETCH`. It also fills a vertical `ListView` ([#7115](https://github.com/flet-dev/flet/pull/7115)) by @FeodorFitsner.
+* flet-charts: Add fl_chart features to the existing charts ([#7066](https://github.com/flet-dev/flet/pull/7066)) by @ndonkoHenri:
+  * `PieChart`: `PieChartSection.corner_radius` and stacked `PieChartSection.segments`.
+  * `BarChart`: `BarChartRod.label`, and `label`, `label_style` and `gradient` on `BarChartRodStackItem`.
+  * `LineChart`: `LineChartData.gradient_area`.
+  * Axes: `ChartAxis.label_alignment`.
+  * Events: `ChartEventType` values for secondary-button (right-click) taps and long presses.
+
+### Deprecations
+
+* The layout properties `View` inherited from `LayoutControl`, such as `width`, `left`, `align`, `margin` and the transforms, are deprecated: a view always fills its page, so they never had an effect. `View` keeps `on_size_change` and `size_change_interval` ([#6363](https://github.com/flet-dev/flet/issues/6363), [#7088](https://github.com/flet-dev/flet/pull/7088)) by @ndonkoHenri.
+
+### Bug fixes
+
+* Fix `View.on_size_change` never firing; it reports the size of the view's body, the area between the app bar and the bottom navigation bar ([#6363](https://github.com/flet-dev/flet/issues/6363), [#7088](https://github.com/flet-dev/flet/pull/7088)) by @ndonkoHenri.
 
 ## 1.1.4
 

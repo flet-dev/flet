@@ -17,6 +17,7 @@ from typing import (
     Optional,
     ParamSpec,
     TypeVar,
+    Union,
     cast,
 )
 from urllib.parse import urlparse
@@ -48,6 +49,7 @@ from flet.controls.exceptions import (
     FletUnsupportedPlatformException,
     HostRequestError,
 )
+from flet.controls.keyboard_key import KeyboardKey, PhysicalKeyboardKey
 from flet.controls.multi_view import MultiView
 from flet.controls.package_info import PackageInfo
 from flet.controls.query_string import QueryString
@@ -434,9 +436,13 @@ class KeyboardEvent(Event["Page"]):
     Delivered to :attr:`flet.Page.on_keyboard_event`.
     """
 
-    key: str
+    key: Union[KeyboardKey, str]
     """
-    Human-readable key label for the pressed key.
+    The pressed key, such as :attr:`~flet.KeyboardKey.A`,
+    :attr:`~flet.KeyboardKey.ENTER` or :attr:`~flet.KeyboardKey.F5`.
+
+    A key that has no :class:`~flet.KeyboardKey` member is a plain string,
+    such as `"Ü"`.
     """
 
     shift: bool
@@ -457,6 +463,15 @@ class KeyboardEvent(Event["Page"]):
     meta: bool
     """
     Whether Meta (Command/Windows) was pressed when the key event was emitted.
+    """
+
+    physical_key: Union[PhysicalKeyboardKey, int, None] = None
+    """
+    The position of the key that was pressed on the keyboard, such as
+    :attr:`flet.PhysicalKeyboardKey.W`, whatever the active layout.
+
+    A key that has no :class:`~flet.PhysicalKeyboardKey` member is its USB HID
+    usage code. Older clients that omit the physical key leave this as `None`.
     """
 
 
