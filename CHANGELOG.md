@@ -2,6 +2,9 @@
 
 ### Breaking changes
 
+* The prebuilt Linux desktop client now requires glibc 2.31 on x86-64 (Ubuntu 20.04 or Debian 11 and later) and glibc 2.35 on ARM64 (Ubuntu 22.04 or Debian 12 and later). Local ARM64 builds with `flet build linux` require glibc 2.34 or newer to run Flutter 3.50's Dart SDK ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
+* Flutter 3.50 rejects Android Gradle Plugin versions below 9.1.1 and Kotlin below 2.4.10, so a custom build template (`--template` or `[tool.flet.template]`) that pins AGP 8.x or Kotlin 2.3 in `android/settings.gradle.kts` must raise them, and set `android.newDsl=false` and `android.builtInKotlin=false` in `gradle.properties` as the default template does ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
+* `flet build apk` and `flet build aab` need JDK 21: the lint that AGP 9.3 runs on release builds crashes on JDK 17. `flet build` installs Temurin 21 into `~/java` when `JAVA_HOME` doesn't point to a JDK 21 ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
 * Extensions must mark each Python field their Dart widget updates with `Annotated[..., ft.ClientPolicy.WRITABLE]` so the field receives updates from the client. See the [Extensions: properties sent from Dart must be declared](/docs/updates/breaking-changes/v1-2-0/client-writable-properties) guide by @ndonkoHenri.
 
 ### New features
@@ -18,6 +21,7 @@
 
 ### Improvements
 
+* Bump the bundled Flutter to [3.50.1](https://github.com/flutter/flutter/blob/stable/CHANGELOG.md#3501) (from 3.47.9). Android builds use Gradle 9.5.0, Android Gradle Plugin 9.3.1 and Kotlin 2.4.20, with `android.newDsl=false` and `android.builtInKotlin=false` like Flutter's own app template; both can be overridden in `[tool.flet.android.gradle_properties]` ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
 * Add `blur()` to `TextField`, `CupertinoTextField`, `SearchBar`, `Dropdown` and `DropdownM2` to remove focus from code, which also hides the on-screen keyboard on mobile ([#6249](https://github.com/flet-dev/flet/issues/6249), [#7148](https://github.com/flet-dev/flet/pull/7148)) by @ndonkoHenri.
 * A `Dropdown` without a `width` fills a non-wrapping `Column` or a `View` with `horizontal_alignment=STRETCH`. It also fills a vertical `ListView` ([#7115](https://github.com/flet-dev/flet/pull/7115)) by @FeodorFitsner.
 * flet-charts: Add fl_chart features to the existing charts ([#7066](https://github.com/flet-dev/flet/pull/7066)) by @ndonkoHenri:
@@ -33,6 +37,7 @@
 
 ### Bug fixes
 
+* Fix `flet build apk` and `flet build aab` sometimes failing on a first build with "Unable to determine the current character, it is not a string, number, array, or object" while downloading the Python runtime: update serious_python to `6.1.4` ([flet-dev/serious-python#264](https://github.com/flet-dev/serious-python/pull/264), [#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
 * Fix a connected client being able to change control state that only Python should set, and to trigger events a real client can't send by @ndonkoHenri.
 * Fix a disabled `Checkbox`, `Switch`, `CupertinoCheckbox` or `CupertinoSwitch` toggling when its `ListTile` with `toggle_inputs=True` is clicked by @ndonkoHenri.
 * Fix `SnackBarAction` showing despite `visible=False` by @ndonkoHenri.

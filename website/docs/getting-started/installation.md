@@ -33,7 +33,14 @@ on, has no Windows on ARM wheels for them.
 
 #### Linux
 
-Flet supports Debian 10, 11 and 12 and Ubuntu 20.04, 22.04 and 24.04 LTS. On ARM64, Debian 10 isn't supported: the oldest supported release there is Debian 11 or Ubuntu 20.04.
+The prebuilt Flet desktop client requires glibc 2.31 or newer on x86-64 (Ubuntu
+20.04 or Debian 11 and later) and glibc 2.35 or newer on ARM64 (Ubuntu 22.04
+or Debian 12 and later).
+
+For local builds on ARM64, [`flet build linux`](../publish/linux.md#prerequisites)
+uses Flutter 3.50, whose Dart SDK requires glibc 2.34 or newer. ARM64 hosts
+running Ubuntu 20.04 or Debian 11 have glibc 2.31 and need an OS upgrade to
+build locally.
 
 <details>
 <summary>Desktop flavor (audio & video support)</summary>

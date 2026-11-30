@@ -24,6 +24,9 @@ Flet uses [Flutter](https://flutter.dev) to build Linux apps. Compiling the app
 and its native plugins links against GTK and a number of system libraries, so
 these must be installed before running `flet build linux`.
 
+On ARM64, the Dart SDK bundled with Flutter 3.50 requires glibc 2.34 or newer
+on the build machine. Ubuntu 22.04 and Debian 12 meet this requirement.
+
 On Debian/Ubuntu-based distributions, install the required packages with `apt`:
 
 <Tabs groupId="linux-deps">
