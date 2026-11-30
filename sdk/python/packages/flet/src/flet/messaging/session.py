@@ -614,6 +614,26 @@ class Session:
             )
         )
 
+    def set_field_values(self, control: BaseControl, values: dict[str, Any]) -> None:
+        """
+        Sets fields of a control and sends them to the client, without a diff.
+
+        Unlike assigning the fields, this also works for a control frozen by a
+        component, and sends values that Python already has.
+
+        Args:
+            control: The control to change. If a re-render replaced it, the instance
+                that took its place is changed too.
+            values: Field names and their new values.
+        """
+        patch_dataclass(control, values)
+        live = self.__index.get(control._i)
+        if live is None:
+            return
+        if live is not control:
+            patch_dataclass(live, values)
+        self.__send_field_values(live, set(values))
+
     def get_page_patch(self):
         """
         Generates a serialized patch payload for the root page.

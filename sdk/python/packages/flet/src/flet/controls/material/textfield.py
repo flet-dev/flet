@@ -459,7 +459,8 @@ class TextField(FormFieldControl, AdaptiveControl):
     Current value of this text field.
 
     In a declarative component, pass `None` to preserve the user's input when
-    the component re-renders. The field initially displays empty text.
+    the component re-renders. The field initially displays empty text, and its
+    value stays `None` until the user edits it or :meth:`clear` is called.
     """
 
     selection: Annotated[Optional[TextSelection], ClientPolicy.WRITABLE] = None
@@ -897,4 +898,4 @@ class TextField(FormFieldControl, AdaptiveControl):
         way to empty a field whose :attr:`value` is not bound to state. If
         :attr:`value` comes from state, set that state to an empty string instead.
         """
-        await self._invoke_method("clear")
+        self.page.session.set_field_values(self, {"value": ""})

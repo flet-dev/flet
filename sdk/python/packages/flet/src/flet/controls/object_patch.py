@@ -1160,7 +1160,7 @@ class DiffBuilder:
 
         if self.control_cls and isinstance(dst, self.control_cls):
             if frozen and hasattr(src, "_i"):
-                dst._migrate_state(src)
+                dst._migrate_state_safe(src)
                 if not hasattr(dst, "_initialized"):
                     dst._build_safe()
                     object.__setattr__(dst, "_initialized", True)

@@ -110,7 +110,7 @@ def NameField() -> ft.Control:
     ])
 ```
 
-**Uncontrolled**: the field keeps what the user types, and your code reads its `value` only when it needs it, for example on submit. Pass `value=None`, which keeps the user's text when the component re-renders; with the default `value=""`, a re-render would replace the text with `""`.
+**Uncontrolled**: the field keeps what the user types, and your code reads its `value` only when it needs it, for example on submit. Pass `value=None`, which keeps the user's text when the component re-renders; with the default `value=""`, a re-render would replace the text with `""`. The `value` stays `None` until the user edits the field or your code clears it, so read it as `field.value or ""`.
 
 Like every control a component returns, an uncontrolled field is read-only for your code: setting its `value` raises an error saying the control is frozen. To empty it, call [`clear()`][flet.TextField.clear]:
 
@@ -118,7 +118,7 @@ Like every control a component returns, an uncontrolled field is read-only for y
 @ft.component
 def NameForm() -> ft.Control:
     async def submit():
-        print(f"Hello, {name.value}!")
+        print(f"Hello, {name.value or 'stranger'}!")
         await name.clear()
 
     return ft.Row([

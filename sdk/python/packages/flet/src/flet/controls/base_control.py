@@ -458,6 +458,22 @@ class BaseControl:
             if frozen is not None:
                 self._frozen = frozen
 
+    def _migrate_state_safe(self, other: "BaseControl"):
+        """
+        Run `_migrate_state()` while preserving the frozen marker.
+
+        Internal runtime helper. A component freezes the controls it returns before
+        they are reconciled, so the hook couldn't set properties of such a control.
+        """
+        frozen = getattr(self, "_frozen", None)
+        if frozen is not None:
+            del self._frozen
+        try:
+            self._migrate_state(other)
+        finally:
+            if frozen is not None:
+                self._frozen = frozen
+
     def _before_update_safe(self):
         """
         Run `before_update()` while preserving the frozen marker.

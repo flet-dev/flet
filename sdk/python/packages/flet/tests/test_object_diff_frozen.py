@@ -1443,7 +1443,7 @@ def test_frozen_control_can_set_properties_in_build(cls):
     box = new.controls[0]
     assert box.content.value == "built"
     assert box.content in added_controls
-    with pytest.raises(RuntimeError, match="Frozen"):
+    with pytest.raises(RuntimeError, match="its `bgcolor` cannot be changed"):
         box.bgcolor = "red"
 
 
@@ -1470,7 +1470,7 @@ def test_only_children_of_isolated_control_stay_mutable(cls, frozen):
     text = new.controls[0].content
     assert hasattr(text, "_frozen") is frozen
     if frozen:
-        with pytest.raises(RuntimeError, match="Frozen"):
+        with pytest.raises(RuntimeError, match="its `value` cannot be changed"):
             text.value = "changed"
     else:
         text.value = "changed"
