@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import inspect
 import logging
 import os
@@ -145,14 +146,21 @@ class FletApp(Connection):
         await self.__websocket.accept()
         self.__send_queue = asyncio.Queue()
         send_loop_task = asyncio.create_task(self.__send_loop())
-        await self.__receive_loop()
-        await send_loop_task
-
-        # disconnect this connection from a session
-        await app_manager.disconnect_session(
-            self.__get_unique_session_id(self.__session.id),
-            self.__session_timeout_seconds,
-        )
+        try:
+            await self.__receive_loop()
+        finally:
+            # terminate __send_loop, also when no session was registered
+            if not send_loop_task.done():
+                self.__send_queue.put_nowait(None)
+            try:
+                await send_loop_task
+            finally:
+                # disconnect this connection from a session
+                if self.__session:
+                    await app_manager.disconnect_session(
+                        self.__get_unique_session_id(self.__session.id),
+                        self.__session_timeout_seconds,
+                    )
 
     async def __on_session_created(self):
         """
@@ -209,22 +217,27 @@ class FletApp(Connection):
         Drain outbound message queue and forward packed frames to WebSocket.
 
         The loop stops when `None` sentinel is received, then clears transport
-        references.
+        references. If a send fails (the browser is leaving), the socket is
+        closed and the remaining messages are dropped until the sentinel.
         """
 
         assert self.__websocket
         assert self.__send_queue
+        send_failed = False
         while True:
             message = await self.__send_queue.get()
             if message is None:
                 break
+            if send_failed:
+                continue
 
             try:
                 await self.__websocket.send_bytes(message)
-            except Exception:
-                # re-enqueue the message to repeat it when re-connected
-                # self.__send_queue.put_nowait(message)
-                raise
+            except Exception as e:
+                send_failed = True
+                logger.debug("Send failed, closing the connection: %s", e)
+                with contextlib.suppress(Exception):
+                    await self.__websocket.close()
         self.__websocket = None
         self.__send_queue = None
 
@@ -237,8 +250,8 @@ class FletApp(Connection):
         frame; type=0x01 is a raw DataChannel frame
         (`[channel_id:u32 LE][bytes]`).
 
-        On disconnect/error, terminates send loop via queue sentinel when a
-        session is active.
+        Returns on disconnect/error; `handle()` then stops the send loop and
+        disconnects the session.
         """
 
         assert self.__websocket
@@ -270,9 +283,6 @@ class FletApp(Connection):
         except Exception as e:
             if not isinstance(e, WebSocketDisconnect):
                 logger.warning(f"Receive loop error: {e}", exc_info=True)
-            if self.__session:
-                # terminate __send_loop
-                await self.__send_queue.put(None)
 
     async def __on_message(self, data: Any):
         """
