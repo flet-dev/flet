@@ -273,27 +273,55 @@ class TestAFailedDesktopViewEndsTheRun:
         handler = _bare_handler()
         monkeypatch.setitem(sys.modules, "flet_desktop", None)
 
-        with pytest.raises(ImportError):
-            handler.open_flet_view_and_wait()
+        handler.open_flet_view_and_wait()
+
+        assert "flet_desktop" in handler.error
 
         assert handler.terminate.is_set()
         assert handler.p.signals
 
-    def test_client_unavailable_for_the_system(self, monkeypatch):
+    @pytest.mark.parametrize(
+        "error",
+        [
+            RuntimeError("requires glibc 2.31 or newer"),
+            FileNotFoundError("missing executable"),
+        ],
+    )
+    def test_client_unavailable_for_the_system(self, monkeypatch, error):
         """A desktop client that can't be opened is recorded, and the app stopped."""
         handler = _bare_handler()
         module = types.ModuleType("flet_desktop")
         module.explain_client_exit = lambda returncode: None
 
         def open_flet_view(*args, **kwargs):
-            raise RuntimeError("requires glibc 2.31 or newer")
+            raise error
 
         module.open_flet_view = open_flet_view
         monkeypatch.setitem(sys.modules, "flet_desktop", module)
 
         handler.open_flet_view_and_wait()
 
-        assert handler.error == "requires glibc 2.31 or newer"
+        assert handler.error == str(error)
+        assert handler.terminate.is_set()
+        assert handler.p.signals
+
+    @pytest.mark.parametrize("returncode", [0, 127])
+    def test_client_exit_status(self, monkeypatch, returncode):
+        handler = _bare_handler()
+        client = types.SimpleNamespace(wait=lambda: returncode)
+        explained = []
+        module = types.SimpleNamespace(
+            open_flet_view=lambda *args, **kwargs: (client, None),
+            explain_client_exit=explained.append,
+        )
+        monkeypatch.setitem(sys.modules, "flet_desktop", module)
+
+        handler.open_flet_view_and_wait()
+
+        assert explained == [returncode]
+        assert handler.error == (
+            None if returncode == 0 else "Desktop client exited with status 127."
+        )
         assert handler.terminate.is_set()
         assert handler.p.signals
 

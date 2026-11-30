@@ -63,6 +63,15 @@ class _WebViewControlState extends State<WebViewControl> {
       widget.control.get<List>("prevent_links")?.whereType<String>().toList() ??
       const [];
 
+  // Platform callbacks can arrive after the view has been removed.
+  void _triggerEvent(String name, dynamic data) {
+    if (mounted) widget.control.triggerEvent(name, data);
+  }
+
+  void _ensureMounted() {
+    if (!mounted) throw StateError("WebView was removed from the page.");
+  }
+
   @override
   void initState() {
     super.initState();
@@ -100,10 +109,13 @@ class _WebViewControlState extends State<WebViewControl> {
   /// A `url` that cannot be loaded is reported with `on_web_resource_error`.
   Future<void> _initialize(WebViewController controller) async {
     await _applyProperties(controller);
+    if (!mounted) return;
     if (isMacOSDesktop()) {
       await controller.enableZoom(false);
+      if (!mounted) return;
     }
     await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+    if (!mounted) return;
     await _loadUrl(
       controller,
       widget.control.getString("url", "https://flet.dev")!,
@@ -117,10 +129,7 @@ class _WebViewControlState extends State<WebViewControl> {
     try {
       await _load(controller, url, LoadRequestMethod.get);
     } catch (e) {
-      widget.control.triggerEvent(
-        "web_resource_error",
-        "Could not load $url: $e",
-      );
+      _triggerEvent("web_resource_error", "Could not load $url: $e");
     }
   }
 
@@ -131,12 +140,15 @@ class _WebViewControlState extends State<WebViewControl> {
   /// reported, so the returned future never completes with an error.
   Future<void> _applyProperties(WebViewController controller) {
     return _propertiesApplied = _propertiesApplied.then((_) async {
+      if (!mounted) return;
       try {
         await _updateNavigationDelegate(controller);
       } catch (e) {
         debugPrint("WebView.prevent_links could not be applied: $e");
       }
+      if (!mounted) return;
       await _updateEventHandlers(controller);
+      if (!mounted) return;
       final url = widget.control.getString("url");
       if (_url != null && url != null && url != _url) {
         await _loadUrl(controller, url);
@@ -159,28 +171,19 @@ class _WebViewControlState extends State<WebViewControl> {
     try {
       await controller.setNavigationDelegate(
         NavigationDelegate(
-          onProgress: (progress) =>
-              widget.control.triggerEvent("progress", progress),
-          onUrlChange: (change) =>
-              widget.control.triggerEvent("url_change", change.url),
-          onPageStarted: (url) =>
-              widget.control.triggerEvent("page_started", url),
-          onPageFinished: (url) =>
-              widget.control.triggerEvent("page_ended", url),
-          onWebResourceError: (error) => widget.control.triggerEvent(
-            "web_resource_error",
-            error.description,
-          ),
+          onProgress: (progress) => _triggerEvent("progress", progress),
+          onUrlChange: (change) => _triggerEvent("url_change", change.url),
+          onPageStarted: (url) => _triggerEvent("page_started", url),
+          onPageFinished: (url) => _triggerEvent("page_ended", url),
+          onWebResourceError: (error) =>
+              _triggerEvent("web_resource_error", error.description),
           onSslAuthError: (error) {
-            widget.control.triggerEvent(
-              "web_resource_error",
-              error.platform.description,
-            );
+            _triggerEvent("web_resource_error", error.platform.description);
             error.cancel();
           },
           onNavigationRequest: enabled
               ? (request) =>
-                    _preventLinks.any((link) => request.url.startsWith(link))
+                    !mounted || _preventLinks.any(request.url.startsWith)
                     ? NavigationDecision.prevent
                     : NavigationDecision.navigate
               : null,
@@ -213,14 +216,12 @@ class _WebViewControlState extends State<WebViewControl> {
         () => controller.setOnScrollPositionChange(
           scroll
               ? (position) {
-                  widget.control.triggerEvent("scroll", {
-                    "x": position.x,
-                    "y": position.y,
-                  });
+                  _triggerEvent("scroll", {"x": position.x, "y": position.y});
                 }
               : null,
         ),
       );
+      if (!mounted) return;
     }
     if (!_consoleHandlerRegistered &&
         widget.control.hasEventHandler("console_message")) {
@@ -229,12 +230,13 @@ class _WebViewControlState extends State<WebViewControl> {
       await _attachHandler(
         "console_message",
         () => controller.setOnConsoleMessage((message) {
-          widget.control.triggerEvent("console_message", {
+          _triggerEvent("console_message", {
             "message": message.message,
             "severity_level": message.level.name,
           });
         }),
       );
+      if (!mounted) return;
     }
     if (!_alertHandlerRegistered &&
         widget.control.hasEventHandler("javascript_alert_dialog")) {
@@ -242,7 +244,7 @@ class _WebViewControlState extends State<WebViewControl> {
       await _attachHandler(
         "javascript_alert_dialog",
         () => controller.setOnJavaScriptAlertDialog((request) async {
-          widget.control.triggerEvent("javascript_alert_dialog", {
+          _triggerEvent("javascript_alert_dialog", {
             "message": request.message,
             "url": request.url,
           });
@@ -310,6 +312,7 @@ class _WebViewControlState extends State<WebViewControl> {
       } on ArgumentError catch (e) {
         debugPrint("WebView: $url is not a valid local file path: $e");
       }
+      _ensureMounted();
     }
     await controller.loadRequest(uri, method: method);
   }
@@ -321,10 +324,9 @@ class _WebViewControlState extends State<WebViewControl> {
       throw Exception("WebView is not available on this platform.");
     }
     await _ready;
-    if (!mounted) {
-      throw Exception("WebView was removed from the page.");
-    }
+    _ensureMounted();
     await _applyProperties(controller);
+    _ensureMounted();
     switch (name) {
       case "reload":
         await controller.reload();
@@ -335,11 +337,13 @@ class _WebViewControlState extends State<WebViewControl> {
         return controller.canGoForward();
       case "go_back":
         if (await controller.canGoBack()) {
+          _ensureMounted();
           await controller.goBack();
         }
         break;
       case "go_forward":
         if (await controller.canGoForward()) {
+          _ensureMounted();
           await controller.goForward();
         }
         break;
@@ -374,6 +378,7 @@ class _WebViewControlState extends State<WebViewControl> {
         var baseUrl = args["base_url"];
         if (baseUrl != null && Uri.tryParse(baseUrl)?.scheme == "file") {
           await allowFileAccess(controller);
+          _ensureMounted();
         }
         await controller.loadHtmlString(args["value"], baseUrl: baseUrl);
         break;

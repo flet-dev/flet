@@ -22,6 +22,7 @@ complexity = "basic"
 features = ["page lifecycle events"]
 
 [tool.flet]
+desktop_flavor = "full"
 org = "dev.flet"
 company = "Flet"
 copyright = "Copyright (C) 2023-2026 by Flet"

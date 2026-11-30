@@ -10,9 +10,9 @@ class Extension extends FletExtension {
       case "WebView":
         // Keyed by control id so that another WebView put in the same place
         // gets its own state and native webview instead of reusing these.
-        return WebViewControl(
-          key: key ?? ValueKey(control.id),
-          control: control,
+        return KeyedSubtree(
+          key: key,
+          child: WebViewControl(key: ValueKey(control.id), control: control),
         );
       default:
         return null;

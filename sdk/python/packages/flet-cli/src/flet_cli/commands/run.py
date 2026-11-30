@@ -710,9 +710,13 @@ class Handler(FileSystemEventHandler):
                 no_impeller=self.no_impeller,
                 app_dir=os.path.dirname(self.script_path),
             )
-            explain_client_exit(self.fvp.wait())
-        except RuntimeError as e:
-            self.error = str(e)
+            returncode = self.fvp.wait()
+            explain_client_exit(returncode)
+            if returncode != 0:
+                self.error = f"Desktop client exited with status {returncode}."
+        except Exception as e:
+            # Exceptions in this worker must reach the CLI main thread.
+            self.error = str(e) or type(e).__name__
         finally:
             self.p.send_signal(signal.SIGTERM)
             try:
