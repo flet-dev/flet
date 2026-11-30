@@ -913,6 +913,27 @@ void main() {
     expect(empty.left, moreOrLessEquals(header.left));
   });
 
+  testWidgets('a viewport placeholder lays out at the header width',
+      (tester) async {
+    await _pumpTable(
+        tester,
+        {
+          'empty': {
+            '_c': 'ListView',
+            '_i': 9999,
+            'height': 100.0,
+            'controls': []
+          },
+        },
+        rows: 0,
+        scrollView: (table) =>
+            Align(alignment: Alignment.topLeft, child: table));
+    final header = tester.getRect(find.bySubtype<DataTable>());
+    final placeholder = tester.getRect(find.byType(ListView));
+    expect(placeholder.topLeft, header.bottomLeft);
+    expect(placeholder.size, Size(header.width, 100));
+  });
+
   testWidgets('empty is not shown while there are rows', (tester) async {
     await _pumpTable(tester, {
       'empty': {'_c': 'Text', '_i': 9999, 'value': 'No data'}

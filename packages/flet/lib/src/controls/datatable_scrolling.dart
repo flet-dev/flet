@@ -54,6 +54,14 @@ class ScrollingDataTable extends StatelessWidget {
     var theme = Theme.of(context);
     var scrollbar = ScrollbarConfiguration.fromScrollMode(scrollMode);
 
+    final maxHeight = control.getDouble("data_row_max_height");
+    // DataTable2 used min_width for content and opted out of the outer constraint.
+    final skipProperties =
+        control.internals?["skip_properties"] as List? ?? const [];
+    final legacyMinWidth = skipProperties.contains("min_width")
+        ? control.getDouble("min_width")
+        : null;
+
     // The engine draws its own two scroll bars; the scroll behavior's own
     // would add a second horizontal one on desktop and ignore `scroll`.
     return ScrollConfiguration(
@@ -66,11 +74,16 @@ class ScrollingDataTable extends StatelessWidget {
           checkboxHorizontalMargin:
               control.getDouble("checkbox_horizontal_margin"),
           columnSpacing: control.getDouble("column_spacing"),
-          minWidth: control.getDouble("min_content_width"),
-          bottomMargin: control.getDouble("bottom_padding"),
+          minWidth: control.getDouble("min_content_width") ?? legacyMinWidth,
+          bottomMargin: control.getDouble("bottom_padding") ??
+              control.getDouble("bottom_margin"),
           empty: control.buildWidget("empty"),
-          isHorizontalScrollBarVisible: scrollbar.thumbVisibility,
-          isVerticalScrollBarVisible: scrollbar.thumbVisibility,
+          isHorizontalScrollBarVisible:
+              control.getBool("visible_horizontal_scroll_bar") ??
+                  scrollbar.thumbVisibility,
+          isVerticalScrollBarVisible:
+              control.getBool("visible_vertical_scroll_bar") ??
+                  scrollbar.thumbVisibility,
           scrollbarThickness: scrollbar.thickness,
           fixedLeftColumns: control.getInt("fixed_left_columns", 0)!,
           fixedTopRows: control.getInt("fixed_top_rows", 1)!,
@@ -96,7 +109,8 @@ class ScrollingDataTable extends StatelessWidget {
           dataRowColor: control.getWidgetStateColor("data_row_color", theme),
           // The engine has one row height; DataRow.height sets a row's own.
           dataRowHeight: control.getDouble("data_row_min_height") ??
-              control.getDouble("data_row_max_height"),
+              (maxHeight != null && maxHeight.isFinite ? maxHeight : null) ??
+              control.getDouble("data_row_height"),
           dataTextStyle: control.getTextStyle("data_text_style", theme),
           headingRowColor:
               control.getWidgetStateColor("heading_row_color", theme),
@@ -117,10 +131,12 @@ class ScrollingDataTable extends StatelessWidget {
             column.notifyParent = true;
             var tooltip = parseTooltip(
                 column.get("tooltip"), context, const Placeholder());
+            final width = column.getDouble("width");
             return DataColumn2(
                 size: parseEnum(
                     ColumnSize.values, column.getString("size"), ColumnSize.S)!,
-                fixedWidth: column.getDouble("width"),
+                fixedWidth: width ?? column.getDouble("fixed_width"),
+                fixedWidthIncludesMargins: width != null,
                 numeric: column.getBool("numeric", false)!,
                 tooltip: tooltip?.message,
                 headingRowAlignment:
@@ -137,7 +153,8 @@ class ScrollingDataTable extends StatelessWidget {
               key: ValueKey(row.id),
               selected: row.getBool("selected", false)!,
               color: row.getWidgetStateColor("color", theme),
-              specificRowHeight: row.getDouble("height"),
+              specificRowHeight: row.getDouble("height") ??
+                  row.getDouble("specific_row_height"),
               decoration: row.getBoxDecoration("decoration", context),
               onSelectChanged: row.hasEventHandler("select_change")
                   ? (selected) => row.triggerEvent("select_change", selected)

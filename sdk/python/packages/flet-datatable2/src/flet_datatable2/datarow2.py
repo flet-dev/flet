@@ -1,8 +1,9 @@
-from dataclasses import field
 from typing import Optional
 
 import flet as ft
 from flet.utils.deprecated import deprecated_class
+
+from ._compat import legacy_positional
 
 __all__ = ["DataRow2"]
 
@@ -14,6 +15,19 @@ __all__ = ["DataRow2"]
     version="1.2.0",
     delete_version="1.5.0",
 )
+@legacy_positional(
+    "cells",
+    "color",
+    "selected",
+    "on_long_press",
+    "on_select_change",
+    "decoration",
+    "specific_row_height",
+    "on_double_tap",
+    "on_secondary_tap",
+    "on_secondary_tap_down",
+    "on_tap",
+)
 @ft.control
 class DataRow2(ft.DataRow):
     """
@@ -24,16 +38,9 @@ class DataRow2(ft.DataRow):
     :class:`~flet.DataRow` properties.
     """
 
-    specific_row_height: Optional[ft.Number] = field(
-        default=None, metadata={"skip": True}
-    )
+    specific_row_height: Optional[ft.Number] = None
     """
     The height of the row, in virtual pixels.
 
     Use :attr:`flet.DataRow.height` instead.
     """
-
-    def before_update(self):
-        if self.specific_row_height is not None:
-            self.height = self.specific_row_height
-        super().before_update()

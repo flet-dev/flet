@@ -1,8 +1,9 @@
-from dataclasses import field
 from typing import Optional
 
 import flet as ft
 from flet.utils.deprecated import deprecated_class
+
+from ._compat import legacy_positional
 
 __all__ = ["DataColumn2", "DataColumnSize"]
 
@@ -19,6 +20,14 @@ Deprecated alias of :class:`flet.DataColumnSize`.
     version="1.2.0",
     delete_version="1.5.0",
 )
+@legacy_positional(
+    "label",
+    "numeric",
+    "heading_row_alignment",
+    "on_sort",
+    "fixed_width",
+    "size",
+)
 @ft.control
 class DataColumn2(ft.DataColumn):
     """
@@ -28,7 +37,7 @@ class DataColumn2(ft.DataColumn):
     as :attr:`flet.DataColumn.width`.
     """
 
-    fixed_width: Optional[ft.Number] = field(default=None, metadata={"skip": True})
+    fixed_width: Optional[ft.Number] = None
     """
     The fixed width of the column, in virtual pixels.
 
@@ -39,8 +48,3 @@ class DataColumn2(ft.DataColumn):
     """
     The share of the table width the column gets, relative to other columns.
     """
-
-    def before_update(self):
-        if self.fixed_width is not None:
-            self.width = self.fixed_width
-        super().before_update()

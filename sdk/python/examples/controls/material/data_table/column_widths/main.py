@@ -15,7 +15,7 @@ def main(page: ft.Page):
                 min_content_width=600,
                 columns=[
                     # Fixed width: best for predictable, short fields.
-                    ft.DataColumn(label="Name", width=140),
+                    ft.DataColumn(label="Name", width=164),
                     # Relative size S: a small share of the remaining width.
                     ft.DataColumn(label="Role", size=ft.DataColumnSize.S),
                     # Relative size L: the largest share of what is left.
@@ -37,7 +37,7 @@ def main(page: ft.Page):
                     ),
                     ft.DataRow(
                         cells=[
-                            # Longer than 140px: shows an ellipsis in a fixed column.
+                            # Longer than 164px: shows an ellipsis in a fixed column.
                             ft.DataCell(cell_text("Bartholomew Laurent-Fitzgerald")),
                             ft.DataCell(cell_text("Designer")),
                             ft.DataCell(

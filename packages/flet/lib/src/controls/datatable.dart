@@ -98,7 +98,7 @@ class DataTableControl extends StatelessWidget {
     // A column with a `width` is that wide in every table that draws it.
     var fixedWidths = [
       for (var column in columnControls)
-        switch (column.getDouble("width")) {
+        switch (column.getDouble("width") ?? column.getDouble("fixed_width")) {
           var w? => FixedColumnWidth(w),
           null => null,
         }
@@ -256,7 +256,7 @@ class DataTableControl extends StatelessWidget {
                 child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [table, empty])));
+                    children: [table, _EmptyPlaceholder(child: empty)])));
       }
       return LayoutControl(control: control, child: table);
     }
@@ -447,6 +447,24 @@ class DataTableControl extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Only the header determines the empty table's intrinsic width. The Column
+/// then lays the placeholder out at that width, even if it contains a viewport.
+class _EmptyPlaceholder extends SingleChildRenderObjectWidget {
+  const _EmptyPlaceholder({required super.child});
+
+  @override
+  RenderProxyBox createRenderObject(BuildContext context) =>
+      _RenderEmptyPlaceholder();
+}
+
+class _RenderEmptyPlaceholder extends RenderProxyBox {
+  @override
+  double computeMinIntrinsicWidth(double height) => 0;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => 0;
 }
 
 /// Makes [control], and every control inside it, notify its parent of a

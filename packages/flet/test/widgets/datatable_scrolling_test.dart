@@ -234,6 +234,107 @@ void main() {
     expect(wide - narrow, moreOrLessEquals(100));
   });
 
+  testWidgets('fixed columns can scroll past the viewport', (tester) async {
+    await _pumpTable(tester, {}, rows: 3, columnProps: (_) => {'width': 300});
+    final scrollable = tester
+        .stateList<ScrollableState>(find.byType(Scrollable))
+        .firstWhere((s) => s.axisDirection == AxisDirection.right);
+    expect(scrollable.position.maxScrollExtent, 100);
+    final before = tester.getTopLeft(find.text('H2'));
+    scrollable.position.jumpTo(100);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('H2')), before - const Offset(100, 0));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('exact column widths include margins and can be below 50',
+      (tester) async {
+    await _pumpTable(tester, {},
+        rows: 3,
+        columnProps: (c) => {
+              'width': [100, 30, 80][c]
+            });
+    final table = tester.widget<Table>(find.byType(Table).first);
+    expect(table.columnWidths!.values.map((w) => (w as FixedColumnWidth).value),
+        [100.0, 30.0, 80.0]);
+  });
+
+  testWidgets('an infinite row maximum uses the default row height',
+      (tester) async {
+    await _pumpTable(tester, {'data_row_max_height': double.infinity}, rows: 3);
+    expect(
+        tester.getTopLeft(find.text('r1 c0')).dy -
+            tester.getTopLeft(find.text('r0 c0')).dy,
+        kMinInteractiveDimension);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('legacy scrollbar overrides update independently',
+      (tester) async {
+    final (_, control) = await _pumpTable(
+        tester,
+        {
+          'visible_horizontal_scroll_bar': false,
+          'visible_vertical_scroll_bar': true,
+          'min_content_width': 1000,
+        },
+        rows: 50);
+    Iterable<bool?> visibility() => tester
+        .widgetList<Scrollbar>(find.byType(Scrollbar))
+        .map((bar) => bar.thumbVisibility);
+    expect(visibility(), [false, true]);
+    control.update({'visible_vertical_scroll_bar': false}, shouldNotify: true);
+    await tester.pumpAndSettle();
+    expect(visibility(), [false, false]);
+    control.update({'visible_horizontal_scroll_bar': null}, shouldNotify: true);
+    await tester.pumpAndSettle();
+    expect(visibility(), [null, false]);
+  });
+
+  testWidgets('clearing legacy dimensions restores renderer defaults',
+      (tester) async {
+    final (_, control) = await _pumpTable(
+        tester,
+        {
+          '_internals': {
+            'skip_properties': ['min_width']
+          },
+          'min_width': 900,
+          'bottom_margin': 8,
+          'data_row_height': 40,
+        },
+        rows: 3,
+        columnProps: (c) => {if (c == 0) 'fixed_width': 120},
+        rowProps: {'specific_row_height': 30});
+
+    DataTable2 table() => tester.widget<DataTable2>(find.byType(DataTable2));
+    expect(table().minWidth, 900);
+    expect(table().bottomMargin, 8);
+    expect(table().dataRowHeight, 40);
+    expect((table().columns.first as DataColumn2).fixedWidth, 120);
+    expect((table().rows.first as DataRow2).specificRowHeight, 30);
+    final header = tester.widget<Table>(find.byType(Table).first);
+    expect((header.columnWidths![0] as FixedColumnWidth).value, 144);
+
+    control
+        .children('columns')
+        .first
+        .update({'fixed_width': null}, shouldNotify: true);
+    control
+        .children('rows')
+        .first
+        .update({'specific_row_height': null}, shouldNotify: true);
+    control.update(
+        {'min_width': null, 'bottom_margin': null, 'data_row_height': null},
+        shouldNotify: true);
+    await tester.pumpAndSettle();
+    expect(table().minWidth, isNull);
+    expect(table().bottomMargin, isNull);
+    expect(table().dataRowHeight, isNull);
+    expect((table().columns.first as DataColumn2).fixedWidth, isNull);
+    expect((table().rows.first as DataRow2).specificRowHeight, isNull);
+  });
+
   testWidgets('a row height overrides the table row height', (tester) async {
     await _pumpTable(tester, {'data_row_min_height': 30},
         rows: 3, rowProps: {'height': 70});

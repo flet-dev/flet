@@ -50,6 +50,7 @@ class DataColumn2 extends DataColumn {
       super.headingRowAlignment,
       this.size = ColumnSize.M,
       this.fixedWidth,
+      this.fixedWidthIncludesMargins = true,
       this.minWidth,
       this.isResizable = false});
 
@@ -58,9 +59,13 @@ class DataColumn2 extends DataColumn {
   final ColumnSize size;
 
   /// Defines absolute width of the column in pixel (as opposed to relative size used by default).
-  /// Warning, if the width happens to be larger than available total width other
-  /// columns can be clipped
   final double? fixedWidth;
+
+  /// Flet: the legacy fixed_width excluded the outside margins and had a
+  /// minimum of 50. DataColumn.width specifies the whole column instead.
+  final bool fixedWidthIncludesMargins;
+
+  bool get hasExactWidth => fixedWidth != null && fixedWidthIncludesMargins;
 
   /// Defines the minimum width of the column in pixels.
   /// If not specified, [ColumnDataController.minColWidth] is used.
@@ -1525,23 +1530,26 @@ class DataTable2 extends DataTable {
       totalColAvailableWidth = minWidth!;
     }
 
-    // full margins are added to side column widths when no check box column is
-    // present, half-margin added to first data column width is check box column
-    // is present and full margin added to the right
-    var minColWidth = checkBoxWidth +
-        effectiveHorizontalMargin +
-        (checkBoxWidth > 0
+    // Reserve outside margins only for columns whose width excludes them.
+    // When fixed widths exceed the viewport they create horizontal overflow.
+    final first = columns.first;
+    final last = columns.last;
+    final startMargin = first is DataColumn2 && first.hasExactWidth
+        ? 0.0
+        : checkBoxWidth > 0
             ? effectiveHorizontalMargin / 2
-            : effectiveHorizontalMargin);
-    totalColAvailableWidth = totalColAvailableWidth - minColWidth;
-
-    // We only check fixed width if there are no resisable columns
-    if (totalExtraWidth == 0) {
-      assert(totalFixedWidth < totalColAvailableWidth,
-          "DataTable2, combined width of columns of fixed width is greater than availble parent width. Table will be clipped");
-    }
+            : effectiveHorizontalMargin;
+    final endMargin = last is DataColumn2 && last.hasExactWidth
+        ? 0.0
+        : effectiveHorizontalMargin;
     totalColAvailableWidth = math.max(
-        0.0, totalColAvailableWidth - totalFixedWidth - totalExtraWidth);
+        0.0,
+        totalColAvailableWidth -
+            checkBoxWidth -
+            startMargin -
+            endMargin -
+            totalFixedWidth -
+            totalExtraWidth);
     var columnWidth = totalColAvailableWidth / columns.length;
     var totalColCalculatedWidth = 0.0;
     // adjust column sizes relative to S, M, L
@@ -1588,31 +1596,16 @@ class DataTable2 extends DataTable {
           (columns[i] as DataColumn2).minWidth != null)) {
         minColWidth = (columns[i] as DataColumn2).minWidth!;
       }
-      if (widths[i] < minColWidth) {
+      final column = columns[i];
+      if (!(column is DataColumn2 && column.hasExactWidth) &&
+          widths[i] < minColWidth) {
         widths[i] = minColWidth;
         columnDataController.colsWidthNoExtra[i] = widths[i];
       }
     }
 
-    // add margins to side columns
-    if (widths.length == 1) {
-      widths[0] = math.max(
-          0,
-          widths[0] +
-              effectiveHorizontalMargin +
-              (checkBoxWidth > 0
-                  ? effectiveHorizontalMargin / 2
-                  : effectiveHorizontalMargin));
-    } else if (widths.length > 1) {
-      widths[0] = math.max(
-          0,
-          widths[0] +
-              (checkBoxWidth > 0
-                  ? effectiveHorizontalMargin / 2
-                  : effectiveHorizontalMargin));
-      widths[widths.length - 1] =
-          math.max(0, widths[widths.length - 1] + effectiveHorizontalMargin);
-    }
+    widths[0] += startMargin;
+    widths[widths.length - 1] += endMargin;
     return widths;
   }
 
