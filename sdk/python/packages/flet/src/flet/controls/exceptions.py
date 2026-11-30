@@ -42,7 +42,7 @@ class FletPageDisconnectedException(FletException):
 
 class HostRequestError(FletException):
     """
-    Raised by :meth:`Page.request_host() <flet.Page.request_host>` when the
+    Raised by :meth:`flet.Page.request_host` when the
     host app doesn't answer a request with a result.
     """
 
@@ -72,6 +72,6 @@ class HostRequestRefused(FletException):
     """
     Raise from a [`FletApp.on_guest_request`][flet.FletApp.on_guest_request]
     handler to decline a request, for example when the user said no. The
-    embedded app's :meth:`Page.request_host() <flet.Page.request_host>` raises
+    embedded app's :meth:`flet.Page.request_host` raises
     :class:`~flet.HostRequestError` with `kind` `"refused"` and this message.
     """
