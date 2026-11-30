@@ -12,6 +12,7 @@ import 'package:flet_color_pickers/flet_color_pickers.dart'
     as flet_color_picker;
 import 'package:flet_datatable2/flet_datatable2.dart' as flet_datatable2;
 import "package:flet_flashlight/flet_flashlight.dart" as flet_flashlight;
+import "package:flet_fluent_ui/flet_fluent_ui.dart" as flet_fluent_ui;
 import 'package:flet_geolocator/flet_geolocator.dart' as flet_geolocator;
 import 'package:flet_lottie/flet_lottie.dart' as flet_lottie;
 import 'package:flet_local_auth/flet_local_auth.dart' as flet_local_auth;
@@ -32,7 +33,9 @@ import 'package:flet_spinkit/flet_spinkit.dart' as flet_spinkit;
 // --FAT_CLIENT_START--
 import 'package:flet_video/flet_video.dart' as flet_video;
 // --FAT_CLIENT_END--
+// --WEBVIEW_IMPORT_START--
 import 'package:flet_webview/flet_webview.dart' as flet_webview;
+// --WEBVIEW_IMPORT_END--
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -59,6 +62,7 @@ void main([List<String>? args]) async {
     flet_color_picker.Extension(),
     flet_datatable2.Extension(),
     flet_flashlight.Extension(),
+    flet_fluent_ui.Extension(),
     flet_geolocator.Extension(),
     flet_lottie.Extension(),
     flet_local_auth.Extension(),
@@ -68,7 +72,9 @@ void main([List<String>? args]) async {
     flet_secure_storage.Extension(),
     flet_shadcn_ui.Extension(),
     flet_spinkit.Extension(),
+    // --WEBVIEW_EXTENSION_START--
     flet_webview.Extension(),
+    // --WEBVIEW_EXTENSION_END--
 
     // --FAT_CLIENT_START--
     // --RIVE_EXTENSION_START--
