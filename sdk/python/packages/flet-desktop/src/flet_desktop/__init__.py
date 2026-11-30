@@ -45,8 +45,7 @@ logger = logging.getLogger(flet_desktop.__name__)
 # Each entry maps a minimum glibc (major, minor) to a distro_id used in
 # release artifact filenames, and the architectures it is built for.
 _GLIBC_DISTRO_TABLE = [
-    ((2, 28), "debian10", ("amd64",)),
-    ((2, 31), "ubuntu20.04", ("amd64", "arm64")),
+    ((2, 31), "ubuntu20.04", ("amd64",)),
     ((2, 35), "ubuntu22.04", ("amd64", "arm64")),
     ((2, 36), "debian12", ("amd64", "arm64")),
     ((2, 39), "ubuntu24.04", ("amd64", "arm64")),

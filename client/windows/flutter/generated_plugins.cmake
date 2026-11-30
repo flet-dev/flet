@@ -11,14 +11,14 @@ list(APPEND FLUTTER_PLUGIN_LIST
   geolocator_windows
   local_auth_windows
   media_kit_libs_windows_video
-  media_kit_video
   pasteboard
   permission_handler_windows
   record_windows
   rive_native
   screen_retriever_windows
-  share_plus
   url_launcher_windows
+  share_plus
+  media_kit_video
   window_manager
 )
 
