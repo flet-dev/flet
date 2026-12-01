@@ -18,6 +18,7 @@ class _SlidePickerControlState extends State<SlidePickerControl> {
 
   void _onColorChanged(Color color) {
     final colorHex = color.toHex();
+    widget.control.updateProperties({"color": colorHex}, notify: true);
     widget.control.triggerEvent("color_change", colorHex);
   }
 
