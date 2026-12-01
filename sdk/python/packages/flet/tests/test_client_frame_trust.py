@@ -1712,6 +1712,68 @@ class TestControlDeclarations:
         assert opened.expanded is False
         assert closed.expanded is False
 
+    @pytest.mark.asyncio
+    async def test_editable_only_follows_the_declaration_not_a_name(self, session):
+        """A read-only control blocks the fields it marks, whatever they're called."""
+        edits = []
+
+        @ft.control("Note")
+        class Note(ft.LayoutControl):
+            text: Annotated[
+                str, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.EDITABLE_ONLY
+            ] = "kept"
+            value: Annotated[str, ft.ClientPolicy.WRITABLE] = ""
+            read_only: bool = True
+            on_edit: Annotated[
+                Optional[Handler["Note"]], ft.ClientPolicy.EDITABLE_ONLY
+            ] = None
+            on_change: Optional[Handler["Note"]] = None
+
+        note = Note(on_edit=edits.append, on_change=edits.append)
+        _mount(session, note)
+
+        session.apply_patch(note._i, {"text": "forged", "value": "free"})
+        await session.dispatch_event(note._i, "edit", None)
+        await session.dispatch_event(note._i, "change", None)
+        assert note.text == "kept"
+        assert note.value == "free"
+        assert len(edits) == 1
+
+        note.read_only = False
+        session.apply_patch(note._i, {"text": "typed"})
+        await session.dispatch_event(note._i, "edit", None)
+        assert note.text == "typed"
+        assert len(edits) == 2
+
+    def test_editable_only_requires_a_read_only_field(self):
+        """A control can't mark input as editable-only without a `read_only` field."""
+        with pytest.raises(
+            ValueError, match=r"Bad: ClientPolicy\.EDITABLE_ONLY requires a read_only"
+        ):
+
+            @ft.control("Bad")
+            class Bad(ft.LayoutControl):
+                text: Annotated[str, ft.ClientPolicy.EDITABLE_ONLY] = ""
+
+    def test_dialog_subclass_receives_its_close_without_redeclaring_open(self, session):
+        """A dialog keeps the base `open` declaration: it can close, not open."""
+
+        @ft.control("Notice")
+        class Notice(ft.DialogControl):
+            message: str = ""
+
+        assert "open" in Notice._client_writable
+        assert Notice._client_close_only == {"open"}
+        opened = Notice(open=True)
+        closed = Notice()
+        _mount(session, opened, closed)
+
+        session.apply_patch(opened._i, {"open": False})
+        session.apply_patch(closed._i, {"open": True})
+
+        assert opened.open is False
+        assert closed.open is False
+
     def test_python_only_composite_control_has_no_writable_fields(self):
         """A field added by a Python-only control isn't writable by a client."""
 
@@ -1733,12 +1795,15 @@ class TestControlDeclarations:
         assert field._client_writable == {"selection"}
         assert ft.TextField._client_writable == {"selection", "value"}
 
-    def test_dialog_field_is_writable_only_for_opted_in_subclasses(self):
+    def test_dialog_redeclaring_open_without_writable_opts_out(self):
+        """Redeclaring `open` without the marker opts out; it stays close-only."""
+
         @ft.control("CustomDialog")
         class CustomDialog(ft.DialogControl):
-            pass
+            open: bool = False
 
         assert "open" not in CustomDialog._client_writable
+        assert CustomDialog._client_close_only == {"open"}
         assert "open" in ft.SnackBar._client_writable
 
     def test_client_writable_coexists_with_validation_metadata(self):
@@ -1907,8 +1972,8 @@ class TestClosedOverlays:
         assert calls == []
 
     @pytest.mark.asyncio
-    async def test_picker_closed_by_the_user_reports_its_value_once(self, session):
-        """The close, `change` and `dismiss` a picker sends all reach Python once."""
+    async def test_picker_closed_by_the_user_reports_its_pick(self, session):
+        """A picker reports its value and `change` before the close and `dismiss`."""
         changes, dismisses = [], []
         picker = ft.DatePicker(
             open=True, on_change=changes.append, on_dismiss=dismisses.append
@@ -1916,10 +1981,11 @@ class TestClosedOverlays:
         _mount(session, picker)
         when = datetime.datetime(2026, 5, 20, tzinfo=datetime.timezone.utc)
 
-        session.apply_patch(picker._i, {"value": when, "open": False})
+        session.apply_patch(picker._i, {"value": when})
         await session.dispatch_event(picker._i, "change", when.isoformat())
-        await session.dispatch_event(picker._i, "change", when.isoformat())
+        session.apply_patch(picker._i, {"open": False})
         await session.dispatch_event(picker._i, "dismiss", False)
+        await session.dispatch_event(picker._i, "change", when.isoformat())
 
         assert picker.value == when
         assert picker.open is False
@@ -1927,14 +1993,13 @@ class TestClosedOverlays:
         assert len(dismisses) == 1
 
     @pytest.mark.asyncio
-    async def test_dismissed_picker_allows_no_later_change(self, session):
-        """After `dismiss` ends a close, a `change` can't come from the picker."""
+    async def test_change_after_the_close_is_ignored(self, session):
+        """A closed picker shows nothing to pick from, so `change` can't follow."""
         changes = []
         picker = ft.TimePicker(open=True, on_change=changes.append)
         _mount(session, picker)
 
-        session.apply_patch(picker._i, {"open": False})
-        await session.dispatch_event(picker._i, "dismiss", True)
+        session.apply_patch(picker._i, {"value": "10:00", "open": False})
         await session.dispatch_event(picker._i, "change", "10:00")
 
         assert changes == []
@@ -1997,36 +2062,6 @@ class TestClosedOverlays:
         await pending
 
         assert len(actions) == 1
-
-    @pytest.mark.asyncio
-    async def test_close_without_a_value_allows_no_change(self, session):
-        """Only a close that carries a picked value is followed by `change`."""
-        changes = []
-        picker = ft.DatePicker(open=True, on_change=changes.append)
-        _mount(session, picker)
-
-        session.apply_patch(picker._i, {"open": False})
-        await session.dispatch_event(picker._i, "change", "2001-01-01")
-
-        assert changes == []
-
-    @pytest.mark.asyncio
-    async def test_change_long_after_the_close_is_ignored(self, session, monkeypatch):
-        """The `change` a picker sends after closing comes right after the close."""
-        import flet.messaging.session as session_module
-
-        now = [1000.0]
-        monkeypatch.setattr(session_module.time, "monotonic", lambda: now[0])
-        changes = []
-        picker = ft.DatePicker(open=True, on_change=changes.append)
-        _mount(session, picker)
-        when = datetime.datetime(2026, 5, 20, tzinfo=datetime.timezone.utc)
-
-        session.apply_patch(picker._i, {"value": when, "open": False})
-        now[0] += 60
-        await session.dispatch_event(picker._i, "change", when.isoformat())
-
-        assert changes == []
 
     @pytest.mark.asyncio
     async def test_event_for_a_control_removed_before_it_runs_is_dropped(self, session):
