@@ -309,6 +309,17 @@ class TestSdks:
         assert _clean(app, "--sdks", "--yes") == 0
         assert sdk.exists()
 
+    @pytest.mark.parametrize(
+        "java",
+        [("bin", "java"), ("bin", "java.exe"), ("Contents", "Home", "bin", "java")],
+    )
+    def test_deletes_jdk_of_older_flet(self, app, home, java):
+        """A JDK an older Flet installed (`17.0.13+11`) goes too, in any layout."""
+        old = _write(home.joinpath("java", "17.0.13+11", *java)).parents[len(java) - 1]
+
+        assert _clean(app, "--sdks", "--yes") == 0
+        assert not old.exists()
+
     def test_keeps_java_home(self, app, monkeypatch):
         """Flet's JDK is kept while `JAVA_HOME` points into it."""
         jdk = _jdk()

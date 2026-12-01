@@ -70,7 +70,7 @@ class Command(BaseCommand):
             action="store_true",
             default=False,
             help="Also delete the SDKs Flet installed: the Flutter SDKs in "
-            "`~/flutter`, the JDK in `~/java` and the Android SDK in "
+            "`~/flutter`, the JDKs in `~/java` and the Android SDK in "
             "`~/Android/sdk` (Android emulators that use it stop working until it "
             "is installed again). Android Studio's SDK, and an SDK that `PATH`, "
             "`FLUTTER_ROOT`, "

@@ -49,6 +49,10 @@ _FLUTTER_DIR_NAME = re.compile(
     r"^(?P<version>\d+\.\d+\.\d+(?:[-+.][0-9A-Za-z.+-]+)?)(?P<temp>_temp)?$"
 )
 
+#: A JDK directory name as created by `install_jdk`, `<release>+<build>`, e.g.
+#: `17.0.13+11` (Flet 1.1 and earlier) or `21.0.13.1+2`.
+_JDK_DIR_NAME = re.compile(r"^\d+(?:\.\d+)*\+\d+$")
+
 
 @dataclass
 class CleanTarget:
@@ -220,15 +224,20 @@ def get_sdk_targets(flutter_version: Optional[str]) -> list[CleanTarget]:
                 )
             )
 
-    jdk_dir = get_jdk_dir()
-    if jdk_dir.is_dir():
-        target = CleanTarget(f"JDK {JDK_DIR_NAME}", jdk_dir, "sdks")
-        java_in_use = [
-            p for p in (_which("java"), _env_path("JAVA_HOME")) if p is not None
-        ]
-        if any(_is_within(p, jdk_dir) for p in java_in_use):
-            target.keep_reason = "`JAVA_HOME` or the `java` on PATH points to it"
-        targets.append(target)
+    # Every JDK Flet installed, not only the one this version uses, so the JDK
+    # of an older Flet version goes too.
+    java_root = get_jdk_dir().parent
+    java_in_use = [p for p in (_which("java"), _env_path("JAVA_HOME")) if p is not None]
+    if java_root.is_dir() and not java_root.is_symlink():
+        for entry in sorted(java_root.iterdir(), key=lambda p: p.name):
+            if not _JDK_DIR_NAME.match(entry.name) or not _is_jdk(entry):
+                continue
+            target = CleanTarget(f"JDK {entry.name}", entry, "sdks")
+            if entry.name == JDK_DIR_NAME:
+                target.note = "used by this Flet version"
+            if any(_is_within(p, entry) for p in java_in_use):
+                target.keep_reason = "`JAVA_HOME` or the `java` on PATH points to it"
+            targets.append(target)
 
     android_dir = AndroidSDK.default_android_home_dir()
     if android_dir.is_dir():
@@ -420,3 +429,16 @@ def _is_flutter_sdk(path: Path) -> bool:
     return (path / "bin" / "flutter").exists() or (
         path / "bin" / "flutter.bat"
     ).exists()
+
+
+def _is_jdk(path: Path) -> bool:
+    """Return whether `path` holds a JDK, laid out as on macOS or elsewhere."""
+
+    return any(
+        path.joinpath(*parts).exists()
+        for parts in (
+            ("bin", "java"),
+            ("bin", "java.exe"),
+            ("Contents", "Home", "bin", "java"),
+        )
+    )
