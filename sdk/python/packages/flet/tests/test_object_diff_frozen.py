@@ -564,7 +564,9 @@ def test_both_frozen_hosted_by_in_place():
         ],
     )
     assert hasattr(ch, "_frozen")
-    with pytest.raises(Exception, match="Frozen controls cannot be updated."):
+    with pytest.raises(
+        Exception, match="LineChart control is frozen and its `width` cannot be changed"
+    ):
         ch.width = 100
 
 
@@ -1441,7 +1443,7 @@ def test_frozen_control_can_set_properties_in_build(cls):
     box = new.controls[0]
     assert box.content.value == "built"
     assert box.content in added_controls
-    with pytest.raises(RuntimeError, match="Frozen"):
+    with pytest.raises(RuntimeError, match="its `bgcolor` cannot be changed"):
         box.bgcolor = "red"
 
 
@@ -1468,7 +1470,7 @@ def test_only_children_of_isolated_control_stay_mutable(cls, frozen):
     text = new.controls[0].content
     assert hasattr(text, "_frozen") is frozen
     if frozen:
-        with pytest.raises(RuntimeError, match="Frozen"):
+        with pytest.raises(RuntimeError, match="its `value` cannot be changed"):
             text.value = "changed"
     else:
         text.value = "changed"

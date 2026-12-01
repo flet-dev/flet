@@ -452,9 +452,15 @@ class TextField(FormFieldControl, AdaptiveControl):
     ```
     """
 
-    value: Annotated[str, ClientPolicy.WRITABLE, ClientPolicy.ENABLED_ONLY] = ""
+    value: Annotated[
+        Optional[str], ClientPolicy.WRITABLE, ClientPolicy.ENABLED_ONLY
+    ] = ""
     """
     Current value of this text field.
+
+    In a declarative component, pass `None` to preserve the user's input when
+    the component re-renders. The field initially displays empty text, and its
+    value stays `None` until the user edits it or :meth:`clear` is called.
     """
 
     selection: Annotated[Optional[TextSelection], ClientPolicy.WRITABLE] = None
@@ -880,3 +886,16 @@ class TextField(FormFieldControl, AdaptiveControl):
             or self.focused_color is not None
         ) and self.filled is None:
             self.filled = True  # required to display any of the above colors
+
+    async def clear(self) -> None:
+        """
+        Clears the text of this field.
+
+        :attr:`value` becomes an empty string.
+        Like setting :attr:`value`, this doesn't trigger :attr:`on_change`.
+
+        In a declarative app, built from `@ft.component` functions, this is the
+        way to empty a field whose :attr:`value` is not bound to state. If
+        :attr:`value` comes from state, set that state to an empty string instead.
+        """
+        self.page.session.set_field_values(self, {"value": ""})
