@@ -26,12 +26,15 @@ class TimePickerControl extends StatelessWidget {
         control.getIconData("switch_to_input_icon");
     var locale = control.getLocale("locale");
 
+    /// Reports the closed dialog to Python: the picked value and `change` while
+    /// the picker still counts as open there, then the close and `dismiss`.
     void onClosed(TimeOfDay? timeValue) {
       control.updateProperties({"_open": false}, python: false);
-      control.updateProperties({"value": timeValue ?? value, "open": false});
+      control.updateProperties({"value": timeValue ?? value});
       if (timeValue != null) {
         control.triggerEvent("change", timeValue);
       }
+      control.updateProperties({"open": false});
       control.triggerEvent("dismiss", timeValue == null);
     }
 

@@ -12,11 +12,13 @@ class DialogControl(AdaptiveControl):
     A base class for dialog controls.
     """
 
-    open: Annotated[bool, ClientPolicy.CLOSE_ONLY] = False
+    open: Annotated[bool, ClientPolicy.WRITABLE, ClientPolicy.CLOSE_ONLY] = False
     """
     Set to `True` to display this dialog.
 
-    A client can only close a dialog, so this field accepts only `False` from it.
+    A client can only close a dialog, so this field accepts only `False` from it. A
+    subclass that redeclares this field marks it `ClientPolicy.WRITABLE` to keep
+    receiving that.
     """
 
     on_dismiss: Optional[ControlEventHandler["DialogControl"]] = None

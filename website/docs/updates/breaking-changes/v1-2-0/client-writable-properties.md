@@ -14,8 +14,9 @@ The [breaking changes and deprecations index](../index.md) lists the guides crea
 ## Summary
 
 Starting with Flet 1.2.0, Python applies a property that a control's Dart code sends
-with `updateProperties()` only if its Python field is marked with
+with `updateProperties()` only if its Python field is marked with [`ft.ClientPolicy.WRITABLE`][flet.ClientPolicy.WRITABLE], as in
 `Annotated[..., ft.ClientPolicy.WRITABLE]`. Every other property sent by a client is ignored.
+[`ClientPolicy`][flet.ClientPolicy] describes each marker.
 
 All controls that ship with Flet declare theirs. A control from an extension has to do
 the same if its Dart code sends values to Python. Without the declaration, the widget
@@ -30,7 +31,7 @@ Ignored a value a client sent for Rating.stars. If the control's Dart code updat
 ```
 
 An extension's `on_*` handlers receive ordinary Dart events by default. Use
-`ft.ClientPolicy.ENABLED_ONLY` or `ft.ClientPolicy.SERVER_ONLY_EVENT` on handlers with the restrictions described
+[`ft.ClientPolicy.ENABLED_ONLY`][flet.ClientPolicy.ENABLED_ONLY] or [`ft.ClientPolicy.SERVER_ONLY_EVENT`][flet.ClientPolicy.SERVER_ONLY_EVENT] on handlers with the restrictions described
 in the [migration guide](#migration-guide).
 
 ## Background
@@ -71,13 +72,17 @@ new annotation determines whether the client can write it. To accept updates in 
 one widget, mark the field on that subclass and preserve the inherited default and
 constructor options.
 
-Add `ft.ClientPolicy.ENABLED_ONLY` to each field or handler the widget updates or
+Add [`ft.ClientPolicy.ENABLED_ONLY`][flet.ClientPolicy.ENABLED_ONLY] to each field or handler the widget updates or
 calls only while enabled. Flet checks both the control and its ancestors.
-Use `ft.ClientPolicy.SERVER_ONLY_EVENT` for events dispatched exclusively by Python,
+Add [`ft.ClientPolicy.EDITABLE_ONLY`][flet.ClientPolicy.EDITABLE_ONLY] to the fields and handlers a widget with a `read_only` field
+doesn't update or call while read-only.
+Use [`ft.ClientPolicy.SERVER_ONLY_EVENT`][flet.ClientPolicy.SERVER_ONLY_EVENT] for events dispatched exclusively by Python,
 such as a notification that the server has saved a rating. Add
-`ft.ClientPolicy.CLOSE_ONLY` to a `bool` field the widget only sets to `False`, such as
+[`ft.ClientPolicy.CLOSE_ONLY`][flet.ClientPolicy.CLOSE_ONLY] to a `bool` field the widget only sets to `False`, such as
 the `open` of a panel a user can close but not open; Python ignores a `True` from the
-client. The `open` of a `DialogControl` subclass already has it.
+client. The `open` of a `DialogControl` subclass already has both markers, unless the
+subclass redeclares `open`: then its declaration needs `ft.ClientPolicy.WRITABLE`, and
+keeps `CLOSE_ONLY`.
 
 ```python
 from typing import Annotated, Optional
@@ -117,8 +122,9 @@ These affect what a client can do, and may matter to an app:
   `click` and `long_press` of a button, or `value` and `change` of a `TextField`. Widgets
   that keep working while disabled, such as `GestureDetector`, `SearchBar`, `AutoComplete`
   and the date and time pickers, are unaffected.
-- **Read-only controls.** Python ignores `value` and `change` for a control with
-  `read_only=True`.
+- **Read-only controls.** Python ignores `value` and `change` of a read-only control
+  that ships with Flet, such as a `TextField` with `read_only=True`. An extension marks
+  its own with `ft.ClientPolicy.EDITABLE_ONLY`.
 - **Dialogs.** A client can close a dialog, but not open one.
 - **Events only Python triggers.** Python ignores `connect`, `disconnect`, `close`,
   `login`, `logout` and `views_pop_until` on the page when they come from a client. An

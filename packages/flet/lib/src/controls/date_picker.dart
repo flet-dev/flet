@@ -27,12 +27,15 @@ class DatePickerControl extends StatelessWidget {
         control.getIconData("switch_to_input_icon");
     var locale = control.getLocale("locale");
 
+    /// Reports the closed dialog to Python: the picked value and `change` while
+    /// the picker still counts as open there, then the close and `dismiss`.
     void onClosed(DateTime? dateValue) {
       control.updateProperties({"_open": false}, python: false);
-      control.updateProperties({"value": dateValue ?? value, "open": false});
+      control.updateProperties({"value": dateValue ?? value});
       if (dateValue != null) {
         control.triggerEvent("change", dateValue);
       }
+      control.updateProperties({"open": false});
       control.triggerEvent("dismiss", dateValue == null);
     }
 

@@ -3,7 +3,6 @@ import contextlib
 import dataclasses
 import inspect
 import logging
-import time
 import traceback
 import weakref
 from collections.abc import Awaitable, Callable
@@ -86,17 +85,6 @@ _HIDDEN_CONTROL_EVENTS = frozenset(
 """Events a client can send for a hidden control, as they end what a control was doing
 when it stopped rendering. A hidden control sends no others, as it isn't rendered."""
 
-_CLOSING_DIALOG_EVENTS = frozenset({"change"})
-"""Events a dialog sends once after a client closed it, such as a picker reporting the
-value the user picked."""
-
-_CLOSING_DIALOG_SECONDS = 5.0
-"""How long after a client closes a dialog it can send one of `_CLOSING_DIALOG_EVENTS`.
-A picker sends it right after the patch that closes it."""
-
-_READ_ONLY_INPUTS = frozenset({"change", "value"})
-"""Events and fields a client doesn't send for a read-only control."""
-
 _REJECTED_VALUES_INTERVAL = 0.1
 """Seconds between sends of the values rejected from a client, which bounds the traffic
 that small frames can cause when a field holds a large value."""
@@ -134,20 +122,15 @@ def _warn_ignored_field(control: BaseControl, name: str) -> None:
     )
 
 
-def _is_hidden(control: BaseControl, *, closing: bool = False) -> bool:
+def _is_hidden(control: BaseControl) -> bool:
     """
     Whether the client renders no widget for a control, because `visible` of the control
     or of an ancestor is `False`, the control is a closed dialog, or an ancestor doesn't
     render the branch holding it, such as a closed dialog.
 
     The walk stops at the page, whose `visible` has no effect on the client.
-
-    Args:
-        control: The control to check.
-        closing: Whether the control is a dialog that a client just closed, which still
-            sends the events that end its closing.
     """
-    if isinstance(control, DialogControl) and not control.open and not closing:
+    if isinstance(control, DialogControl) and not control.open:
         return True
     current, child = control, None
     while current is not None and not isinstance(current, BasePage):
@@ -171,7 +154,7 @@ def _is_disabled(control: BaseControl) -> bool:
 
 
 def _rendering_blocks_input(
-    control: BaseControl, name: str, *, event: bool = False, closing: bool = False
+    control: BaseControl, name: str, *, event: bool = False
 ) -> bool:
     """
     Whether the state of a control rules out a client's event or value.
@@ -180,23 +163,22 @@ def _rendering_blocks_input(
         control: The target control.
         name: The event or field name sent by the client.
         event: Whether this is an event sent to the corresponding `on_*` field.
-        closing: Whether the control is a dialog that a client just closed.
 
     Returns:
         `True` if the name can't come from a real client in the control's state: it is
             hidden, it is disabled and the field requires `ClientPolicy.ENABLED_ONLY`,
-            or it is read-only and the name is an edit. Services and windows render
-            no widget of their own.
+            or it is read-only and the field requires `ClientPolicy.EDITABLE_ONLY`.
+            Services and windows render no widget of their own.
     """
     if isinstance(control, (Service, Window)):
         return False
     kept = _HIDDEN_CONTROL_EVENTS if event else _PATCHABLE_WHEN_HIDDEN
-    if name not in kept and _is_hidden(control, closing=closing):
+    if name not in kept and _is_hidden(control):
         return True
     field_name = f"on_{name}" if event else name
     if field_name in control._enabled_only and _is_disabled(control):
         return True
-    return name in _READ_ONLY_INPUTS and getattr(control, "read_only", False) is True
+    return field_name in control._editable_only and control.read_only is True
 
 
 class Session:
@@ -251,9 +233,6 @@ class Session:
         """Names of the fields to send back to the client, by control ID."""
         self.__rejected_fields_timer: Optional[asyncio.TimerHandle] = None
         """The pending send of :attr:`__rejected_fields`, if any."""
-        self.__closing_dialogs: dict[int, float] = {}
-        """Deadlines, by dialog ID, until which a dialog a client closed can send one of
-        `_CLOSING_DIALOG_EVENTS`."""
 
         session_id = self.__id
         weakref.finalize(
@@ -480,7 +459,6 @@ class Session:
         # a failed callback must not roll back an already-submitted service.
         for removed_control in removed_controls:
             self.__index.pop(removed_control._i, None)
-            self.__closing_dialogs.pop(removed_control._i, None)
         for added_control in added_controls:
             self.__index[added_control._i] = added_control
 
@@ -570,7 +548,6 @@ class Session:
             else:
                 allowed[name] = value
 
-        was_open = isinstance(control, DialogControl) and control.open
         validated = allowed and has_rules(type(control))
         before = {
             name: getattr(control, name)
@@ -584,12 +561,6 @@ class Session:
             logger.debug("Ignored invalid client values of %s", control)
             restore_fields(control, before)
             rejected.extend(before)
-
-        if was_open and not control.open and allowed.keys() - {"open"}:
-            # A picker closes with the value the user picked, then reports it.
-            self.__closing_dialogs[control._i] = (
-                time.monotonic() + _CLOSING_DIALOG_SECONDS
-            )
 
         if rejected:
             self.__schedule_field_values(control, rejected)
@@ -828,21 +799,10 @@ class Session:
             logger.debug("Control with ID %s not found.", control_id)
             return None
 
-        deadline = self.__closing_dialogs.get(control._i)
-        closing = deadline is not None and time.monotonic() <= deadline
-        if deadline is not None and (
-            not closing or event_name in ("dismiss", *_CLOSING_DIALOG_EVENTS)
-        ):
-            del self.__closing_dialogs[control._i]
         if (
             not isinstance(event_name, str)
             or event_name in control._server_events
-            or _rendering_blocks_input(
-                control,
-                event_name,
-                event=True,
-                closing=closing and event_name in _CLOSING_DIALOG_EVENTS,
-            )
+            or _rendering_blocks_input(control, event_name, event=True)
             or not control._accepts_client_event(event_name, event_data)
         ):
             logger.debug("Ignored client event %s of %s", event_name, control)

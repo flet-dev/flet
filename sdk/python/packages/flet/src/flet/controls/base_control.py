@@ -76,6 +76,10 @@ class ClientPolicy(Enum):
     """Accept client input for this field or handler only while the control and its
     ancestors are enabled."""
 
+    EDITABLE_ONLY = "editable_only"
+    """Accept client input for this field or handler only while the control's
+    `read_only` is not `True`. The control must have a `read_only` field."""
+
     SERVER_ONLY_EVENT = "server_only_event"
     """Reserve this `on_*` handler for events dispatched by Python."""
 
@@ -221,6 +225,7 @@ def _collect_client_rules(cls: type) -> None:
         if ClientPolicy.WRITABLE in _markers(field_annotation(cls, f))
     }
     enabled_only = set()
+    editable_only = set()
     server_events = set()
     close_only = set()
     names = {f.name for f in fields(cls)}
@@ -230,6 +235,8 @@ def _collect_client_rules(cls: type) -> None:
         for marker in _markers(hint):
             if marker is ClientPolicy.ENABLED_ONLY:
                 enabled_only.add(name)
+            elif marker is ClientPolicy.EDITABLE_ONLY:
+                editable_only.add(name)
             elif marker is ClientPolicy.CLOSE_ONLY:
                 close_only.add(name)
             elif marker is ClientPolicy.SERVER_ONLY_EVENT:
@@ -241,7 +248,13 @@ def _collect_client_rules(cls: type) -> None:
                 server_events.add(name.removeprefix("on_"))
 
     cls._client_writable = frozenset(writable)
+    if editable_only and "read_only" not in names:
+        raise ValueError(
+            f"{cls.__qualname__}: ClientPolicy.EDITABLE_ONLY requires a read_only field"
+        )
+
     cls._enabled_only = frozenset(enabled_only)
+    cls._editable_only = frozenset(editable_only)
     cls._server_events = frozenset(server_events)
     cls._client_close_only = frozenset(close_only)
 
@@ -298,6 +311,12 @@ class BaseControl:
     _enabled_only: ClassVar[frozenset[str]] = frozenset()
     """
     Field names marked with `ClientPolicy.ENABLED_ONLY`. Handlers keep the `on_` prefix.
+    """
+
+    _editable_only: ClassVar[frozenset[str]] = frozenset()
+    """
+    Field names marked with `ClientPolicy.EDITABLE_ONLY`. Handlers keep the `on_`
+    prefix.
     """
 
     _server_events: ClassVar[frozenset[str]] = frozenset()

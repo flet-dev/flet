@@ -505,9 +505,10 @@ widget.control.updateProperties({"stars": stars});
 widget.control.triggerEvent("change", stars);
 ```
 
-Mark each field the Dart code sends with `Annotated[..., ft.ClientPolicy.WRITABLE]`.
-Add `ft.ClientPolicy.ENABLED_ONLY` to each field or handler that the widget updates or calls
-only while enabled.
+Mark each field the Dart code sends with [`ft.ClientPolicy.WRITABLE`][flet.ClientPolicy.WRITABLE], as in
+`Annotated[..., ft.ClientPolicy.WRITABLE]`. Add [`ft.ClientPolicy.ENABLED_ONLY`][flet.ClientPolicy.ENABLED_ONLY] to each field or handler that the
+widget updates or calls only while enabled. If the control has a `read_only` field, add
+[`ft.ClientPolicy.EDITABLE_ONLY`][flet.ClientPolicy.EDITABLE_ONLY] to the fields and handlers the widget doesn't update or call while read-only.
 
 ```python
 from typing import Annotated, Optional
@@ -524,9 +525,9 @@ class Rating(ft.LayoutControl):
 ```
 
 For events that only Python dispatches, mark the `on_*` handler with
-`ft.ClientPolicy.SERVER_ONLY_EVENT`. For a `bool` field the widget only ever sets to `False`,
-such as an `open` the user can close but not open, add `ft.ClientPolicy.CLOSE_ONLY`.
-Subclasses inherit these restrictions.
+[`ft.ClientPolicy.SERVER_ONLY_EVENT`][flet.ClientPolicy.SERVER_ONLY_EVENT]. For a `bool` field the widget only ever sets to `False`, such as an `open` the user
+can close but not open, add [`ft.ClientPolicy.CLOSE_ONLY`][flet.ClientPolicy.CLOSE_ONLY]. Subclasses inherit these restrictions.
+[`ClientPolicy`][flet.ClientPolicy] describes each marker.
 
 Python ignores any other property it receives, because a client can send anything. Treat
 a marked field as user input in the same way as the data of an event: it can hold any
