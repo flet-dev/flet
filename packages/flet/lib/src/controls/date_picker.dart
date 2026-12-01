@@ -6,13 +6,9 @@ import '../utils/edge_insets.dart';
 import '../utils/form_field.dart';
 import '../utils/icons.dart';
 import '../utils/locale.dart';
-import '../utils/misc.dart';
 import '../utils/numbers.dart';
+import '../utils/picker_dialog.dart';
 import '../utils/time.dart';
-
-/// The route of each open picker, so the picker can close it when Python sets
-/// `open` to `false`.
-final Expando<ModalRoute> _openRoutes = Expando();
 
 class DatePickerControl extends StatelessWidget {
   final Control control;
@@ -23,9 +19,6 @@ class DatePickerControl extends StatelessWidget {
   Widget build(BuildContext context) {
     debugPrint("DatePicker build: ${control.id}");
 
-    bool lastOpen = control.getBool("_open", false)!;
-
-    var open = control.getBool("open", false)!;
     var value = control.getDateTime("value");
     var currentDate = control.getDateTime("current_date");
     var switchToCalendarEntryModeIcon =
@@ -82,37 +75,17 @@ class DatePickerControl extends StatelessWidget {
               context: context, locale: locale, child: dialog);
     }
 
-    if (open && (open != lastOpen)) {
-      control.updateProperties({"_open": open}, python: false);
-
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ModalRoute? dialogRoute;
-        showDialog<DateTime>(
-            barrierDismissible: !control.getBool("modal", false)!,
-            barrierColor: control.getColor("barrier_color", context),
-            useRootNavigator: false,
-            context: context,
-            builder: (context) {
-              dialogRoute ??= ModalRoute.of(context);
-              _openRoutes[control] = dialogRoute;
-              return createSelectDateDialog();
-            }).then((result) {
-          _openRoutes[control] = null;
-          (dialogRoute?.completed ?? Future.value()).then((_) {
-            debugPrint("pickDate() completed");
-            onClosed(result);
-          });
-        });
-      });
-    } else if (!open && lastOpen) {
-      control.updateProperties({"_open": false}, python: false);
-      final route = _openRoutes[control];
-      if (route != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          closeModalRoute(route);
-        });
-      }
-    }
+    updatePickerDialog<DateTime>(
+      control,
+      show: (builder) => showDialog<DateTime>(
+          barrierDismissible: !control.getBool("modal", false)!,
+          barrierColor: control.getColor("barrier_color", context),
+          useRootNavigator: false,
+          context: context,
+          builder: builder),
+      buildDialog: createSelectDateDialog,
+      onClosed: onClosed,
+    );
     return const SizedBox.shrink();
   }
 }

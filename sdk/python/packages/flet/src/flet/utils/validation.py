@@ -1804,34 +1804,38 @@ def _compile_class_spec(model_cls: type[Any]) -> _ClassValidationSpec:
     return _ClassValidationSpec(tuple(field_rules), tuple(class_rules))
 
 
-def failing_rules(instance: Any, names: Iterable[str]) -> set[tuple[str, int]]:
+def has_rules(model_cls: type[Any]) -> bool:
+    """Whether `model_cls` has any field-level or class-level validation rule."""
+    spec = _compile_class_spec(model_cls)
+    return bool(spec.field_rules or spec.class_rules)
+
+
+def failing_rules(instance: Any) -> set[tuple[str, int]]:
     """
-    Runs the field-level rules of the named fields and the class-level rules of one
-    instance, and reports each rule that rejects its current state.
+    Runs every field-level and class-level rule of one instance, and reports each
+    rule that rejects its current state.
 
     Unlike :func:`validate`, a failure doesn't stop the run. A rule that raises any
     exception counts as failing, since the values may come from an untrusted client.
+    All rules run because a rule declared on one field can read others.
 
     Args:
         instance: Instance whose current state to check.
-        names: Names of the fields whose rules to run.
 
     Returns:
         A `(field name, position)` pair for each failing field rule, where position
         counts the rules of that field, and an `("", position)` pair for each failing
         class rule.
     """
-    names = set(names)
     spec = _compile_class_spec(instance.__class__)
     failing = set()
     positions: dict[str, int] = {}
     for field_name, rule in spec.field_rules:
         position = positions[field_name] = positions.get(field_name, -1) + 1
-        if field_name in names:
-            try:
-                rule.validate(instance, field_name, getattr(instance, field_name))
-            except Exception:
-                failing.add((field_name, position))
+        try:
+            rule.validate(instance, field_name, getattr(instance, field_name))
+        except Exception:
+            failing.add((field_name, position))
     for position, rule in enumerate(spec.class_rules):
         try:
             rule.validate(instance)

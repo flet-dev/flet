@@ -6,11 +6,8 @@ import '../utils/icons.dart';
 import '../utils/locale.dart';
 import '../utils/misc.dart';
 import '../utils/numbers.dart';
+import '../utils/picker_dialog.dart';
 import '../utils/time.dart';
-
-/// The route of each open picker, so the picker can close it when Python sets
-/// `open` to `false`.
-final Expando<ModalRoute> _openRoutes = Expando();
 
 class TimePickerControl extends StatelessWidget {
   final Control control;
@@ -21,9 +18,6 @@ class TimePickerControl extends StatelessWidget {
   Widget build(BuildContext context) {
     debugPrint("TimePicker build: ${control.id}");
 
-    bool lastOpen = control.getBool("_open", false)!;
-
-    var open = control.getBool("open", false)!;
     var value = control.getTimeOfDay("value", TimeOfDay.now())!;
     var hourFormat = control.getString("hour_format");
     var switchToTimerEntryModeIcon =
@@ -76,36 +70,17 @@ class TimePickerControl extends StatelessWidget {
       );
     }
 
-    if (open && (open != lastOpen)) {
-      control.updateProperties({"_open": open}, python: false);
-
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ModalRoute? dialogRoute;
-        showDialog<TimeOfDay>(
-            barrierColor: control.getColor("barrier_color", context),
-            barrierDismissible: !control.getBool("modal", false)!,
-            useRootNavigator: false,
-            context: context,
-            builder: (context) {
-              dialogRoute ??= ModalRoute.of(context);
-              _openRoutes[control] = dialogRoute;
-              return createSelectTimeDialog();
-            }).then((result) {
-          _openRoutes[control] = null;
-          (dialogRoute?.completed ?? Future.value()).then((_) {
-            onClosed(result);
-          });
-        });
-      });
-    } else if (!open && lastOpen) {
-      control.updateProperties({"_open": false}, python: false);
-      final route = _openRoutes[control];
-      if (route != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          closeModalRoute(route);
-        });
-      }
-    }
+    updatePickerDialog<TimeOfDay>(
+      control,
+      show: (builder) => showDialog<TimeOfDay>(
+          barrierColor: control.getColor("barrier_color", context),
+          barrierDismissible: !control.getBool("modal", false)!,
+          useRootNavigator: false,
+          context: context,
+          builder: builder),
+      buildDialog: createSelectTimeDialog,
+      onClosed: onClosed,
+    );
     return const SizedBox.shrink();
   }
 }

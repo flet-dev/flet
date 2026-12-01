@@ -94,19 +94,7 @@ def patch_dataclass(
                 changes = getattr(obj, log_name, None)
                 if changes:
                     changes.pop(field_name, None)
-            # The next diff compares a list or dict with the snapshot of what the
-            # client last received, which is now this value.
-            for snapshots_name, kind in (
-                ("__prev_lists", list),
-                ("__prev_dicts", dict),
-            ):
-                snapshots = getattr(obj, snapshots_name, None)
-                if snapshots is None:
-                    continue
-                if isinstance(value, kind):
-                    snapshots[field_name] = kind(value)
-                else:
-                    snapshots.pop(field_name, None)
+            refresh_client_snapshot(obj, field_name, value)
 
     field_names = {f.name for f in dataclasses.fields(cls)}
 
@@ -201,6 +189,28 @@ def patch_dataclass(
 def _is_control(value: Any) -> bool:
     """Whether `value` is a control or a control class."""
     return hasattr(value, "_client_writable")
+
+
+def refresh_client_snapshot(obj: Any, field_name: str, value: Any) -> None:
+    """
+    Records that the client has `value` for a list or dict field of `obj`.
+
+    The next diff compares the field with this snapshot, so it sends only later
+    changes. A field holding neither loses its snapshot.
+
+    Args:
+        obj: The `@control` or `@value` instance, after it was sent to the client.
+        field_name: The name of the field.
+        value: The value the client has.
+    """
+    for snapshots_name, kind in (("__prev_lists", list), ("__prev_dicts", dict)):
+        snapshots = getattr(obj, snapshots_name, None)
+        if snapshots is None:
+            continue
+        if isinstance(value, kind):
+            snapshots[field_name] = kind(value)
+        else:
+            snapshots.pop(field_name, None)
 
 
 def restore_fields(obj: Any, values: dict[str, Any]) -> None:

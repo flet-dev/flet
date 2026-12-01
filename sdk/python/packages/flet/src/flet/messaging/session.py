@@ -1,6 +1,5 @@
 import asyncio
 import contextlib
-import copy
 import dataclasses
 import inspect
 import logging
@@ -35,10 +34,11 @@ from flet.utils.event_loop import running_loop
 from flet.utils.object_model import (
     is_coroutine_result,
     patch_dataclass,
+    refresh_client_snapshot,
     restore_fields,
 )
 from flet.utils.strings import random_string
-from flet.utils.validation import failing_rules
+from flet.utils.validation import failing_rules, has_rules
 
 if TYPE_CHECKING:
     # Annotation-only (quoted at use site): deferred so a Session doesn't eagerly
@@ -571,14 +571,15 @@ class Session:
                 allowed[name] = value
 
         was_open = isinstance(control, DialogControl) and control.open
+        validated = allowed and has_rules(type(control))
         before = {
             name: getattr(control, name)
-            for name in allowed
+            for name in (allowed if validated else ())
             if not isinstance(getattr(control, name, None), BaseControl)
         }
-        failing_before = failing_rules(control, allowed)
+        failing_before = failing_rules(control) if validated else set()
         patch_dataclass(control, allowed, patch_control=self.__apply_client_patch)
-        if failing_rules(control, allowed) - failing_before:
+        if validated and failing_rules(control) - failing_before:
             # A rule can relate fields, so every value of the patch goes back.
             logger.debug("Ignored invalid client values of %s", control)
             restore_fields(control, before)
@@ -645,12 +646,7 @@ class Session:
         for name in names:
             value = getattr(control, name)
             operations.append([Operation.Replace, 0, name, value])
-            for snapshots in (
-                getattr(control, "__prev_lists", {}),
-                getattr(control, "__prev_dicts", {}),
-            ):
-                if name in snapshots:
-                    snapshots[name] = copy.copy(value)
+            refresh_client_snapshot(control, name, value)
         self.__send_message(
             Message(
                 MessageAction.PATCH_CONTROL,
@@ -856,8 +852,14 @@ class Session:
     async def __run_event(
         self, control: Optional[BaseControl], event_name: str, event_data: Any
     ) -> None:
-        """Runs the handler of an event accepted by `__admit_event`."""
+        """
+        Runs the handler of an event accepted by `__admit_event`, unless the control
+        was removed from the page since.
+        """
         if control is None:
+            return
+        if self.__resolve_event_control(control._i) is not control:
+            logger.debug("Dropping event for removed control %s", control)
             return
         # Bind the page context to THIS session for the duration of the event.
         # Event dispatch runs in a fresh task whose context var may otherwise

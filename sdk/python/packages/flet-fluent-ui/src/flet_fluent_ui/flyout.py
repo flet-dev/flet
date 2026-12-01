@@ -36,7 +36,7 @@ class Flyout(ft.LayoutControl):
     The control shown in the popup.
     """
 
-    open: Annotated[bool, ft.ClientPolicy.WRITABLE] = False
+    open: Annotated[bool, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.CLOSE_ONLY] = False
     """
     Whether the flyout is shown.
 
@@ -66,6 +66,9 @@ class Flyout(ft.LayoutControl):
 
     :attr:`open` is set to `False` before this is called.
     """
+
+    def _client_renders(self, child: ft.BaseControl) -> bool:
+        return self.open or child is self.content
 
 
 @ft.control("FluentTeachingTip")
@@ -119,7 +122,7 @@ class TeachingTip(ft.LayoutControl):
     It is not shown when the tip has :attr:`buttons`.
     """
 
-    open: Annotated[bool, ft.ClientPolicy.WRITABLE] = False
+    open: Annotated[bool, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.CLOSE_ONLY] = False
     """
     Whether the tip is shown.
 
@@ -148,3 +151,6 @@ class TeachingTip(ft.LayoutControl):
 
     :attr:`open` is set to `False` before this is called.
     """
+
+    def _client_renders(self, child: ft.BaseControl) -> bool:
+        return self.open or child is self.content
