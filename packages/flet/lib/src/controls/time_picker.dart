@@ -8,6 +8,10 @@ import '../utils/misc.dart';
 import '../utils/numbers.dart';
 import '../utils/time.dart';
 
+/// The route of each open picker, so the picker can close it when Python sets
+/// `open` to `false`.
+final Expando<ModalRoute> _openRoutes = Expando();
+
 class TimePickerControl extends StatelessWidget {
   final Control control;
 
@@ -84,13 +88,23 @@ class TimePickerControl extends StatelessWidget {
             context: context,
             builder: (context) {
               dialogRoute ??= ModalRoute.of(context);
+              _openRoutes[control] = dialogRoute;
               return createSelectTimeDialog();
             }).then((result) {
+          _openRoutes[control] = null;
           (dialogRoute?.completed ?? Future.value()).then((_) {
             onClosed(result);
           });
         });
       });
+    } else if (!open && lastOpen) {
+      control.updateProperties({"_open": false}, python: false);
+      final route = _openRoutes[control];
+      if (route != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          closeModalRoute(route);
+        });
+      }
     }
     return const SizedBox.shrink();
   }

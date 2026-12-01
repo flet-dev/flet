@@ -1804,42 +1804,40 @@ def _compile_class_spec(model_cls: type[Any]) -> _ClassValidationSpec:
     return _ClassValidationSpec(tuple(field_rules), tuple(class_rules))
 
 
-def fields_with_rules(model_cls: type[Any]) -> frozenset[str]:
+def failing_rules(instance: Any, names: Iterable[str]) -> set[tuple[str, int]]:
     """
-    Names of the fields of `model_cls` that have field-level rules.
+    Runs the field-level rules of the named fields and the class-level rules of one
+    instance, and reports each rule that rejects its current state.
+
+    Unlike :func:`validate`, a failure doesn't stop the run. A rule that raises any
+    exception counts as failing, since the values may come from an untrusted client.
 
     Args:
-        model_cls: Class whose validation rules to read.
+        instance: Instance whose current state to check.
+        names: Names of the fields whose rules to run.
 
     Returns:
-        The names of the fields with at least one :class:`FieldRule`.
-    """
-    return frozenset(name for name, _ in _compile_class_spec(model_cls).field_rules)
-
-
-def invalid_fields(instance: Any, names: Iterable[str]) -> set[str]:
-    """
-    Runs the field-level rules of the named fields of one instance.
-
-    Unlike :func:`validate`, a failure doesn't stop the run, and class-level rules
-    aren't evaluated.
-
-    Args:
-        instance: Instance whose current field values to check.
-        names: Names of the fields to check.
-
-    Returns:
-        The names of the fields whose current value a rule rejects.
+        A `(field name, position)` pair for each failing field rule, where position
+        counts the rules of that field, and an `("", position)` pair for each failing
+        class rule.
     """
     names = set(names)
-    invalid = set()
-    for field_name, rule in _compile_class_spec(instance.__class__).field_rules:
-        if field_name in names and field_name not in invalid:
+    spec = _compile_class_spec(instance.__class__)
+    failing = set()
+    positions: dict[str, int] = {}
+    for field_name, rule in spec.field_rules:
+        position = positions[field_name] = positions.get(field_name, -1) + 1
+        if field_name in names:
             try:
                 rule.validate(instance, field_name, getattr(instance, field_name))
-            except ValueError:
-                invalid.add(field_name)
-    return invalid
+            except Exception:
+                failing.add((field_name, position))
+    for position, rule in enumerate(spec.class_rules):
+        try:
+            rule.validate(instance)
+        except Exception:
+            failing.add(("", position))
+    return failing
 
 
 def validate(instance: Any, *, suppress_repeated_errors: bool = False) -> None:

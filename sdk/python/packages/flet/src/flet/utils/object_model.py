@@ -101,11 +101,12 @@ def patch_dataclass(
                 ("__prev_dicts", dict),
             ):
                 snapshots = getattr(obj, snapshots_name, None)
-                if snapshots is not None and field_name in snapshots:
-                    if isinstance(value, kind):
-                        snapshots[field_name] = kind(value)
-                    else:
-                        del snapshots[field_name]
+                if snapshots is None:
+                    continue
+                if isinstance(value, kind):
+                    snapshots[field_name] = kind(value)
+                else:
+                    snapshots.pop(field_name, None)
 
     field_names = {f.name for f in dataclasses.fields(cls)}
 
@@ -200,6 +201,37 @@ def patch_dataclass(
 def _is_control(value: Any) -> bool:
     """Whether `value` is a control or a control class."""
     return hasattr(value, "_client_writable")
+
+
+def restore_fields(obj: Any, values: dict[str, Any]) -> None:
+    """
+    Writes back field values read from `obj` before a client patch, without
+    conversion or change tracking.
+
+    A dataclass value that a patch replaced with a patched copy also becomes the diff
+    snapshot again.
+
+    Args:
+        obj: The `@control` or `@value` instance the values were read from.
+        values: The values to restore, by field name.
+    """
+    _values = getattr(obj, "_values", None)
+    _prop_defaults = getattr(type(obj), "_prop_defaults", None)
+    prev_classes = getattr(obj, "__prev_classes", {})
+    for name, value in values.items():
+        if (
+            _values is not None
+            and _prop_defaults is not None
+            and name in _prop_defaults
+        ):
+            if value == _prop_defaults[name]:
+                _values.pop(name, None)
+            else:
+                _values[name] = value
+        else:
+            object.__setattr__(obj, name, value)
+        if name in prev_classes and dataclasses.is_dataclass(value):
+            prev_classes[name] = value
 
 
 def _admits_container(tp: Any) -> bool:

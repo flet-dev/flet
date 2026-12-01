@@ -5,8 +5,13 @@ import '../utils/colors.dart';
 import '../utils/form_field.dart';
 import '../utils/icons.dart';
 import '../utils/locale.dart';
+import '../utils/misc.dart';
 import '../utils/numbers.dart';
 import '../utils/time.dart';
+
+/// The route of each open picker, so the picker can close it when Python sets
+/// `open` to `false`.
+final Expando<ModalRoute> _openRoutes = Expando();
 
 class DateRangePickerControl extends StatelessWidget {
   final Control control;
@@ -94,14 +99,24 @@ class DateRangePickerControl extends StatelessWidget {
             context: context,
             builder: (context) {
               dialogRoute ??= ModalRoute.of(context);
+              _openRoutes[control] = dialogRoute;
               return createSelectDateDialog();
             }).then((result) {
+          _openRoutes[control] = null;
           (dialogRoute?.completed ?? Future.value()).then((_) {
             debugPrint("pickDate() completed");
             onClosed(result);
           });
         });
       });
+    } else if (!open && lastOpen) {
+      control.updateProperties({"_open": false}, python: false);
+      final route = _openRoutes[control];
+      if (route != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          closeModalRoute(route);
+        });
+      }
     }
     return const SizedBox.shrink();
   }

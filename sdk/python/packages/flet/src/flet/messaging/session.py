@@ -4,6 +4,7 @@ import copy
 import dataclasses
 import inspect
 import logging
+import time
 import traceback
 import weakref
 from collections.abc import Awaitable, Callable
@@ -31,9 +32,13 @@ from flet.messaging.protocol import (
 from flet.messaging.session_store import SessionStore
 from flet.pubsub.pubsub_client import PubSubClient
 from flet.utils.event_loop import running_loop
-from flet.utils.object_model import is_coroutine_result, patch_dataclass
+from flet.utils.object_model import (
+    is_coroutine_result,
+    patch_dataclass,
+    restore_fields,
+)
 from flet.utils.strings import random_string
-from flet.utils.validation import fields_with_rules, invalid_fields
+from flet.utils.validation import failing_rules
 
 if TYPE_CHECKING:
     # Annotation-only (quoted at use site): deferred so a Session doesn't eagerly
@@ -84,6 +89,10 @@ when it stopped rendering. A hidden control sends no others, as it isn't rendere
 _CLOSING_DIALOG_EVENTS = frozenset({"change"})
 """Events a dialog sends once after a client closed it, such as a picker reporting the
 value the user picked."""
+
+_CLOSING_DIALOG_SECONDS = 5.0
+"""How long after a client closes a dialog it can send one of `_CLOSING_DIALOG_EVENTS`.
+A picker sends it right after the patch that closes it."""
 
 _READ_ONLY_INPUTS = frozenset({"change", "value"})
 """Events and fields a client doesn't send for a read-only control."""
@@ -242,8 +251,8 @@ class Session:
         """Names of the fields to send back to the client, by control ID."""
         self.__rejected_fields_timer: Optional[asyncio.TimerHandle] = None
         """The pending send of :attr:`__rejected_fields`, if any."""
-        self.__closing_dialogs: set[int] = set()
-        """IDs of the dialogs a client closed that can still send one of
+        self.__closing_dialogs: dict[int, float] = {}
+        """Deadlines, by dialog ID, until which a dialog a client closed can send one of
         `_CLOSING_DIALOG_EVENTS`."""
 
         session_id = self.__id
@@ -471,6 +480,7 @@ class Session:
         # a failed callback must not roll back an already-submitted service.
         for removed_control in removed_controls:
             self.__index.pop(removed_control._i, None)
+            self.__closing_dialogs.pop(removed_control._i, None)
         for added_control in added_controls:
             self.__index[added_control._i] = added_control
 
@@ -561,20 +571,24 @@ class Session:
                 allowed[name] = value
 
         was_open = isinstance(control, DialogControl) and control.open
-        validated = {
+        before = {
             name: getattr(control, name)
-            for name in fields_with_rules(type(control)) & allowed.keys()
+            for name in allowed
+            if not isinstance(getattr(control, name, None), BaseControl)
         }
-        invalid_before = invalid_fields(control, validated) if validated else set()
+        failing_before = failing_rules(control, allowed)
         patch_dataclass(control, allowed, patch_control=self.__apply_client_patch)
-        if validated and invalid_fields(control, validated) - invalid_before:
-            # Rules can compare fields, so the whole validated part goes back.
+        if failing_rules(control, allowed) - failing_before:
+            # A rule can relate fields, so every value of the patch goes back.
             logger.debug("Ignored invalid client values of %s", control)
-            patch_dataclass(control, validated)
-            rejected.extend(validated)
+            restore_fields(control, before)
+            rejected.extend(before)
 
-        if was_open and not control.open:
-            self.__closing_dialogs.add(control._i)
+        if was_open and not control.open and allowed.keys() - {"open"}:
+            # A picker closes with the value the user picked, then reports it.
+            self.__closing_dialogs[control._i] = (
+                time.monotonic() + _CLOSING_DIALOG_SECONDS
+            )
 
         if rejected:
             self.__schedule_field_values(control, rejected)
@@ -782,38 +796,48 @@ class Session:
     # - add-only list
     # - disable mount/unmount
 
-    async def dispatch_event(
+    def dispatch_event(
         self,
         control_id: int,
         event_name: str,
         event_data: Any,
-    ):
+    ) -> Awaitable[None]:
         """
         Dispatches an event received from the client to a control by ID.
 
         A client can send anything, so an event only Python code triggers is ignored,
         and so is an event a real client can't send in the control's current state.
 
+        The event is checked when this is called, so in the order the client's messages
+        arrive, even if a patch received after it is applied before its handler runs.
+        The handler runs when the returned awaitable is awaited.
+
         Args:
             control_id: Target control ID.
             event_name: Event name without the `on_` prefix.
             event_data: Raw event payload.
-        """
-        # Bind the page context to THIS session for the duration of the event.
-        # Event dispatch runs in a fresh task whose context var may otherwise
-        # carry another session's page (e.g. when a host app embeds a FletApp),
-        # which would make context-derived state such as auto-update mode
-        # resolve against the wrong session.
-        _context_page.set(self.__page)
 
+        Returns:
+            An awaitable that runs the handler, if the event is accepted.
+        """
+        control = self.__admit_event(control_id, event_name, event_data)
+        return self.__run_event(control, event_name, event_data)
+
+    def __admit_event(
+        self, control_id: int, event_name: Any, event_data: Any
+    ) -> Optional[BaseControl]:
+        """Returns the control a client's event is for, or `None` if it's ignored."""
         control = self.__resolve_event_control(control_id)
         if not control:
             logger.debug("Control with ID %s not found.", control_id)
-            return
+            return None
 
-        closing = control._i in self.__closing_dialogs
-        if closing and event_name in ("dismiss", *_CLOSING_DIALOG_EVENTS):
-            self.__closing_dialogs.discard(control._i)
+        deadline = self.__closing_dialogs.get(control._i)
+        closing = deadline is not None and time.monotonic() <= deadline
+        if deadline is not None and (
+            not closing or event_name in ("dismiss", *_CLOSING_DIALOG_EVENTS)
+        ):
+            del self.__closing_dialogs[control._i]
         if (
             not isinstance(event_name, str)
             or event_name in control._server_events
@@ -826,8 +850,21 @@ class Session:
             or not control._accepts_client_event(event_name, event_data)
         ):
             logger.debug("Ignored client event %s of %s", event_name, control)
-            return
+            return None
+        return control
 
+    async def __run_event(
+        self, control: Optional[BaseControl], event_name: str, event_data: Any
+    ) -> None:
+        """Runs the handler of an event accepted by `__admit_event`."""
+        if control is None:
+            return
+        # Bind the page context to THIS session for the duration of the event.
+        # Event dispatch runs in a fresh task whose context var may otherwise
+        # carry another session's page (e.g. when a host app embeds a FletApp),
+        # which would make context-derived state such as auto-update mode
+        # resolve against the wrong session.
+        _context_page.set(self.__page)
         await self.__trigger_event(control, event_name, event_data)
 
     async def __dispatch_page_event(self, event_name: str):

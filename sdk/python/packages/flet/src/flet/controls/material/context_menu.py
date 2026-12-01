@@ -185,34 +185,49 @@ class ContextMenu(LayoutControl):
         self, item_id: Any, button: Optional[str]
     ) -> Optional[PopupMenuItem]:
         """
-        Returns the visible, enabled item with ID `item_id` from the list the client
+        Returns the item with ID `item_id` that a user can select in the menu the client
         shows for `button`, or `None`.
+
+        The client shows :attr:`items` when :meth:`open` is called (no button), and the
+        list of a mouse button whose trigger is set. A user can select a visible,
+        enabled item with content or an icon; an item with neither is a divider.
         """
-        group = {
-            "primary": self.primary_items,
-            "secondary": self.secondary_items,
-            "tertiary": self.tertiary_items,
-        }.get(button, self.items)
+        groups = {
+            None: (self.items, True),
+            "primary": (self.primary_items, self.primary_trigger is not None),
+            "secondary": (self.secondary_items, self.secondary_trigger is not None),
+            "tertiary": (self.tertiary_items, self.tertiary_trigger is not None),
+        }
+        if (
+            type(item_id) is not int
+            or not isinstance(button, (str, type(None)))
+            or button not in groups
+        ):
+            return None
+        group, shown = groups[button]
+        if not shown:
+            return None
         entries = unwrap_component(group)
         if not isinstance(entries, list):
             entries = [entries]
         for entry in entries:
             item = unwrap_component(entry)
-            if isinstance(item, PopupMenuItem) and item._i == item_id and item.visible:
-                current = item
-                while current is not None:
-                    if getattr(current, "disabled", False) is True:
-                        return None
-                    current = current.parent
-                return item
+            if not isinstance(item, PopupMenuItem) or item._i != item_id:
+                continue
+            if not item.visible or (item.content is None and item.icon is None):
+                return None
+            current = item
+            while current is not None:
+                if getattr(current, "disabled", False) is True:
+                    return None
+                current = current.parent
+            return item
         return None
 
     def _accepts_client_event(self, name: str, data: Any) -> bool:
         if name != "select":
             return True
-        if not isinstance(data, dict) or not isinstance(
-            data.get("b"), (str, type(None))
-        ):
+        if not isinstance(data, dict):
             return False
         return self._selectable_item(data.get("id"), data.get("b")) is not None
 
