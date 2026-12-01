@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/control.dart';
 import '../utils/auto_complete.dart';
+import '../utils/form_field.dart';
 import '../utils/numbers.dart';
 import 'base_controls.dart';
 
@@ -98,7 +99,8 @@ class _AutoCompleteControlState extends State<AutoCompleteControl> {
         return TextField(
           controller: textEditingController,
           focusNode: focusNode,
-          onEditingComplete: onFieldSubmitted,
+          textInputAction:
+              widget.control.getTextInputAction("text_input_action"),
           onSubmitted: (_) => onFieldSubmitted(),
         );
       },

@@ -118,4 +118,41 @@ void main() {
         tester.widget<DropdownMenu<String>>(find.byType(DropdownMenu<String>));
     expect(menu.expandedInsets, isNull);
   });
+
+  testWidgets(
+      'Dropdown.text_input_action NEXT moves focus from an editable '
+      'dropdown', (tester) async {
+    final backend = _TestBackend();
+    final control = Control(
+        id: 1,
+        type: 'Dropdown',
+        properties: {
+          'editable': true,
+          'text_input_action': 'next',
+          'options': [],
+        },
+        backend: backend);
+    final next = FocusNode();
+    addTearDown(next.dispose);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Column(children: [
+      DropdownControl(control: control),
+      TextField(focusNode: next),
+    ]))));
+
+    expect(
+        tester
+            .widget<TextField>(find.descendant(
+                of: find.byType(DropdownMenu<String>),
+                matching: find.byType(TextField)))
+            .textInputAction,
+        TextInputAction.next);
+
+    await tester.tap(find.byType(DropdownMenu<String>));
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(next.hasFocus, isTrue);
+  });
 }

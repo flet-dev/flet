@@ -38,6 +38,7 @@ from enum import Enum
 from typing import Any, Optional
 
 from flet.controls.keys import Key
+from flet.controls.value_types import frozen_error
 
 logger = logging.getLogger("flet_object_patch")
 logger.setLevel(logging.INFO)
@@ -180,7 +181,7 @@ def _control_setattr(obj: Any, name: str, value: Any) -> None:
             pass
         else:
             if hasattr(obj, "_frozen"):
-                raise RuntimeError("Frozen controls cannot be updated.") from None
+                raise frozen_error(obj, name) from None
             # Track changes for plain-dataclass scalar fields.
             changes = getattr(obj, "__changes", None)
             if changes is not None:
@@ -1151,19 +1152,17 @@ class DiffBuilder:
             and isinstance(parent, self.control_cls)
             and parent.is_isolated()
             and parent != self.dst_doc
+            # In a frozen diff, value objects such as `margin` are the isolated
+            # control's own properties, set by the component rendering it.
+            and (not frozen or isinstance(dst, self.control_cls))
         ):
             return  # do not update isolated control's children
 
         if self.control_cls and isinstance(dst, self.control_cls):
             if frozen and hasattr(src, "_i"):
-                dst._migrate_state(src)
+                dst._migrate_state_safe(src)
                 if not hasattr(dst, "_initialized"):
-                    orig_frozen = getattr(dst, "_frozen", None)
-                    if orig_frozen is not None:
-                        del dst._frozen
-                    dst.build()
-                    if orig_frozen is not None:
-                        object.__setattr__(dst, "_frozen", orig_frozen)
+                    dst._build_safe()
                     object.__setattr__(dst, "_initialized", True)
                 # Reconciled controls are fresh Python objects that take over
                 # the logical identity (_i) of their predecessor.  Two things
@@ -1675,7 +1674,7 @@ class DiffBuilder:
                     and getattr(state, "mounted", False)
                 )
                 if not configure_setattr_only and not retained:
-                    item.build()
+                    item._build_safe()
                     item._before_update_safe()
                     object.__setattr__(item, "_initialized", True)
                 yield item
@@ -1690,10 +1689,16 @@ class DiffBuilder:
                     if self.control_cls and isinstance(item, self.control_cls)
                     else parent
                 )
+                # An isolated control owns its children: diffing its parent
+                # never reconciles them, so they stay mutable and the control
+                # can update them itself, even if a component renders it.
+                child_frozen = frozen and not (
+                    child_parent is item and item.is_isolated()
+                )
                 for field in dataclasses.fields(item):
                     if not field.metadata.get("skip", False):
                         yield from self._configure_dataclass(
-                            getattr(item, field.name), child_parent, frozen
+                            getattr(item, field.name), child_parent, child_frozen
                         )
 
             if not frozen:

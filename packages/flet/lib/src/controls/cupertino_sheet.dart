@@ -26,6 +26,56 @@ class CupertinoSheetControl extends StatefulWidget {
   State<CupertinoSheetControl> createState() => _CupertinoSheetControlState();
 }
 
+/// A [CupertinoSheetRoute] whose top gap can be smaller than the distance an
+/// upward drag stretches the sheet.
+///
+/// [CupertinoSheetTransition] subtracts that distance from the gap and uses the
+/// result as a padding, which must not be negative. For a smaller gap, the
+/// transition gets [_minTransitionTopGap] and is extended above the screen by
+/// the difference, so the sheet still starts at the requested gap.
+class _SheetRoute extends CupertinoSheetRoute<void> {
+  /// Larger than the stretch distance, 0.008 of the screen height.
+  static const _minTransitionTopGap = 0.01;
+
+  /// The part of the transition above the screen, as a fraction of its height.
+  final double _topOverflow;
+
+  _SheetRoute({
+    required super.scrollableBuilder,
+    required super.enableDrag,
+    required super.showDragHandle,
+    required super.hasPlatformViews,
+    double? topGap,
+  })  : _topOverflow =
+            topGap == null ? 0.0 : math.max(0.0, _minTransitionTopGap - topGap),
+        super(
+            topGap:
+                topGap == null ? null : math.max(_minTransitionTopGap, topGap));
+
+  /// The gap the sheet is shown with.
+  double get effectiveTopGap => topGap - _topOverflow;
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation,
+      Animation<double> secondaryAnimation, Widget child) {
+    final transition =
+        super.buildTransitions(context, animation, secondaryAnimation, child);
+    if (_topOverflow == 0.0) return transition;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          top: -_topOverflow * MediaQuery.heightOf(context),
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: transition,
+        ),
+      ],
+    );
+  }
+}
+
 class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
   /// Only the latest route for a control may report its dismissal, even when
   /// its previous route is still sliding out on another view.
@@ -134,10 +184,10 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final control = widget.control;
-      late final CupertinoSheetRoute<void> route;
-      route = CupertinoSheetRoute<void>(
+      late final _SheetRoute route;
+      route = _SheetRoute(
         scrollableBuilder: (context, scrollController) =>
-            _buildSheet(context, route.topGap),
+            _buildSheet(context, route.effectiveTopGap),
         enableDrag: control.getBool("enable_drag", true)!,
         showDragHandle: control.getBool("show_drag_handle", false)!,
         hasPlatformViews: control.getBool("has_platform_views", false)!,

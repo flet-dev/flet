@@ -26,6 +26,27 @@ _UNSET = object()
 """Sentinel for "field not yet in _values" (distinct from None)."""
 
 
+def frozen_error(obj: Any, prop: Optional[str] = None) -> RuntimeError:
+    """
+    Builds the error raised when a frozen control or value is changed.
+
+    Args:
+        obj: The frozen object.
+        prop: The property being set, or `None` for an update of the whole
+            object.
+    """
+    from flet.controls.base_control import BaseControl
+
+    name = type(obj).__qualname__
+    if isinstance(obj, BaseControl):
+        name += " control"
+    change = f"its `{prop}` cannot be changed" if prop else "cannot be updated"
+    return RuntimeError(
+        f"{name} is frozen and {change}. If a component supplies this value, "
+        "change the component's state instead."
+    )
+
+
 class Prop:
     """
     Descriptor for sparse property tracking on `BaseControl` and `Value`
@@ -63,7 +84,7 @@ class Prop:
             return  # no change — skip everything
         # Frozen controls must not be mutated after construction.
         if hasattr(obj, "_frozen"):
-            raise RuntimeError("Frozen controls cannot be updated.") from None
+            raise frozen_error(obj, self.name) from None
         if value == self.default:
             vals.pop(self.name, None)  # restore sparseness when back to default
         else:

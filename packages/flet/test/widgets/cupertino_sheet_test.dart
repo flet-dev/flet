@@ -828,4 +828,41 @@ void main() {
           tester.getRect(body).bottom, _surfaceSize.height - safeArea.bottom);
     });
   }
+
+  for (final topGap in [0.0, 0.004, 0.008, 0.01, 0.08]) {
+    testWidgets('CupertinoSheet with top_gap=$topGap can be dragged up',
+        (tester) async {
+      final r =
+          await _pumpSheet(tester, props: {'open': true, 'top_gap': topGap});
+      final rest = Rect.fromLTRB(0, topGap * _surfaceSize.height,
+          _surfaceSize.width, _surfaceSize.height);
+      expect(_sheetMaterialRect(tester), rectMoreOrLessEquals(rest));
+
+      // An upward drag stretches the sheet by 0.008 of the screen height.
+      final gesture =
+          await tester.startGesture(tester.getCenter(_sheetMaterial));
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(const Offset(0, -10));
+        await tester.pump();
+      }
+      expect(tester.takeException(), isNull);
+      expect(
+          _sheetMaterialRect(tester),
+          rectMoreOrLessEquals(Rect.fromLTRB(
+              0, rest.top - 0.008 * rest.bottom, rest.right, rest.bottom)));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(_sheetMaterialRect(tester), rectMoreOrLessEquals(rest));
+      expect(r.backend.events, isEmpty);
+
+      // It still closes when dragged down.
+      await tester.drag(find.text('Sheet content'), const Offset(0, 600));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Sheet content'), findsNothing);
+      expect(r.backend.events, ['dismiss']);
+    });
+  }
 }
