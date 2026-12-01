@@ -67,9 +67,6 @@ class Flyout(ft.LayoutControl):
     :attr:`open` is set to `False` before this is called.
     """
 
-    def _client_renders(self, child: ft.BaseControl) -> bool:
-        return self.open or child is self.content
-
 
 @ft.control("FluentTeachingTip")
 class TeachingTip(ft.LayoutControl):
@@ -151,6 +148,3 @@ class TeachingTip(ft.LayoutControl):
 
     :attr:`open` is set to `False` before this is called.
     """
-
-    def _client_renders(self, child: ft.BaseControl) -> bool:
-        return self.open or child is self.content

@@ -67,9 +67,6 @@ _PAGE_ENVIRONMENT_FIELDS = frozenset(
 _PAGE_REGISTRATION_FIELDS = frozenset({"window"})
 """`Page` fields a client sends only when it registers."""
 
-_PATCHABLE_WHEN_HIDDEN = frozenset({"open"})
-"""Fields a client can send for a hidden control: a dialog can be closing."""
-
 _HIDDEN_CONTROL_EVENTS = frozenset(
     {
         "animation_end",
@@ -125,22 +122,19 @@ def _warn_ignored_field(control: BaseControl, name: str) -> None:
 def _is_hidden(control: BaseControl) -> bool:
     """
     Whether the client renders no widget for a control, because `visible` of the control
-    or of an ancestor is `False`, the control is a closed dialog, or an ancestor doesn't
-    render the branch holding it, such as a closed dialog.
+    or of an ancestor is `False`, or the control or an ancestor is a closed dialog.
 
     The walk stops at the page, whose `visible` has no effect on the client.
     """
-    if isinstance(control, DialogControl) and not control.open:
-        return True
-    current, child = control, None
+    current = control
     while current is not None and not isinstance(current, BasePage):
         if current._c != _COMPONENT_CONTROL_TYPE and (
             getattr(current, "visible", True) is False
         ):
             return True
-        if child is not None and not current._client_renders(child):
+        if isinstance(current, DialogControl) and not current.open:
             return True
-        current, child = current.parent, current
+        current = current.parent
     return False
 
 
@@ -168,11 +162,13 @@ def _rendering_blocks_input(
         `True` if the name can't come from a real client in the control's state: it is
             hidden, it is disabled and the field requires `ClientPolicy.ENABLED_ONLY`,
             or it is read-only and the field requires `ClientPolicy.EDITABLE_ONLY`.
-            Services and windows render no widget of their own.
+            A hidden control can still close, by a field marked
+            `ClientPolicy.CLOSE_ONLY`, and send `_HIDDEN_CONTROL_EVENTS`. Services and
+            windows render no widget of their own.
     """
     if isinstance(control, (Service, Window)):
         return False
-    kept = _HIDDEN_CONTROL_EVENTS if event else _PATCHABLE_WHEN_HIDDEN
+    kept = _HIDDEN_CONTROL_EVENTS if event else control._client_close_only
     if name not in kept and _is_hidden(control):
         return True
     field_name = f"on_{name}" if event else name
@@ -803,7 +799,6 @@ class Session:
             not isinstance(event_name, str)
             or event_name in control._server_events
             or _rendering_blocks_input(control, event_name, event=True)
-            or not control._accepts_client_event(event_name, event_data)
         ):
             logger.debug("Ignored client event %s of %s", event_name, control)
             return None

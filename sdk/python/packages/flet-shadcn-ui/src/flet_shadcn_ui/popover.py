@@ -50,6 +50,3 @@ class Popover(ft.LayoutControl):
 
     :attr:`open` is set to `False` before this is called.
     """
-
-    def _client_renders(self, child: ft.BaseControl) -> bool:
-        return self.open or child is not self.popover

@@ -548,26 +548,6 @@ class BaseControl:
         """
         return True
 
-    def _client_renders(self, child: "BaseControl") -> bool:
-        """
-        Whether the client renders `child`, a control this control holds directly, in
-        its current state. A client sends no input for a control it doesn't render, or
-        for one inside it.
-        """
-        return True
-
-    def _accepts_client_event(self, name: str, data: Any) -> bool:
-        """
-        Whether a real client could send event `name` with payload `data` for this
-        control in its current state, after the checks every control gets.
-
-        The session calls it when the event arrives, in the order of the client's
-        messages, with `data` as the client sent it, so it must handle any value. It
-        must not run app code; it may update what the control tracks about its client,
-        such as a menu it opened being closed.
-        """
-        return True
-
     def did_mount(self):
         """
         Called after the control is mounted into the page tree.

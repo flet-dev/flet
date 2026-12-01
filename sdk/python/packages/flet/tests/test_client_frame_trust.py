@@ -85,31 +85,6 @@ def _patch_ops(session: Session) -> list:
     return [m for m in conn.messages if m.action == MessageAction.PATCH_CONTROL]
 
 
-async def _open_menu(menu: ft.ContextMenu):
-    """Runs `menu.open()`, which asks a client that isn't connected to show it."""
-
-    async def no_client(*args, **kwargs):
-        return None
-
-    menu._invoke_method = no_client
-    await menu.open()
-
-
-def _select(session, menu, item, button=None, index=0):
-    """Sends the `select` event a client sends for `item` of `menu`."""
-    return session.dispatch_event(
-        menu._i,
-        "select",
-        {
-            "id": item._i if isinstance(item, BaseControl) else item,
-            "b": button,
-            "idx": index,
-            "g": {"x": 0, "y": 0},
-            "l": None,
-        },
-    )
-
-
 class TestPrivateState:
     @pytest.mark.parametrize(
         "name",
@@ -1464,7 +1439,7 @@ class TestClientEvents:
 
     @pytest.mark.asyncio
     async def test_context_menu_item_must_belong_to_the_menu(self, session):
-        """A context menu selects only an item of the list shown for the button."""
+        """A context menu event resolves `item` only among the items of that menu."""
         secret = ft.TextField(data={"api_key": "secret"})
         item = ft.PopupMenuItem(content="item")
         item_from_component = ft.PopupMenuItem(content="primary")
@@ -1475,147 +1450,25 @@ class TestClientEvents:
             content=ft.Text("m"),
             items=[item],
             primary_items=ft.Component(fn=lambda: [item_from_component]),
-            primary_trigger=ft.ContextMenuTrigger.DOWN,
             secondary_items=[ft.Component(fn=lambda: rendered)],
             on_select=lambda e: calls.append(e.item),
         )
         other_menu = ft.ContextMenu(content=ft.Text("o"), items=[foreign])
         _mount(session, secret, menu, other_menu)
 
-        await _open_menu(menu)
-        await _select(session, menu, item)
-        await _select(session, menu, rendered, "secondary")
-        await _select(session, menu, item_from_component, "primary")
-        for wrong in (foreign, secret, rendered):
-            await _open_menu(menu)
-            await _select(session, menu, wrong)
-
-        assert calls == [item, rendered, item_from_component]
-
-    @pytest.mark.asyncio
-    async def test_context_menu_drops_a_hidden_or_disabled_item(self, session):
-        """A client can't select a menu item that isn't shown or can't be picked."""
-        shown = ft.PopupMenuItem(content="shown")
-        hidden = ft.PopupMenuItem(content="hidden", visible=False)
-        disabled = ft.PopupMenuItem(content="disabled", disabled=True)
-        calls = []
-        menu = ft.ContextMenu(
-            content=ft.Text("m"),
-            items=[shown, hidden, disabled],
-            on_select=lambda e: calls.append(e.item),
-        )
-        _mount(session, menu)
-
-        await _open_menu(menu)
-        await _select(session, menu, hidden, index=1)
-        await _select(session, menu, disabled, index=1)
-        await _select(session, menu, shown)
-        menu.disabled = True
-        await _open_menu(menu)
-        await _select(session, menu, shown)
-
-        assert calls == [shown]
-
-    @pytest.mark.asyncio
-    async def test_context_menu_needs_a_shown_list_and_a_selectable_item(self, session):
-        """A selection needs a menu that opens and an item that isn't a divider."""
-        item = ft.PopupMenuItem(content="item")
-        divider = ft.PopupMenuItem()
-        hidden_content = ft.PopupMenuItem(content=ft.Text("x", visible=False))
-        primary = ft.PopupMenuItem(content="primary")
-        calls = []
-        menu = ft.ContextMenu(
-            content=ft.Text("m"),
-            items=[item, divider, hidden_content],
-            primary_items=[primary],
-            on_select=lambda e: calls.append(e.item),
-        )
-        _mount(session, menu)
-
-        await _select(session, menu, primary, "primary")
-        await _select(session, menu, item)
-        await _open_menu(menu)
-        for item_id, button, index in (
-            (item._i, "middle", 0),
-            (item._i, ["secondary"], 0),
-            (divider._i, None, 1),
-            (hidden_content._i, None, 2),
-            (str(item._i), None, 0),
-            (item._i, None, 1),
-            (item._i, None, None),
+        position = {"x": 0, "y": 0}
+        for item_id in (
+            item._i,
+            rendered._i,
+            item_from_component._i,
+            foreign._i,
+            secret._i,
         ):
-            await _select(session, menu, item_id, button, index)
-        await _select(session, menu, item)
+            await session.dispatch_event(
+                menu._i, "select", {"id": item_id, "g": position, "l": position}
+            )
 
-        assert calls == [item]
-
-    @pytest.mark.asyncio
-    async def test_context_menu_dismissal_closes_the_opened_menu(self, session):
-        """After the menu `open()` showed is dismissed, its items can't be selected."""
-        item = ft.PopupMenuItem(content="item")
-        calls = []
-        menu = ft.ContextMenu(
-            content=ft.Text("m"),
-            items=[item],
-            on_select=lambda e: calls.append(e.item),
-            on_dismiss=lambda e: calls.append("dismiss"),
-        )
-        _mount(session, menu)
-
-        await _open_menu(menu)
-        await session.dispatch_event(
-            menu._i, "dismiss", {"b": None, "g": {"x": 0, "y": 0}}
-        )
-        await _select(session, menu, item)
-
-        assert calls == ["dismiss"]
-
-    @pytest.mark.asyncio
-    async def test_menu_item_click_needs_a_shown_selectable_item(self, session):
-        """An item's own click comes only from an item a user can pick."""
-        clicks = []
-
-        def item(name, **kwargs):
-            return ft.PopupMenuItem(on_click=lambda e: clicks.append(name), **kwargs)
-
-        shared = item("shared", content="shared")
-        divider = item("divider")
-        primary = item("primary", content="primary")
-        secondary = item("secondary", content="secondary")
-        menu = ft.ContextMenu(
-            content=ft.Text("m"),
-            items=[shared, divider],
-            primary_items=[primary],
-            secondary_items=[secondary],
-        )
-        _mount(session, menu)
-
-        for target in (shared, divider, primary, secondary):
-            await session.dispatch_event(target._i, "click", None)
-        await _open_menu(menu)
-        await session.dispatch_event(shared._i, "click", None)
-        await session.dispatch_event(divider._i, "click", None)
-
-        assert clicks == ["secondary", "shared"]
-
-    @pytest.mark.asyncio
-    async def test_context_menu_without_a_secondary_trigger_still_selects(
-        self, session
-    ):
-        """The client opens the secondary menu when its trigger is left out."""
-        item = ft.PopupMenuItem(content="item")
-        calls = []
-        menu = ft.ContextMenu(
-            content=ft.Text("m"),
-            secondary_items=[item],
-            secondary_trigger=None,
-            on_select=lambda e: calls.append(e.item),
-        )
-        _mount(session, menu)
-
-        await _select(session, menu, item, "secondary")
-
-        assert calls == [item]
+        assert calls == [item, rendered, item_from_component, None, None]
 
 
 class TestControlDeclarations:
@@ -1774,6 +1627,24 @@ class TestControlDeclarations:
         assert opened.open is False
         assert closed.open is False
 
+    def test_hidden_control_can_only_close_through_close_only_fields(self, session):
+        """A hidden control only takes a close-only field set to `False`."""
+
+        @ft.control("Drawer")
+        class Drawer(ft.LayoutControl):
+            expanded: Annotated[
+                bool, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.CLOSE_ONLY
+            ] = True
+            open: Annotated[bool, ft.ClientPolicy.WRITABLE] = True
+
+        drawer = Drawer()
+        _mount(session, ft.Column([drawer], visible=False))
+
+        session.apply_patch(drawer._i, {"expanded": False, "open": False})
+
+        assert drawer.expanded is False
+        assert drawer.open is True
+
     def test_python_only_composite_control_has_no_writable_fields(self):
         """A field added by a Python-only control isn't writable by a client."""
 
@@ -1926,34 +1797,22 @@ class TestFluentControls:
     @pytest.mark.parametrize(
         "make",
         [
-            lambda content, panel, **kw: fluent.Flyout(
-                content=content, flyout=panel, **kw
-            ),
-            lambda content, panel, **kw: fluent.TeachingTip(
-                content=content, title="Tip", buttons=[panel], **kw
-            ),
+            lambda **kw: fluent.Flyout(content=ft.Text("a"), flyout=ft.Text("p"), **kw),
+            lambda **kw: fluent.TeachingTip(content=ft.Text("a"), title="Tip", **kw),
         ],
         ids=["Flyout", "TeachingTip"],
     )
-    @pytest.mark.asyncio
-    async def test_closed_popup_can_only_close_and_hides_its_panel(self, session, make):
-        """A client only closes a popup, and can't use its panel while it's closed."""
-        clicks = []
-        anchor = ft.Button("anchor", on_click=lambda e: clicks.append("anchor"))
-        inside = ft.Button("inside", on_click=lambda e: clicks.append("inside"))
-        popup = make(anchor, inside)
-        opened = make(ft.Text("b"), ft.Text("q"), open=True)
-        _mount(session, popup, opened)
+    def test_popup_can_only_be_closed_by_the_client(self, session, make):
+        """A client only reports a popup closing, so it can't open one."""
+        closed = make()
+        opened = make(open=True)
+        _mount(session, closed, opened)
 
-        session.apply_patch(popup._i, {"open": True})
+        session.apply_patch(closed._i, {"open": True})
         session.apply_patch(opened._i, {"open": False})
-        await session.dispatch_event(inside._i, "click", None)
-        await session.dispatch_event(anchor._i, "click", None)
-        popup.open = True
-        await session.dispatch_event(inside._i, "click", None)
 
+        assert closed.open is False
         assert opened.open is False
-        assert clicks == ["anchor", "inside"]
 
 
 class TestClosedOverlays:
@@ -2029,24 +1888,6 @@ class TestClosedOverlays:
 
         assert closed.open is False
         assert opened.open is False
-
-    @pytest.mark.asyncio
-    async def test_closed_popover_panel_ignores_input(self, session):
-        """The panel of a closed popover isn't shown; its anchor still is."""
-        from flet_shadcn_ui import Popover
-
-        clicks = []
-        anchor = ft.Button("anchor", on_click=lambda e: clicks.append("anchor"))
-        inside = ft.Button("inside", on_click=lambda e: clicks.append("inside"))
-        popover = Popover(content=anchor, popover=inside)
-        _mount(session, popover)
-
-        await session.dispatch_event(inside._i, "click", None)
-        await session.dispatch_event(anchor._i, "click", None)
-        popover.open = True
-        await session.dispatch_event(inside._i, "click", None)
-
-        assert clicks == ["anchor", "inside"]
 
     @pytest.mark.asyncio
     async def test_event_is_checked_in_the_order_it_arrived(self, session):

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
-- Fix a client being able to open a `Popover`, or use the controls in its panel while it's closed by @ndonkoHenri.
+- Fix a client being able to open a `Popover` by @ndonkoHenri.
 
 ## 1.1.3
 

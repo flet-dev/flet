@@ -25,6 +25,3 @@ class DialogControl(AdaptiveControl):
     """
     Called when dialog is dismissed.
     """
-
-    def _client_renders(self, child) -> bool:
-        return self.open
