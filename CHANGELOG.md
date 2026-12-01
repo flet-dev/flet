@@ -1,3 +1,9 @@
+## 1.1.5
+
+### Bug fixes
+
+* Fix a web app session not being disconnected when sending a message to the client fails while the client sends nothing more: the connection now closes and the session is disconnected as it is on a normal close ([#7151](https://github.com/flet-dev/flet/issues/7151)) by @iLakshya04.
+
 ## 1.1.4
 
 ### Improvements

@@ -145,14 +145,27 @@ class FletApp(Connection):
         await self.__websocket.accept()
         self.__send_queue = asyncio.Queue()
         send_loop_task = asyncio.create_task(self.__send_loop())
-        await self.__receive_loop()
-        await send_loop_task
-
-        # disconnect this connection from a session
-        await app_manager.disconnect_session(
-            self.__get_unique_session_id(self.__session.id),
-            self.__session_timeout_seconds,
-        )
+        receive_loop_task = asyncio.create_task(self.__receive_loop())
+        try:
+            # A failed send must not leave us blocked in `receive_bytes()`.
+            await asyncio.wait(
+                {send_loop_task, receive_loop_task},
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if not receive_loop_task.done():
+                receive_loop_task.cancel()
+            await send_loop_task
+        finally:
+            # Disconnect the session however the loops ended (clean close or
+            # a failed send), unless it already moved to a newer connection.
+            send_loop_task.cancel()
+            receive_loop_task.cancel()
+            session = self.__session
+            if session is not None and session.connection is self:
+                await app_manager.disconnect_session(
+                    self.__get_unique_session_id(session.id),
+                    self.__session_timeout_seconds,
+                )
 
     async def __on_session_created(self):
         """
