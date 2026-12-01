@@ -98,9 +98,9 @@ def _warn_ignored_field(control: BaseControl, name: str) -> None:
     """
     Logs once that a client's value for a field of a control was ignored.
 
-    If Dart updates a field without a `ClientPolicy.WRITABLE` marker, the warning shows
-    the extension author how to declare it. Reporting only declared field names
-    bounds what a client can make the server log.
+    If Dart updates a field without a :attr:`flet.ClientPolicy.WRITABLE` marker, the
+    warning shows the extension author how to declare it. Reporting only declared field
+    names bounds what a client can make the server log.
 
     Args:
         control: The control the value was sent for.
@@ -160,11 +160,12 @@ def _rendering_blocks_input(
 
     Returns:
         `True` if the name can't come from a real client in the control's state: it is
-            hidden, it is disabled and the field requires `ClientPolicy.ENABLED_ONLY`,
-            or it is read-only and the field requires `ClientPolicy.EDITABLE_ONLY`.
-            A hidden control can still close, by a field marked
-            `ClientPolicy.CLOSE_ONLY`, and send `_HIDDEN_CONTROL_EVENTS`. Services and
-            windows render no widget of their own.
+            hidden, it is disabled and the field requires
+            :attr:`flet.ClientPolicy.ENABLED_ONLY`, or it is read-only and the field
+            requires :attr:`flet.ClientPolicy.EDITABLE_ONLY`. A hidden control can still
+            close, by a field marked :attr:`flet.ClientPolicy.CLOSE_ONLY`, and send
+            `_HIDDEN_CONTROL_EVENTS`. Services and windows render no widget of their
+            own.
     """
     if isinstance(control, (Service, Window)):
         return False
@@ -473,8 +474,8 @@ class Session:
         Applies a partial property patch received from the client to a control in the
         session index.
 
-        Only fields marked with `ClientPolicy.WRITABLE` receive updates, and only when
-        the widget could change them in its current state. If the state blocks
+        Only fields marked with :attr:`flet.ClientPolicy.WRITABLE` receive updates, and
+        only when the widget could change them in its current state. If the state blocks
         an update to a marked field, the client receives its current value.
 
         Args:
@@ -487,7 +488,7 @@ class Session:
     def apply_page_patch(self, patch: dict[str, Any]):
         """
         Applies the page state a client sends when it registers: the fields marked
-        with `ClientPolicy.WRITABLE` on `Page`, and `window`.
+        with :attr:`flet.ClientPolicy.WRITABLE` on `Page`, and `window`.
 
         The fields describing the client's environment, such as `web` and `platform`,
         are applied only the first time a client registers with this session. The rest
@@ -513,9 +514,9 @@ class Session:
         Applies the part of a client's patch that the client is allowed to change.
 
         A field holding a control is patched by that control's own rules, in place. A
-        value can't replace the control. A field marked with `ClientPolicy.CLOSE_ONLY`,
-        such as `open` of a dialog, only accepts `False`. Values that fail the field's
-        validation rules aren't kept.
+        value can't replace the control. A field marked with
+        :attr:`flet.ClientPolicy.CLOSE_ONLY`, such as `open` of a dialog, only accepts
+        `False`. Values that fail the field's validation rules aren't kept.
 
         The client receives the current value of each field whose value is rejected.
 

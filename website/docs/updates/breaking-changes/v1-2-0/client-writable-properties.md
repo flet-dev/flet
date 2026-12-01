@@ -14,7 +14,7 @@ The [breaking changes and deprecations index](../index.md) lists the guides crea
 ## Summary
 
 Starting with Flet 1.2.0, Python applies a property that a control's Dart code sends
-with `updateProperties()` only if its Python field is marked with [`ft.ClientPolicy.WRITABLE`][flet.ClientPolicy.WRITABLE], as in
+with `updateProperties()` only if its Python field is marked with [`ClientPolicy.WRITABLE`][flet.ClientPolicy.WRITABLE], as in
 `Annotated[..., ft.ClientPolicy.WRITABLE]`. Every other property sent by a client is ignored.
 [`ClientPolicy`][flet.ClientPolicy] describes each marker.
 
@@ -31,7 +31,7 @@ Ignored a value a client sent for Rating.stars. If the control's Dart code updat
 ```
 
 An extension's `on_*` handlers receive ordinary Dart events by default. Use
-[`ft.ClientPolicy.ENABLED_ONLY`][flet.ClientPolicy.ENABLED_ONLY] or [`ft.ClientPolicy.SERVER_ONLY_EVENT`][flet.ClientPolicy.SERVER_ONLY_EVENT] on handlers with the restrictions described
+[`ClientPolicy.ENABLED_ONLY`][flet.ClientPolicy.ENABLED_ONLY] or [`ClientPolicy.SERVER_ONLY_EVENT`][flet.ClientPolicy.SERVER_ONLY_EVENT] on handlers with the restrictions described
 in the [migration guide](#migration-guide).
 
 ## Background
@@ -72,13 +72,13 @@ new annotation determines whether the client can write it. To accept updates in 
 one widget, mark the field on that subclass and preserve the inherited default and
 constructor options.
 
-Add [`ft.ClientPolicy.ENABLED_ONLY`][flet.ClientPolicy.ENABLED_ONLY] to each field or handler the widget updates or
+Add [`ClientPolicy.ENABLED_ONLY`][flet.ClientPolicy.ENABLED_ONLY] to each field or handler the widget updates or
 calls only while enabled. Flet checks both the control and its ancestors.
-Add [`ft.ClientPolicy.EDITABLE_ONLY`][flet.ClientPolicy.EDITABLE_ONLY] to the fields and handlers a widget with a `read_only` field
+Add [`ClientPolicy.EDITABLE_ONLY`][flet.ClientPolicy.EDITABLE_ONLY] to the fields and handlers a widget with a `read_only` field
 doesn't update or call while read-only.
-Use [`ft.ClientPolicy.SERVER_ONLY_EVENT`][flet.ClientPolicy.SERVER_ONLY_EVENT] for events dispatched exclusively by Python,
+Use [`ClientPolicy.SERVER_ONLY_EVENT`][flet.ClientPolicy.SERVER_ONLY_EVENT] for events dispatched exclusively by Python,
 such as a notification that the server has saved a rating. Add
-[`ft.ClientPolicy.CLOSE_ONLY`][flet.ClientPolicy.CLOSE_ONLY] to a `bool` field the widget only sets to `False`, such as
+[`ClientPolicy.CLOSE_ONLY`][flet.ClientPolicy.CLOSE_ONLY] to a `bool` field the widget only sets to `False`, such as
 the `open` of a panel a user can close but not open; Python ignores a `True` from the
 client. The `open` of a `DialogControl` subclass already has both markers, unless the
 subclass redeclares `open`: then its declaration needs `ft.ClientPolicy.WRITABLE`, and
@@ -155,4 +155,5 @@ app. See [Security](../../../publish/web/dynamic-website/index.md#security).
 ## References
 
 - Docs: [Sending values to Python](../../../extend/user-extensions.md#sending-values-to-python)
+- API: [`ClientPolicy`][flet.ClientPolicy]
 - Release notes: [Flet 1.2.0](../../release-notes.md)

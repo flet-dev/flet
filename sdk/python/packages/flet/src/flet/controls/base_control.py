@@ -156,7 +156,7 @@ def control(
         dataclass_kwargs: Additional keyword arguments passed to `@dataclass`.
 
     Raises:
-        ValueError: If `ClientPolicy.SERVER_ONLY_EVENT` is used outside an
+        ValueError: If :attr:`flet.ClientPolicy.SERVER_ONLY_EVENT` is used outside an
             `on_*` handler.
 
     Usage:
@@ -305,28 +305,30 @@ class BaseControl:
 
     _client_writable: ClassVar[frozenset[str]] = frozenset()
     """
-    Names of the effective dataclass fields marked with `ClientPolicy.WRITABLE`.
+    Names of the effective dataclass fields marked with
+    :attr:`flet.ClientPolicy.WRITABLE`.
     """
 
     _enabled_only: ClassVar[frozenset[str]] = frozenset()
     """
-    Field names marked with `ClientPolicy.ENABLED_ONLY`. Handlers keep the `on_` prefix.
+    Field names marked with :attr:`flet.ClientPolicy.ENABLED_ONLY`. Handlers keep the
+    `on_` prefix.
     """
 
     _editable_only: ClassVar[frozenset[str]] = frozenset()
     """
-    Field names marked with `ClientPolicy.EDITABLE_ONLY`. Handlers keep the `on_`
-    prefix.
+    Field names marked with :attr:`flet.ClientPolicy.EDITABLE_ONLY`. Handlers keep the
+    `on_` prefix.
     """
 
     _server_events: ClassVar[frozenset[str]] = frozenset()
     """
-    Wire names of events marked with `ClientPolicy.SERVER_ONLY_EVENT`.
+    Wire names of events marked with :attr:`flet.ClientPolicy.SERVER_ONLY_EVENT`.
     """
 
     _client_close_only: ClassVar[frozenset[str]] = frozenset()
     """
-    Names of the fields marked with `ClientPolicy.CLOSE_ONLY`.
+    Names of the fields marked with :attr:`flet.ClientPolicy.CLOSE_ONLY`.
     """
 
     # ------------------------------------------------------------------

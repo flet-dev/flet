@@ -17,8 +17,8 @@ class DialogControl(AdaptiveControl):
     Set to `True` to display this dialog.
 
     A client can only close a dialog, so this field accepts only `False` from it. A
-    subclass that redeclares this field marks it `ClientPolicy.WRITABLE` to keep
-    receiving that.
+    subclass that redeclares this field marks it :attr:`flet.ClientPolicy.WRITABLE`
+    to keep receiving that.
     """
 
     on_dismiss: Optional[ControlEventHandler["DialogControl"]] = None
