@@ -205,10 +205,10 @@ packages:
     dependency: transitive
     description:
       name: clock
-      sha256: fddb70d9b5277016c77a80201021d40a2247104d9f4aa7bab7157b7e3f05b84b
+      sha256: e51d50bca3217c9a9fa2b41a30e4a38971133f5f9ec7a3d57bae095007f1d28e
       url: "https://pub.dev"
     source: hosted
-    version: "1.1.2"
+    version: "1.1.3"
   code_assets:
     dependency: transitive
     description:
@@ -421,10 +421,10 @@ packages:
     dependency: transitive
     description:
       name: fl_chart
-      sha256: b938f77d042cbcd822936a7a359a7235bad8bd72070de1f827efc2cc297ac888
+      sha256: "5ed69b8be550c6276c8f0bc25c09704fb061018ed1b1681867ad18fcf477e7b7"
       url: "https://pub.dev"
     source: hosted
-    version: "1.2.0"
+    version: "1.3.0"
   flet:
     dependency: "direct overridden"
     description:
@@ -481,17 +481,17 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
-  flet_datatable2:
-    dependency: "direct main"
-    description:
-      path: "../sdk/python/packages/flet-datatable2/src/flutter/flet_datatable2"
-      relative: true
-    source: path
-    version: "0.1.0"
   flet_flashlight:
     dependency: "direct main"
     description:
       path: "../sdk/python/packages/flet-flashlight/src/flutter/flet_flashlight"
+      relative: true
+    source: path
+    version: "0.1.0"
+  flet_fluent_ui:
+    dependency: "direct main"
+    description:
+      path: "../sdk/python/packages/flet-fluent-ui/src/flutter/flet_fluent_ui"
       relative: true
     source: path
     version: "0.1.0"
@@ -586,6 +586,15 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  fluent_ui:
+    dependency: transitive
+    description:
+      path: "."
+      ref: a3d5e2f409b25704dfa570f8c219901a7e514714
+      resolved-ref: a3d5e2f409b25704dfa570f8c219901a7e514714
+      url: "https://github.com/flet-dev/fluent_ui"
+    source: git
+    version: "4.18.1"
   flutter:
     dependency: "direct main"
     description: flutter
@@ -1071,6 +1080,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.1"
+  listen:
+    dependency: transitive
+    description:
+      name: listen
+      sha256: "47501a08016a43fcad79252439d723f50f14f88fa7bfd8a177e0a417e5c9e1f2"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.1"
   local_auth:
     dependency: transitive
     description:
@@ -1163,10 +1180,18 @@ packages:
     dependency: transitive
     description:
       name: material_ui
-      sha256: "98ab9eda579ecae623e4b376c603035c5def78ce706f735f30bd632af5814695"
+      sha256: "27ea1af251a79728ee63068417f2ab469d294931a9bb8366ba8b85b0ef839060"
       url: "https://pub.dev"
     source: hosted
-    version: "1.6.0"
+    version: "1.7.0"
+  math_expressions:
+    dependency: transitive
+    description:
+      name: math_expressions
+      sha256: "22aca3a24e445be5f42ecf186cbded1f9951bf9ec5eb48fcddbd55e102bb11f5"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.2.0"
   media_kit:
     dependency: transitive
     description:
@@ -1503,6 +1528,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.1"
+  recase:
+    dependency: transitive
+    description:
+      name: recase
+      sha256: e4eb4ec2dcdee52dcf99cb4ceabaffc631d7424ee55e56f280bc039737f89213
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.1.0"
   record:
     dependency: transitive
     description:
@@ -1671,6 +1704,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.0"
+  scroll_pos:
+    dependency: transitive
+    description:
+      name: scroll_pos
+      sha256: cebf602b2dd939de6832bb902ffefb574608d1b84f420b82b381a4007d3c1e1b
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.0"
   scrollable_positioned_list:
     dependency: transitive
     description:
@@ -1832,10 +1873,10 @@ packages:
     dependency: transitive
     description:
       name: stack_trace
-      sha256: "8b27215b45d22309b5cddda1aa2b19bdfec9df0e765f2de506401c071d38d1b1"
+      sha256: "277654b3034d17ac6f9f1cb5595db011b1d5d41e8806866db28e0abaa101c490"
       url: "https://pub.dev"
     source: hosted
-    version: "1.12.1"
+    version: "1.12.2"
   stream_channel:
     dependency: transitive
     description:
@@ -1888,10 +1929,10 @@ packages:
     dependency: transitive
     description:
       name: test_api
-      sha256: "2a122cbe059f8b610d3a5415f42e255b6c17b1f21eee1d960f31080237fb4f11"
+      sha256: "0a10344e901e5b2e63819567951cb6a06673ed6b84f40462188ff5a0c41f371f"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.12"
+    version: "0.7.14"
   theme_extensions_builder_annotation:
     dependency: transitive
     description:
@@ -2148,6 +2189,62 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.1.0"
+  webview_all:
+    dependency: transitive
+    description:
+      name: webview_all
+      sha256: "5eb04369f95fa0d3f95e62b3ec36d6cfe36dda7fe6f6f60efcf26d8583ddbca0"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.2"
+  webview_all_android:
+    dependency: transitive
+    description:
+      name: webview_all_android
+      sha256: "3295c5d53907224c3046e882aa165e987c5c67834b36e93bcacedfaa61ba696f"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.2"
+  webview_all_linux:
+    dependency: transitive
+    description:
+      name: webview_all_linux
+      sha256: "6bcf41a3c520b83fd37887a40a2740fbc50b250e5ae8f1f237fa0c5217a98b8b"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.2"
+  webview_all_ohos:
+    dependency: transitive
+    description:
+      name: webview_all_ohos
+      sha256: "3df6843397ec0ddf1d2dd348ec41f13ec90163db5af15e4620d476f2533b741a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.2"
+  webview_all_web:
+    dependency: transitive
+    description:
+      name: webview_all_web
+      sha256: d3ec4fdebab52567c83642b2baa6ffcb274a31edfcd4646dd2506ef0291de66b
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.2"
+  webview_all_windows:
+    dependency: transitive
+    description:
+      name: webview_all_windows
+      sha256: c3cee8124c23f6b4135e1b75b4f99cf6021cecf1fc08c2efbe3642d2e0700f05
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.2"
+  webview_all_wkwebview:
+    dependency: transitive
+    description:
+      name: webview_all_wkwebview
+      sha256: "1849d36590dc0388df3370efe89745165299ce3316f1446628526bb9bcd417d5"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.2"
   webview_flutter:
     dependency: transitive
     description:
@@ -2172,14 +2269,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.14.0"
-  webview_flutter_web:
-    dependency: transitive
-    description:
-      name: webview_flutter_web
-      sha256: "18a7ccc1c31dd9a5c759a1b7217a2a1e04bd8f65712714a4070bfac19a23ca9e"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.3+4"
   webview_flutter_wkwebview:
     dependency: transitive
     description:
@@ -2188,6 +2277,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.24.5"
+  webview_platform_interface:
+    dependency: transitive
+    description:
+      name: webview_platform_interface
+      sha256: "843021a37a44f17490c300472acd6c393196cb6c2a677b50dbb4225b8dc904ef"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.2"
   win32:
     dependency: transitive
     description:

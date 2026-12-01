@@ -7,6 +7,7 @@ This module provides:
 - direct warning helper used by validation rules.
 """
 
+import contextvars
 import functools
 import sys
 import warnings
@@ -16,6 +17,12 @@ __all__ = ["deprecated", "deprecated_class", "deprecated_warning"]
 
 _FuncT = TypeVar("_FuncT", bound=Callable[..., Any])
 _ClassT = TypeVar("_ClassT", bound=type[Any])
+
+# Ids of instances of deprecated classes whose wrapped `__init__` is running,
+# so `__post_init__` doesn't warn about them a second time.
+_warned_in_init: contextvars.ContextVar[frozenset[int]] = contextvars.ContextVar(
+    "_warned_in_init", default=frozenset()
+)
 
 
 def _resolve_user_stacklevel(default: int = 2) -> int:
@@ -119,16 +126,22 @@ def deprecated_class(
         @functools.wraps(orig_init)
         def new_init(self, *args, **kwargs):
             _warn_deprecation(msg)
-            orig_init(self, *args, **kwargs)
+            token = _warned_in_init.set(_warned_in_init.get() | {id(self)})
+            try:
+                orig_init(self, *args, **kwargs)
+            finally:
+                _warned_in_init.reset(token)
 
         cls.__init__ = new_init
 
-        # Wrap the original __post_init__ method
+        # Wrap the original __post_init__ method, which still warns when a
+        # later decorator (such as @dataclass) replaced the wrapped __init__.
         orig_post_init = cls.__post_init__
 
         @functools.wraps(orig_post_init)
         def new_post_init(self, *args, **kwargs):
-            _warn_deprecation(msg)
+            if id(self) not in _warned_in_init.get():
+                _warn_deprecation(msg)
             orig_post_init(self, *args, **kwargs)
 
         cls.__post_init__ = new_post_init

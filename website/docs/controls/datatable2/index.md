@@ -1,59 +1,21 @@
 ---
-examples: "extensions/datatable2"
-example_media: "examples/extensions/datatable2/media"
-example_images: "test-images/examples/extensions/datatable2/golden/macos/datatable2"
 title: "Overview"
 ---
 
-import TabItem from '@theme/TabItem';
-import Tabs from '@theme/Tabs';
-import {ClassAll, CodeExample, Image} from '@site/src/components/crocodocs';
+import {ClassAll} from '@site/src/components/crocodocs';
 
 # DataTable2
 
-Enhanced data table for [Flet](https://flet.dev) that adds sticky headers, fixed rows/columns, and other UX improvements via the `flet-datatable2` extension.
+:::warning[Deprecated]
+`flet-datatable2` is deprecated since Flet 1.2.0 and will be removed in Flet 1.5.0.
+`DataTable2` is now [`DataTable`](../datatable/index.md) with [`scroll`][flet.DataTable.scroll] set:
+see [Scrolling mode](../datatable/index.md#scrolling-mode) and the
+[migration guide](/docs/updates/breaking-changes/v1-2-0/datatable2-merged-into-datatable).
+:::
 
-It wraps the Flutter [`data_table_2`](https://pub.dev/packages/data_table_2) package.
-
-## Platform Support
-
-| Platform  | Windows | macOS | Linux | iOS | Android | Web |
-|-----------|---------|-------|-------|-----|---------|-----|
-| Supported | ✅       | ✅     | ✅     | ✅   | ✅       | ✅   |
-
-## Usage
-
-Add `flet-datatable2` to your project dependencies:
-
-<Tabs groupId="uv--pip">
-<TabItem value="uv" label="uv">
-```bash
-uv add flet-datatable2
-```
-
-</TabItem>
-<TabItem value="pip" label="pip">
-```bash
-pip install flet-datatable2  # (1)!
-```
-
-1. After this, you will have to manually add this package to your `requirements.txt` or `pyproject.toml`.
-</TabItem>
-</Tabs>
-
-## Examples
-
-<CodeExample path={frontMatter.examples + '/empty_state/main.py'} language="python" />
-
-<Image src={frontMatter.example_images + '/empty_state.png'} width="55%" />
-
-<CodeExample path={frontMatter.examples + '/sortable_and_selectable/main.py'} language="python" />
-
-<Image src={frontMatter.example_media + '/sortable_and_selectable.gif'} width="65%" />
-
-<CodeExample path={frontMatter.examples + '/column_widths/main.py'} language="python" />
-
-<Image src={frontMatter.example_images + '/column_widths.png'} width="65%" />
+`DataTable2`, [`DataColumn2`](datacolumn2.md) and [`DataRow2`](datarow2.md) still work: they send
+Flet's own [`DataTable`][flet.DataTable], [`DataColumn`][flet.DataColumn] and
+[`DataRow`][flet.DataRow], with their renamed properties mapped.
 
 ## Description
 
