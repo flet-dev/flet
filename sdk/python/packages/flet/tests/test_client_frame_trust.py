@@ -4,7 +4,7 @@ import asyncio
 import datetime
 import logging
 import weakref
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated, ClassVar, Optional
 
 import flet_fluent_ui as fluent
@@ -1450,6 +1450,7 @@ class TestClientEvents:
             content=ft.Text("m"),
             items=[item],
             primary_items=ft.Component(fn=lambda: [item_from_component]),
+            primary_trigger=ft.ContextMenuTrigger.DOWN,
             secondary_items=[ft.Component(fn=lambda: rendered)],
             on_select=lambda e: calls.append(e.item),
         )
@@ -1498,6 +1499,38 @@ class TestClientEvents:
         )
 
         assert calls == [shown]
+
+    @pytest.mark.asyncio
+    async def test_context_menu_needs_a_shown_list_and_a_selectable_item(self, session):
+        """A selection needs a menu that opens and an item that isn't a divider."""
+        item = ft.PopupMenuItem(content="item")
+        divider = ft.PopupMenuItem()
+        primary = ft.PopupMenuItem(content="primary")
+        calls = []
+        menu = ft.ContextMenu(
+            content=ft.Text("m"),
+            items=[item, divider],
+            primary_items=[primary],
+            on_select=lambda e: calls.append(e.item),
+        )
+        _mount(session, menu)
+
+        position = {"x": 0, "y": 0}
+        for item_id, button in (
+            (primary._i, "primary"),
+            (item._i, "middle"),
+            (item._i, ["secondary"]),
+            (divider._i, None),
+            (str(item._i), None),
+            (item._i, None),
+        ):
+            await session.dispatch_event(
+                menu._i,
+                "select",
+                {"id": item_id, "b": button, "g": position, "l": position},
+            )
+
+        assert calls == [item]
 
 
 class TestControlDeclarations:
@@ -1833,6 +1866,51 @@ class TestClosedOverlays:
 
         assert clicks == ["anchor", "inside"]
 
+    @pytest.mark.asyncio
+    async def test_event_is_checked_in_the_order_it_arrived(self, session):
+        """An action sent before the close that follows it still runs."""
+        actions = []
+        snack_bar = ft.SnackBar(
+            ft.Text("s"), action="Undo", open=True, on_action=actions.append
+        )
+        _mount(session, snack_bar)
+
+        pending = session.dispatch_event(snack_bar._i, "action", None)
+        session.apply_patch(snack_bar._i, {"open": False})
+        await pending
+
+        assert len(actions) == 1
+
+    @pytest.mark.asyncio
+    async def test_close_without_a_value_allows_no_change(self, session):
+        """Only a close that carries a picked value is followed by `change`."""
+        changes = []
+        picker = ft.DatePicker(open=True, on_change=changes.append)
+        _mount(session, picker)
+
+        session.apply_patch(picker._i, {"open": False})
+        await session.dispatch_event(picker._i, "change", "2001-01-01")
+
+        assert changes == []
+
+    @pytest.mark.asyncio
+    async def test_change_long_after_the_close_is_ignored(self, session, monkeypatch):
+        """The `change` a picker sends after closing comes right after the close."""
+        import flet.messaging.session as session_module
+
+        now = [1000.0]
+        monkeypatch.setattr(session_module.time, "monotonic", lambda: now[0])
+        changes = []
+        picker = ft.DatePicker(open=True, on_change=changes.append)
+        _mount(session, picker)
+        when = datetime.datetime(2026, 5, 20, tzinfo=datetime.timezone.utc)
+
+        session.apply_patch(picker._i, {"value": when, "open": False})
+        now[0] += 60
+        await session.dispatch_event(picker._i, "change", when.isoformat())
+
+        assert changes == []
+
 
 class TestFieldRules:
     def test_value_outside_the_field_rules_is_sent_back(self, session):
@@ -1875,6 +1953,53 @@ class TestFieldRules:
 
         assert slider.value == 7
 
+    def test_value_of_the_wrong_type_is_restored(self, session):
+        """A value a rule can't compare is rejected, and later values still work."""
+        slider = ft.Slider(min=0, max=10, value=5)
+        _mount(session, slider)
+
+        session.apply_patch(slider._i, {"value": "high"})
+        assert slider.value == 5
+
+        session.apply_patch(slider._i, {"value": 7})
+        assert slider.value == 7
+
+    def test_class_rule_rejects_what_the_widget_can_not_send(self, session):
+        """A single-selection button doesn't accept two selected segments."""
+        button = ft.SegmentedButton(
+            selected=["a"],
+            segments=[
+                ft.Segment(value="a", label="a"),
+                ft.Segment(value="b", label="b"),
+            ],
+        )
+        _mount(session, button)
+
+        session.apply_patch(button._i, {"selected": ["a", "b"]})
+
+        assert button.selected == ["a"]
+
+    def test_rejected_list_restores_the_pending_python_value(self, session):
+        """A rejected list leaves the value Python set, which goes to the client."""
+
+        @ft.control("Picks")
+        class Picks(ft.LayoutControl):
+            picks: Annotated[
+                list[_LaterChoice], ft.ClientPolicy.WRITABLE, V.length_eq(1)
+            ] = field(default_factory=lambda: [_LaterChoice(0)])
+
+        picks = Picks()
+        _mount(session, picks)
+        pending = [_LaterChoice(5)]
+        picks.picks = pending
+        session.connection.messages.clear()
+
+        session.apply_patch(picks._i, {"picks": [{"index": 1}, {"index": 2}]})
+
+        assert picks.picks is pending
+        operation = session.connection.messages[0].body.patch[1]
+        assert operation[2] == "picks"
+
 
 class TestDiffAfterClientUpdates:
     def test_accepted_list_is_not_sent_back(self, session):
@@ -1913,3 +2038,20 @@ class TestDiffAfterClientUpdates:
 
         [operation] = message.body.patch[1:]
         assert operation[2:] == [2, "c"]
+
+    def test_python_edit_after_a_first_accepted_list_is_sent(self, session):
+        """A list the client set on a field that held `None` is diffed afterwards."""
+
+        @ft.control("Tags")
+        class Tags(ft.LayoutControl):
+            tags: Annotated[Optional[list[str]], ft.ClientPolicy.WRITABLE] = None
+
+        tags = Tags()
+        _mount(session, tags)
+        session.apply_patch(tags._i, {"tags": ["a"]})
+
+        tags.tags.append("b")
+        [message] = _patch_ops(session)
+
+        [operation] = message.body.patch[1:]
+        assert operation[2:] == [1, "b"]
