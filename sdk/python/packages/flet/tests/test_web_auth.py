@@ -100,7 +100,7 @@ async def test_authenticate_returns_callback_url(mobile_session):
 
 
 @pytest.mark.asyncio
-async def test_start_on_web_uses_oauth_callback_redirect():
+async def test_start_on_web_uses_static_web_auth_callback_redirect():
     conn = _Conn()
     conn.page_url = "http://127.0.0.1:8550/"
     s = Session(conn)
@@ -110,7 +110,7 @@ async def test_start_on_web_uses_oauth_callback_redirect():
     try:
         web_auth = WebAuth()
         session = await web_auth.start()
-        assert session.redirect_url == "http://127.0.0.1:8550/oauth_callback"
+        assert session.redirect_url == "http://127.0.0.1:8550/web_auth_callback.html"
     finally:
         _context_page.reset(token)
 
@@ -127,7 +127,7 @@ async def test_start_on_web_maps_websocket_page_url_to_http_callback():
     try:
         web_auth = WebAuth()
         session = await web_auth.start()
-        assert session.redirect_url == "http://127.0.0.1:8550/oauth_callback"
+        assert session.redirect_url == "http://127.0.0.1:8550/web_auth_callback.html"
     finally:
         _context_page.reset(token)
 
@@ -144,7 +144,10 @@ async def test_start_on_web_maps_wss_page_url_to_https_callback():
     try:
         web_auth = WebAuth()
         session = await web_auth.start()
-        assert session.redirect_url == "https://app.example.com/apps/demo/oauth_callback"
+        assert (
+            session.redirect_url
+            == "https://app.example.com/apps/demo/web_auth_callback.html"
+        )
     finally:
         _context_page.reset(token)
 

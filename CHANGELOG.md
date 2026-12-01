@@ -11,6 +11,10 @@
 * `page.logout()` makes the next `page.login()` force interactive re-authentication (ephemeral WebAuth session plus `prompt=login` on mobile; OIDC `prompt=login` / `max_age=0` on web) without mutating a shared `OAuthProvider` ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
 * `flet build` / `flet debug` log the resolved WebAuth callback scheme and its source ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
 
+### Bug fixes
+
+* Web `WebAuth` no longer depends on `/oauth_callback` server state: the popup uses a static `/web_auth_callback.html` BroadcastChannel page (FastAPI-hosted and `flet build web`), so `await ft.WebAuth().start()` / `authenticate()` works without `page.login()`. Legacy `/oauth_callback` stays for the server-side `page.login` path.
+
 ## 1.1.4
 
 ### Improvements

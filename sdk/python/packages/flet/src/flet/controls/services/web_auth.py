@@ -12,11 +12,19 @@ from flet.controls.services.web_auth_desktop import (
     OAUTH_CALLBACK_PATH,
     authenticate_loopback,
 )
-from flet.controls.services.web_auth_web import derive_web_redirect_url
+from flet.controls.services.web_auth_web import (
+    WEB_AUTH_CALLBACK_PATH,
+    derive_web_redirect_url,
+)
 from flet.controls.types import PagePlatform
 from flet.utils.browser import open_in_browser
 
-__all__ = ["WebAuth", "WebAuthSession", "OAUTH_CALLBACK_PATH"]
+__all__ = [
+    "WebAuth",
+    "WebAuthSession",
+    "OAUTH_CALLBACK_PATH",
+    "WEB_AUTH_CALLBACK_PATH",
+]
 
 _DESKTOP_PLATFORMS = {
     PagePlatform.WINDOWS,
@@ -66,7 +74,7 @@ class WebAuthSession:
         Returns:
             The full callback URL including query string
             (e.g. ``com.example.app.auth://oauth_callback?code=...&state=...``,
-            ``https://app.example/oauth_callback?code=...``, or
+            ``https://app.example/web_auth_callback.html?code=...``, or
             ``http://127.0.0.1:8550/oauth_callback?code=...``).
 
         Raises:
@@ -205,7 +213,7 @@ class WebAuth(Service):
                 "Pass the scheme registered for this app "
                 "(default: <bundle id>.auth)."
             )
-        # Custom-scheme host mirrors the /oauth_callback path used on web/desktop.
+        # Custom-scheme host mirrors the desktop loopback /oauth_callback path.
         redirect_url = f"{scheme}://{OAUTH_CALLBACK_PATH.lstrip('/')}"
         return WebAuthSession(
             redirect_url=redirect_url,

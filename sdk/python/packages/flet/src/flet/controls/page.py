@@ -1375,11 +1375,11 @@ class Page(BasePage):
         Without `saved_token`, this starts the OAuth authorization code flow.
 
         On **web** (default), completes via core [`WebAuth`][flet.WebAuth]:
-        popup + app-origin ``/oauth_callback`` (BroadcastChannel). Redirect
-        comes from the WebAuth session (``provider.redirect_url`` is not
-        required). Pass `on_open_authorization_url`, `complete_page_html`,
-        or `redirect_to_page` to use the legacy same-tab / custom-completion
-        web path instead.
+        popup + app-origin ``/web_auth_callback.html`` (BroadcastChannel).
+        Redirect comes from the WebAuth session (``provider.redirect_url``
+        is not required). Pass `on_open_authorization_url`,
+        `complete_page_html`, or `redirect_to_page` to use the legacy
+        same-tab / custom-completion web path (``/oauth_callback``) instead.
 
         On **Android/iOS**, completes via WebAuth (Auth Tab /
         ``ASWebAuthenticationSession``). Pass `callback_scheme` (default
@@ -1533,9 +1533,6 @@ class Page(BasePage):
             redirect_url=session.redirect_url,
             ensure_pkce=True,
         )
-
-        if self.web:
-            self.session.connection.oauth_authorize({"state": state})
 
         try:
             callback_url = await session.authenticate(

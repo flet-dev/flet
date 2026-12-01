@@ -3,10 +3,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from flet_web.fastapi.flet_app_manager import app_manager
 
-# Posted by the OAuth callback page; WebAuth on web listens on the same name.
-_WEB_AUTH_BROADCAST_CHANNEL = "flet_web_auth"
-
-_DEFAULT_WEB_AUTH_COMPLETE_HTML = f"""
+_DEFAULT_COMPLETE_HTML = """
 <!DOCTYPE html>
 <html>
 <head>
@@ -14,14 +11,7 @@ _DEFAULT_WEB_AUTH_COMPLETE_HTML = f"""
 </head>
 <body>
     <script type="text/javascript">
-        (function () {{
-            try {{
-                var ch = new BroadcastChannel("{_WEB_AUTH_BROADCAST_CHANNEL}");
-                ch.postMessage({{ callback_url: window.location.href }});
-                ch.close();
-            }} catch (e) {{}}
-            try {{ window.close(); }} catch (e) {{}}
-        }})();
+        window.close();
     </script>
     <p>You've been successfully signed in! You can close this tab or window now.</p>
 </body>
@@ -76,18 +66,16 @@ class FletOAuth:
             )
             return response
 
-        # Custom completion HTML: keep server-side authorize callback (legacy).
-        if state.complete_page_html:
-            await session.page._authorize_callback(
-                {
-                    "state": state_id,
-                    "code": state.code,
-                    "error": state.error,
-                    "error_description": state.error_description,
-                }
-            )
-            return HTMLResponse(content=state.complete_page_html, status_code=200)
-
-        # Default WebAuth path: BroadcastChannel to the opener; do not also
-        # call _authorize_callback (page.login awaits WebAuth.authenticate).
-        return HTMLResponse(content=_DEFAULT_WEB_AUTH_COMPLETE_HTML, status_code=200)
+        # Legacy server-side path: complete authorize in-session, then show
+        # custom or default close-window HTML. WebAuth uses the static
+        # web_auth_callback.html page instead and does not hit this handler.
+        await session.page._authorize_callback(
+            {
+                "state": state_id,
+                "code": state.code,
+                "error": state.error,
+                "error_description": state.error_description,
+            }
+        )
+        html_content = state.complete_page_html or _DEFAULT_COMPLETE_HTML
+        return HTMLResponse(content=html_content, status_code=200)

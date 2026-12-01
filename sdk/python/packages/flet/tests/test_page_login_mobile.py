@@ -331,7 +331,7 @@ async def test_login_web_uses_webauth_by_default(monkeypatch):
             self.start_calls.append(callback_scheme)
             self.loopback_port_calls.append(loopback_port)
             self.session = _FakeWebAuthSession(
-                "http://127.0.0.1:8550/oauth_callback",
+                "http://127.0.0.1:8550/web_auth_callback.html",
             )
 
             async def authenticate(url, *, ephemeral=False, timeout=300):
@@ -357,9 +357,8 @@ async def test_login_web_uses_webauth_by_default(monkeypatch):
     fake = _WebFake.last
     assert fake is not None
     assert fake.session is not None
-    assert fake.session.redirect_url == "http://127.0.0.1:8550/oauth_callback"
-    assert len(conn.oauth_authorize_calls) == 1
-    assert "state" in conn.oauth_authorize_calls[0]
+    assert fake.session.redirect_url == "http://127.0.0.1:8550/web_auth_callback.html"
+    assert conn.oauth_authorize_calls == []
     assert "redirect_uri=" in fake.session.authenticate_calls[-1]["url"]
 
 
@@ -461,7 +460,7 @@ async def test_web_logout_reauth_does_not_mutate_provider(monkeypatch):
             self.start_calls.append(callback_scheme)
             self.loopback_port_calls.append(loopback_port)
             self.session = _FakeWebAuthSession(
-                "http://127.0.0.1:8550/oauth_callback",
+                "http://127.0.0.1:8550/web_auth_callback.html",
             )
 
             async def authenticate(url, *, ephemeral=False, timeout=300):

@@ -21,11 +21,12 @@ On older Chrome, Auth Tab falls back to a Custom Tab per Chrome’s docs — upd
 Chrome for the best experience. The OAuth redirect URI
 (`<scheme>://oauth_callback`) is still required with the IdP; Auth Tab does not need
 a manifest intent-filter for that capture. On **iOS**, it uses
-`ASWebAuthenticationSession`. On **web**, it opens a popup and the
-`/oauth_callback` page posts the full callback URL over
-`BroadcastChannel('flet_web_auth')`. On **Windows/Linux/macOS**, Python binds
-a loopback listener and opens the system browser; the redirect is
-`http://127.0.0.1:8550/oauth_callback` by default (override with `loopback_port`).
+`ASWebAuthenticationSession`. On **web**, it opens a popup and the static
+`/web_auth_callback.html` page posts the full callback URL over
+`BroadcastChannel('flet_web_auth')` (no server OAuth state). On
+**Windows/Linux/macOS**, Python binds a loopback listener and opens the system
+browser; the redirect is `http://127.0.0.1:8550/oauth_callback` by default
+(override with `loopback_port`).
 
 ## Platform Support
 
@@ -42,9 +43,9 @@ a loopback listener and opens the system browser; the redirect is
 session = await ft.WebAuth().start(callback_scheme="com.example.myapp.auth")
 # session.redirect_url == "com.example.myapp.auth://oauth_callback"
 
-# Web (no scheme; app-origin callback)
+# Web (no scheme; app-origin static callback page)
 session = await ft.WebAuth().start()
-# session.redirect_url == "https://your.app/oauth_callback"
+# session.redirect_url == "https://your.app/web_auth_callback.html"
 
 # Windows / Linux / macOS (Python loopback; default port 8550)
 session = await ft.WebAuth().start()  # or loopback_port=8765
@@ -112,11 +113,14 @@ Examples:
 
 ```text
 com.example.myapp.auth://oauth_callback
+http://127.0.0.1:8550/web_auth_callback.html
 http://127.0.0.1:8550/oauth_callback
 ```
 
-Mobile uses `<callback_scheme>://oauth_callback`. Web and desktop (Windows/Linux/macOS)
-use `/oauth_callback` (desktop defaults to `http://127.0.0.1:8550/oauth_callback`).
+Mobile uses `<callback_scheme>://oauth_callback`. Web uses the static
+`/web_auth_callback.html` page. Desktop (Windows/Linux/macOS) loopback defaults
+to `http://127.0.0.1:8550/oauth_callback`. Legacy same-tab `page.login` on web
+still uses `/oauth_callback`.
 
 <Image src="/docs/assets/services/webauth/auth0-urls-callbacks.png" width="85%" caption="Allowed Callback / Logout URLs on the URLs tab" />
 
