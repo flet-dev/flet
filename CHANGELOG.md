@@ -1,22 +1,5 @@
 ## 1.2.0
 
-### New features
-
-* Add core `WebAuth` service and route `page.login()` through it on Android (Auth Tab), iOS (`ASWebAuthenticationSession`), web (popup + BroadcastChannel), and Windows/Linux/macOS (system browser + Python loopback), with Python-owned PKCE, state, and token exchange ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
-* Add `OIDCProvider` with `discover()` for OIDC issuer discovery (endpoints only; redirect comes from the WebAuth session). Keep `OAuthProvider` for explicit endpoint configuration ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
-* Add `flet build` / `flet debug` `--web-auth-callback-scheme` / `tool.flet.web_auth.callback_scheme` (default `<bundle id>.auth`) for mobile OAuth callback registration ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
-
-### Improvements
-
-* `page.logout()` makes the next `page.login()` force interactive re-authentication (ephemeral WebAuth session plus `prompt=login` on mobile; OIDC `prompt=login` / `max_age=0` on web) without mutating a shared `OAuthProvider` ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
-* `flet build` / `flet debug` log the resolved WebAuth callback scheme and its source ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
-
-### Bug fixes
-
-* Web `WebAuth` no longer depends on `/oauth_callback` server state: the popup uses a static `/web_auth_callback.html` BroadcastChannel page (FastAPI-hosted and `flet build web`), so `await ft.WebAuth().start()` / `authenticate()` works without `page.login()`. Legacy `/oauth_callback` stays for the server-side `page.login` path.
-
-## 1.2.0
-
 ### Breaking changes
 
 * The prebuilt Linux desktop client now requires glibc 2.31 on x86-64 (Ubuntu 20.04 or Debian 11 and later) and glibc 2.35 on ARM64 (Ubuntu 22.04 or Debian 12 and later). Local ARM64 builds with `flet build linux` require glibc 2.34 or newer to run Flutter 3.50's Dart SDK ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
@@ -45,6 +28,9 @@
 * Add `FileStorage` for persistent files with atomic writes and named locks. Files live in the browser's OPFS on web and under the app support directory on desktop and mobile. Locks coordinate tabs on web and callers within a single client process elsewhere. Embedded apps use their configured storage prefix ([#7138](https://github.com/flet-dev/flet/pull/7138)) by @FeodorFitsner.
 * Add `FletApp.file_storage_quota` and `FletApp.shared_preferences_quota`: the most bytes an embedded app may keep in `FileStorage` (default 50 MB) and in `SharedPreferences` (default 1 MB). On web the host and its embedded apps share one `localStorage`, about 5 MB, so the default keeps an embedded app from filling it. Top-level apps have no limit ([#7138](https://github.com/flet-dev/flet/pull/7138)) by @FeodorFitsner.
 * Add `TextField.clear()` and `CupertinoTextField.clear()` to empty a field, including in a declarative app, where a field whose `value` is not bound to state can't be changed otherwise ([#5979](https://github.com/flet-dev/flet/issues/5979), [#7149](https://github.com/flet-dev/flet/pull/7149)) by @ndonkoHenri.
+* Add core `WebAuth` service and route `page.login()` through it on Android (Auth Tab), iOS (`ASWebAuthenticationSession`), web (popup + BroadcastChannel), and Windows/Linux/macOS (system browser + Python loopback), with Python-owned PKCE, state, and token exchange ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+* Add `OIDCProvider` with `discover()` for OIDC issuer discovery (endpoints only; redirect comes from the WebAuth session). Keep `OAuthProvider` for explicit endpoint configuration ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+* Add `flet build` / `flet debug` `--web-auth-callback-scheme` / `tool.flet.web_auth.callback_scheme` (default `<bundle id>.auth`) for mobile OAuth callback registration ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
 
 ### Improvements
 
@@ -58,6 +44,9 @@
   * `LineChart`: `LineChartData.gradient_area`.
   * Axes: `ChartAxis.label_alignment`.
   * Events: `ChartEventType` values for secondary-button (right-click) taps and long presses.
+* `page.logout()` makes the next `page.login()` force interactive re-authentication (ephemeral WebAuth session plus `prompt=login` on mobile; OIDC `prompt=login` / `max_age=0` on web) without mutating a shared `OAuthProvider` ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+* `flet build` / `flet debug` log the resolved WebAuth callback scheme and its source ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+
 
 ### Deprecations
 
@@ -79,6 +68,8 @@
 * flet-charts: Fix `MatplotlibChart` and `MatplotlibChartWithToolbar` failing with "Frozen controls cannot be updated" in declarative apps: a chart keeps its zoom and pan when its component renders again, redraws a figure that has changed and switches to another `figure` ([#6155](https://github.com/flet-dev/flet/issues/6155), [#7161](https://github.com/flet-dev/flet/pull/7161)) by @FeodorFitsner.
 * Fix custom controls that set their own properties in `build()` failing with "Frozen controls cannot be updated" in declarative apps, and changes to a property such as `margin` of an isolated control not being applied when its component renders again ([#6155](https://github.com/flet-dev/flet/issues/6155), [#7161](https://github.com/flet-dev/flet/pull/7161)) by @FeodorFitsner.
 * Fix a component that returns a `TextField` or `CupertinoTextField` with `value=None` as its root control failing with "Frozen controls cannot be updated" when it re-renders after the user has typed, which stopped all further component updates ([#7149](https://github.com/flet-dev/flet/pull/7149)) by @FeodorFitsner.
+* Web `WebAuth` no longer depends on `/oauth_callback` server state: the popup uses a static `/web_auth_callback.html` BroadcastChannel page (FastAPI-hosted and `flet build web`), so `await ft.WebAuth().start()` / `authenticate()` works without `page.login()`. Legacy `/oauth_callback` stays for the server-side `page.login` path.
+
 
 ### Documentation
 
