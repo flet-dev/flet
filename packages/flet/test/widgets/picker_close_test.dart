@@ -74,6 +74,36 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(dialogType), findsNothing);
       expect(backend.events, ['dismiss']);
+      expect(backend.sent.last['open'], isFalse);
+    });
+
+    testWidgets('$type reopened while closing keeps its new dialog',
+        (tester) async {
+      final backend = _PickerBackend();
+      final control = Control(
+          id: 1,
+          type: type,
+          properties: {'open': true, 'on_change': true, 'on_dismiss': true},
+          backend: backend);
+      backend.picker = control;
+
+      Future<void> render() => tester.pumpWidget(MaterialApp(
+          home: Scaffold(body: Builder(builder: (_) => build(control)))));
+
+      await render();
+      await tester.pumpAndSettle();
+      control.update({'open': false});
+      await render();
+      await tester.pump(const Duration(milliseconds: 10));
+      control.update({'open': true});
+      await render();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(dialogType), findsOneWidget);
+      expect(control.get('open'), isTrue);
+      expect(backend.events, isEmpty);
+      expect(backend.sent, isEmpty);
     });
   }
 }
