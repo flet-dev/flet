@@ -91,6 +91,12 @@ set_target_properties(${BINARY_NAME}
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# Let webview_all_linux build with GLib older than 2.74 (Ubuntu 22.04).
+if(TARGET webview_all_linux_plugin)
+  target_compile_options(webview_all_linux_plugin PRIVATE
+    "SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/webview_glib_compat.h\"")
+endif()
+
 # Link mimalloc when media_kit_libs_linux exposes it. This must happen after
 # generated plugins are included so MIMALLOC_LIB is initialized.
 # mimalloc.o references pthread_*, so pair it with Threads::Threads — modern
