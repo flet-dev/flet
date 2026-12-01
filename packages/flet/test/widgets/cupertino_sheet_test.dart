@@ -53,6 +53,7 @@ Future<
           Control secondSheet,
           Control snackBar,
           ValueNotifier<_Host> host,
+          ValueNotifier<TextDirection> direction,
         })>
     _pumpSheet(WidgetTester tester,
         {Map<String, dynamic> props = const {}, bool dark = false}) async {
@@ -80,6 +81,8 @@ Future<
   }, backend);
   final host = ValueNotifier<_Host>((views: 1, dialogs: true));
   addTearDown(host.dispose);
+  final direction = ValueNotifier(TextDirection.ltr);
+  addTearDown(direction.dispose);
 
   await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
     value: backend,
@@ -94,18 +97,25 @@ Future<
                 key: ValueKey('view$view'),
                 fadeTransition: true,
                 duration: Duration.zero,
-                child: Scaffold(
-                  body: Stack(children: [
-                    Center(
-                        child: Text(
-                            view == 1 ? 'Page content' : 'View $view content')),
-                    if (view == h.views && h.dialogs) ...[
-                      ControlWidget(key: const ValueKey(2), control: sheet),
-                      ControlWidget(
-                          key: const ValueKey(6), control: secondSheet),
-                      ControlWidget(key: const ValueKey(4), control: snackBar),
-                    ],
-                  ]),
+                child: ValueListenableBuilder<TextDirection>(
+                  valueListenable: direction,
+                  builder: (context, value, child) =>
+                      Directionality(textDirection: value, child: child!),
+                  child: Scaffold(
+                    body: Stack(children: [
+                      Center(
+                          child: Text(view == 1
+                              ? 'Page content'
+                              : 'View $view content')),
+                      if (view == h.views && h.dialogs) ...[
+                        ControlWidget(key: const ValueKey(2), control: sheet),
+                        ControlWidget(
+                            key: const ValueKey(6), control: secondSheet),
+                        ControlWidget(
+                            key: const ValueKey(4), control: snackBar),
+                      ],
+                    ]),
+                  ),
                 ),
               ),
           ],
@@ -121,6 +131,7 @@ Future<
     secondSheet: secondSheet,
     snackBar: snackBar,
     host: host,
+    direction: direction,
   );
 }
 
@@ -212,6 +223,33 @@ void main() {
       (tester) async {
     await _pumpSheet(tester, props: {'open': true}, dark: true);
     expect(_sheetColor(tester), isSameColorAs(const Color(0xFF1C1C1E)));
+  });
+
+  testWidgets('CupertinoSheet resolves explicit dynamic colors in dark mode',
+      (tester) async {
+    final r = await _pumpSheet(tester,
+        props: {'open': true, 'bgcolor': 'systemBackground'}, dark: true);
+    expect(_sheetColor(tester), isSameColorAs(const Color(0xFF1C1C1E)));
+
+    await _patch(tester, r.sheet, {'bgcolor': 'systemBackground,0.5'});
+    expect(_sheetColor(tester), isSameColorAs(const Color(0x801C1C1E)));
+  });
+
+  testWidgets('CupertinoSheet follows the view direction while open',
+      (tester) async {
+    final r = await _pumpSheet(tester);
+    r.direction.value = TextDirection.rtl;
+    await _patch(tester, r.sheet, {'open': true});
+    TextDirection sheetDirection() =>
+        Directionality.of(tester.element(find.text('Sheet content')));
+    expect(sheetDirection(), TextDirection.rtl);
+
+    r.direction.value = TextDirection.ltr;
+    await tester.pumpAndSettle();
+    expect(sheetDirection(), TextDirection.ltr);
+
+    await _patch(tester, r.sheet, {'rtl': true});
+    expect(sheetDirection(), TextDirection.rtl);
   });
 
   testWidgets('CupertinoSheet applies bgcolor and updates it while open',
@@ -572,6 +610,28 @@ void main() {
     // The reopened sheet still closes, with a single dismiss.
     await _patch(tester, r.sheet, {'open': false});
 
+    expect(_sheetContentAnywhere, findsNothing);
+    expect(r.backend.events, ['dismiss']);
+    expect(r.backend.pythonUpdates, [
+      {'open': false}
+    ]);
+  });
+
+  testWidgets('Closing a reopened sheet on a new view sends one dismissal',
+      (tester) async {
+    final r = await _pumpSheet(tester, props: {'open': true});
+    await _startClosing(tester, r.sheet);
+    r.host.value = (views: 2, dialogs: true);
+    await tester.pump();
+
+    r.sheet.update({'open': true}, shouldNotify: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(
+        _routeOf(tester, find.text('Sheet content').last)!.isCurrent, isTrue);
+
+    // Close the new route before the old route finishes its exit animation.
+    await _patch(tester, r.sheet, {'open': false});
     expect(_sheetContentAnywhere, findsNothing);
     expect(r.backend.events, ['dismiss']);
     expect(r.backend.pythonUpdates, [

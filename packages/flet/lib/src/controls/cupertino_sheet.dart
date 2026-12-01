@@ -27,6 +27,24 @@ class CupertinoSheetControl extends StatefulWidget {
 }
 
 class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
+  /// Only the latest route for a control may report its dismissal, even when
+  /// its previous route is still sliding out on another view.
+  static final _latestRoute = Expando<CupertinoSheetRoute<void>>();
+
+  // The route lives above the view's Directionality in the Navigator.
+  final _pageDirection = ValueNotifier(TextDirection.ltr);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final direction = Directionality.of(context);
+    if (_pageDirection.value != direction) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pageDirection.value = Directionality.of(context);
+      });
+    }
+  }
+
   /// The `open` value this state last acted on. It is kept in the state, not on
   /// the control, so a state that mounts an open control shows its sheet.
   bool _lastOpen = false;
@@ -59,13 +77,22 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
             MediaQuery.viewPaddingOf(Navigator.of(context).context).top,
             topGap);
         return Material(
-          color: control.getColor("bgcolor", context,
-              CupertinoColors.systemBackground.resolveFrom(context)),
+          color: control.getCupertinoColor("bgcolor", context) ??
+              CupertinoColors.systemBackground.resolveFrom(context),
           child: Padding(
             padding: EdgeInsets.only(bottom: mediaQuery.viewInsets.bottom),
             child: MediaQuery(
               data: mediaQuery.removeViewInsets(removeBottom: true),
-              child: content,
+              child: ValueListenableBuilder<TextDirection>(
+                valueListenable: _pageDirection,
+                child: content,
+                builder: (context, direction, child) => Directionality(
+                  textDirection: control.getBool("rtl", false)!
+                      ? TextDirection.rtl
+                      : direction,
+                  child: child!,
+                ),
+              ),
             ),
           ),
         );
@@ -117,6 +144,7 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
         topGap: control.getDouble("top_gap"),
       );
       _route = route;
+      _latestRoute[control] = route;
       Navigator.of(context).push(route);
       route.popped.then((_) => _onRoutePopped(route, control));
       route.completed.then((_) => _onRouteCompleted(route, control));
@@ -130,7 +158,7 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
   /// control closed, so the sheet is not shown again in the new view and the
   /// route's completion still sends `dismiss`. `open` reaches Python with that event.
   void _onRoutePopped(CupertinoSheetRoute<void> route, Control control) {
-    if (!mounted || !identical(route, _route)) return;
+    if (!mounted || !identical(route, _latestRoute[control])) return;
     if (!control.getBool("open", false)!) return;
     _lastOpen = false;
     control.updateProperties({"open": false}, python: false);
@@ -140,7 +168,8 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
   /// transition finishes, unless another route replaced it, or this state was
   /// disposed and the control was opened again.
   void _onRouteCompleted(CupertinoSheetRoute<void> route, Control control) {
-    if (!identical(route, _route)) return;
+    if (!identical(route, _latestRoute[control])) return;
+    _latestRoute[control] = null;
     if (!mounted && control.getBool("open", false)!) return;
     _route = null;
     _lastOpen = false;
@@ -168,13 +197,15 @@ class _CupertinoSheetControlState extends State<CupertinoSheetControl> {
   void dispose() {
     final route = _route;
     if (route != null) {
-      if (widget.control.getBool("open", false)!) {
-        _route = null;
+      if (widget.control.getBool("open", false)! &&
+          identical(route, _latestRoute[widget.control])) {
+        _latestRoute[widget.control] = null;
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (route.isActive) route.navigator!.removeRoute(route);
       });
     }
+    _pageDirection.dispose();
     super.dispose();
   }
 

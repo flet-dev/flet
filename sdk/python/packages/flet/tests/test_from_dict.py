@@ -83,6 +83,26 @@ def test_optional_union_decodes_nested_dataclass(annotation):
     assert from_dict(Payload, {"position": None}).position is None
 
 
+@pytest.mark.parametrize(
+    "annotation", [ft.Offset | None, ft.Offset | str | None, ft.Offset | dict | None]
+)
+def test_union_uses_custom_nested_constructor(annotation):
+    @dataclass
+    class Payload:
+        position: annotation
+
+    calls = []
+
+    def build_nested(cls, data):
+        calls.append((cls, data))
+        return cls(**data)
+
+    point = {"x": 1, "y": 2}
+    payload = from_dict(Payload, {"position": point}, build_nested=build_nested)
+    assert payload.position == ft.Offset(1, 2)
+    assert calls == [(ft.Offset, point)]
+
+
 def test_optional_union_decodes_nested_containers():
     @dataclass
     class Payload:

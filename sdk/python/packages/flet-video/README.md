@@ -52,7 +52,7 @@ To install the `flet-video` package and add it to your project dependencies:
 > sudo apt install libmpv2 libgstreamer-plugins-base1.0-0
 > ```
 >
-> On Debian 11 and Ubuntu 20.04/22.04, install `libmpv1` instead of `libmpv2`. No `libmpv.so.1` symlink
+> Install `libmpv1` on Ubuntu 22.04, or on x86-64 systems running Ubuntu 20.04 or Debian 11. No `libmpv.so.1` symlink
 > is needed. See the [Video docs](https://flet.dev/docs/controls/video#linux) for other distributions.
 
 ### Examples
