@@ -424,6 +424,8 @@ class TestLegitimateClientUpdates:
         session.apply_patch(control._i, patch)
         for name, value in patch.items():
             actual = getattr(control, name)
+            if isinstance(actual, (set, frozenset)):
+                value = set(value)  # a set arrives as a list
             assert getattr(actual, "value", actual) == value
 
     def test_auto_complete_selected_index(self, session):

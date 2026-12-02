@@ -118,12 +118,12 @@ class SegmentedButton(LayoutControl):
             :attr:`allow_multiple_selection` is `False`.
     """
 
-    selected: Annotated[list[str], ClientPolicy.WRITABLE, ClientPolicy.ENABLED_ONLY] = (
-        field(default_factory=list)
+    selected: Annotated[set[str], ClientPolicy.WRITABLE, ClientPolicy.ENABLED_ONLY] = (
+        field(default_factory=set)
     )
     """
-    A set of `Segment.value`s that indicate which segments are selected. It is updated \
-    when the user (un)selects a segment.
+    The `Segment.value`s of the selected segments. It is updated when the user
+    (un)selects a segment.
 
     Raises:
         ValueError: If :attr:`selected` violates the constraints defined by
