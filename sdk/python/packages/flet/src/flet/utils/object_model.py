@@ -10,7 +10,8 @@ from collections.abc import Callable, Coroutine
 from enum import Enum
 from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
-from flet.utils.from_dict import from_dict
+from flet.utils.from_dict import convert_value, from_dict
+from flet.utils.sets import sorted_set_items
 from flet.utils.typing_utils import field_annotation
 
 logger = logging.getLogger("flet")
@@ -39,7 +40,8 @@ def patch_dataclass(
     Applies a partial update to a dataclass instance in place.
 
     The function resolves field type hints and updates matching fields from `patch`,
-    including support for nested dataclasses, lists, enum values, and plain values. A
+    including support for nested dataclasses, lists, sets, enum values, and plain
+    values. A list for a `set` or `frozenset` field becomes one. A
     key that isn't a field of `obj` is ignored, and so is a value that can't be
     converted to its field's type or a `dict` or `list` for a scalar field.
 
@@ -168,6 +170,16 @@ def patch_dataclass(
                 elif value is None and is_optional:
                     _write(field_name, value)
 
+            # Set of values
+            elif get_origin(actual_type) in (set, frozenset):
+                if isinstance(value, list):
+                    _write(
+                        field_name,
+                        convert_value(actual_type, value),
+                    )
+                elif value is None and is_optional:
+                    _write(field_name, value)
+
             # Enum
             elif is_enum(actual_type):
                 if value is not None:
@@ -185,6 +197,35 @@ def patch_dataclass(
                 field_name,
                 exc_info=True,
             )
+
+
+def sync_snapshot(obj: Any, field_name: str, value: Any) -> None:
+    """
+    Makes the diff snapshot of a field match a value the client already has.
+
+    The next diff then sends only the changes made after it. Without this, it would
+    compare the client's value with the one Python sent before, and send the
+    client's own change back, adding the new items of a list a second time.
+
+    Does nothing for an object that wasn't sent to the client yet.
+
+    Args:
+        obj: Dataclass instance that owns the field.
+        field_name: Name of the field.
+        value: The field's value, as the client has it.
+    """
+    prev_lists = getattr(obj, "__prev_lists", None)
+    prev_dicts = getattr(obj, "__prev_dicts", None)
+    if prev_lists is None or prev_dicts is None:
+        return
+    prev_lists.pop(field_name, None)
+    prev_dicts.pop(field_name, None)
+    if isinstance(value, list):
+        prev_lists[field_name] = value[:]
+    elif isinstance(value, (set, frozenset)):
+        prev_lists[field_name] = sorted_set_items(value)
+    elif isinstance(value, dict):
+        prev_dicts[field_name] = value.copy()
 
 
 def _is_control(value: Any) -> bool:

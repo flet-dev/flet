@@ -7,6 +7,7 @@ import msgpack
 
 from flet.controls.duration import Duration
 from flet.controls.value_types import _UNSET, Value
+from flet.utils.sets import sorted_set_items
 
 
 def _get_root_dataclass_field(cls, field_name):
@@ -40,6 +41,8 @@ def configure_encode_object_for_msgpack(control_cls):
     - event handler fields (`on_*`) are serialized as booleans (`True` when set);
     - list/dict/dataclass snapshots are captured into `__prev_*` attributes for patch
       diffing unless the object is frozen (`_frozen`);
+    - sets and frozensets are sent as lists in a stable order (see
+      `sorted_set_items()`), their snapshots kept with those of lists;
     - datetime/date/time and duration values are encoded as MsgPack extension types;
     - callables are rejected to prevent accidental method serialization.
 
@@ -50,6 +53,22 @@ def configure_encode_object_for_msgpack(control_cls):
     Returns:
         Callable that serializes unsupported objects for MsgPack packing.
     """
+
+    def _encode_set(value):
+        """
+        Returns a set as the list sent to the client.
+
+        The diff engine mounts the controls it finds in lists, dicts and dataclass
+        fields only. A control in a set would be sent but never mounted, so it is
+        refused.
+        """
+        items = sorted_set_items(value)
+        for item in items:
+            if isinstance(item, control_cls):
+                raise MsgpackEncodeError(
+                    f"Cannot send a control in a set: {item}. Use a list instead."
+                ) from None
+        return items
 
     def encode_object_for_msgpack(obj):
         """Encode object for MessagePack."""
@@ -105,6 +124,10 @@ def configure_encode_object_for_msgpack(control_cls):
                         # dictionaries while keeping structural defaults sparse.
                         r[fname] = v
                         prev_dicts[fname] = v
+                    elif isinstance(v, (set, frozenset)):
+                        v = _encode_set(v)
+                        r[fname] = v
+                        prev_lists[fname] = v
                     else:
                         r[fname] = True if fname in _event_fields else v
 
@@ -129,6 +152,11 @@ def configure_encode_object_for_msgpack(control_cls):
                         if len(v) > 0:
                             r[fname] = v
                         prev_dicts[fname] = v
+                    elif isinstance(v, (set, frozenset)):
+                        v = _encode_set(v)
+                        if len(v) > 0:
+                            r[fname] = v
+                        prev_lists[fname] = v
                     elif is_dataclass(v):
                         # Emitted unconditionally, even when equal to the
                         # field's default_factory product: the differ patches
@@ -163,6 +191,11 @@ def configure_encode_object_for_msgpack(control_cls):
                         if len(v) > 0:
                             r[field.name] = v
                         prev_dicts[field.name] = v
+                    elif isinstance(v, (set, frozenset)):
+                        v = _encode_set(v)
+                        if len(v) > 0:
+                            r[field.name] = v
+                        prev_lists[field.name] = v
                     elif field.name.startswith("on_") and field.metadata.get(
                         "event", True
                     ):
@@ -212,6 +245,8 @@ def configure_encode_object_for_msgpack(control_cls):
             return msgpack.ExtType(2, obj.strftime("%H:%M").encode("utf-8"))
         elif isinstance(obj, Duration):
             return msgpack.ExtType(3, obj.in_microseconds)
+        elif isinstance(obj, (set, frozenset)):
+            return _encode_set(obj)
         elif callable(obj):
             raise MsgpackEncodeError(f"Cannot serialize method: {obj}") from None
         return obj
