@@ -934,7 +934,17 @@ class Page(BasePage):
                 whole page state.
         """
         context.mark_update_called()
+        self._send_update(*controls)
 
+    def _send_update(self, *controls: BaseControl) -> None:
+        """
+        Sends pending changes like `update()`, without counting as an explicit
+        `.update()` that turns auto-update off.
+
+        Args:
+            *controls: Specific controls to patch. When omitted, patches the
+                whole page state.
+        """
         if len(controls) == 0:
             self.__update(self)
         else:

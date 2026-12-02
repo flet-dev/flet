@@ -1,6 +1,7 @@
 """Tests for auto-update at the end of event handlers."""
 
 import asyncio
+import gc
 import importlib
 from types import SimpleNamespace
 from typing import Any, Optional
@@ -196,6 +197,133 @@ class TestPageMethods:
 
         assert _sent_control(session, "Saved")
         assert not _sent(session, status, "value", "Failed")
+
+    @pytest.mark.asyncio
+    async def test_update_in_did_mount_still_turns_auto_update_off(self, session):
+        """An `.update()` in `did_mount()` during `page.add()` counts as explicit."""
+        status = ft.Text("Working")
+        _register(session, status)
+
+        @ft.control
+        class Mounted(ft.Text):
+            def did_mount(self):
+                self.value = "Mounted"
+                self.update()
+
+        def handler(e):
+            e.page.add(Mounted("New"))
+            status.value = "Failed"
+
+        await _click(session, handler)
+
+        assert _sent(session, session.page.controls[-1], "value", "Mounted")
+        assert not _sent(session, status, "value", "Failed")
+
+
+class TestNestedEvents:
+    """An event that runs inside a handler leaves the handler's auto-update state."""
+
+    @pytest.fixture
+    def views(self, session, monkeypatch):
+        """Two views, `/` and `/second`; `push_route()` doesn't wait for a client."""
+        monkeypatch.setattr(ft.Page, "push_route", AsyncMock())
+        status = ft.Text("Working")
+        other = ft.Text("Other")
+        session.page.views = [
+            ft.View(route="/", controls=[status, other]),
+            ft.View(route="/second"),
+        ]
+        _wire(session.get_page_patch())
+        return status, other
+
+    @pytest.mark.asyncio
+    async def test_on_views_pop_until_leaves_the_callers_auto_update_on(
+        self, session, views
+    ):
+        """`disable_auto_update()` in `on_views_pop_until` stays in that handler."""
+        status, _ = views
+
+        def on_views_pop_until(e):
+            ft.context.disable_auto_update()
+
+        async def handler(e):
+            await e.page.pop_views_until("/")
+            status.value = "Back"
+
+        session.page.on_views_pop_until = on_views_pop_until
+        await _click(session, handler)
+
+        assert _sent(session, status, "value", "Back")
+
+    @pytest.mark.asyncio
+    async def test_on_views_pop_until_keeps_the_callers_explicit_update(
+        self, session, views
+    ):
+        """A caller's `.update()` keeps auto-update off after `pop_views_until()`."""
+        status, other = views
+
+        async def handler(e):
+            other.value = "Updated"
+            other.update()
+            await e.page.pop_views_until("/")
+            status.value = "Failed"
+
+        session.page.on_views_pop_until = lambda e: None
+        await _click(session, handler)
+
+        assert _sent(session, other, "value", "Updated")
+        assert not _sent(session, status, "value", "Failed")
+
+
+class TestScheduledUpdate:
+    """A scheduled update doesn't count as the handler's `.update()`."""
+
+    @pytest.mark.asyncio
+    async def test_changes_after_a_scheduled_update_are_sent(self, session):
+        """An async handler's changes after `schedule_update()` ran are sent."""
+        status = ft.Text("Working")
+        _register(session, status)
+
+        async def handler(e):
+            status.value = "Scheduled"
+            e.page.schedule_update()
+            await asyncio.sleep(0.01)
+            status.value = "Done"
+
+        await _click(session, handler)
+
+        assert _sent(session, status, "value", "Scheduled")
+        assert _sent(session, status, "value", "Done")
+        session.close()
+
+
+class TestRemovedAncestor:
+    """Auto-update after a handler removes an ancestor of its control."""
+
+    @pytest.mark.asyncio
+    async def test_multi_view_is_updated_after_the_ancestor_is_collected(self, session):
+        """Auto-update finds the MultiView when the removed ancestor is collected."""
+        status = ft.Text("Working")
+        button = ft.Button("Remove")
+        column = ft.Column([ft.Container(button)])
+        view = ft.MultiView(
+            view_id=1, initial_data={}, views=[ft.View(controls=[status, column])]
+        )
+        session.page.multi_views.append(view)
+        _register(session)
+
+        def on_click(e):
+            status.value = "Removed"
+            column.controls.pop()
+            column._internal_update()
+            gc.collect()
+
+        button.on_click = on_click
+        session.connection.clear()
+
+        await session.dispatch_event(button._i, "click", None)
+
+        assert _sent(session, status, "value", "Removed")
 
 
 class TestOnDismiss:

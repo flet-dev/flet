@@ -560,12 +560,7 @@ class BaseControl:
         Call after changing control state or properties. The control must be
         attached to a page and not marked as frozen.
         """
-        if hasattr(self, "_frozen"):
-            raise frozen_error(self)
-        if not self.page:
-            raise RuntimeError(
-                f"{self.__class__.__qualname__} Control must be added to the page first"
-            )
+        self.__check_updatable()
         self.page.update(self)
 
     def _internal_update(self) -> None:
@@ -577,12 +572,19 @@ class BaseControl:
         `page.show_dialog()` or `page.add()`, use this instead, so auto-update still
         sends the handler's other changes when it finishes.
         """
-        was_update_called = context.was_update_called()
-        try:
-            self.update()
-        finally:
-            if not was_update_called:
-                context.reset_update_called()
+        self.__check_updatable()
+        # Only this send goes uncounted: an `.update()` that a control makes while
+        # it's sent, such as in `did_mount()`, still counts.
+        self.page._send_update(self)
+
+    def __check_updatable(self) -> None:
+        """Raises if this control can't send an update: it's frozen or not on a page."""
+        if hasattr(self, "_frozen"):
+            raise frozen_error(self)
+        if not self.page:
+            raise RuntimeError(
+                f"{self.__class__.__qualname__} Control must be added to the page first"
+            )
 
     async def _invoke_method(
         self,
@@ -640,52 +642,66 @@ class BaseControl:
 
         if handle_event is None or handle_event:
             _context_page.set(self.page)
-            context.reset_auto_update()
+            # A handler can run inside another one, such as `on_views_pop_until`
+            # during `page.pop_views_until()`. Its auto-update state is its own,
+            # and the caller's comes back when it ends.
+            auto_update_token = context.reset_auto_update()
+            # Parents are weak references. Hold them until auto-update has run, so
+            # a handler that removes one doesn't let it be collected before
+            # auto-update looks for where to start.
+            ancestors = []
+            parent = self.parent
+            while parent is not None:
+                ancestors.append(parent)
+                parent = parent.parent
+            try:
+                controls_log.debug("Trigger event %s.%s %s", self, field_name, e)
 
-            controls_log.debug("Trigger event %s.%s %s", self, field_name, e)
+                if not self.page:
+                    raise RuntimeError(
+                        "Control must be added to a page before triggering events. "
+                        "Use page.add(control) or add it to a parent control that's "
+                        "on a page."
+                    )
+                session = self.page.session
 
-            if not self.page:
-                raise RuntimeError(
-                    "Control must be added to a page before triggering events. Use "
-                    "page.add(control) or add it to a parent control that's on a page."
-                )
-            session = self.page.session
+                # Call the handler, then run what calling it started: a coroutine,
+                # an async generator or a generator. Checking the result rather than
+                # the handler also runs one that a plain function returns, such as
+                # `lambda: save(item)` with an `async` `save`, which would otherwise
+                # be dropped without running.
+                event_handler = getattr(self, field_name)
+                if callable(event_handler):
+                    res = (
+                        event_handler()
+                        if get_param_count(event_handler) == 0
+                        else event_handler(e)
+                    )
+                    if is_coroutine_result(res) or inspect.iscoroutinefunction(
+                        event_handler
+                    ):
+                        await res
 
-            # Call the handler, then run what calling it started: a coroutine, an
-            # async generator or a generator. Checking the result rather than the
-            # handler also runs one that a plain function returns, such as
-            # `lambda: save(item)` with an `async` `save`, which would otherwise be
-            # dropped without running.
-            event_handler = getattr(self, field_name)
-            if callable(event_handler):
-                res = (
-                    event_handler()
-                    if get_param_count(event_handler) == 0
-                    else event_handler(e)
-                )
-                if is_coroutine_result(res) or inspect.iscoroutinefunction(
-                    event_handler
-                ):
-                    await res
+                    elif inspect.isasyncgen(res):
+                        async for _ in res:
+                            await session.after_event(self)
+                            # A `yield` asks for an intermediate UI update, so give
+                            # the connection's send loop a turn to flush the patch
+                            # before the handler resumes. Without it a handler that
+                            # blocks right after the `yield` (e.g. `time.sleep()`)
+                            # keeps the queued patch from reaching the client until
+                            # the whole handler is done.
+                            await asyncio.sleep(0)
 
-                elif inspect.isasyncgen(res):
-                    async for _ in res:
-                        await session.after_event(self)
-                        # A `yield` asks for an intermediate UI update, so give the
-                        # connection's send loop a turn to flush the patch before the
-                        # handler resumes. Without it a handler that blocks right
-                        # after the `yield` (e.g. `time.sleep()`) keeps the queued
-                        # patch from reaching the client until the whole handler is
-                        # done.
-                        await asyncio.sleep(0)
+                    elif inspect.isgenerator(res):
+                        for _ in res:
+                            await session.after_event(self)
+                            # See the note in the async generator branch above.
+                            await asyncio.sleep(0)
 
-                elif inspect.isgenerator(res):
-                    for _ in res:
-                        await session.after_event(self)
-                        # See the note in the async generator branch above.
-                        await asyncio.sleep(0)
-
-            await session.after_event(self)
+                await session.after_event(self)
+            finally:
+                context._restore_auto_update(auto_update_token)
 
     def _migrate_state(self, other: "BaseControl"):
         """

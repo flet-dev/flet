@@ -1234,6 +1234,9 @@ class Session:
         pending effect hook setup/cleanup callbacks. Errors inside effect processing
         are reported to the client via :meth:`error`.
         """
+        # The task copies the context of whoever started it, often an event
+        # handler. Its updates must not count as that handler's `.update()`.
+        context.reset_auto_update()
         try:
             while not self.__closed:
                 await self.__updates_ready.wait()
