@@ -9,7 +9,11 @@ from flet.controls.control import Control
 from flet.controls.control_event import ControlEventHandler
 from flet.controls.control_state import ControlStateValue
 from flet.controls.layout_control import LayoutControl
-from flet.controls.material.textfield import KeyboardType, TextCapitalization
+from flet.controls.material.textfield import (
+    KeyboardType,
+    TextCapitalization,
+    TextInputAction,
+)
 from flet.controls.padding import PaddingValue
 from flet.controls.text_style import TextStyle
 from flet.controls.types import (
@@ -241,7 +245,7 @@ class SearchBar(LayoutControl):
 
     keyboard_type: KeyboardType = KeyboardType.TEXT
     """
-    The type of action button to use for the keyboard.
+    The type of onscreen keyboard to use for the search bar and the search view.
     """
 
     autofocus: bool = False
@@ -290,6 +294,18 @@ class SearchBar(LayoutControl):
     on_blur: Optional[ControlEventHandler["SearchBar"]] = None
     """
     Fired when the search bar loses focus.
+    """
+
+    text_input_action: Optional[TextInputAction] = None
+    """
+    The action button of the onscreen keyboard, for both the search bar and the
+    search view.
+
+    Every action also calls :attr:`on_submit`.
+
+    If unset, the action defaults to :attr:`flet.TextInputAction.DONE` unless
+    :attr:`keyboard_type` is :attr:`flet.KeyboardType.MULTILINE`, in which case
+    it defaults to :attr:`flet.TextInputAction.NEWLINE`.
     """
 
     def __contains__(self, item):

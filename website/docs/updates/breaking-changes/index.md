@@ -32,6 +32,7 @@ Each guide explains the change, the reason for it, and how to migrate your code.
 
 #### Breaking changes
 
+- [`CupertinoBottomSheet`: a picker needs a `height`](/docs/updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height)
 - [Extensions: properties sent from Dart must be declared](/docs/updates/breaking-changes/v1-2-0/client-writable-properties)
 
 #### Deprecations

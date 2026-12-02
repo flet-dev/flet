@@ -4,6 +4,7 @@ from typing import Annotated, Optional
 from flet import LayoutControl
 from flet.controls.base_control import ClientPolicy, control, value
 from flet.controls.control_event import ControlEventHandler, Event, EventHandler
+from flet.controls.material.textfield import TextInputAction
 from flet.controls.types import Number
 
 __all__ = ["AutoComplete", "AutoCompleteSelectEvent", "AutoCompleteSuggestion"]
@@ -79,6 +80,15 @@ class AutoComplete(LayoutControl):
     on_change: Optional[ControlEventHandler["AutoComplete"]] = None
     """
     Called when the input text changes.
+    """
+
+    text_input_action: Optional[TextInputAction] = None
+    """
+    The action button of the onscreen keyboard.
+
+    Every action also selects the highlighted suggestion, if any.
+
+    If not set, :attr:`~flet.TextInputAction.DONE` is used.
     """
 
     _selected_index: Annotated[Optional[int], ClientPolicy.WRITABLE] = field(

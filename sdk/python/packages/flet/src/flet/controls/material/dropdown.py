@@ -10,7 +10,11 @@ from flet.controls.control_state import ControlStateValue
 from flet.controls.layout_control import LayoutControl
 from flet.controls.material.form_field_control import InputBorder
 from flet.controls.material.menu_bar import MenuStyle
-from flet.controls.material.textfield import InputFilter, TextCapitalization
+from flet.controls.material.textfield import (
+    InputFilter,
+    TextCapitalization,
+    TextInputAction,
+)
 from flet.controls.padding import PaddingValue
 from flet.controls.text_style import TextStyle
 from flet.controls.types import (
@@ -450,6 +454,16 @@ class Dropdown(LayoutControl):
     helper_style: Optional[TextStyle] = None
     """
     The :class:`~flet.TextStyle` to use for :attr:`helper_text`.
+    """
+
+    text_input_action: Optional[TextInputAction] = None
+    """
+    The action button of the onscreen keyboard while the text input is
+    :attr:`editable`.
+
+    Every action also selects the highlighted option, if any, and closes the menu.
+
+    If not set, :attr:`~flet.TextInputAction.DONE` is used.
     """
 
     def __contains__(self, item):

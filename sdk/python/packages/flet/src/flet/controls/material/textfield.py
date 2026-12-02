@@ -234,22 +234,20 @@ class TextInputAction(Enum):
     """
     The action button of the onscreen keyboard, and what pressing it or `Enter` does.
 
-    Each action lists the mobile platforms whose keyboards support it. In debug
-    builds on Android and iOS, such as an app running on the iOS Simulator, a field
-    with an action that the platform doesn't support gets focus without showing the
-    keyboard, and no error is reported. On Android, release builds show the
-    keyboard with its default action button instead.
+    Each action lists the mobile platforms that support it. In debug builds on
+    Android and iOS, a field with an action its platform doesn't support gets focus
+    without showing the keyboard. On Android, release builds show the default action
+    button instead.
     """
 
     NONE = "none"
     """
-    No action specific to the field; the platform decides how the keyboard looks.
+    No specific action; the platform decides how the keyboard looks.
 
-    Pressing the action button removes focus from the field, which closes the
-    keyboard. In a multiline field it inserts a new line instead.
+    Removes focus from the field, which closes the keyboard. In a multiline field,
+    inserts a new line instead.
 
-    Note:
-        Supported on Android only.
+    Supported on Android only.
     """
 
     UNSPECIFIED = "unspecified"
@@ -299,29 +297,27 @@ class TextInputAction(Enum):
 
     NEXT = "next"
     """
-    Moves focus to the next focusable control, keeping the keyboard open when it's
-    another text field.
+    Moves focus to the next focusable control. The keyboard stays open when that
+    control is another text field.
 
     Supported on Android and iOS.
     """
 
     PREVIOUS = "previous"
     """
-    Moves focus to the previous focusable control, keeping the keyboard open when
-    it's another text field.
+    Moves focus to the previous focusable control. The keyboard stays open when
+    that control is another text field.
 
-    Note:
-        Supported on Android only.
+    Supported on Android only.
     """
 
     CONTINUE_ACTION = "continueAction"
     """
     Continues to the next step, such as the next page of a sign-up flow.
 
-    Doesn't move focus: the field keeps it, so the keyboard stays open.
+    Keeps focus in the field, so the keyboard stays open.
 
-    Note:
-        Supported on iOS only.
+    Supported on iOS only.
     """
 
     JOIN = "join"
@@ -330,8 +326,7 @@ class TextInputAction(Enum):
 
     Keeps focus in the field, so the keyboard stays open.
 
-    Note:
-        Supported on iOS only.
+    Supported on iOS only.
     """
 
     ROUTE = "route"
@@ -340,8 +335,7 @@ class TextInputAction(Enum):
 
     Keeps focus in the field, so the keyboard stays open.
 
-    Note:
-        Supported on iOS only.
+    Supported on iOS only.
     """
 
     EMERGENCY_CALL = "emergencyCall"
@@ -350,15 +344,14 @@ class TextInputAction(Enum):
 
     Keeps focus in the field, so the keyboard stays open.
 
-    Note:
-        Supported on iOS only.
+    Supported on iOS only.
     """
 
     NEWLINE = "newline"
     """
     Inserts a new line into a multiline field.
 
-    On a single-line field, it removes focus from the field like :attr:`DONE`.
+    On a single-line field, removes focus like :attr:`DONE`.
 
     Supported on Android and iOS.
     """
@@ -459,9 +452,15 @@ class TextField(FormFieldControl, AdaptiveControl):
     ```
     """
 
-    value: Annotated[str, ClientPolicy.WRITABLE, ClientPolicy.ENABLED_ONLY] = ""
+    value: Annotated[
+        Optional[str], ClientPolicy.WRITABLE, ClientPolicy.ENABLED_ONLY
+    ] = ""
     """
     Current value of this text field.
+
+    In a declarative component, pass `None` to preserve the user's input when
+    the component re-renders. The field initially displays empty text, and its
+    value stays `None` until the user edits it or :meth:`clear` is called.
     """
 
     selection: Annotated[Optional[TextSelection], ClientPolicy.WRITABLE] = None
@@ -854,34 +853,19 @@ class TextField(FormFieldControl, AdaptiveControl):
 
     text_input_action: Optional[TextInputAction] = field(default=None, kw_only=True)
     """
-    The action button of the onscreen keyboard, and what pressing it or `Enter` does.
-
-    :attr:`~flet.TextInputAction.NEXT` and :attr:`~flet.TextInputAction.PREVIOUS`
-    move focus to the next or previous focusable control in reading order, which
-    can be a button in this field's :attr:`~flet.FormFieldControl.suffix`. When
-    that control is another text field, the keyboard stays open.
-    See :class:`~flet.TextInputAction` for what the other actions do and the
-    platforms that support them.
+    The action button of the onscreen keyboard.
 
     On a single-line field, every action also calls :attr:`on_submit`.
-    On a :attr:`multiline` field, the action doesn't call :attr:`on_submit`, and
-    with an action other than :attr:`~flet.TextInputAction.NEWLINE`, `Enter` and
-    the keyboard's action key usually perform the action instead of inserting a
-    new line. On the web, that includes `Shift+Enter` on a :attr:`shift_enter`
-    field.
+    On a :attr:`multiline` field, no action calls it, and with an action other than
+    :attr:`~flet.TextInputAction.NEWLINE`, `Enter` and the keyboard's action key
+    usually perform the action instead of inserting a new line. On the web, that
+    includes `Shift+Enter` on a :attr:`shift_enter` field.
+
+    With :attr:`~flet.TextInputAction.NEXT`, the next focusable control can be a
+    button in this field's :attr:`~flet.FormFieldControl.suffix`.
 
     If not set, a single-line field uses :attr:`~flet.TextInputAction.DONE` and a
     :attr:`multiline` field uses :attr:`~flet.TextInputAction.NEWLINE`.
-
-    A change made while this field has focus applies the next time it gets focus.
-
-    Example:
-        ```python
-        page.add(
-            ft.TextField(label="Name", text_input_action=ft.TextInputAction.NEXT),
-            ft.TextField(label="Email", text_input_action=ft.TextInputAction.DONE),
-        )
-        ```
     """
 
     def _migrate_state(self, other: BaseControl):
@@ -902,3 +886,16 @@ class TextField(FormFieldControl, AdaptiveControl):
             or self.focused_color is not None
         ) and self.filled is None:
             self.filled = True  # required to display any of the above colors
+
+    async def clear(self) -> None:
+        """
+        Clears the text of this field.
+
+        :attr:`value` becomes an empty string.
+        Like setting :attr:`value`, this doesn't trigger :attr:`on_change`.
+
+        In a declarative app, built from `@ft.component` functions, this is the
+        way to empty a field whose :attr:`value` is not bound to state. If
+        :attr:`value` comes from state, set that state to an empty string instead.
+        """
+        self.page.session.set_field_values(self, {"value": ""})

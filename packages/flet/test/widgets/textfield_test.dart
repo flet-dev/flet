@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Records the names of the events controls send to Python.
+/// Records the property updates and events controls send to Python.
 class _EventBackend extends FletBackend {
   _EventBackend()
       : super(
@@ -17,7 +17,15 @@ class _EventBackend extends FletBackend {
             extensions: [FletCoreExtension()],
             multiView: false);
 
+  final updates = <Map<String, dynamic>>[];
   final events = <String>[];
+
+  @override
+  void updateControl(int id, Map<String, dynamic> props,
+      {bool dart = true, bool python = true, bool notify = false}) {
+    if (python) updates.add(Map.of(props));
+    super.updateControl(id, props, dart: dart, python: false, notify: notify);
+  }
 
   @override
   void triggerControlEvent(Control control, String eventName, [dynamic data]) {
@@ -102,6 +110,68 @@ void main() {
           expect(controller.value, value);
         }
       }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+    });
+  }
+
+  for (final type in ['TextField', 'CupertinoTextField']) {
+    // `clear()` in Python sends an empty `value` like any other property change.
+    group('$type with an empty value from Python', () {
+      final clearPatch = [
+        [0],
+        [0, 0, 'value', '']
+      ];
+
+      testWidgets('empties typed text without reporting a change',
+          (tester) async {
+        final backend =
+            await _pumpField(tester, type, properties: {'on_change': true});
+        final field = backend.controlsIndex.get(1)!;
+        for (var i = 0; i < 2; i++) {
+          await tester.enterText(find.byType(EditableText), 'hello');
+          await tester.pump();
+          backend.updates.clear();
+          backend.events.clear();
+
+          field.applyPatch(clearPatch, backend);
+          await tester.pump();
+
+          expect(
+              tester
+                  .widget<EditableText>(find.byType(EditableText))
+                  .controller
+                  .text,
+              isEmpty);
+          expect(backend.updates, isEmpty);
+          expect(backend.events, isNot(contains('change')));
+        }
+      });
+
+      testWidgets('empties a hidden field before it is shown', (tester) async {
+        final backend = _EventBackend();
+        final row = Control.fromMap({
+          '_c': 'Row',
+          '_i': 1,
+          'controls': [
+            {'_c': type, '_i': 2, 'visible': false, 'value': 'hello'}
+          ],
+        }, backend);
+        await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+            value: backend,
+            child: MaterialApp(
+                home: Scaffold(body: ControlWidget(control: row)))));
+        final field = row.children('controls', visibleOnly: false).single;
+        expect(find.byType(EditableText), findsNothing);
+
+        field.applyPatch(clearPatch, backend);
+        field.updateProperties({'visible': true}, python: false, notify: true);
+        await tester.pump();
+        expect(
+            tester
+                .widget<EditableText>(find.byType(EditableText))
+                .controller
+                .text,
+            isEmpty);
+      });
     });
   }
 
