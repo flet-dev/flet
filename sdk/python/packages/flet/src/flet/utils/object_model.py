@@ -6,12 +6,11 @@ import inspect
 import logging
 import sys
 import types
-from collections.abc import Callable, Coroutine, Iterable
+from collections.abc import Callable, Coroutine
 from enum import Enum
 from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
 from flet.utils.from_dict import convert_value, from_dict
-from flet.utils.sets import sorted_set_items
 from flet.utils.typing_utils import field_annotation
 
 logger = logging.getLogger("flet")
@@ -77,9 +76,7 @@ def patch_dataclass(
     _values = getattr(obj, "_values", None)
     _prop_defaults = getattr(type(obj), "_prop_defaults", None)
 
-    def _write(
-        field_name: str, value: Any, *, partial: bool = False, wire: Any = None
-    ) -> None:
+    def _write(field_name: str, value: Any, *, partial: bool = False) -> None:
         if (
             _values is not None
             and _prop_defaults is not None
@@ -175,7 +172,7 @@ def patch_dataclass(
             # Set of values
             elif get_origin(actual_type) in (set, frozenset):
                 if isinstance(value, list):
-                    _write(field_name, convert_value(actual_type, value), wire=value)
+                    _write(field_name, convert_value(actual_type, value))
                 elif value is None and is_optional:
                     _write(field_name, value)
 
@@ -196,49 +193,6 @@ def patch_dataclass(
                 field_name,
                 exc_info=True,
             )
-
-
-def sync_snapshot(obj: Any, field_name: str, value: Any, wire: Any = None) -> None:
-    """
-    Makes the diff snapshot of a field match a value the client already has.
-
-    The next diff then sends only the changes made after it. Without this, it would
-    compare the client's value with the one Python sent before, and send the
-    client's own change back, adding the new items of a list a second time.
-
-    A value holding dataclasses keeps its old snapshot: the diff that sends it back
-    is what starts tracking changes inside those new objects.
-
-    Does nothing for an object that wasn't sent to the client yet.
-
-    Args:
-        obj: Dataclass instance that owns the field.
-        field_name: Name of the field.
-        value: The field's value.
-        wire: The list the client sent for a set field, in the client's order;
-            the snapshot keeps that order. Defaults to `value` sorted.
-    """
-    prev_lists = getattr(obj, "__prev_lists", None)
-    prev_dicts = getattr(obj, "__prev_dicts", None)
-    if prev_lists is None or prev_dicts is None:
-        return
-    items = value.values() if isinstance(value, dict) else value
-    if (
-        isinstance(items, Iterable)
-        and not isinstance(items, (str, bytes))
-        and any(dataclasses.is_dataclass(item) for item in items)
-    ):
-        return
-    prev_lists.pop(field_name, None)
-    prev_dicts.pop(field_name, None)
-    if isinstance(value, (set, frozenset)):
-        prev_lists[field_name] = (
-            wire[:] if isinstance(wire, list) else sorted_set_items(value)
-        )
-    elif isinstance(value, list):
-        prev_lists[field_name] = value[:]
-    elif isinstance(value, dict):
-        prev_dicts[field_name] = value.copy()
 
 
 def _is_control(value: Any) -> bool:

@@ -34,11 +34,6 @@ class Point:
     x: int
 
 
-@dataclasses.dataclass
-class Item:
-    names: list[str] = field(default_factory=list)
-
-
 @ft.control("Tags")
 class Tags(ft.BaseControl):
     tags: Optional[set[str]] = field(default_factory=set)
@@ -46,7 +41,6 @@ class Tags(ft.BaseControl):
     sizes: set[Size] = field(default_factory=set)
     names: list[str] = field(default_factory=list)
     data: dict = field(default_factory=dict)
-    items: list[Item] = field(default_factory=list)
 
 
 def send(control) -> dict:
@@ -254,57 +248,6 @@ class TestClientValues:
         tags = Tags(tags={"a"})
         patch_dataclass(tags, {"tags": [["x"]]})
         assert tags.tags == {"a"}
-
-    @pytest.mark.parametrize(
-        ("name", "start", "client_value"),
-        [
-            ("tags", {"a"}, ["b", "a"]),
-            ("names", ["a"], ["a", "b"]),
-            ("data", {"a": 1}, {"a": 1, "b": 2}),
-        ],
-    )
-    def test_client_change_is_not_sent_back(self, name, start, client_value):
-        """The next diff doesn't send the client's own change back to it."""
-        tags = Tags(**{name: start})
-        client = send(tags)
-        client[name] = client_value
-        patch_dataclass(tags, {name: client_value})
-
-        assert update(tags, client) == []
-
-    def test_python_change_after_client_order(self):
-        """A Python change to a set the client sent in its own order is applied."""
-        tags = Tags(tags={"2"})
-        client = send(tags)
-        client["tags"] = ["2", "1"]
-        patch_dataclass(tags, {"tags": ["2", "1"]})
-        tags.tags.discard("1")
-
-        update(tags, client)
-        assert client["tags"] == ["2"]
-
-    def test_python_change_after_client_change_is_sent(self):
-        """A change Python makes after the client's change is sent as usual."""
-        tags = Tags(names=["a"])
-        client = send(tags)
-        client["names"] = ["a", "b"]
-        patch_dataclass(tags, {"names": ["a", "b"]})
-        tags.names.append("c")
-
-        update(tags, client)
-        assert client["names"] == ["a", "b", "c"]
-
-    def test_changes_inside_client_built_items_are_tracked(self):
-        """Python's later edits inside items the client sent still reach it."""
-        tags = Tags()
-        client = send(tags)
-        client["items"] = [{"names": ["a"]}]
-        patch_dataclass(tags, {"items": [{"names": ["a"]}]})
-        update(tags, client)
-        tags.items[0].names.append("b")
-
-        update(tags, client)
-        assert client["items"][0]["names"] == ["a", "b"]
 
 
 class TestConvertValue:
