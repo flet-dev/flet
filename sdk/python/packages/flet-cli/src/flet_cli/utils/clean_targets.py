@@ -18,7 +18,7 @@ from typing import Literal, Optional
 from flet_cli.utils.android_sdk import AndroidSDK
 from flet_cli.utils.flutter import get_flutter_dir, get_flutter_url
 from flet_cli.utils.jdk import JDK_DIR_NAME, get_jdk_dir
-from flet_cli.utils.python_versions import get_cached_manifest
+from flet_cli.utils.python_versions import MANIFEST_PATH_ENV, get_cached_manifest
 from flet_cli.utils.template_cache import get_cache_root, is_link
 
 CleanGroup = Literal["build", "cache", "sdks"]
@@ -182,6 +182,7 @@ def _get_unused_cache_targets(flet_version: Optional[str]) -> list[CleanTarget]:
         )
         cache_dir = None
     used = _used_cache_entries(flet_version)
+    manifest = os.environ.get(MANIFEST_PATH_ENV)
     for name in CACHE_SUBDIRS if cache_dir else ():
         subdir = cache_dir / name
         if not subdir.is_dir() or is_link(subdir):
@@ -200,6 +201,9 @@ def _get_unused_cache_targets(flet_version: Optional[str]) -> list[CleanTarget]:
             CleanTarget("Build cache", entry, "cache")
             for entry in sorted(subdir.iterdir(), key=lambda p: p.name)
             if entry.name not in used[name]
+            # The manifest `FLET_PYTHON_BUILD_MANIFEST` names is read, not
+            # downloaded again.
+            and not (manifest and _is_within(Path(manifest), entry))
         ]
 
     client_dir = get_client_dir()
@@ -304,7 +308,7 @@ def get_sdk_targets(
     flutter_root = Path(get_flutter_dir("0")).parent
     flutter_in_use = [
         p for p in (_which("flutter"), _env_path("FLUTTER_ROOT")) if p is not None
-    ]
+    ] + _path_dirs()
     if flutter_root.is_dir() and not is_link(flutter_root):
         for entry in sorted(flutter_root.iterdir(), key=lambda p: p.name):
             match = _FLUTTER_DIR_NAME.match(entry.name)
@@ -320,7 +324,7 @@ def get_sdk_targets(
                 if version == flutter_version:
                     target.note = "used by this Flet version"
                 if any(_is_within(p, entry) for p in flutter_in_use):
-                    target.keep_reason = "provides the `flutter` in use"
+                    target.keep_reason = "`PATH` or `FLUTTER_ROOT` points into it"
                 elif unused and flutter_version is None:
                     target.keep_reason = "the Flutter version this Flet uses is unknown"
                 elif unused and version == flutter_version:
@@ -355,7 +359,9 @@ def get_sdk_targets(
 
     # Every JDK Flet installed, older Flet versions' too.
     java_root = get_jdk_dir().parent
-    java_in_use = [p for p in (_which("java"), _env_path("JAVA_HOME")) if p is not None]
+    java_in_use = [
+        p for p in (_which("java"), _env_path("JAVA_HOME")) if p is not None
+    ] + _path_dirs()
     if java_root.is_dir() and not is_link(java_root):
         for entry in sorted(java_root.iterdir(), key=lambda p: p.name):
             if not _JDK_DIR_NAME.match(entry.name) or not _is_jdk(entry):
@@ -364,7 +370,7 @@ def get_sdk_targets(
             if entry.name == JDK_DIR_NAME:
                 target.note = "used by this Flet version"
             if any(_is_within(p, entry) for p in java_in_use):
-                target.keep_reason = "`JAVA_HOME` or the `java` on PATH points to it"
+                target.keep_reason = "`JAVA_HOME` or `PATH` points into it"
             elif unused and entry.name == JDK_DIR_NAME:
                 target.keep_reason = "used by this Flet version"
             targets.append(target)
@@ -376,7 +382,7 @@ def get_sdk_targets(
         studio_dir = AndroidSDK.studio_android_home_dir()
         android_tools_in_use = [
             p for p in (_which("adb"), _which("sdkmanager")) if p is not None
-        ]
+        ] + _path_dirs()
         if studio_dir.is_dir() and os.path.samefile(android_dir, studio_dir):
             target.keep_reason = "it is at Android Studio's default SDK location"
         elif any(
@@ -385,7 +391,7 @@ def get_sdk_targets(
         ):
             target.keep_reason = "`ANDROID_HOME` or `ANDROID_SDK_ROOT` points to it"
         elif any(_is_within(p, android_dir) for p in android_tools_in_use):
-            target.keep_reason = "provides the `adb` or `sdkmanager` in use"
+            target.keep_reason = "`PATH` points into it"
         if unused and target.keep_reason is None:
             target.keep_reason = "used by this Flet version"
         targets.append(target)
@@ -560,12 +566,13 @@ def _cache_dir() -> Path:
 
     A custom `FLET_CACHE_DIR` is resolved as the file system resolves it when
     builds write there: links before `..` on POSIX, `..` first on Windows. The
-    default `~/.flet/cache` is not resolved, so a link there stays a link.
+    default `~/.flet/cache` is not resolved, so a link there stays a link. A path
+    with `..` in it is always resolved, even when it reads as the default.
     """
 
     root = get_cache_root()
     default = Path.home() / ".flet" / "cache"
-    if _absolute(root) == _absolute(default):
+    if ".." not in Path(root).parts and _absolute(root) == _absolute(default):
         return Path(os.path.abspath(default))
     return Path(os.path.realpath(root))
 
@@ -603,6 +610,21 @@ def _which(command: str) -> Optional[Path]:
 
     found = shutil.which(command)
     return Path(found) if found else None
+
+
+def _path_dirs() -> list[Path]:
+    """
+    Return the directories on `PATH`.
+
+    `shutil.which()` finds only the first of several SDKs on `PATH`, so each SDK is
+    also checked against every directory.
+    """
+
+    return [
+        Path(entry).expanduser()
+        for entry in os.environ.get("PATH", "").split(os.pathsep)
+        if entry
+    ]
 
 
 def _env_path(name: str) -> Optional[Path]:

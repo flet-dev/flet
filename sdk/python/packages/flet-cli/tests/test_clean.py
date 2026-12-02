@@ -327,6 +327,20 @@ class TestSdks:
         assert _clean(app, "--sdks", "--yes") == 0
         assert not old.exists()
 
+    def test_keeps_every_sdk_on_path(self, app, home, monkeypatch):
+        """Each Flutter SDK and JDK on `PATH` is kept, not just the first one."""
+        current, old = _flutter_sdk(home), _flutter_sdk(home, OLD_FLUTTER_VERSION)
+        jdk = _jdk()
+        old_jdk = _write(home / "java" / "17.0.13+11" / "bin" / "java").parents[1]
+        monkeypatch.setenv(
+            "PATH",
+            os.pathsep.join(str(p / "bin") for p in (current, old, jdk, old_jdk)),
+        )
+
+        assert _clean(app, "--sdks", "--yes") == 0
+        for sdk in (current, old, jdk, old_jdk):
+            assert sdk.exists(), sdk
+
     def test_keeps_java_home(self, app, monkeypatch):
         """Flet's JDK is kept while `JAVA_HOME` points into it."""
         jdk = _jdk()
@@ -483,6 +497,16 @@ class TestUnused:
         assert _clean(app, "--cache", "--unused", "--yes") == 0
         assert extracting.exists()
 
+    def test_cache_keeps_manifest_named_by_env(self, app, home, monkeypatch):
+        """The manifest `FLET_PYTHON_BUILD_MANIFEST` names stays, whatever its name."""
+        manifest = home / ".flet" / "cache" / "python-build" / "manifest.json"
+        content = {"release": self.RELEASE, "dart_bridge_version": "1", "pythons": {}}
+        _write(manifest, json.dumps(content))
+        monkeypatch.setenv("FLET_PYTHON_BUILD_MANIFEST", str(manifest))
+
+        assert _clean(app, "--cache", "--unused", "--yes") == 0
+        assert manifest.exists()
+
     def test_cache_keeps_python_downloads_without_manifest(self, app, home):
         """Without a cached manifest, the Python and dart-bridge downloads stay."""
         cache = home / ".flet" / "cache"
@@ -578,6 +602,30 @@ class TestSafety:
 
         assert _clean(app, "--cache", "--unused", "--yes") == 0
         assert elsewhere.exists()
+
+    def test_dotdot_cache_dir_through_link_is_not_the_default(
+        self, app, home, tmp_path, monkeypatch
+    ):
+        """`~/.flet/link/../cache` isn't taken for `~/.flet/cache` by its spelling."""
+        (tmp_path / "elsewhere" / "child").mkdir(parents=True)
+        (home / ".flet").mkdir()
+        _symlink(home / ".flet" / "redirect", tmp_path / "elsewhere" / "child")
+        cache_dir = os.path.join(home / ".flet" / "redirect", "..", "cache")
+        monkeypatch.setenv("FLET_CACHE_DIR", cache_dir)
+        written = _write(Path(cache_dir) / "pyodide" / "f")
+        keep = _write(home / ".flet" / "cache" / "keep.txt")
+
+        assert _clean(app, "--cache", "--yes") == 0
+        assert not written.exists()
+        assert keep.exists()
+
+    def test_build_dir_that_is_home_is_kept(self, app, monkeypatch):
+        """A `build` dir that is the home directory is never deleted."""
+        build = _flet_build_dir(app)
+        monkeypatch.setattr(Path, "home", lambda: build)
+
+        assert _clean(app, "--force") == 1
+        assert build.exists()
 
     def test_custom_cache_dir_resolved_as_builds_resolve_it(
         self, app, home, tmp_path, monkeypatch

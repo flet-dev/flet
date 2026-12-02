@@ -130,6 +130,8 @@ class Command(BaseCommand):
             sys.exit(1)
 
         build_target = get_build_target(app_path, force=options.force)
+        if build_target is not None and build_target.keep_reason is None:
+            check_protected(build_target, app_path)
         unused = options.unused
         cache = options.cache or (unused and not options.sdks)
         sdks = options.sdks or (unused and not options.cache)
