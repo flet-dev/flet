@@ -10,6 +10,15 @@ import '../utils/numbers.dart';
 import '../widgets/control_inherited_notifier.dart';
 import '../widgets/error.dart';
 
+class _SheetBackground extends BoxDecoration {
+  const _SheetBackground({super.color});
+
+  // Without a sheet, let taps outside the content reach the modal barrier.
+  @override
+  bool hitTest(Size size, Offset position, {TextDirection? textDirection}) =>
+      color != null;
+}
+
 class CupertinoBottomSheetControl extends StatefulWidget {
   final Control control;
 
@@ -62,7 +71,7 @@ class _CupertinoBottomSheetControlState
           padding: EdgeInsets.only(
               bottom: onSheet ? MediaQuery.viewInsetsOf(context).bottom : 0),
           child: DecoratedBox(
-            decoration: BoxDecoration(
+            decoration: _SheetBackground(
                 color: onSheet
                     ? CupertinoDynamicColor.resolve(
                         bgcolor ?? CupertinoColors.systemBackground, context)
@@ -107,13 +116,15 @@ class _CupertinoBottomSheetControlState
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!context.mounted) return;
+        final themes = InheritedTheme.capture(
+            from: context, to: Navigator.of(context).context);
         showCupertinoModalPopup(
             barrierDismissible: !control.getBool("modal", false)!,
             useRootNavigator: false,
             context: context,
             builder: (context) {
               _popupRoute = ModalRoute.of(context);
-              return _buildPopup(control);
+              return themes.wrap(_buildPopup(control));
             }).then((value) {
           (_popupRoute?.completed ?? Future.value()).then((_) {
             _popupRoute = null;

@@ -76,6 +76,28 @@ void main() {
         findsNothing);
   });
 
+  for (final modal in [false, true]) {
+    testWidgets('CupertinoActionSheet margin respects modal=$modal',
+        (tester) async {
+      await _pumpSheet(tester, backend, {
+        'modal': modal,
+        'content': {
+          '_c': 'CupertinoActionSheet',
+          '_i': 2,
+          'actions': [
+            {'_c': 'CupertinoActionSheetAction', '_i': 3, 'content': 'Proceed'},
+          ],
+        },
+      });
+
+      final action = find.text('Proceed');
+      await tester.tapAt(Offset(2, tester.getCenter(action).dy));
+      await tester.pumpAndSettle();
+
+      expect(action, modal ? findsOneWidget : findsNothing);
+    });
+  }
+
   testWidgets(
       'CupertinoBottomSheet places a picker on a sheet of the given height',
       (tester) async {
@@ -139,6 +161,34 @@ void main() {
     final sheet = _sheetOf(find.byType(CupertinoDatePicker));
     expect(tester.getSize(sheet).height, 300);
     expect(_colorOf(tester, sheet), Colors.blue);
+  });
+
+  testWidgets('CupertinoBottomSheet uses its enclosing container color scheme',
+      (tester) async {
+    final container = Control.fromMap({
+      '_c': 'Container',
+      '_i': 3,
+      'theme': {
+        'color_scheme': {'primary': '#12ab34'},
+      },
+      'content': {
+        '_c': 'CupertinoBottomSheet',
+        '_i': 1,
+        'open': true,
+        'height': 216,
+        'bgcolor': 'primary',
+        'content': _datePicker,
+      },
+    }, backend);
+    await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+      value: backend,
+      child:
+          MaterialApp(home: Scaffold(body: ControlWidget(control: container))),
+    ));
+    await tester.pumpAndSettle();
+
+    final sheet = _sheetOf(find.byType(CupertinoDatePicker));
+    expect(_colorOf(tester, sheet), isSameColorAs(const Color(0xff12ab34)));
   });
 
   testWidgets('CupertinoBottomSheet keeps the sheet above the keyboard',
