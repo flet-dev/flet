@@ -558,9 +558,9 @@ def _cache_dir() -> Path:
     """
     Return the build cache directory as the code that writes into it sees it.
 
-    A custom `FLET_CACHE_DIR` is resolved as the file system resolves it, links
-    first, then `..`. The default `~/.flet/cache` is not resolved, so a link
-    there stays a link.
+    A custom `FLET_CACHE_DIR` is resolved as the file system resolves it when
+    builds write there: links before `..` on POSIX, `..` first on Windows. The
+    default `~/.flet/cache` is not resolved, so a link there stays a link.
     """
 
     root = get_cache_root()

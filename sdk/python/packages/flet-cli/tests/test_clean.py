@@ -579,22 +579,26 @@ class TestSafety:
         assert _clean(app, "--cache", "--unused", "--yes") == 0
         assert elsewhere.exists()
 
-    def test_custom_cache_dir_resolves_links_before_dotdot(
+    def test_custom_cache_dir_resolved_as_builds_resolve_it(
         self, app, home, tmp_path, monkeypatch
     ):
-        """`FLET_CACHE_DIR` is resolved as builds resolve it: links, then `..`."""
+        """With a link and `..` in `FLET_CACHE_DIR`, the dir builds write to goes.
+
+        POSIX follows the link before `..`, Windows applies `..` first.
+        """
         (tmp_path / "shared" / "cache").mkdir(parents=True)
         (tmp_path / "links").mkdir()
         _symlink(tmp_path / "links" / "cache", tmp_path / "shared" / "cache")
-        unrelated = _write(tmp_path / "links" / "pyodide" / "keep.txt")
-        cache = _write(tmp_path / "shared" / "pyodide" / "f")
-        monkeypatch.setenv(
-            "FLET_CACHE_DIR", os.path.join(tmp_path / "links" / "cache", "..")
-        )
+        cache_dir = os.path.join(tmp_path / "links" / "cache", "..")
+        monkeypatch.setenv("FLET_CACHE_DIR", cache_dir)
+        written = _write(Path(cache_dir) / "pyodide" / "f")
+        side = "links" if (tmp_path / "links" / "pyodide").exists() else "shared"
+        other = "shared" if side == "links" else "links"
+        unrelated = _write(tmp_path / other / "pyodide" / "keep.txt")
 
         assert _clean(app, "--cache", "--yes") == 0
+        assert not written.exists()
         assert unrelated.exists()
-        assert not cache.exists()
 
     def test_deletes_cache_inside_build_dir_once(self, app, home, monkeypatch):
         """A cache inside the app's `build` dir goes with it, without errors."""
