@@ -46,12 +46,13 @@ class _DateRangePickerControlState extends State<DateRangePickerControl>
 
     void onClosed(DateTimeRange<DateTime>? dateRangeValue) {
       control.updateProperties({"_open": false}, python: false);
-      var props = {
-        "start_value": dateRangeValue?.start ?? startValue,
-        "end_value": dateRangeValue?.end ?? endValue,
+      control.updateProperties({
+        if (dateRangeValue != null) ...{
+          "start_value": dateRangeValue.start,
+          "end_value": dateRangeValue.end,
+        },
         "open": false
-      };
-      control.updateProperties(props);
+      });
       if (dateRangeValue != null) {
         control.triggerEvent("change", dateRangeValue);
       }
@@ -93,7 +94,7 @@ class _DateRangePickerControlState extends State<DateRangePickerControl>
               context: context, locale: locale, child: dialog);
     }
 
-    if (open && !lastOpen) {
+    if (open && !lastOpen && canShowDialog) {
       control.updateProperties({"_open": true}, python: false);
       showDialogRoute<DateTimeRange<DateTime>>(
           (context, builder) => showDialog<DateTimeRange<DateTime>>(

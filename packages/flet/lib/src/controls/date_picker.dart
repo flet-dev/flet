@@ -42,7 +42,8 @@ class _DatePickerControlState extends State<DatePickerControl>
 
     void onClosed(DateTime? dateValue) {
       control.updateProperties({"_open": false}, python: false);
-      control.updateProperties({"value": dateValue ?? value, "open": false});
+      control.updateProperties(
+          {if (dateValue != null) "value": dateValue, "open": false});
       if (dateValue != null) {
         control.triggerEvent("change", dateValue);
       }
@@ -88,7 +89,7 @@ class _DatePickerControlState extends State<DatePickerControl>
               context: context, locale: locale, child: dialog);
     }
 
-    if (open && !lastOpen) {
+    if (open && !lastOpen && canShowDialog) {
       control.updateProperties({"_open": true}, python: false);
       showDialogRoute<DateTime>(
           (context, builder) => showDialog<DateTime>(

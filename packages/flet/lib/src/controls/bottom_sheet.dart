@@ -40,7 +40,7 @@ class _BottomSheetControlState extends State<BottomSheetControl>
     final scrollable = fullscreen || control.getBool("scrollable", false)!;
     final draggable = control.getBool("draggable", false)!;
 
-    if (open && !lastOpen) {
+    if (open && !lastOpen && canShowDialog) {
       control.updateProperties({"_open": open}, python: false);
 
       showDialogRoute<void>(

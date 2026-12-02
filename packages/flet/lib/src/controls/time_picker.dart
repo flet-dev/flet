@@ -41,7 +41,8 @@ class _TimePickerControlState extends State<TimePickerControl>
 
     void onClosed(TimeOfDay? timeValue) {
       control.updateProperties({"_open": false}, python: false);
-      control.updateProperties({"value": timeValue ?? value, "open": false});
+      control.updateProperties(
+          {if (timeValue != null) "value": timeValue, "open": false});
       if (timeValue != null) {
         control.triggerEvent("change", timeValue);
       }
@@ -83,7 +84,7 @@ class _TimePickerControlState extends State<TimePickerControl>
       );
     }
 
-    if (open && !lastOpen) {
+    if (open && !lastOpen && canShowDialog) {
       control.updateProperties({"_open": true}, python: false);
       showDialogRoute<TimeOfDay>(
           (context, builder) => showDialog<TimeOfDay>(

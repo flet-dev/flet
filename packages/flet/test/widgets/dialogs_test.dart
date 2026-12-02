@@ -245,6 +245,107 @@ void main() {
         expect(dialogType.shown, findsNothing);
         expect(r.backend.events.where((e) => e == 'dismiss'), hasLength(1));
       });
+
+      testWidgets(
+          'moves back to the previous view when the view it moved to is '
+          'popped', (tester) async {
+        final r = await _pumpDialog(tester, dialogType);
+        r.host.value = (views: 2, dialogs: true);
+        await tester.pumpAndSettle();
+        expect(dialogType.shown, findsOneWidget);
+
+        // The top view is popped while the dialog is still open, and the
+        // page's dialogs move back to view 1.
+        r.host.value = (views: 1, dialogs: true);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('View 1 content'), findsOneWidget);
+        expect(dialogType.shown, findsOneWidget);
+        expect(r.backend.events, isEmpty);
+        expect(r.backend.pythonUpdates, isEmpty);
+        expect(r.dialog.get<bool>('open'), isTrue);
+
+        await _patch(tester, r.dialog, {'open': false});
+        expect(dialogType.shown, findsNothing);
+        expect(r.backend.events.where((e) => e == 'dismiss'), hasLength(1));
+      });
+
+      testWidgets(
+          'replaced in the same view while open, as a new control with the '
+          'same id, shows one popup', (tester) async {
+        final r = await _pumpDialog(tester, dialogType);
+
+        // Python removes the open dialog and adds it again before Flutter
+        // builds another frame, so the same state builds the new control.
+        final replacement = Control.fromMap({
+          '_c': dialogType.type,
+          '_i': 2,
+          'open': true,
+          'on_dismiss': true,
+          ...dialogType.props,
+        }, r.backend);
+        tester
+            .element(find.byType(ValueListenableBuilder<_Host>))
+            .markNeedsBuild();
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(dialogType.shown, findsOneWidget);
+        expect(r.backend.events, isEmpty);
+
+        await _patch(tester, replacement, {'open': false});
+        expect(dialogType.shown, findsNothing);
+        expect(r.backend.events.where((e) => e == 'dismiss'), hasLength(1));
+      });
+
+      testWidgets('reopened while its popup is closing stays open',
+          (tester) async {
+        final r = await _pumpDialog(tester, dialogType);
+
+        r.dialog.update({'open': false}, shouldNotify: true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 20));
+        r.dialog.update({'open': true}, shouldNotify: true);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(dialogType.shown, findsOneWidget);
+        expect(r.dialog.get<bool>('open'), isTrue);
+        expect(r.dialog.get<bool>('_open'), isTrue);
+
+        await _patch(tester, r.dialog, {'open': false});
+        expect(dialogType.shown, findsNothing);
+        expect(r.dialog.get<bool>('open'), isFalse);
+      });
+    });
+  }
+
+  final pickerValues = <String, Map<String, dynamic>>{
+    'DatePicker': {'value': DateTime.utc(2026, 1, 15)},
+    'TimePicker': {'value': const TimeOfDay(hour: 9, minute: 30)},
+    'DateRangePicker': {
+      'start_value': DateTime.utc(2026, 1, 15),
+      'end_value': DateTime.utc(2026, 1, 20),
+    },
+  };
+  for (final MapEntry(key: type, value: values) in pickerValues.entries) {
+    testWidgets('$type keeps a value set in the update that closes it',
+        (tester) async {
+      final dialogType = _dialogTypes.firstWhere((t) => t.type == type);
+      final r = await _pumpDialog(tester, dialogType);
+
+      await _patch(tester, r.dialog, {...values, 'open': false});
+
+      expect(tester.takeException(), isNull);
+      expect(dialogType.shown, findsNothing);
+      for (final MapEntry(:key, :value) in values.entries) {
+        expect(r.dialog.get(key), value, reason: key);
+        expect(
+            r.backend.pythonUpdates.where((u) => u.containsKey(key)), isEmpty,
+            reason: key);
+      }
+      expect(r.backend.events, ['dismiss']);
     });
   }
 }

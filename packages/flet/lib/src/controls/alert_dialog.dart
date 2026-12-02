@@ -96,7 +96,7 @@ class _AlertDialogControlState extends State<AlertDialogControl>
     final lastOpen = control.getBool("_open", false)!;
     var modal = control.getBool("modal", false)!;
 
-    if (open && (open != lastOpen)) {
+    if (open && !lastOpen && canShowDialog) {
       if (control.get("title") == null &&
           control.get("content") == null &&
           control.children("actions").isEmpty) {

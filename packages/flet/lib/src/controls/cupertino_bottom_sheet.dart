@@ -106,26 +106,29 @@ class _CupertinoBottomSheetControlState
 
     var open = control.getBool("open", false)!;
 
-    if (open && (open != lastOpen)) {
+    if (open && !lastOpen && canShowDialog) {
       if (control.child("content") == null) {
         return const ErrorControl("CupertinoBottomSheet.content is empty.");
       }
 
       control.updateProperties({"_open": open}, python: false);
 
-      showDialogRoute<void>((context, builder) {
-        final themes = InheritedTheme.capture(
-            from: context, to: Navigator.of(context).context);
-        return showCupertinoModalPopup<void>(
-            barrierDismissible: !control.getBool("modal", false)!,
-            useRootNavigator: false,
-            context: context,
-            builder: (context) => themes.wrap(builder(context)));
-      }, (context) => _buildPopup(control), (_) {
-        control.updateProperties({"_open": false}, python: false);
-        control.updateProperties({"open": false});
-        control.triggerEvent("dismiss");
-      });
+      showDialogRoute<void>(
+          (context, builder) {
+            final themes = InheritedTheme.capture(
+                from: context, to: Navigator.of(context).context);
+            return showCupertinoModalPopup<void>(
+                barrierDismissible: !control.getBool("modal", false)!,
+                useRootNavigator: false,
+                context: context,
+                builder: (context) => themes.wrap(builder(context)));
+          },
+          (context) => _buildPopup(control),
+          (_) {
+            control.updateProperties({"_open": false}, python: false);
+            control.updateProperties({"open": false});
+            control.triggerEvent("dismiss");
+          });
     } else if (open != lastOpen && lastOpen) {
       control.updateProperties({"_open": open}, python: false);
       closeDialogRoute();
