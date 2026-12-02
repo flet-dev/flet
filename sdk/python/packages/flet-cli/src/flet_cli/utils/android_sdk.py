@@ -102,7 +102,8 @@ class AndroidSDK:
 
         return None
 
-    def cmdline_tools_bin(self, home_dir: Path) -> Optional[Path]:
+    @staticmethod
+    def cmdline_tools_bin(home_dir: Path) -> Optional[Path]:
         """
         Return the `cmdline-tools` binary directory in an SDK installation.
 

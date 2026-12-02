@@ -37,7 +37,8 @@ class Command(BaseCommand):
 
     `--cache` also removes the files Flet downloads as it builds and runs apps,
     and `--sdks` the SDKs Flet installed. Both show what will be deleted, with
-    sizes, and ask before deleting anything.
+    sizes, and ask before deleting anything. `--unused` limits them to what the
+    installed Flet version doesn't use.
     """
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
@@ -76,6 +77,16 @@ class Command(BaseCommand):
             "`FLUTTER_ROOT`, "
             "`JAVA_HOME`, `ANDROID_HOME` or `ANDROID_SDK_ROOT` point to, are kept. "
             "The SDKs are downloaded again when a build needs them",
+        )
+        parser.add_argument(
+            "--unused",
+            action="store_true",
+            default=False,
+            help="Delete only what the installed Flet version doesn't use: older "
+            "Flutter SDKs and JDKs, and the cached downloads and desktop clients "
+            "of other versions. The app's `build` directory and the Android SDK "
+            "are kept. Applies to `--cache` and `--sdks`, or to both when neither "
+            "is given",
         )
         parser.add_argument(
             "--dry-run",
@@ -118,15 +129,21 @@ class Command(BaseCommand):
             sys.exit(1)
 
         build_target = get_build_target(app_path, force=options.force)
-        if not options.cache and not options.sdks:
+        unused = options.unused
+        cache = options.cache or (unused and not options.sdks)
+        sdks = options.sdks or (unused and not options.cache)
+        if not cache and not sdks:
             self._clean_build_dir(app_path, build_target, options)
             return
 
-        targets: list[CleanTarget] = [build_target] if build_target else []
-        if options.cache:
-            targets += get_cache_targets()
-        if options.sdks:
-            targets += get_sdk_targets(flet.version.flutter_version or None)
+        # `--unused` keeps the app's `build` directory, which this Flet uses.
+        targets: list[CleanTarget] = (
+            [build_target] if build_target and not unused else []
+        )
+        if cache:
+            targets += get_cache_targets(flet.version.flet_version or None, unused)
+        if sdks:
+            targets += get_sdk_targets(flet.version.flutter_version or None, unused)
         for target in targets:
             if target.keep_reason is None:
                 check_protected(target, app_path)

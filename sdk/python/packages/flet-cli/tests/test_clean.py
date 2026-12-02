@@ -4,6 +4,7 @@ Every test runs against a fake home directory under `tmp_path` (see the
 autouse `home` fixture), so nothing here can reach the real caches or SDKs.
 """
 
+import json
 import os
 import stat
 import sys
@@ -12,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from flet_cli.cli import get_parser
-from flet_cli.utils.android_sdk import AndroidSDK
+from flet_cli.utils.android_sdk import ANDROID_CMDLINE_TOOLS_VERSION, AndroidSDK
 from flet_cli.utils.clean_targets import (
     CleanTarget,
     check_protected,
@@ -111,7 +112,13 @@ def _jdk() -> Path:
 
 def _android_sdk(home: Path) -> Path:
     """Create the Android SDK as Flet installs it."""
-    return _write(home / "Android" / "sdk" / "platform-tools" / "adb").parents[1]
+    sdk = home / "Android" / "sdk"
+    tools = sdk / "cmdline-tools" / ANDROID_CMDLINE_TOOLS_VERSION / "bin"
+    for tool in (sdk / "platform-tools" / "adb", tools / "sdkmanager"):
+        _write(tool, "#!/bin/sh\n").chmod(0o755)
+        _write(tool.with_name(f"{tool.name}.exe"), "")
+        _write(tool.with_name(f"{tool.name}.bat"), "@echo off\n")
+    return sdk
 
 
 def _flutter_archive(home: Path, version: str) -> Path:
@@ -347,6 +354,27 @@ class TestSdks:
         assert _clean(app, "--sdks", "--yes") == 0
         assert android.exists()
 
+    def test_ignores_android_dir_without_sdk(self, app, home):
+        """`~/Android/sdk` without the SDK's `cmdline-tools` is left alone."""
+        notes = _write(home / "Android" / "sdk" / "notes.txt")
+
+        assert _clean(app, "--sdks", "--yes") == 0
+        assert notes.exists()
+
+    @pytest.mark.parametrize(
+        "tool",
+        [("platform-tools",), ("cmdline-tools", ANDROID_CMDLINE_TOOLS_VERSION, "bin")],
+    )
+    def test_keeps_android_sdk_whose_tools_are_on_path(
+        self, app, home, monkeypatch, tool
+    ):
+        """The Android SDK is kept while the `adb` or `sdkmanager` in use is in it."""
+        android = _android_sdk(home)
+        monkeypatch.setenv("PATH", str(android.joinpath(*tool)))
+
+        assert _clean(app, "--sdks", "--yes") == 0
+        assert android.exists()
+
     def test_leaves_cache_alone(self, app, home):
         """`--sdks` alone doesn't touch the build cache."""
         cache = _cache(home)
@@ -354,6 +382,129 @@ class TestSdks:
 
         assert _clean(app, "--sdks", "--yes") == 0
         assert cache.exists()
+
+
+class TestUnused:
+    """`--unused` keeps what the installed Flet uses."""
+
+    FLET_VERSION = "1.2.0"
+    RELEASE = "20990101"
+
+    @pytest.fixture(autouse=True)
+    def flet_version(self, monkeypatch):
+        """Pin the installed Flet version and the python-build release date."""
+        monkeypatch.setattr("flet.version.flet_version", self.FLET_VERSION)
+        monkeypatch.setenv("FLET_PYTHON_BUILD_RELEASE_DATE", self.RELEASE)
+
+    def _manifest(self, home: Path) -> None:
+        """Cache the python-build manifest of the pinned release."""
+        manifest = {
+            "release": self.RELEASE,
+            "dart_bridge_version": "1.11.0",
+            "pythons": {
+                "3.14": {
+                    "full_version": "3.14.10",
+                    "pyodide_version": "314.0.7",
+                    "standalone_release_date": "20261026",
+                }
+            },
+        }
+        _write(
+            home / ".flet" / "cache" / "python-build" / f"manifest-{self.RELEASE}.json",
+            json.dumps(manifest),
+        )
+
+    def test_sdks_keeps_the_sdks_this_flet_uses(self, app, home):
+        """Older Flutter SDKs and JDKs go; the current ones and Android stay."""
+        old = _flutter_sdk(home, OLD_FLUTTER_VERSION)
+        current = _flutter_sdk(home)
+        temp = _write(home / "flutter" / f"{FLUTTER_VERSION}_temp" / "f").parent
+        old_jdk = _write(home / "java" / "17.0.13+11" / "bin" / "java").parents[1]
+        jdk = _jdk()
+        android = _android_sdk(home)
+
+        assert _clean(app, "--sdks", "--unused", "--yes") == 0
+        for path in (old, temp, old_jdk):
+            assert not path.exists(), path
+        for path in (current, jdk, android):
+            assert path.exists(), path
+
+    def test_sdks_keeps_flutter_sdks_of_unknown_version(self, app, home, monkeypatch):
+        """Every Flutter SDK is kept when the Flutter version Flet uses is unknown."""
+        monkeypatch.setattr("flet.version.flutter_version", "")
+        old = _flutter_sdk(home, OLD_FLUTTER_VERSION)
+
+        assert _clean(app, "--sdks", "--unused", "--yes") == 0
+        assert old.exists()
+
+    def test_cache_keeps_the_downloads_this_flet_uses(self, app, home):
+        """Cached downloads and clients of other versions go; the current ones stay."""
+        self._manifest(home)
+        cache = home / ".flet" / "cache"
+        clients = home / ".flet" / "client"
+        kept = [
+            cache / "build-template" / "v1.2.0",
+            cache / "python-build" / f"manifest-{self.RELEASE}.json",
+            cache / "python-build" / "v3.14.10",
+            cache / "python-build" / f"v3.14.10-{self.RELEASE}",
+            cache / "pyodide" / "314.0.7",
+            cache / "python-build-standalone" / "20261026",
+            cache / "dart-bridge" / "v1.11.0",
+            clients / "flet-desktop-full-1.2.0",
+            clients / "flet-desktop-full-1.2.0-0a1b2c3d",
+            clients / "flet-desktop-light-ubuntu-1.2.0",
+        ]
+        deleted = [
+            cache / "build-template" / "v1.1.0",
+            cache / "python-build" / "manifest-20200101.json",
+            cache / "python-build" / "v3.14.7-20200101",
+            cache / "pyodide" / "0.27.0",
+            cache / "python-build-standalone" / "20200101",
+            cache / "dart-bridge" / "v1.10.0",
+            clients / "flet-desktop-full-1.1.4",
+            clients / "flet-desktop-full-1.2.0.dev1",
+            home / ".flet" / "bin",
+        ]
+        for path in kept[2:] + deleted:
+            _write(path / "f")
+        _write(kept[0] / "f")
+
+        assert _clean(app, "--cache", "--unused", "--yes") == 0
+        for path in kept:
+            assert path.exists(), path
+        for path in deleted:
+            assert not path.exists(), path
+
+    def test_cache_keeps_python_downloads_without_manifest(self, app, home):
+        """Without a cached manifest, the Python and dart-bridge downloads stay."""
+        cache = home / ".flet" / "cache"
+        kept = [
+            _write(cache / name / "v0" / "f")
+            for name in (
+                "python-build",
+                "pyodide",
+                "python-build-standalone",
+                "dart-bridge",
+            )
+        ]
+        old_template = _write(cache / "build-template" / "v1.1.0" / "f")
+
+        assert _clean(app, "--cache", "--unused", "--yes") == 0
+        assert all(path.exists() for path in kept)
+        assert not old_template.exists()
+
+    def test_alone_cleans_cache_and_sdks_but_keeps_build_dir(self, app, home):
+        """`--unused` alone applies to the cache and the SDKs, and keeps `build`."""
+        build = _flet_build_dir(app)
+        old = _flutter_sdk(home, OLD_FLUTTER_VERSION)
+        old_template = _write(
+            home / ".flet" / "cache" / "build-template" / "v1.1.0" / "f"
+        )
+
+        assert _clean(app, "--unused", "--yes") == 0
+        assert build.exists()
+        assert not old.exists()
+        assert not old_template.exists()
 
 
 class TestConfirmation:

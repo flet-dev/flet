@@ -18,6 +18,7 @@ from typing import Literal, Optional
 from flet_cli.utils.android_sdk import AndroidSDK
 from flet_cli.utils.flutter import get_flutter_dir, get_flutter_url
 from flet_cli.utils.jdk import JDK_DIR_NAME, get_jdk_dir
+from flet_cli.utils.python_versions import get_cached_manifest
 from flet_cli.utils.template_cache import get_cache_root
 
 CleanGroup = Literal["build", "cache", "sdks"]
@@ -124,7 +125,9 @@ def get_client_dir() -> Path:
     return Path.home() / ".flet" / "client"
 
 
-def get_cache_targets() -> list[CleanTarget]:
+def get_cache_targets(
+    flet_version: Optional[str] = None, unused: bool = False
+) -> list[CleanTarget]:
     """
     Return Flet's download caches as targets.
 
@@ -132,9 +135,18 @@ def get_cache_targets() -> list[CleanTarget]:
     `FLET_CACHE_DIR` can be a directory shared with other data, so only the
     subdirectories Flet writes into it are removed.
 
+    Args:
+        flet_version: Version of the installed Flet; `None` when unknown.
+        unused: Keep what the installed Flet uses: return the entries of each
+            cache subdirectory and of the desktop clients directory that it
+            doesn't use, and keep a subdirectory whose used entries are unknown.
+
     Returns:
         Existing cache directories.
     """
+
+    if unused:
+        return _get_unused_cache_targets(flet_version)
 
     targets = []
     cache_dir = Path(os.path.abspath(get_cache_root()))
@@ -147,17 +159,117 @@ def get_cache_targets() -> list[CleanTarget]:
             )
 
     targets.append(CleanTarget("Desktop clients", get_client_dir(), "cache"))
-    targets.append(
-        CleanTarget(
-            "Desktop clients (Flet 0.80.2 and older)",
-            Path.home() / ".flet" / "bin",
-            "cache",
-        )
-    )
+    targets.append(_legacy_client_target())
     return [t for t in targets if _exists(t)]
 
 
-def get_sdk_targets(flutter_version: Optional[str]) -> list[CleanTarget]:
+def _get_unused_cache_targets(flet_version: Optional[str]) -> list[CleanTarget]:
+    """
+    Return the cache entries the installed Flet doesn't use, for `--unused`.
+
+    Args:
+        flet_version: Version of the installed Flet; `None` when unknown.
+    """
+
+    targets = []
+    cache_dir = Path(os.path.abspath(get_cache_root()))
+    used = _used_cache_entries(flet_version)
+    for name in CACHE_SUBDIRS:
+        subdir = cache_dir / name
+        if not subdir.is_dir() or subdir.is_symlink():
+            continue
+        if used[name] is None:
+            targets.append(
+                CleanTarget(
+                    f"Build cache: {name}",
+                    subdir,
+                    "cache",
+                    keep_reason="the versions this Flet uses are unknown",
+                )
+            )
+            continue
+        targets += [
+            CleanTarget("Build cache", entry, "cache")
+            for entry in sorted(subdir.iterdir(), key=lambda p: p.name)
+            if entry.name not in used[name]
+        ]
+
+    client_dir = get_client_dir()
+    if client_dir.is_dir() and not client_dir.is_symlink():
+        if flet_version is None:
+            targets.append(
+                CleanTarget(
+                    "Desktop clients",
+                    client_dir,
+                    "cache",
+                    keep_reason="the version of this Flet is unknown",
+                )
+            )
+        else:
+            # `flet-desktop-{flavor}[-{distro}]-{version}[-{fingerprint}]`.
+            used_client = re.compile(rf"-{re.escape(flet_version)}(?:-[0-9a-f]+)?$")
+            targets += [
+                CleanTarget("Desktop client", entry, "cache")
+                for entry in sorted(client_dir.iterdir(), key=lambda p: p.name)
+                if not used_client.search(entry.name)
+            ]
+
+    targets.append(_legacy_client_target())
+    return [t for t in targets if _exists(t)]
+
+
+def _used_cache_entries(flet_version: Optional[str]) -> dict[str, Optional[set[str]]]:
+    """
+    Return, for each cache subdirectory, the names of the entries in it that the
+    installed Flet uses, or `None` when they are unknown.
+
+    The Python builds, Pyodide runtimes and dart-bridge versions come from the
+    python-build manifest, read only when it is already cached.
+
+    Args:
+        flet_version: Version of the installed Flet; `None` when unknown.
+    """
+
+    used: dict[str, Optional[set[str]]] = dict.fromkeys(CACHE_SUBDIRS)
+    if flet_version is not None:
+        used["build-template"] = {f"v{flet_version}"}
+
+    manifest = get_cached_manifest()
+    try:
+        date = manifest["release"]
+        pythons = list(manifest["pythons"].values())
+        # Android names a Python build `v{version}`, other platforms
+        # `v{version}-{date}`.
+        python_builds = {f"manifest-{date}.json"} | {
+            name
+            for p in pythons
+            for name in (f"v{p['full_version']}", f"v{p['full_version']}-{date}")
+        }
+        pyodides = {p["pyodide_version"] for p in pythons}
+        standalones = {p["standalone_release_date"] for p in pythons}
+        dart_bridges = {f"v{manifest['dart_bridge_version']}"}
+    except (KeyError, TypeError, AttributeError):
+        return used
+    used["python-build"] = python_builds
+    used["pyodide"] = pyodides
+    used["python-build-standalone"] = standalones
+    used["dart-bridge"] = dart_bridges
+    return used
+
+
+def _legacy_client_target() -> CleanTarget:
+    """Return the desktop clients directory of Flet 0.80.2 and older."""
+
+    return CleanTarget(
+        "Desktop clients (Flet 0.80.2 and older)",
+        Path.home() / ".flet" / "bin",
+        "cache",
+    )
+
+
+def get_sdk_targets(
+    flutter_version: Optional[str], unused: bool = False
+) -> list[CleanTarget]:
     """
     Return the SDKs Flet installed as targets.
 
@@ -168,6 +280,9 @@ def get_sdk_targets(flutter_version: Optional[str]) -> list[CleanTarget]:
     Args:
         flutter_version: Flutter version used by the installed Flet, marked in
             the summary; `None` when unknown.
+        unused: Keep the SDKs the installed Flet uses: its Flutter SDK, its JDK
+            and the Android SDK. With an unknown `flutter_version`, every
+            Flutter SDK is kept.
 
     Returns:
         Existing SDK directories, and Flutter archives of unfinished installs.
@@ -195,6 +310,10 @@ def get_sdk_targets(flutter_version: Optional[str]) -> list[CleanTarget]:
                     target.note = "used by this Flet version"
                 if any(_is_within(p, entry) for p in flutter_in_use):
                     target.keep_reason = "provides the `flutter` in use"
+                elif unused and flutter_version is None:
+                    target.keep_reason = "the Flutter version this Flet uses is unknown"
+                elif unused and version == flutter_version:
+                    target.keep_reason = "used by this Flet version"
             else:
                 continue
             targets.append(target)
@@ -235,12 +354,18 @@ def get_sdk_targets(flutter_version: Optional[str]) -> list[CleanTarget]:
                 target.note = "used by this Flet version"
             if any(_is_within(p, entry) for p in java_in_use):
                 target.keep_reason = "`JAVA_HOME` or the `java` on PATH points to it"
+            elif unused and entry.name == JDK_DIR_NAME:
+                target.keep_reason = "used by this Flet version"
             targets.append(target)
 
+    # Only a directory the installer itself would take for an SDK.
     android_dir = AndroidSDK.default_android_home_dir()
-    if android_dir.is_dir():
+    if android_dir.is_dir() and AndroidSDK.cmdline_tools_bin(android_dir):
         target = CleanTarget("Android SDK", android_dir, "sdks")
         studio_dir = AndroidSDK.studio_android_home_dir()
+        android_tools_in_use = [
+            p for p in (_which("adb"), _which("sdkmanager")) if p is not None
+        ]
         if studio_dir.is_dir() and os.path.samefile(android_dir, studio_dir):
             target.keep_reason = "it is Android Studio's SDK"
         elif any(
@@ -248,6 +373,10 @@ def get_sdk_targets(flutter_version: Optional[str]) -> list[CleanTarget]:
             for p in (_env_path("ANDROID_HOME"), _env_path("ANDROID_SDK_ROOT"))
         ):
             target.keep_reason = "`ANDROID_HOME` or `ANDROID_SDK_ROOT` points to it"
+        elif any(_is_within(p, android_dir) for p in android_tools_in_use):
+            target.keep_reason = "provides the `adb` or `sdkmanager` in use"
+        if unused and target.keep_reason is None:
+            target.keep_reason = "used by this Flet version"
         targets.append(target)
 
     for target in targets:
@@ -387,7 +516,7 @@ def _exists(target: CleanTarget) -> bool:
     if target.path.is_symlink():
         target.keep_reason = "is a symbolic link"
         return True
-    return target.path.is_dir()
+    return target.path.exists()
 
 
 def _absolute(path: Path) -> Path:
