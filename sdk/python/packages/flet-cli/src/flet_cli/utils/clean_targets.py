@@ -22,10 +22,6 @@ from flet_cli.utils.template_cache import get_cache_root
 
 CleanGroup = Literal["build", "cache", "sdks"]
 
-#: Subdirectories of the build cache, removed one by one when the cache lives in
-#: a custom `FLET_CACHE_DIR`. `dart-bridge` and `python-build-standalone` are
-#: written by serious_python, which receives the cache dir through the same
-#: variable.
 CACHE_SUBDIRS = (
     "build-template",
     "python-build",
@@ -33,25 +29,28 @@ CACHE_SUBDIRS = (
     "dart-bridge",
     "python-build-standalone",
 )
+"""Subdirectories of the build cache, removed one by one when the cache lives in a
+custom `FLET_CACHE_DIR`. `dart-bridge` and `python-build-standalone` are written by
+serious_python, which receives the cache dir through the same variable."""
 
-#: Files and directories written into an app's `build` directory by every
-#: `flet build` and `flet debug` (`.python-version`, `.hash`), or by older Flet
-#: versions (`flutter/pubspec.yaml`).
 BUILD_DIR_FINGERPRINTS = (
     Path(".python-version"),
     Path(".hash"),
     Path("flutter", "pubspec.yaml"),
 )
+"""Files and directories written into an app's `build` directory by every `flet build`
+and `flet debug` (`.python-version`, `.hash`), or by older Flet versions
+(`flutter/pubspec.yaml`)."""
 
-#: A Flutter SDK directory name as created by `install_flutter`, e.g. `3.47.9`,
-#: optionally followed by `_temp` for an extraction that never finished.
 _FLUTTER_DIR_NAME = re.compile(
     r"^(?P<version>\d+\.\d+\.\d+(?:[-+.][0-9A-Za-z.+-]+)?)(?P<temp>_temp)?$"
 )
+"""A Flutter SDK directory name as created by `install_flutter`, e.g. `3.47.9`,
+optionally followed by `_temp` for an extraction that never finished."""
 
-#: A JDK directory name as created by `install_jdk`, `<release>+<build>`, e.g.
-#: `17.0.13+11` (Flet 1.1 and earlier) or `21.0.13.1+2`.
 _JDK_DIR_NAME = re.compile(r"^\d+(?:\.\d+)*\+\d+$")
+"""A JDK directory name as created by `install_jdk`, `<release>+<build>`, e.g.
+`17.0.13+11` (Flet 1.1 and earlier) or `21.0.13.1+2`."""
 
 
 @dataclass
@@ -224,8 +223,7 @@ def get_sdk_targets(flutter_version: Optional[str]) -> list[CleanTarget]:
                 )
             )
 
-    # Every JDK Flet installed, not only the one this version uses, so the JDK
-    # of an older Flet version goes too.
+    # Every JDK Flet installed, older Flet versions' too.
     java_root = get_jdk_dir().parent
     java_in_use = [p for p in (_which("java"), _env_path("JAVA_HOME")) if p is not None]
     if java_root.is_dir() and not java_root.is_symlink():
