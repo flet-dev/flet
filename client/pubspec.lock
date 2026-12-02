@@ -2193,58 +2193,58 @@ packages:
     dependency: transitive
     description:
       name: webview_all
-      sha256: "5eb04369f95fa0d3f95e62b3ec36d6cfe36dda7fe6f6f60efcf26d8583ddbca0"
+      sha256: "6360d3563be2a536dd81db3c3e4fc476f4d416e819f5b16c8a06fce59e62ed9f"
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.2"
+    version: "1.5.3"
   webview_all_android:
     dependency: transitive
     description:
       name: webview_all_android
-      sha256: "3295c5d53907224c3046e882aa165e987c5c67834b36e93bcacedfaa61ba696f"
+      sha256: b7e5ba0a9a7b9d4ca6e28ec37c9dcd8b24d79a576307e5adc648bed434671488
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.2"
+    version: "1.5.3"
   webview_all_linux:
     dependency: transitive
     description:
       name: webview_all_linux
-      sha256: "6bcf41a3c520b83fd37887a40a2740fbc50b250e5ae8f1f237fa0c5217a98b8b"
+      sha256: "48a45cba8b364c006954136359c7ad989c6a355a214f64d685ec3c0b4e8594eb"
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.2"
+    version: "1.5.3"
   webview_all_ohos:
     dependency: transitive
     description:
       name: webview_all_ohos
-      sha256: "3df6843397ec0ddf1d2dd348ec41f13ec90163db5af15e4620d476f2533b741a"
+      sha256: "7269ee3f396b6e33b25b3034e8a65ef7616aa9556ecb827a070a7a84c3cc1da8"
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.2"
+    version: "1.5.3"
   webview_all_web:
     dependency: transitive
     description:
       name: webview_all_web
-      sha256: d3ec4fdebab52567c83642b2baa6ffcb274a31edfcd4646dd2506ef0291de66b
+      sha256: "2d63de642960201335ea923657a1200cf50fddf4825d316f043d165213f04fea"
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.2"
+    version: "1.5.3"
   webview_all_windows:
     dependency: transitive
     description:
       name: webview_all_windows
-      sha256: c3cee8124c23f6b4135e1b75b4f99cf6021cecf1fc08c2efbe3642d2e0700f05
+      sha256: a57e5ab610f4e8b72f4365a9ea06e48912886f820bed1d3a0c84bab3bc8d48a5
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.2"
+    version: "1.5.3"
   webview_all_wkwebview:
     dependency: transitive
     description:
       name: webview_all_wkwebview
-      sha256: "1849d36590dc0388df3370efe89745165299ce3316f1446628526bb9bcd417d5"
+      sha256: cc303079b6d7a132255cd58a6aba27d7cd693369ef0609bbc1eaa4cc324d5912
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.2"
+    version: "1.5.3"
   webview_flutter:
     dependency: transitive
     description:
@@ -2281,10 +2281,10 @@ packages:
     dependency: transitive
     description:
       name: webview_platform_interface
-      sha256: "843021a37a44f17490c300472acd6c393196cb6c2a677b50dbb4225b8dc904ef"
+      sha256: "5c5aa2a4194cf1595a2074966a69d47590bbe52ce2c25a61d16ff87f3c4dec26"
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.2"
+    version: "1.5.3"
   win32:
     dependency: transitive
     description:
