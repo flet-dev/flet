@@ -1,30 +1,57 @@
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any
 
 from flet.controls.base_control import control
 from flet.controls.exceptions import FletUnsupportedPlatformException
 from flet.controls.services.service import Service
 from flet.controls.services.web_auth_desktop import (
-    DEFAULT_LOOPBACK_PORT,
-    LoopbackCapture,
     OAUTH_CALLBACK_PATH,
+    LoopbackCapture,
     authenticate_loopback,
+    open_loopback_url,
 )
 from flet.controls.services.web_auth_web import (
     WEB_AUTH_CALLBACK_PATH,
-    derive_web_redirect_url,
+    matches_callback_url,
 )
 from flet.controls.types import PagePlatform
-from flet.utils.browser import open_in_browser
 
 __all__ = [
-    "WebAuth",
-    "WebAuthSession",
     "OAUTH_CALLBACK_PATH",
     "WEB_AUTH_CALLBACK_PATH",
+    "WebAuth",
+    "WebAuthError",
+    "WebAuthSession",
 ]
+
+logger = logging.getLogger("flet")
+
+
+class WebAuthError(RuntimeError):
+    """
+    WebAuth failure with a stable, machine-readable ``code``.
+
+    Codes include ``cancelled``, ``timeout``, ``popup_blocked``,
+    ``invalid_url``, ``invalid_redirect_url``, and
+    ``concurrent_authenticate``. The human-readable detail is the
+    exception message.
+    """
+
+    def __init__(self, code: str, message: str | None = None) -> None:
+        self.code = code
+        super().__init__(message or code)
+
+
+async def _open_loopback_url(url: str) -> None:
+    """Open the desktop loopback authorize URL via the client (UrlLauncher)."""
+    await open_loopback_url(url)
+
 
 _DESKTOP_PLATFORMS = {
     PagePlatform.WINDOWS,
@@ -34,6 +61,7 @@ _DESKTOP_PLATFORMS = {
     "linux",
     "macos",
 }
+
 
 @dataclass
 class WebAuthSession:
@@ -48,10 +76,27 @@ class WebAuthSession:
     redirect_url: str
     """Platform-specific OAuth redirect / callback URL for this session."""
 
-    _web_auth: "WebAuth" = field(repr=False)
-    _callback_scheme: Optional[str] = field(default=None, repr=False)
-    _loopback: Optional[LoopbackCapture] = field(default=None, repr=False)
+    _web_auth: WebAuth = field(repr=False)
+    _callback_scheme: str | None = field(default=None, repr=False)
+    _loopback: LoopbackCapture | None = field(default=None, repr=False)
     _done: bool = field(default=False, repr=False)
+    _cancelled: bool = field(default=False, repr=False)
+    _loopback_opener: Callable[[str], Any] | None = field(
+        default=None, repr=False
+    )
+
+    def set_loopback_opener(
+        self, opener: Callable[[str], Any] | None
+    ) -> None:
+        """
+        Set a custom opener for the desktop loopback flow.
+
+        The opener receives the authorization URL and may return an
+        awaitable. Used by `Page.login` to honor
+        `on_open_authorization_url` on desktop; direct `WebAuth` callers
+        normally leave the default (`UrlLauncher`) opener in place.
+        """
+        self._loopback_opener = opener
 
     async def authenticate(
         self,
@@ -59,6 +104,7 @@ class WebAuthSession:
         *,
         ephemeral: bool = False,
         timeout: float = 300,
+        expect: Mapping[str, str] | None = None,
     ) -> str:
         """
         Open ``url`` in the system sign-in UI and return the full callback URL.
@@ -70,48 +116,98 @@ class WebAuthSession:
                 (iOS ``ASWebAuthenticationSession``;
                 Android Auth Tab ephemeral browsing). Ignored on web/desktop.
             timeout: Seconds to wait for the redirect before failing.
+            expect: Optional query/fragment parameters the callback must
+                carry to be accepted (see
+                :func:`flet.controls.services.web_auth_web.matches_callback_url`).
+                Non-matching callbacks are ignored and the wait continues.
+                ``page.login`` always passes its OAuth ``state``.
 
         Returns:
             The full callback URL including query string
             (e.g. ``com.example.app.auth://oauth_callback?code=...&state=...``,
             ``https://app.example/web_auth_callback.html?code=...``, or
-            ``http://127.0.0.1:8550/oauth_callback?code=...``).
+            ``http://127.0.0.1:<port>/oauth_callback?code=...``).
 
         Raises:
-            RuntimeError: If the session was already used or authentication
-                failed / was cancelled.
+            WebAuthError: If the session was already used, was cancelled
+                before use, or authentication failed / timed out. Its
+                ``code`` is stable for branching; the message is detail.
+            asyncio.CancelledError: If the awaiting task is cancelled
+                (the platform session is torn down first).
         """
+        if self._cancelled:
+            raise WebAuthError("cancelled", "WebAuth session was cancelled.")
         if self._done:
-            raise RuntimeError("WebAuthSession.authenticate() can only be called once.")
+            raise WebAuthError(
+                "already_used",
+                "WebAuthSession.authenticate() can only be called once.",
+            )
         self._done = True
-        if self._loopback is not None:
-            raw = await self._web_auth._authenticate_loopback(
-                url=url,
-                loopback=self._loopback,
-                timeout=timeout,
-            )
-        else:
-            raw = await self._web_auth._authenticate(
-                url=url,
-                redirect_url=self.redirect_url,
-                callback_scheme=self._callback_scheme,
-                ephemeral=ephemeral,
-                timeout=timeout,
-            )
+        try:
+            if self._loopback is not None:
+                raw = await self._web_auth._authenticate_loopback(
+                    url=url,
+                    loopback=self._loopback,
+                    timeout=timeout,
+                    expect=expect,
+                    open_browser=self._loopback_opener,
+                )
+            else:
+                raw = await self._web_auth._authenticate(
+                    url=url,
+                    redirect_url=self.redirect_url,
+                    callback_scheme=self._callback_scheme,
+                    ephemeral=ephemeral,
+                    timeout=timeout,
+                    expect=expect,
+                )
+        except (asyncio.TimeoutError, TimeoutError):
+            await self._cancel_quietly()
+            raise WebAuthError(
+                "timeout", f"WebAuth timed out waiting for callback ({timeout}s)."
+            ) from None
+        except asyncio.CancelledError:
+            await self._cancel_quietly()
+            raise
         if isinstance(raw, dict):
             error = raw.get("error")
             if error:
                 desc = raw.get("error_description") or error
-                raise RuntimeError(str(desc))
+                raise WebAuthError(str(error), str(desc))
             callback_url = raw.get("callback_url")
             if callback_url:
-                return str(callback_url)
+                callback_url = str(callback_url)
+                if not matches_callback_url(callback_url, self.redirect_url, expect):
+                    raise WebAuthError(
+                        "invalid_callback",
+                        "WebAuth callback did not match the session redirect "
+                        "URL or expected parameters.",
+                    )
+                return callback_url
         if isinstance(raw, str) and raw:
+            if not matches_callback_url(raw, self.redirect_url, expect):
+                raise WebAuthError(
+                    "invalid_callback",
+                    "WebAuth callback did not match the session redirect URL "
+                    "or expected parameters.",
+                )
             return raw
-        raise RuntimeError("WebAuth authenticate returned no callback URL.")
+        raise WebAuthError(
+            "authenticate_failed", "WebAuth authenticate returned no callback URL."
+        )
+
+    async def _cancel_quietly(self) -> None:
+        with contextlib.suppress(Exception):
+            await self.cancel()
 
     async def cancel(self) -> None:
-        """Cancel an in-flight authenticate (best-effort)."""
+        """Cancel an in-flight authenticate (best-effort).
+
+        Also releases a desktop loopback port when ``authenticate()`` was
+        never called, and makes a later ``authenticate()`` fail with
+        code ``cancelled``.
+        """
+        self._cancelled = True
         if self._loopback is not None:
             await self._loopback.cancel()
             return
@@ -128,7 +224,13 @@ class WebAuth(Service):
     """
 
     def _is_desktop_loopback_platform(self) -> bool:
-        return not self.page.web and self.page.platform in _DESKTOP_PLATFORMS
+        if self.page.web or self.page.platform not in _DESKTOP_PLATFORMS:
+            return False
+        # Loopback binds and opens a browser on the machine running Python,
+        # so it is only correct when the client transport is local to it
+        # (desktop client with remote Python must not use it).
+        connection = getattr(self.page.session, "connection", None)
+        return bool(getattr(connection, "local_data_transport", False))
 
     def _ensure_supported(self) -> None:
         if self.page.web:
@@ -140,21 +242,52 @@ class WebAuth(Service):
             "ios",
         }:
             return
-        if self._is_desktop_loopback_platform():
-            return
+        if not self.page.web and self.page.platform in _DESKTOP_PLATFORMS:
+            if self._is_desktop_loopback_platform():
+                return
+            raise FletUnsupportedPlatformException(
+                "WebAuth loopback on desktop requires Python to run on the "
+                "same machine as the client."
+            )
         raise FletUnsupportedPlatformException(
             "WebAuth is supported on Android, iOS, web, Windows, Linux, and macOS."
         )
 
-    @staticmethod
-    def _web_redirect_url(page_url: Optional[str], page_base_path: str = "/") -> str:
-        return derive_web_redirect_url(page_url, page_base_path)
+    async def _resolve_web_redirect_url(
+        self, web_redirect_url: str | None
+    ) -> str:
+        """Ask the browser (Dart) for the web redirect URL.
+
+        Dart derives it from the real origin + base path, or validates an
+        explicit same-origin override and fails immediately otherwise.
+        """
+        raw = await self._invoke_method(
+            "resolve_web_redirect_url",
+            {"web_redirect_url": web_redirect_url},
+        )
+        if isinstance(raw, dict):
+            error = raw.get("error")
+            if error:
+                raise WebAuthError(
+                    str(error), str(raw.get("error_description") or error)
+                )
+            redirect_url = raw.get("redirect_url")
+            if redirect_url:
+                return str(redirect_url)
+        if isinstance(raw, str) and raw:
+            return raw
+        raise WebAuthError(
+            "authenticate_failed",
+            "WebAuth client did not return a web redirect URL.",
+        )
 
     async def start(
         self,
         *,
-        callback_scheme: Optional[str] = None,
-        loopback_port: Optional[int] = None,
+        callback_scheme: str | None = None,
+        loopback_port: int | None = None,
+        web_redirect_url: str | None = None,
+        loopback_complete_html: str | None = None,
     ) -> WebAuthSession:
         """
         Begin a WebAuth session and return the platform redirect URL.
@@ -165,25 +298,38 @@ class WebAuth(Service):
                 Must match the scheme registered at build time (default
                 ``<bundle id>.auth``). Ignored on web and desktop.
             loopback_port: TCP port for desktop loopback redirects
-                (``http://127.0.0.1:<port>/oauth_callback``). Defaults to
-                ``8550`` when omitted. Ignored on mobile/web.
+                (``http://127.0.0.1:<port>/oauth_callback``). ``None``
+                (default) picks a free ephemeral port; an ``int`` pins
+                that port (e.g. for Auth0). Ignored on mobile/web.
+            web_redirect_url: Web-only explicit redirect URL override.
+                Must be on the app's own origin (checked in the browser,
+                failing immediately at ``start()``); any path is allowed
+                as long as the page there posts to the BroadcastChannel.
+                When omitted, the browser derives
+                ``<origin><base>/web_auth_callback.html``. Ignored off web.
+            loopback_complete_html: Optional HTML for the desktop loopback
+                completion page. Ignored off desktop.
 
         Returns:
             A :class:`WebAuthSession` with ``redirect_url`` set.
 
         Raises:
-            ValueError: If ``callback_scheme`` is missing on mobile, or the
-                page URL is missing/invalid on web.
-            FletUnsupportedPlatformException: On unsupported platforms.
+            ValueError: If ``callback_scheme`` is missing on mobile.
+            WebAuthError: If the browser rejects a cross-origin
+                ``web_redirect_url`` or returns no redirect URL.
+            FletUnsupportedPlatformException: On unsupported platforms,
+                embedded web apps, or remote-Python desktop.
         """
         self._ensure_supported()
 
         if self.page.web:
-            page = self.page
-            redirect_url = self._web_redirect_url(
-                page.url,
-                getattr(page.session.connection, "page_base_path", "/") or "/",
-            )
+            if getattr(self.page, "embedded", False):
+                raise FletUnsupportedPlatformException(
+                    "WebAuth is not supported in an embedded Flet app: the "
+                    "host page owns the origin, so the host must handle "
+                    "authentication."
+                )
+            redirect_url = await self._resolve_web_redirect_url(web_redirect_url)
             return WebAuthSession(
                 redirect_url=redirect_url,
                 _web_auth=self,
@@ -191,14 +337,14 @@ class WebAuth(Service):
             )
 
         if self._is_desktop_loopback_platform():
-            port = (
-                DEFAULT_LOOPBACK_PORT
-                if loopback_port is None
-                else int(loopback_port)
+            if loopback_port is not None and not 1 <= int(loopback_port) <= 65535:
+                raise ValueError(
+                    "loopback_port must be a TCP port number (1-65535)."
+                )
+            loopback = await LoopbackCapture.bind(
+                port=loopback_port,
+                complete_html=loopback_complete_html,
             )
-            if port <= 0:
-                raise ValueError("loopback_port must be a positive integer.")
-            loopback = await LoopbackCapture.bind(port=port)
             return WebAuthSession(
                 redirect_url=loopback.redirect_url,
                 _web_auth=self,
@@ -226,9 +372,10 @@ class WebAuth(Service):
         *,
         url: str,
         redirect_url: str,
-        callback_scheme: Optional[str],
+        callback_scheme: str | None,
         ephemeral: bool,
         timeout: float,
+        expect: Mapping[str, str] | None = None,
     ) -> dict:
         self._ensure_supported()
         raw = await self._invoke_method(
@@ -239,7 +386,9 @@ class WebAuth(Service):
                 "callback_scheme": callback_scheme,
                 "ephemeral": ephemeral,
                 "timeout": timeout,
+                "expect": dict(expect) if expect else None,
             },
+            timeout=timeout,
         )
         if isinstance(raw, dict):
             return raw
@@ -251,17 +400,18 @@ class WebAuth(Service):
         url: str,
         loopback: LoopbackCapture,
         timeout: float,
+        expect: Mapping[str, str] | None = None,
+        open_browser=None,
     ) -> dict:
         self._ensure_supported()
         return await authenticate_loopback(
             url=url,
             loopback=loopback,
             timeout=timeout,
-            open_browser=open_in_browser,
+            open_browser=open_browser or _open_loopback_url,
+            expect=expect,
         )
 
     async def _cancel(self) -> None:
-        try:
+        with contextlib.suppress(Exception):
             await self._invoke_method("cancel", {})
-        except Exception:
-            pass

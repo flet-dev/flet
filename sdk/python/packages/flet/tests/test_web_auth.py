@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
+import socket
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
 from urllib.parse import urlparse
@@ -14,7 +17,8 @@ import pytest
 
 from flet.controls.base_control import BaseControl
 from flet.controls.context import _context_page
-from flet.controls.services.web_auth import WebAuth
+from flet.controls.services.web_auth import WebAuth, WebAuthError
+from flet.controls.services.web_auth_web import matches_callback_url
 from flet.controls.types import PagePlatform
 from flet.messaging.connection import Connection
 from flet.messaging.protocol import (
@@ -47,7 +51,9 @@ class _Conn(Connection):
 
 
 def _desktop_session(platform: PagePlatform):
-    s = Session(_Conn())
+    conn = _Conn()
+    conn.local_data_transport = True
+    s = Session(conn)
     _wire(s.get_page_patch())
     s.page.web = False
     s.page.platform = platform
@@ -100,56 +106,129 @@ async def test_authenticate_returns_callback_url(mobile_session):
 
 
 @pytest.mark.asyncio
-async def test_start_on_web_uses_static_web_auth_callback_redirect():
+async def test_start_on_web_uses_dart_derived_static_callback():
+    """Dart derives origin + base path; Python no longer derives from page.url."""
+    s = _web_session()
+    token = _context_page.set(s.page)
+    try:
+        web_auth = WebAuth()
+        web_auth._invoke_method = AsyncMock(  # type: ignore[method-assign]
+            return_value={
+                "redirect_url": "http://127.0.0.1:8550/web_auth_callback.html"
+            }
+        )
+        session = await web_auth.start()
+        assert session.redirect_url == "http://127.0.0.1:8550/web_auth_callback.html"
+        assert web_auth._invoke_method.await_args.args[1] == {
+            "web_redirect_url": None
+        }
+    finally:
+        _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_start_on_web_dart_error_raises_webauth_error():
+    s = _web_session()
+    token = _context_page.set(s.page)
+    try:
+        web_auth = WebAuth()
+        web_auth._invoke_method = AsyncMock(  # type: ignore[method-assign]
+            return_value={
+                "error": "invalid_redirect_url",
+                "error_description": "Override must be same-origin.",
+            }
+        )
+        with pytest.raises(WebAuthError) as exc:
+            await web_auth.start(web_redirect_url="https://evil.example/cb")
+        assert exc.value.code == "invalid_redirect_url"
+    finally:
+        _context_page.reset(token)
+
+
+def _web_session():
     conn = _Conn()
     conn.page_url = "http://127.0.0.1:8550/"
     s = Session(conn)
     _wire(s.get_page_patch())
     s.page.web = True
-    token = _context_page.set(s.page)
-    try:
-        web_auth = WebAuth()
-        session = await web_auth.start()
-        assert session.redirect_url == "http://127.0.0.1:8550/web_auth_callback.html"
-    finally:
-        _context_page.reset(token)
+    return s
 
 
 @pytest.mark.asyncio
-async def test_start_on_web_maps_websocket_page_url_to_http_callback():
-    """FastAPI sets page_url from the WebSocket URL (ws://…); OAuth needs http(s)."""
-    conn = _Conn()
-    conn.page_url = "ws://127.0.0.1:8550"
-    s = Session(conn)
-    _wire(s.get_page_patch())
-    s.page.web = True
+async def test_web_start_uses_dart_redirect_and_override():
+    s = _web_session()
     token = _context_page.set(s.page)
     try:
         web_auth = WebAuth()
-        session = await web_auth.start()
-        assert session.redirect_url == "http://127.0.0.1:8550/web_auth_callback.html"
-    finally:
-        _context_page.reset(token)
-
-
-@pytest.mark.asyncio
-async def test_start_on_web_maps_wss_page_url_to_https_callback():
-    conn = _Conn()
-    conn.page_url = "wss://app.example.com/apps/demo"
-    conn.page_base_path = "/apps/demo/"
-    s = Session(conn)
-    _wire(s.get_page_patch())
-    s.page.web = True
-    token = _context_page.set(s.page)
-    try:
-        web_auth = WebAuth()
-        session = await web_auth.start()
-        assert (
-            session.redirect_url
-            == "https://app.example.com/apps/demo/web_auth_callback.html"
+        web_auth._invoke_method = AsyncMock(  # type: ignore[method-assign]
+            return_value={"redirect_url": "https://app.example/custom/cb.html"}
         )
+        session = await web_auth.start(
+            web_redirect_url="https://app.example/custom/cb.html"
+        )
+        assert session.redirect_url == "https://app.example/custom/cb.html"
+        args = web_auth._invoke_method.await_args
+        assert args.args[0] == "resolve_web_redirect_url"
+        assert args.args[1]["web_redirect_url"] == "https://app.example/custom/cb.html"
     finally:
         _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_web_start_embedded_raises():
+    s = _web_session()
+    s.page.embedded = True
+    token = _context_page.set(s.page)
+    try:
+        web_auth = WebAuth()
+        web_auth._invoke_method = AsyncMock(return_value={})  # type: ignore[method-assign]
+        with pytest.raises(Exception, match="embedded"):
+            await web_auth.start()
+        web_auth._invoke_method.assert_not_awaited()
+    finally:
+        _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_authenticate_raises_webauth_error_with_code(mobile_session):
+    web_auth = WebAuth()
+    web_auth._invoke_method = AsyncMock(  # type: ignore[method-assign]
+        return_value={"error": "popup_blocked", "error_description": "Blocked."}
+    )
+    session = await web_auth.start(callback_scheme="com.example.app.auth")
+    with pytest.raises(WebAuthError) as exc:
+        await session.authenticate("https://idp.example/authorize")
+    assert exc.value.code == "popup_blocked"
+
+
+def test_matches_callback_url():
+    redirect = "https://app.example/web_auth_callback.html"
+    assert matches_callback_url(
+        "https://app.example/web_auth_callback.html?code=1&state=s",
+        redirect,
+        {"state": "s"},
+    )
+    assert matches_callback_url(
+        "https://app.example/web_auth_callback.html#state=s&code=1",
+        redirect,
+        {"state": "s"},
+    )
+    assert not matches_callback_url(
+        "https://app.example/web_auth_callback.html?code=1&state=other",
+        redirect,
+        {"state": "s"},
+    )
+    assert not matches_callback_url(
+        "https://evil.example/web_auth_callback.html?state=s",
+        redirect,
+        {"state": "s"},
+    )
+    assert not matches_callback_url(
+        "https://app.example/other.html?state=s", redirect, {"state": "s"}
+    )
+    assert matches_callback_url(
+        "https://app.example/web_auth_callback.html?anything=1", redirect, None
+    )
 
 
 @pytest.mark.asyncio
@@ -167,7 +246,7 @@ async def test_start_on_desktop_uses_loopback_callback(platform):
         assert parsed.scheme == "http"
         assert parsed.hostname == "127.0.0.1"
         assert parsed.path == "/oauth_callback"
-        assert parsed.port == 8550
+        assert parsed.port and parsed.port != 8550  # ephemeral by default
         await session.cancel()
     finally:
         _context_page.reset(token)
@@ -186,6 +265,98 @@ async def test_start_on_desktop_optional_loopback_port():
         _context_page.reset(token)
 
 
+def test_static_callback_page_is_neutral_and_present():
+    here = Path(__file__).resolve()
+    roots = [p for p in here.parents if (p / "client" / "web").is_dir()]
+    assert roots, "repo root not found from test file"
+    root = roots[0]
+    template_copy = (
+        "sdk/python/templates/build/"
+        "{{cookiecutter.out_dir}}/web/web_auth_callback.html"
+    )
+    copies = [
+        root / "client" / "web" / "web_auth_callback.html",
+        root / template_copy,
+        root
+        / "sdk/python/packages/flet-web/src/flet_web/web/web_auth_callback.html",
+    ]
+    for copy in copies:
+        assert copy.is_file(), copy
+        text = copy.read_text(encoding="utf-8")
+        assert "You can close this window and return to the app." in text
+        assert "successfully signed in" not in text.lower()
+        assert "flet_web_auth" in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_port", [0, -1, 65536, 70000])
+async def test_desktop_start_rejects_out_of_range_loopback_port(bad_port):
+    s = _desktop_session(PagePlatform.WINDOWS)
+    token = _context_page.set(s.page)
+    try:
+        with pytest.raises(ValueError, match="loopback_port"):
+            await WebAuth().start(loopback_port=bad_port)
+    finally:
+        _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_desktop_cancel_before_authenticate_fails_cancelled():
+    s = _desktop_session(PagePlatform.WINDOWS)
+    token = _context_page.set(s.page)
+    try:
+        web_auth = WebAuth()
+        session = await web_auth.start()
+        await session.cancel()
+        with pytest.raises(WebAuthError) as exc:
+            await session.authenticate("https://idp.example/authorize")
+        assert exc.value.code == "cancelled"
+    finally:
+        _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_loopback_ignores_wrong_expect_and_idle_connection(monkeypatch):
+    s = _desktop_session(PagePlatform.WINDOWS)
+    token = _context_page.set(s.page)
+    opened: list[str] = []
+    monkeypatch.setattr(
+        "flet.controls.services.web_auth._open_loopback_url",
+        lambda url: opened.append(url),
+    )
+    idle: socket.socket | None = None
+    try:
+        web_auth = WebAuth()
+        session = await web_auth.start()
+        parsed = urlparse(session.redirect_url)
+        assert parsed.port
+        idle = socket.create_connection(("127.0.0.1", parsed.port), timeout=5)
+
+        async def hit(url: str) -> None:
+            await asyncio.to_thread(urlopen, url, timeout=5)
+
+        async def callbacks() -> None:
+            await asyncio.sleep(0.05)
+            # Wrong state: 404, listener keeps waiting.
+            with contextlib.suppress(Exception):
+                await hit(f"{session.redirect_url}?code=bad&state=wrong")
+            await hit(f"{session.redirect_url}?code=good&state=good")
+
+        task = asyncio.create_task(callbacks())
+        callback = await session.authenticate(
+            "https://idp.example/authorize",
+            timeout=10,
+            expect={"state": "good"},
+        )
+        await task
+        assert "code=good" in callback
+        assert opened == ["https://idp.example/authorize"]
+    finally:
+        if idle is not None:
+            idle.close()
+        _context_page.reset(token)
+
+
 @pytest.mark.asyncio
 async def test_authenticate_desktop_loopback_captures_callback(monkeypatch):
     s = _desktop_session(PagePlatform.WINDOWS)
@@ -196,7 +367,7 @@ async def test_authenticate_desktop_loopback_captures_callback(monkeypatch):
         opened.append(url)
 
     monkeypatch.setattr(
-        "flet.controls.services.web_auth.open_in_browser",
+        "flet.controls.services.web_auth._open_loopback_url",
         fake_open,
     )
     try:

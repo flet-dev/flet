@@ -2,6 +2,37 @@ import 'package:flutter/services.dart';
 
 const _channel = MethodChannel('dev.flet/web_auth');
 
+bool _matchesCallback(
+    String callbackUrl, String redirectUrl, Map<dynamic, dynamic>? expect) {
+  final callback = Uri.tryParse(callbackUrl);
+  final redirect = Uri.tryParse(redirectUrl);
+  if (callback == null || redirect == null) {
+    return false;
+  }
+  if (callback.scheme != redirect.scheme ||
+      callback.host != redirect.host ||
+      callback.port != redirect.port ||
+      callback.path != redirect.path) {
+    return false;
+  }
+  if (expect != null) {
+    Map<String, String> fragmentParams;
+    try {
+      fragmentParams = Uri.splitQueryString(callback.fragment);
+    } catch (_) {
+      fragmentParams = const {};
+    }
+    for (final entry in expect.entries) {
+      final value =
+          callback.queryParameters[entry.key] ?? fragmentParams[entry.key];
+      if (value != entry.value) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 Future<Map<String, dynamic>> authenticateOnNative({
   required dynamic args,
 }) async {
@@ -12,6 +43,7 @@ Future<Map<String, dynamic>> authenticateOnNative({
       "callback_scheme": args["callback_scheme"],
       "ephemeral": args["ephemeral"] == true,
       "timeout": args["timeout"],
+      "expect": args["expect"],
     });
     if (result == null) {
       return {
@@ -19,7 +51,23 @@ Future<Map<String, dynamic>> authenticateOnNative({
         "error_description": "Native WebAuth returned null.",
       };
     }
-    return Map<String, dynamic>.from(result);
+    final map = Map<String, dynamic>.from(result);
+    // Filter before completing the Python-visible result: a callback that
+    // is not ours must never be reported as this session's success. (The
+    // native session has ended by now, so it cannot keep waiting; Python
+    // surfaces this as an invalid_callback error instead.)
+    final callbackUrl = map["callback_url"]?.toString();
+    if (callbackUrl != null &&
+        !_matchesCallback(callbackUrl, args["redirect_url"]?.toString() ?? "",
+            args["expect"] is Map ? args["expect"] as Map : null)) {
+      return {
+        "error": "invalid_callback",
+        "error_description":
+            "WebAuth callback did not match the session redirect URL or "
+                "expected parameters.",
+      };
+    }
+    return map;
   } on PlatformException catch (e) {
     return {
       "error": e.code,
