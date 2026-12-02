@@ -809,13 +809,14 @@ class Session:
         self, control: Optional[BaseControl], event_name: str, event_data: Any
     ) -> None:
         """
-        Runs the handler of an event accepted by `__admit_event`, unless the control
-        was removed from the page since.
+        Runs the handler of an event accepted by `__admit_event` on the control that has
+        its ID now, as a re-render can replace the instance. The event is dropped if no
+        control with that ID is on the page anymore.
         """
         if control is None:
             return
-        if self.__resolve_event_control(control._i) is not control:
-            logger.debug("Dropping event for removed control %s", control)
+        control = self.__resolve_event_control(control._i)
+        if control is None:
             return
         # Bind the page context to THIS session for the duration of the event.
         # Event dispatch runs in a fresh task whose context var may otherwise

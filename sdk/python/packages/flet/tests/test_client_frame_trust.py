@@ -1918,6 +1918,22 @@ class TestClosedOverlays:
 
         assert clicks == []
 
+    @pytest.mark.asyncio
+    async def test_event_runs_on_the_control_that_replaced_its_instance(self, session):
+        """A re-render that keeps the control's ID still gets its queued event."""
+        clicks = []
+        old = ft.Button("b", on_click=lambda e: clicks.append("old"))
+        _mount(session, old)
+
+        pending = session.dispatch_event(old._i, "click", None)
+        new = ft.Button("b", on_click=lambda e: clicks.append("new"))
+        new._i = old._i
+        session.page.controls[-1] = new
+        _patch_ops(session)
+        await pending
+
+        assert clicks == ["new"]
+
 
 class TestFieldRules:
     def test_value_outside_the_field_rules_is_sent_back(self, session):
