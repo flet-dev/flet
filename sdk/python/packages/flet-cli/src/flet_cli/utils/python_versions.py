@@ -23,7 +23,7 @@ from typing import Callable, Optional
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
-from flet_cli.utils.template_cache import get_cache_root
+from flet_cli.utils.template_cache import ensure_cache_root
 
 # python-build release this flet pins. Keep in sync with serious_python's
 # `pythonReleaseDate` (lib/src/python_versions.dart) — both should track the
@@ -73,7 +73,7 @@ def _load_manifest() -> dict:
 
     date = _resolve_release_date()
     url = _MANIFEST_URL.format(date=date)
-    cache_path = get_cache_root() / "python-build" / f"manifest-{date}.json"
+    cache_path = ensure_cache_root() / "python-build" / f"manifest-{date}.json"
 
     if not (cache_path.exists() and cache_path.stat().st_size > 0):
         cache_path.parent.mkdir(parents=True, exist_ok=True)

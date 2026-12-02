@@ -42,6 +42,7 @@
   * `LineChart`: `LineChartData.gradient_area`.
   * Axes: `ChartAxis.label_alignment`.
   * Events: `ChartEventType` values for secondary-button (right-click) taps and long presses.
+* Flet's build cache (`~/.flet/cache`, or a `FLET_CACHE_DIR` that Flet creates) gets a `CACHEDIR.TAG`, so backup tools that honor it, such as `tar --exclude-caches`, `borg` and `restic`, skip it by @ndonkoHenri.
 
 ### Deprecations
 

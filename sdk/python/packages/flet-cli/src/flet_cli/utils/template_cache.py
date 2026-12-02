@@ -18,6 +18,43 @@ def get_cache_root() -> Path:
     return cache_root
 
 
+CACHEDIR_TAG = "CACHEDIR.TAG"
+"""Marks a directory as a cache, as the Cache Directory Tagging Specification
+(https://bford.info/cachedir/) defines, so backup tools that follow it, such as
+`tar --exclude-caches`, `borg` and `restic`, skip it."""
+
+_CACHEDIR_TAG_CONTENTS = (
+    "Signature: 8a477f597d28d172789f06886806bc55\n"
+    "# This file is a cache directory tag created by Flet.\n"
+    "# For information about cache directory tags, see:\n"
+    "#\thttps://bford.info/cachedir/\n"
+)
+
+
+def ensure_cache_root() -> Path:
+    """
+    Return the Flet cache root, created if it doesn't exist.
+
+    The cache root gets a `CACHEDIR.TAG`. The default `~/.flet/cache` always
+    gets one. A custom `FLET_CACHE_DIR` gets one only when Flet creates it,
+    since a directory that already exists may hold files that need a backup.
+
+    Returns:
+        The cache root, as `get_cache_root()` resolves it.
+    """
+    cache_root = get_cache_root()
+    created = not cache_root.exists()
+    cache_root.mkdir(parents=True, exist_ok=True)
+    if created or cache_root == Path.home() / ".flet" / "cache":
+        try:
+            # "x" never overwrites a tag, nor writes through a symlink.
+            with open(cache_root / CACHEDIR_TAG, "x", encoding="utf-8") as f:
+                f.write(_CACHEDIR_TAG_CONTENTS)
+        except OSError:
+            pass
+    return cache_root
+
+
 def get_cached_template_zip(url: str, version: str) -> Path:
     """Return a local path to `flet-build-template.zip` for `version`.
 
@@ -25,7 +62,10 @@ def get_cached_template_zip(url: str, version: str) -> Path:
     is a simple "use if present, else download once" — no revalidation.
     """
     cache_path = (
-        get_cache_root() / "build-template" / f"v{version}" / "flet-build-template.zip"
+        ensure_cache_root()
+        / "build-template"
+        / f"v{version}"
+        / "flet-build-template.zip"
     )
 
     if cache_path.exists() and cache_path.stat().st_size > 0:
