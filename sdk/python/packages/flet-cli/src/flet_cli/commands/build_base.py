@@ -1882,9 +1882,8 @@ class BaseBuildCommand(BaseFlutterCommand):
                     f"Registered app user extensions {self.emojis['checkmark']}"
                 )
 
-        # Extensions are known only after packaging; refresh WebAuth scheme so
-        # the second cookiecutter pass can bake callback scheme into
-        # Android/iOS project files.
+        # Make sure template_data carries the resolved WebAuth callback
+        # scheme for the cookiecutter pass.
         self.refresh_web_auth_template_scheme()
 
         self.apply_extension_settings()
