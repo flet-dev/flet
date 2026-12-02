@@ -1,8 +1,8 @@
 ---
-title: "SegmentedButton: selected is a set"
+title: "SegmentedButton: selected property is a set"
 ---
 
-# `SegmentedButton`: `selected` is a set
+# `SegmentedButton`: `selected` property is a set
 
 :::note
 This guide is accurate as of Flet 1.2.0. Later releases might add new APIs or
