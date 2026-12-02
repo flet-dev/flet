@@ -1,4 +1,4 @@
-from contextvars import ContextVar
+from contextvars import ContextVar, Token
 from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
@@ -178,7 +178,7 @@ class Context:
             and self.__update_behavior()._auto_update_enabled
         )
 
-    def reset_auto_update(self):
+    def reset_auto_update(self) -> Token:
         """
         Starts a fresh auto-update state for the current context.
 
@@ -189,10 +189,28 @@ class Context:
 
         The `_update_called` flag is deliberately not inherited: it records
         whether `.update()` was called during *this* handler.
+
+        Returns:
+            A token that `_restore_auto_update()` takes to bring back the state
+            this call replaced.
         """
         new = UpdateBehavior()
         new._auto_update_enabled = self.__update_behavior()._auto_update_enabled
-        _update_behavior_context_var.set(new)
+        return _update_behavior_context_var.set(new)
+
+    def _restore_auto_update(self, token: Token) -> None:
+        """
+        Brings back the auto-update state that a `reset_auto_update()` call replaced.
+
+        An event that runs inside another handler, such as `on_views_pop_until`
+        during `page.pop_views_until()`, starts its own state in the caller's
+        context. Restoring it afterwards keeps the caller's own `.update()` and
+        `disable_auto_update()` in effect.
+
+        Args:
+            token: What `reset_auto_update()` returned, in the same context.
+        """
+        _update_behavior_context_var.reset(token)
 
 
 class UpdateBehavior:
