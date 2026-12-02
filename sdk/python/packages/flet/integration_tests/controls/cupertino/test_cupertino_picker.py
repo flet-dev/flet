@@ -22,7 +22,7 @@ async def test_cupertino_picker_basic(flet_app: ftt.FletTestApp, request):
         controls=[ft.Text(value=f) for f in FRUITS],
     )
 
-    cupertino_bottom_sheet = ft.CupertinoBottomSheet(picker)
+    cupertino_bottom_sheet = ft.CupertinoBottomSheet(picker, height=220)
     flet_app.page.enable_screenshots = True
     flet_app.resize_page(400, 600)
     flet_app.page.show_dialog(cupertino_bottom_sheet)

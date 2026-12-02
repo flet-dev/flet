@@ -399,6 +399,7 @@ class TestLegitimateClientUpdates:
                 {"selected": ["a"]},
             ),
             (lambda: ft.AlertDialog(title="t", open=True), {"open": False}),
+            (lambda: ft.CupertinoSheet(ft.Text("s"), open=True), {"open": False}),
             (lambda: ft.SnackBar(ft.Text("s"), open=True), {"open": False}),
             (lambda: ft.DatePicker(), {"open": False, "entry_mode": "input"}),
         ],

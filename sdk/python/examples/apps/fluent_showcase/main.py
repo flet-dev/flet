@@ -214,7 +214,10 @@ def dashboard(page: ft.Page, theme: fluent.Theme) -> fluent.ScaffoldPage:
         title="Overview",
         command_bar=ft.Row(
             spacing=8,
+            run_spacing=8,
             tight=True,
+            wrap=True,
+            alignment=ft.MainAxisAlignment.END,
             controls=[
                 fluent.TextBox(
                     placeholder="Search",
