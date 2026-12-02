@@ -5,9 +5,9 @@ import '../controls/control_widget.dart';
 import '../models/control.dart';
 import '../utils/colors.dart';
 import '../utils/edge_insets.dart';
-import '../utils/misc.dart';
 import '../utils/numbers.dart';
 import '../widgets/control_inherited_notifier.dart';
+import '../widgets/dialog_route_owner.dart';
 import '../widgets/error.dart';
 
 class _SheetBackground extends BoxDecoration {
@@ -33,10 +33,9 @@ class CupertinoBottomSheetControl extends StatefulWidget {
 }
 
 class _CupertinoBottomSheetControlState
-    extends State<CupertinoBottomSheetControl> {
-  // The modal route this control pushed, tracked so the close path can pop
-  // exactly this route (never whatever happens to be topmost) after the frame.
-  ModalRoute? _popupRoute;
+    extends State<CupertinoBottomSheetControl> with DialogRouteOwner {
+  @override
+  Control get dialogControl => widget.control;
 
   /// Builds the popup's content from [control], rebuilding when it changes.
   ///
@@ -107,45 +106,32 @@ class _CupertinoBottomSheetControlState
 
     var open = control.getBool("open", false)!;
 
-    if (open && (open != lastOpen)) {
+    if (open && !lastOpen && canShowDialog) {
       if (control.child("content") == null) {
         return const ErrorControl("CupertinoBottomSheet.content is empty.");
       }
 
       control.updateProperties({"_open": open}, python: false);
 
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!context.mounted) return;
-        final themes = InheritedTheme.capture(
-            from: context, to: Navigator.of(context).context);
-        showCupertinoModalPopup(
-            barrierDismissible: !control.getBool("modal", false)!,
-            useRootNavigator: false,
-            context: context,
-            builder: (context) {
-              _popupRoute = ModalRoute.of(context);
-              return themes.wrap(_buildPopup(control));
-            }).then((value) {
-          (_popupRoute?.completed ?? Future.value()).then((_) {
-            _popupRoute = null;
+      showDialogRoute<void>(
+          (context, builder) {
+            final themes = InheritedTheme.capture(
+                from: context, to: Navigator.of(context).context);
+            return showCupertinoModalPopup<void>(
+                barrierDismissible: !control.getBool("modal", false)!,
+                useRootNavigator: false,
+                context: context,
+                builder: (context) => themes.wrap(builder(context)));
+          },
+          (context) => _buildPopup(control),
+          (_) {
             control.updateProperties({"_open": false}, python: false);
             control.updateProperties({"open": false});
             control.triggerEvent("dismiss");
           });
-        });
-      });
     } else if (open != lastOpen && lastOpen) {
-      // Mark closed now so this branch doesn't re-fire, then close after the
-      // frame. Popping during build throws "setState() called during build"
-      // when the same frame also opens another route/overlay (e.g. a SnackBar).
       control.updateProperties({"_open": open}, python: false);
-      final route = _popupRoute;
-      _popupRoute = null;
-      if (route != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          closeModalRoute(route);
-        });
-      }
+      closeDialogRoute();
     }
 
     return const SizedBox.shrink();

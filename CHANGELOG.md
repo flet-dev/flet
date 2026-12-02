@@ -52,6 +52,8 @@
 
 ### Bug fixes
 
+* Fix an open dialog staying on screen, and no longer closing, when its control is hidden, removed or moved to another view; `AlertDialog`, `CupertinoAlertDialog`, `BottomSheet`, `CupertinoBottomSheet`, `DatePicker`, `TimePicker` and `DateRangePicker` remove their popup with the control and show it again when an open control comes back ([#7158](https://github.com/flet-dev/flet/pull/7158)) by @ndonkoHenri.
+* Fix `DatePicker`, `TimePicker` and `DateRangePicker` not closing when `open` is set to `False`, such as with `page.pop_dialog()` ([#7158](https://github.com/flet-dev/flet/pull/7158)) by @ndonkoHenri.
 * Fix an event handler's changes not being sent until a later event when the handler also calls a page method that sends its own update, such as `page.show_dialog()`, `page.pop_dialog()` or `page.add()`, calls `page.schedule_update()` before an `await`, removes the control that raised the event, or is a dialog's `on_dismiss` ([#7157](https://github.com/flet-dev/flet/pull/7157)) by @ndonkoHenri.
 * Fix `page.pop_views_until()` resetting the calling handler's auto-update: an `.update()` the handler made before the call stopped counting, and `ft.context.disable_auto_update()` in `on_views_pop_until` turned auto-update off for the caller too ([#7157](https://github.com/flet-dev/flet/pull/7157)) by @ndonkoHenri.
 * A web session whose last send failed as the browser left (a slow or busy tab closed during heavy updates) is now disconnected, expires after `session_timeout_seconds` and fires `page.on_close`, instead of running forever with no browser attached ([#7151](https://github.com/flet-dev/flet/issues/7151)).
