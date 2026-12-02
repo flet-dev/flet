@@ -11,7 +11,7 @@ on Android, iOS, web, Windows, Linux, and macOS.
 
 `WebAuth` knows nothing about OAuth. URL building, CSRF `state`, PKCE, and
 token exchange stay in Python (`AuthorizationService` /
-[`OAuthProvider`](../../types/auth/oauthprovider.md)).
+[`OAuthProvider`](../../types/auth/oauthprovider/index.md)).
 
 On **Android**, authenticate always uses Chrome
 [Auth Tab](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab)
@@ -25,8 +25,9 @@ a manifest intent-filter for that capture. On **iOS**, it uses
 `/web_auth_callback.html` page posts the full callback URL over
 `BroadcastChannel('flet_web_auth')` (no server OAuth state). On
 **Windows/Linux/macOS**, Python binds a loopback listener and opens the system
-browser; the redirect is `http://127.0.0.1:8550/oauth_callback` by default
-(override with `loopback_port`).
+browser; the redirect is `http://127.0.0.1:<port>/oauth_callback` on a free
+ephemeral port by default (pin a fixed port with `loopback_port` when the
+provider requires a pre-registered port, e.g. Auth0).
 
 ## Platform Support
 
@@ -47,9 +48,9 @@ session = await ft.WebAuth().start(callback_scheme="com.example.myapp.auth")
 session = await ft.WebAuth().start()
 # session.redirect_url == "https://your.app/web_auth_callback.html"
 
-# Windows / Linux / macOS (Python loopback; default port 8550)
-session = await ft.WebAuth().start()  # or loopback_port=8765
-# session.redirect_url == "http://127.0.0.1:8550/oauth_callback"
+# Windows / Linux / macOS (Python loopback; free ephemeral port by default)
+session = await ft.WebAuth().start()  # or loopback_port=8550 to pin a port
+# session.redirect_url == "http://127.0.0.1:<port>/oauth_callback"
 
 callback_url = await session.authenticate(auth_url, ephemeral=False)
 ```
@@ -57,6 +58,34 @@ callback_url = await session.authenticate(auth_url, ephemeral=False)
 Or use [`page.login`](../../cookbook/authentication.md) (web/desktop need no
 `callback_scheme`; mobile passes `callback_scheme=...`; desktop may pass
 `loopback_port=...`).
+
+### Web redirect URL
+
+On web, WebAuth owns redirect resolution: by default the redirect URL is
+`<your app's origin + base path>/web_auth_callback.html`, derived in the
+browser so served and Pyodide apps — including apps published under a
+sub-path — work without configuration. Pass
+`web_redirect_url="https://your.app/custom_callback.html"` (to
+`WebAuth().start()` or `page.login()`) to use your own same-origin page;
+that page must post the full callback URL to
+`BroadcastChannel('flet_web_auth')`. A cross-origin `web_redirect_url`
+fails immediately. WebAuth never reads `provider.redirect_url`; on served
+web apps, setting it selects the server-callback `page.login` path instead
+(see [Authentication](../../cookbook/authentication.md)).
+
+### Matching and errors
+
+Pass `expect={"state": "..."}` to `session.authenticate(...)` to accept
+only callbacks carrying those exact query/fragment parameters (scheme,
+host, port, and path must also match `session.redirect_url`).
+Non-matching callbacks are ignored and the wait continues; `page.login`
+always passes its OAuth `state` this way. Failures raise
+`flet.WebAuthError` with a stable `code` (`cancelled`, `timeout`,
+`popup_blocked`, `invalid_url`, `invalid_redirect_url`,
+`concurrent_authenticate`, `already_used`, `invalid_callback`,
+`authenticate_failed`) so apps can branch on the failure kind.
+`await session.cancel()` ends a pending wait with code `cancelled` and
+releases the desktop loopback port.
 
 ### Build callback scheme
 
@@ -81,9 +110,12 @@ Pass the **same** scheme to `page.login(callback_scheme=...)` or
 
 See [Publishing — WebAuth callback scheme](../../publish/index.md#webauth-callback-scheme).
 
-PKCE and `state` are generated in Python for the mobile path. Web-only
-`page.login` parameters (`on_open_authorization_url`, `complete_page_html`,
-`redirect_to_page`) are ignored on mobile.
+PKCE and `state` are generated in Python for every WebAuth path (web,
+mobile, and desktop). The `page.login` parameters
+`on_open_authorization_url`, `complete_page_html`, and `redirect_to_page`
+select the server-callback path on served web apps (and raise in Pyodide
+apps, which have no server); on desktop, a custom opener and completion
+HTML are honored by the loopback flow. They are ignored on mobile.
 
 ## Auth0 native (PKCE) on Android / iOS
 
@@ -118,9 +150,11 @@ http://127.0.0.1:8550/oauth_callback
 ```
 
 Mobile uses `<callback_scheme>://oauth_callback`. Web uses the static
-`/web_auth_callback.html` page. Desktop (Windows/Linux/macOS) loopback defaults
-to `http://127.0.0.1:8550/oauth_callback`. Legacy same-tab `page.login` on web
-still uses `/oauth_callback`.
+`/web_auth_callback.html` page. Desktop (Windows/Linux/macOS) loopback uses a
+free ephemeral port by default, so register
+`http://127.0.0.1:8550/oauth_callback` only together with an explicit
+`loopback_port=8550` (as in the example below). The server-callback
+`page.login` path on web still uses `/oauth_callback`.
 
 <Image src="/docs/assets/services/webauth/auth0-urls-callbacks.png" width="85%" caption="Allowed Callback / Logout URLs on the URLs tab" />
 

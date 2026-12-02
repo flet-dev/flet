@@ -32,6 +32,9 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 
 CALLBACK_SCHEME = os.environ.get("WEBAUTH_CALLBACK_SCHEME", "com.flet.webauth.auth")
 _LOOPBACK_PORT_RAW = os.environ.get("WEBAUTH_LOOPBACK_PORT", "").strip()
+# Auth0 requires the exact redirect port to be registered in advance, so
+# desktop sign-in pins a fixed loopback port instead of the ephemeral
+# default. Register http://127.0.0.1:<this port>/oauth_callback in Auth0.
 LOOPBACK_PORT = int(_LOOPBACK_PORT_RAW) if _LOOPBACK_PORT_RAW else 8550
 
 
@@ -44,11 +47,14 @@ def build_provider() -> Auth0OAuthProvider:
             "(Auth0 Native app; no client secret)."
         )
     audience = os.environ.get("AUTH0_AUDIENCE", "").strip() or None
+    # No redirect_url: WebAuth supplies the session redirect on every
+    # platform (custom scheme on mobile, static callback page on web,
+    # loopback on desktop). Setting one would select the server-callback
+    # path on served web apps.
     return Auth0OAuthProvider(
         domain=domain,
         client_id=client_id,
         client_secret="",  # public native client + PKCE
-        redirect_url=f"{CALLBACK_SCHEME}://oauth_callback",
         audience=audience,
     )
 

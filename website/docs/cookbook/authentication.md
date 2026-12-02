@@ -18,7 +18,7 @@ Flet authentication features:
 
 * **Web:** core [`WebAuth`](../services/webauth/index.md) (popup + `/web_auth_callback.html` BroadcastChannel); Python owns PKCE, state, and token exchange.
 * **Android/iOS:** core [`WebAuth`](../services/webauth/index.md) for native sign-in UI + redirect capture; Python owns PKCE, state, and token exchange.
-* **Windows/Linux/macOS:** core [`WebAuth`](../services/webauth/index.md) system browser + Python loopback (`http://127.0.0.1:8550/oauth_callback` by default); optional `loopback_port`.
+* **Windows/Linux/macOS:** core [`WebAuth`](../services/webauth/index.md) system browser + Python loopback (`http://127.0.0.1:<free port>/oauth_callback` by default); optional fixed `loopback_port`.
 * Using multiple authentication providers in one app.
 * Built-in OAuth providers with automatic user details fetching:
   * GitHub
@@ -36,13 +36,18 @@ Flet authentication features:
 
 * Configure OAuth provider (built-in or generic) with Client ID / secret as needed.
   Register the app-origin callback (`https://your-host/web_auth_callback.html`) with the IdP.
-  `provider.redirect_url` is optional for the default WebAuth path (session supplies it).
+  `provider.redirect_url` is optional: omit it for the WebAuth path (the session
+  supplies the redirect). On a served web app, setting `provider.redirect_url`
+  instead selects the server-callback path below, exactly as before. In Pyodide
+  apps WebAuth is always used and a set `redirect_url` is ignored (with a warning).
 * Call `await page.login(provider)` — Flet opens a popup via [`WebAuth`](../services/webauth/index.md).
+  `page.login` returns as soon as the sign-in page opens; the result arrives
+  via `page.on_login`.
 * User signs in at the IdP; the provider redirects to `/web_auth_callback.html`.
 * The static callback page posts the full URL over BroadcastChannel; Flet exchanges the
   code for a token and calls `page.on_login`.
 * For same-tab / custom completion, pass `on_open_authorization_url`,
-  `complete_page_html`, or `redirect_to_page` (legacy web path via `/oauth_callback`).
+  `complete_page_html`, or `redirect_to_page` (server-callback path via `/oauth_callback`).
 * Flet app can retrieve API token with `await page.auth.get_token()` and user details from `page.auth.user`.
 
 ### Android / iOS (WebAuth)
@@ -72,8 +77,11 @@ Flet authentication features:
 ### Windows / Linux / macOS (WebAuth)
 
 * No custom URI scheme or pyproject registration — pure runtime loopback.
-* Call `await page.login(provider)` (or `loopback_port=...` to override the
-  default ``8550``). Register `http://127.0.0.1:8550/oauth_callback` with the IdP.
+* Call `await page.login(provider)`. The loopback port is a free ephemeral
+  port by default; providers that require a pre-registered redirect port
+  (e.g. Auth0) need an explicit fixed port: call
+  `page.login(provider, loopback_port=8550)` and register
+  `http://127.0.0.1:8550/oauth_callback` with the IdP.
 * Flet opens the system browser; Python captures the redirect on loopback and
   exchanges the code (same PKCE / state path as mobile/web).
 
@@ -96,7 +104,7 @@ To integrate Flet authentication with GitHub a new [GitHub OAuth app](https://gi
 
 ```
 {application-url}/web_auth_callback.html   # web (WebAuth)
-{application-url}/oauth_callback           # desktop loopback / legacy web
+{application-url}/oauth_callback           # desktop loopback (fixed loopback_port) / web server callback
 ```
 
 <Image src="assets/cookbook/authentication/github-new-oauth-app.png" alt="GitHub new OAuth app" width="55%" />
@@ -409,11 +417,11 @@ async def logout_button_click(e):
 
 By default, OAuth authorization flow is happening in either new browser window/tab (desktop app), browser popup window (web) or in-app web view (mobile).
 
-Upon completion of the **legacy** web authorization flow a user is redirected to Flet's OAuth callback page (`/oauth_callback`) which tries to close a browser window/tab with JavaScript and provides user with instructions to close the window manually if JavaScript close didn't work. The default WebAuth web path uses the static `/web_auth_callback.html` page instead and does not take `complete_page_html`.
+Upon completion of the **server-callback** web authorization flow a user is redirected to Flet's OAuth callback page (`/oauth_callback`) which tries to close a browser window/tab with JavaScript and provides user with instructions to close the window manually if JavaScript close didn't work. The default WebAuth web path uses the static `/web_auth_callback.html` page instead and does not take `complete_page_html`.
 
 This section is applicable to Flet desktop and web apps only as in-app web view in mobile apps can be closed by Flet without relying on JavaScript.
 
-You can customize the contents of the legacy "Authorization complete" page in `page.login()` method, for example:
+You can customize the contents of the server-callback "Authorization complete" page in `page.login()` method, for example:
 
 ```python
 complete_page_html = """
