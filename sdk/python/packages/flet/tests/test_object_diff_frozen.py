@@ -564,7 +564,9 @@ def test_both_frozen_hosted_by_in_place():
         ],
     )
     assert hasattr(ch, "_frozen")
-    with pytest.raises(Exception, match="Frozen controls cannot be updated."):
+    with pytest.raises(
+        Exception, match="LineChart control is frozen and its `width` cannot be changed"
+    ):
         ch.width = 100
 
 
@@ -1415,3 +1417,86 @@ def test_frozen_changed_content_child_still_patches():
     )
     assert new_child.parent is new
     assert new_child in added_controls
+
+
+@ft.control("IsolatedBox", isolated=True)
+class IsolatedBox(ft.Container):
+    def build(self):
+        self.content = ft.Text("built")
+        self.padding = 5
+
+
+@ft.control("Box")
+class Box(ft.Container):
+    def build(self):
+        self.content = ft.Text("built")
+
+
+@pytest.mark.parametrize("cls", [Box, IsolatedBox])
+def test_frozen_control_can_set_properties_in_build(cls):
+    old = ft.Column([])
+    new = ft.Column([cls()])
+    old._frozen = True
+
+    _, _, added_controls, _ = make_diff(new, old)
+
+    box = new.controls[0]
+    assert box.content.value == "built"
+    assert box.content in added_controls
+    with pytest.raises(RuntimeError, match="its `bgcolor` cannot be changed"):
+        box.bgcolor = "red"
+
+
+def test_frozen_marker_is_kept_when_build_raises():
+    @ft.control("Broken")
+    class Broken(ft.Container):
+        def build(self):
+            raise ValueError("build failed")
+
+    broken = Broken()
+    broken._frozen = True
+    with pytest.raises(ValueError, match="build failed"):
+        broken._build_safe()
+    assert broken._frozen
+
+
+@pytest.mark.parametrize(("cls", "frozen"), [(Box, True), (IsolatedBox, False)])
+def test_only_children_of_isolated_control_stay_mutable(cls, frozen):
+    old = ft.Column([])
+    new = ft.Column([cls()])
+    old._frozen = True
+    make_diff(new, old)
+
+    text = new.controls[0].content
+    assert hasattr(text, "_frozen") is frozen
+    if frozen:
+        with pytest.raises(RuntimeError, match="its `value` cannot be changed"):
+            text.value = "changed"
+    else:
+        text.value = "changed"
+        patch, _, _, _ = make_diff(text)
+        assert cmp_ops(
+            patch, [{"op": "replace", "path": ["value"], "value": "changed"}]
+        )
+
+
+@ft.control("IsolatedPlain", isolated=True)
+class IsolatedPlain(ft.Container):
+    pass
+
+
+def test_frozen_value_object_of_isolated_control_is_patched():
+    old = ft.Column([IsolatedPlain(margin=ft.Margin.all(1))])
+    new = ft.Column([IsolatedPlain(margin=ft.Margin.all(2))])
+    old._frozen = True
+
+    patch, _, _, _ = make_diff(new, old)
+
+    margin = ["controls", 0, "margin"]
+    assert cmp_ops_unordered(
+        patch,
+        [
+            {"op": "replace", "path": [*margin, side], "value": 2}
+            for side in ("left", "top", "right", "bottom")
+        ],
+    )

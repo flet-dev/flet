@@ -38,6 +38,7 @@ import 'controls/cupertino_navigation_bar.dart';
 import 'controls/cupertino_picker.dart';
 import 'controls/cupertino_radio.dart';
 import 'controls/cupertino_segmented_button.dart';
+import 'controls/cupertino_sheet.dart';
 import 'controls/cupertino_slider.dart';
 import 'controls/cupertino_sliding_segmented_button.dart';
 import 'controls/cupertino_switch.dart';
@@ -115,6 +116,7 @@ import 'services/browser_context_menu.dart';
 import 'services/battery.dart';
 import 'services/accelerometer.dart';
 import 'services/clipboard.dart';
+import 'services/file_storage.dart';
 import 'services/connectivity.dart';
 import 'services/file_picker.dart';
 import 'services/barometer.dart';
@@ -227,6 +229,8 @@ class FletCoreExtension extends FletExtension {
         return CupertinoRadioControl(key: key, control: control);
       case "CupertinoSegmentedButton":
         return CupertinoSegmentedButtonControl(key: key, control: control);
+      case "CupertinoSheet":
+        return CupertinoSheetControl(key: key, control: control);
       case "CupertinoSlider":
         return CupertinoSliderControl(key: key, control: control);
       case "CupertinoSlidingSegmentedButton":
@@ -417,6 +421,8 @@ class FletCoreExtension extends FletExtension {
         return ShakeDetectorService(control: control);
       case "SharedPreferences":
         return SharedPreferencesService(control: control);
+      case "FileStorage":
+        return FileStorageService(control: control);
       case "SemanticsService":
         return SemanticsServiceControl(control: control);
       case "Magnetometer":

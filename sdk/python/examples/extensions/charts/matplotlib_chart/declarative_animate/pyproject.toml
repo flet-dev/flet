@@ -1,0 +1,27 @@
+[project]
+name = "charts-matplotlib-chart-declarative-animate"
+version = "1.0.0"
+description = "Animated Matplotlib figure in a declarative app, with play/pause and speed controls."
+requires-python = ">=3.10"
+keywords = ["charts", "matplotlib-chart", "flet", "async"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet", "flet-charts", "matplotlib", "numpy"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Charts/MatplotlibChart", "Declarative"]
+
+[tool.flet.metadata]
+title = "Declarative animation"
+docs_intro = "An async [`use_effect`](https://flet.dev/docs/types/useeffect) changes the figure and asks the chart to redraw it, without rendering the component again."
+controls = ["SafeArea", "Slider", "IconButton", "MatplotlibChart"]
+layout_pattern = "single-chart"
+complexity = "basic"
+features = ["chart visualization", "animation"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"

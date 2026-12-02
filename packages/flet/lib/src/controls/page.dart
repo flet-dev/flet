@@ -397,6 +397,12 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         return await getDeviceInfo();
       case "get_package_info":
         return await getPackageInfo();
+      case "request_host":
+        var timeoutMs = parseInt(args["timeout_ms"]);
+        return widget.control.backend.requestHost(
+            args["name"]?.toString() ?? "", args["args"],
+            timeout:
+                timeoutMs != null ? Duration(milliseconds: timeoutMs) : null);
       case "set_allowed_device_orientations":
         if (isMobilePlatform()) {
           var orientations = args["orientations"]
@@ -682,10 +688,24 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         ? darkTheme
         : lightTheme;
 
+    final extensions = FletBackend.of(context).extensions;
+
+    // Lets extensions wrap the navigator, so that what they provide (for
+    // example a design system's theme) reaches routes and popups too.
+    Widget extensionsBuilder(BuildContext context, Widget? child) {
+      var result = child ?? const SizedBox.shrink();
+      for (final extension in extensions) {
+        result = extension.wrapApp(context, result);
+      }
+      return result;
+    }
+
     Widget scaffoldMessengerBuilder(BuildContext context, Widget? child) {
       return Theme(
           data: materialTheme ?? lightTheme ?? ThemeData(),
-          child: ScaffoldMessenger(child: child ?? const SizedBox.shrink()));
+          child: ScaffoldMessenger(
+              child: Builder(
+                  builder: (context) => extensionsBuilder(context, child))));
     }
 
     var showSemanticsDebugger =
@@ -744,6 +764,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
                 darkTheme: darkTheme,
                 themeMode: themeMode,
                 themeAnimationStyle: themeAnimationStyle,
+                builder: extensionsBuilder,
                 supportedLocales: localeConfiguration.supportedLocales,
                 locale: localeConfiguration.locale,
                 localizationsDelegates: localizationsDelegates,
@@ -762,6 +783,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
                 darkTheme: darkTheme,
                 themeMode: themeMode,
                 themeAnimationStyle: themeAnimationStyle,
+                builder: extensionsBuilder,
                 localizationsDelegates: localizationsDelegates,
                 supportedLocales: localeConfiguration.supportedLocales,
                 locale: localeConfiguration.locale,

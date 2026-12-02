@@ -28,4 +28,10 @@ import {ClassMembers, ClassSummary, CodeExample, Image} from '@site/src/componen
 
 <Image src={frontMatter.example_media + '/animate.png'} width="55%" />
 
+<CodeExample path={frontMatter.examples + '/declarative/main.py'} language="python" />
+
+<Image src={frontMatter.example_images + '/declarative_sine.png'} width="65%" />
+
+See [declarative apps](matplotlibchart.md#declarative-apps) for using a figure in a component.
+
 <ClassMembers name={frontMatter.class_name} />
