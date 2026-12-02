@@ -274,6 +274,7 @@ docs:
         CupertinoPicker: controls/cupertinopicker.md
         CupertinoRadio: controls/cupertinoradio.md
         CupertinoSegmentedButton: controls/cupertinosegmentedbutton.md
+        CupertinoSheet: controls/cupertinosheet.md
         CupertinoSlider: controls/cupertinoslider.md
         CupertinoSlidingSegmentedButton: controls/cupertinoslidingsegmentedbutton.md
         CupertinoSwitch: controls/cupertinoswitch.md
