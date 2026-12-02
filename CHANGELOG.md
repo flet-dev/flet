@@ -45,7 +45,7 @@
   * Axes: `ChartAxis.label_alignment`.
   * Events: `ChartEventType` values for secondary-button (right-click) taps and long presses.
 * `CupertinoBottomSheet` places any content on a sheet when `height`, `padding` or `bgcolor` is set, such as a picker under a Cancel/Done toolbar; before, these properties applied only to a picker given directly as `content`. The sheet also stays above the on-screen keyboard and applies changes made while it is open ([#7153](https://github.com/flet-dev/flet/pull/7153)) by @ndonkoHenri.
-* Control properties can hold a `set` or `frozenset`, sent to the client as a sorted list: changing the set sends only the added and removed items, and a value the client sends back for a field typed as a set becomes a set by @ndonkoHenri.
+* Control properties can hold a `set` or `frozenset`, sent to the client as a sorted list; a value the client sends back for a field typed as a set becomes a set by @ndonkoHenri.
 
 ### Deprecations
 

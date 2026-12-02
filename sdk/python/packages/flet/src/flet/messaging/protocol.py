@@ -58,17 +58,22 @@ def configure_encode_object_for_msgpack(control_cls):
         """
         Returns a set as the list sent to the client.
 
-        The diff engine mounts the controls it finds in lists, dicts and dataclass
-        fields only. A control in a set would be sent but never mounted, so it is
-        refused.
+        A set can hold scalars, enum members, and tuples and frozensets of them. A
+        dataclass, and so a control, is refused even inside a tuple: the diff
+        engine tracks and mounts the dataclasses it finds in lists, dicts and
+        fields only, so one in a set would be sent but never updated or mounted.
         """
-        items = sorted_set_items(value)
-        for item in items:
-            if isinstance(item, control_cls):
+        pending = list(value)
+        while pending:
+            item = pending.pop()
+            if is_dataclass(item):
                 raise MsgpackEncodeError(
-                    f"Cannot send a control in a set: {item}. Use a list instead."
+                    f"Cannot send a dataclass or control in a set: {item}. "
+                    "Use a list instead."
                 ) from None
-        return items
+            if isinstance(item, (tuple, frozenset)):
+                pending.extend(item)
+        return sorted_set_items(value)
 
     def encode_object_for_msgpack(obj):
         """Encode object for MessagePack."""

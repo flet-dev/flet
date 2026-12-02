@@ -1,9 +1,13 @@
 """Sets and frozensets in control fields: encoding, diffs and client values.
 
-Sets travel as lists in a stable order, and their diff snapshots are kept with those
-of lists, so an in-place change sends only the added and removed items.
+A set travels as a sorted list. A changed set field is replaced as a whole, and
+its diff snapshot is the list the client holds. The diff tests apply the emitted
+operations to the client's copy of the control, as the Dart client does, and check
+the result.
 """
 
+import dataclasses
+import itertools
 from dataclasses import field
 from enum import Enum
 from typing import Optional
@@ -15,7 +19,7 @@ import flet as ft
 from flet.messaging.protocol import MsgpackEncodeError
 from flet.utils.from_dict import convert_value
 from flet.utils.object_model import patch_dataclass
-from flet.utils.sets import sorted_set_items
+from flet.utils.sets import same_items, sorted_set_items
 
 from .common import b_pack, make_diff
 
@@ -25,18 +29,60 @@ class Size(Enum):
     M = "m"
 
 
+@dataclasses.dataclass(frozen=True)
+class Point:
+    x: int
+
+
+@dataclasses.dataclass
+class Item:
+    names: list[str] = field(default_factory=list)
+
+
 @ft.control("Tags")
 class Tags(ft.BaseControl):
-    tags: set[str] = field(default_factory=set)
+    tags: Optional[set[str]] = field(default_factory=set)
     ids: Optional[frozenset[int]] = None
     sizes: set[Size] = field(default_factory=set)
     names: list[str] = field(default_factory=list)
     data: dict = field(default_factory=dict)
+    items: list[Item] = field(default_factory=list)
 
 
-def ops(control) -> list:
-    """Return the operations of the next diff of `control`."""
-    return make_diff(control, show_details=False)[0]
+def send(control) -> dict:
+    """Send `control` for the first time and return the client's copy of it."""
+    return msgpack.unpackb(b_pack(control))
+
+
+def update(control, client: dict) -> list:
+    """Diff `control`, apply the operations to `client`, and return them.
+
+    Values go through the encoder, as they do on the wire.
+    """
+    ops = make_diff(control, show_details=False)[0]
+    for op in ops:
+        if "value" in op:
+            op["value"] = msgpack.unpackb(b_pack(op["value"]))
+        *parent_path, last = op["path"]
+        parent = client
+        for part in parent_path:
+            parent = parent[part]
+        if op["op"] == "replace":
+            parent[last] = op["value"]
+        elif op["op"] == "add":
+            if isinstance(parent, list):
+                parent.insert(last, op["value"])
+            else:
+                parent[last] = op["value"]
+        elif op["op"] == "remove":
+            del parent[last]
+        elif op["op"] == "move":
+            *from_path, from_last = op["from"]
+            source = client
+            for part in from_path:
+                source = source[part]
+            parent.insert(last, source.pop(from_last))
+    return ops
 
 
 class TestSortedSetItems:
@@ -46,11 +92,23 @@ class TestSortedSetItems:
         """Comparable items are sorted."""
         assert sorted_set_items({"c", "a", "b"}) == ["a", "b", "c"]
 
-    def test_orders_mixed_items_by_type_and_repr(self):
-        """Items that can't be compared get a stable order anyway."""
-        items = sorted_set_items({2, "b", 1, "a"})
-        assert items == [1, 2, "a", "b"]
-        assert sorted_set_items({"a", 1, "b", 2}) == items
+    def test_orders_mixed_items(self):
+        """Items of different kinds get one order."""
+        items = sorted_set_items({2, "b", 1, "a", None, Size.S})
+        assert sorted_set_items({"a", Size.S, 1, None, "b", 2}) == items
+
+    def test_orders_frozensets_and_nan(self):
+        """Frozensets and NaN, which `<` doesn't order, get one order too."""
+        a, b = frozenset({3}), frozenset({5})
+        assert sorted_set_items({a, b}) == sorted_set_items({b, a})
+        nan = float("nan")
+        assert sorted_set_items({nan, 1.0, 0.5}) == [0.5, 1.0, nan]
+
+    def test_same_items(self):
+        """`same_items()` ignores order and compares items."""
+        assert same_items(["b", "a"], ["a", "b"])
+        assert not same_items(["a"], ["a", "b"])
+        assert same_items([["x"]], [["x"]])
 
 
 class TestEncode:
@@ -58,78 +116,112 @@ class TestEncode:
 
     def test_sends_set_field_as_sorted_list(self):
         """A set field is sent as a sorted list."""
-        data = msgpack.unpackb(b_pack(Tags(tags={"b", "c", "a"})))
-        assert data["tags"] == ["a", "b", "c"]
+        assert send(Tags(tags={"b", "c", "a"}))["tags"] == ["a", "b", "c"]
 
     def test_omits_empty_structural_set(self):
         """An empty set with a `default_factory` isn't sent, as with lists."""
-        assert "tags" not in msgpack.unpackb(b_pack(Tags()))
+        assert "tags" not in send(Tags())
 
     def test_sends_frozenset_prop(self):
         """A frozenset in an optional field is sent as a sorted list."""
-        assert msgpack.unpackb(b_pack(Tags(ids=frozenset({3, 1}))))["ids"] == [1, 3]
+        assert send(Tags(ids=frozenset({3, 1})))["ids"] == [1, 3]
 
     def test_sends_sets_nested_in_containers(self):
         """A set inside a list or dict is sent as a sorted list too."""
-        data = msgpack.unpackb(b_pack(Tags(data={"x": {"b", "a"}, "y": [{2, 1}]})))
-        assert data["data"] == {"x": ["a", "b"], "y": [[1, 2]]}
+        data = send(Tags(data={"x": {"b", "a"}, "y": [{2, 1}]}))["data"]
+        assert data == {"x": ["a", "b"], "y": [[1, 2]]}
 
-    def test_refuses_control_in_set(self):
-        """A control in a set would never be mounted, so it isn't sent."""
-        with pytest.raises(MsgpackEncodeError, match="control in a set"):
-            b_pack(Tags(data={"x": {ft.Text("a")}}))
+    @pytest.mark.parametrize(
+        "item",
+        [ft.Text("a"), Point(1), (1, Point(2)), frozenset({Point(3)})],
+        ids=["control", "dataclass", "in tuple", "in frozenset"],
+    )
+    def test_refuses_dataclass_in_set(self, item):
+        """A dataclass or control in a set, even nested, isn't sent."""
+        with pytest.raises(MsgpackEncodeError, match="dataclass or control in a set"):
+            send(Tags(data={"x": {item}}))
 
 
 class TestDiff:
-    """A set field changes by item, like a list."""
+    """A changed set field is replaced as a whole."""
 
-    def test_in_place_change_sends_only_changed_items(self):
-        """Adding and removing items sends one op per item."""
+    def test_in_place_change_replaces_the_set(self):
+        """Adding and removing items sends the new sorted list once."""
         tags = Tags(tags={"a", "b", "c"})
-        b_pack(tags)
+        client = send(tags)
         tags.tags.discard("a")
         tags.tags.add("d")
 
-        assert ops(tags) == [
-            {"op": "remove", "path": ["tags", 0], "value": "a"},
-            {"op": "add", "path": ["tags", 2], "value": "d"},
+        assert update(tags, client) == [
+            {"op": "replace", "path": ["tags"], "value": ["b", "c", "d"]}
         ]
+        assert update(tags, client) == []
 
-    def test_unchanged_set_sends_nothing(self):
-        """A set with the same items, even a new object, produces no patch."""
+    @pytest.mark.parametrize(
+        "new",
+        [{"b", "a"}, frozenset({"a", "b"}), ["a", "b"]],
+        ids=["equal set", "frozenset", "list"],
+    )
+    def test_same_items_send_nothing(self, new):
+        """A new set, a frozenset or a sorted list with the same items sends nothing."""
         tags = Tags(tags={"a", "b"})
-        b_pack(tags)
-        tags.tags = {"b", "a"}
+        client = send(tags)
+        tags.tags = new
 
-        assert ops(tags) == []
+        assert update(tags, client) == []
 
-    def test_set_and_frozenset_with_same_items_send_nothing(self):
-        """Switching between set and frozenset with the same items sends nothing."""
-        tags = Tags(tags={"a"})
-        b_pack(tags)
-        tags.tags = frozenset({"a"})
-
-        assert ops(tags) == []
-
-    def test_optional_frozenset_replace_and_clear(self):
-        """An optional frozenset is set, kept when equal, and cleared."""
+    def test_optional_frozenset_set_cleared_and_emptied(self):
+        """An optional frozenset is set, kept when equal, cleared and set empty."""
         tags = Tags()
-        b_pack(tags)
+        client = send(tags)
 
-        tags.ids = frozenset({3, 1})
-        assert ops(tags) == [{"op": "replace", "path": ["ids"], "value": [1, 3]}]
-        tags.ids = frozenset({1, 3})
-        assert ops(tags) == []
-        tags.ids = None
-        assert ops(tags) == [{"op": "replace", "path": ["ids"], "value": None}]
+        for value, on_client in [
+            (frozenset({3, 1}), [1, 3]),
+            (frozenset({1, 3}), [1, 3]),
+            (None, None),
+            (frozenset(), []),
+        ]:
+            tags.ids = value
+            update(tags, client)
+            assert client.get("ids") == on_client
+            assert update(tags, client) == []
 
-    def test_set_replaced_by_list_with_same_items_sends_nothing(self):
-        """A set and a sorted list with the same items are sent alike."""
-        tags = Tags(tags={"b", "a"})
-        b_pack(tags)
-        tags.tags = ["a", "b"]
+    def test_structural_set_restored_empty(self):
+        """A set field set to `None`, then to an empty set, sends the empty set."""
+        tags = Tags(tags={"a"})
+        client = send(tags)
+        tags.tags = None
+        update(tags, client)
+        assert client["tags"] is None
+        tags.tags = set()
+        update(tags, client)
+        assert client["tags"] == []
 
-        assert ops(tags) == []
+    def test_dict_key_named_like_a_field_leaves_that_field_alone(self):
+        """A set under a dict key named like a set field doesn't change its snapshot."""
+        tags = Tags(tags={"a", "b"}, data={"tags": {"x"}})
+        client = send(tags)
+        tags.data["tags"] = {"c", "d", "e"}
+
+        update(tags, client)
+        assert client["data"]["tags"] == ["c", "d", "e"]
+        assert update(tags, client) == []
+        assert client["tags"] == ["a", "b"]
+
+    def test_every_change_between_subsets(self):
+        """Any subset to any subset leaves the client with the same items."""
+        subsets = [
+            set(items)
+            for size in range(5)
+            for items in itertools.combinations("abcd", size)
+        ]
+        for start, end in itertools.product(subsets, repeat=2):
+            tags = Tags(tags=set(start))
+            client = send(tags)
+            tags.tags = set(end)
+            update(tags, client)
+            assert set(client.get("tags") or []) == end
+            assert update(tags, client) == []
 
 
 class TestClientValues:
@@ -164,29 +256,55 @@ class TestClientValues:
         assert tags.tags == {"a"}
 
     @pytest.mark.parametrize(
-        ("name", "start", "client"),
+        ("name", "start", "client_value"),
         [
-            ("tags", {"a"}, ["a", "b"]),
+            ("tags", {"a"}, ["b", "a"]),
             ("names", ["a"], ["a", "b"]),
             ("data", {"a": 1}, {"a": 1, "b": 2}),
         ],
     )
-    def test_client_change_is_not_sent_back(self, name, start, client):
+    def test_client_change_is_not_sent_back(self, name, start, client_value):
         """The next diff doesn't send the client's own change back to it."""
         tags = Tags(**{name: start})
-        b_pack(tags)
-        patch_dataclass(tags, {name: client})
+        client = send(tags)
+        client[name] = client_value
+        patch_dataclass(tags, {name: client_value})
 
-        assert ops(tags) == []
+        assert update(tags, client) == []
+
+    def test_python_change_after_client_order(self):
+        """A Python change to a set the client sent in its own order is applied."""
+        tags = Tags(tags={"2"})
+        client = send(tags)
+        client["tags"] = ["2", "1"]
+        patch_dataclass(tags, {"tags": ["2", "1"]})
+        tags.tags.discard("1")
+
+        update(tags, client)
+        assert client["tags"] == ["2"]
 
     def test_python_change_after_client_change_is_sent(self):
         """A change Python makes after the client's change is sent as usual."""
         tags = Tags(names=["a"])
-        b_pack(tags)
+        client = send(tags)
+        client["names"] = ["a", "b"]
         patch_dataclass(tags, {"names": ["a", "b"]})
         tags.names.append("c")
 
-        assert ops(tags) == [{"op": "add", "path": ["names", 2], "value": "c"}]
+        update(tags, client)
+        assert client["names"] == ["a", "b", "c"]
+
+    def test_changes_inside_client_built_items_are_tracked(self):
+        """Python's later edits inside items the client sent still reach it."""
+        tags = Tags()
+        client = send(tags)
+        client["items"] = [{"names": ["a"]}]
+        patch_dataclass(tags, {"items": [{"names": ["a"]}]})
+        update(tags, client)
+        tags.items[0].names.append("b")
+
+        update(tags, client)
+        assert client["items"][0]["names"] == ["a", "b"]
 
 
 class TestConvertValue:
