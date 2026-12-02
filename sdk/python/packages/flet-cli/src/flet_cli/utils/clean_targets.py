@@ -19,7 +19,7 @@ from flet_cli.utils.android_sdk import AndroidSDK
 from flet_cli.utils.flutter import get_flutter_dir, get_flutter_url
 from flet_cli.utils.jdk import JDK_DIR_NAME, get_jdk_dir
 from flet_cli.utils.python_versions import get_cached_manifest
-from flet_cli.utils.template_cache import get_cache_root
+from flet_cli.utils.template_cache import get_cache_root, is_link
 
 CleanGroup = Literal["build", "cache", "sdks"]
 
@@ -107,7 +107,7 @@ def get_build_target(app_path: Path, force: bool) -> Optional[CleanTarget]:
     if not build_dir.is_dir():
         return None
     target = CleanTarget("Build directory", build_dir, "build")
-    if build_dir.is_symlink():
+    if is_link(build_dir):
         target.keep_reason = "is a symbolic link"
     elif not force and not is_flet_build_dir(build_dir):
         target.keep_reason = "not created by `flet build` (use --force to delete it)"
@@ -149,8 +149,8 @@ def get_cache_targets(
         return _get_unused_cache_targets(flet_version)
 
     targets = []
-    cache_dir = Path(os.path.abspath(get_cache_root()))
-    if _absolute(cache_dir) == _absolute(Path.home() / ".flet" / "cache"):
+    cache_dir = _cache_dir()
+    if _is_default_cache_dir(cache_dir):
         targets.append(CleanTarget("Build cache", cache_dir, "cache"))
     else:
         for name in CACHE_SUBDIRS:
@@ -172,11 +172,19 @@ def _get_unused_cache_targets(flet_version: Optional[str]) -> list[CleanTarget]:
     """
 
     targets = []
-    cache_dir = Path(os.path.abspath(get_cache_root()))
+    cache_dir = _cache_dir()
+    if _is_default_cache_dir(cache_dir) and is_link(cache_dir):
+        # Entries are listed one by one, so never through a link to elsewhere.
+        targets.append(
+            CleanTarget(
+                "Build cache", cache_dir, "cache", keep_reason="is a symbolic link"
+            )
+        )
+        cache_dir = None
     used = _used_cache_entries(flet_version)
-    for name in CACHE_SUBDIRS:
+    for name in CACHE_SUBDIRS if cache_dir else ():
         subdir = cache_dir / name
-        if not subdir.is_dir() or subdir.is_symlink():
+        if not subdir.is_dir() or is_link(subdir):
             continue
         if used[name] is None:
             targets.append(
@@ -195,7 +203,7 @@ def _get_unused_cache_targets(flet_version: Optional[str]) -> list[CleanTarget]:
         ]
 
     client_dir = get_client_dir()
-    if client_dir.is_dir() and not client_dir.is_symlink():
+    if client_dir.is_dir() and not is_link(client_dir):
         if flet_version is None:
             targets.append(
                 CleanTarget(
@@ -206,8 +214,11 @@ def _get_unused_cache_targets(flet_version: Optional[str]) -> list[CleanTarget]:
                 )
             )
         else:
-            # `flet-desktop-{flavor}[-{distro}]-{version}[-{fingerprint}]`.
-            used_client = re.compile(rf"-{re.escape(flet_version)}(?:-[0-9a-f]+)?$")
+            # `flet-desktop-{flavor}[-{distro}]-{version}[-{fingerprint}]`, and
+            # `.{8 random characters}` while flet-desktop extracts it.
+            used_client = re.compile(
+                rf"-{re.escape(flet_version)}(?:-[0-9a-f]+)?(?:\.[0-9A-Za-z]{{8}})?$"
+            )
             targets += [
                 CleanTarget("Desktop client", entry, "cache")
                 for entry in sorted(client_dir.iterdir(), key=lambda p: p.name)
@@ -275,7 +286,7 @@ def get_sdk_targets(
 
     An SDK the environment still points to (`PATH`, `FLUTTER_ROOT`,
     `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`) is kept, as is an Android
-    SDK that belongs to Android Studio.
+    SDK at Android Studio's default location.
 
     Args:
         flutter_version: Flutter version used by the installed Flet, marked in
@@ -294,7 +305,7 @@ def get_sdk_targets(
     flutter_in_use = [
         p for p in (_which("flutter"), _env_path("FLUTTER_ROOT")) if p is not None
     ]
-    if flutter_root.is_dir() and not flutter_root.is_symlink():
+    if flutter_root.is_dir() and not is_link(flutter_root):
         for entry in sorted(flutter_root.iterdir(), key=lambda p: p.name):
             match = _FLUTTER_DIR_NAME.match(entry.name)
             if not match or not entry.is_dir():
@@ -345,7 +356,7 @@ def get_sdk_targets(
     # Every JDK Flet installed, older Flet versions' too.
     java_root = get_jdk_dir().parent
     java_in_use = [p for p in (_which("java"), _env_path("JAVA_HOME")) if p is not None]
-    if java_root.is_dir() and not java_root.is_symlink():
+    if java_root.is_dir() and not is_link(java_root):
         for entry in sorted(java_root.iterdir(), key=lambda p: p.name):
             if not _JDK_DIR_NAME.match(entry.name) or not _is_jdk(entry):
                 continue
@@ -367,7 +378,7 @@ def get_sdk_targets(
             p for p in (_which("adb"), _which("sdkmanager")) if p is not None
         ]
         if studio_dir.is_dir() and os.path.samefile(android_dir, studio_dir):
-            target.keep_reason = "it is Android Studio's SDK"
+            target.keep_reason = "it is at Android Studio's default SDK location"
         elif any(
             p is not None and _is_within(p, android_dir)
             for p in (_env_path("ANDROID_HOME"), _env_path("ANDROID_SDK_ROOT"))
@@ -380,9 +391,24 @@ def get_sdk_targets(
         targets.append(target)
 
     for target in targets:
-        if target.keep_reason is None and target.path.is_symlink():
+        if target.keep_reason is None and is_link(target.path):
             target.keep_reason = "is a symbolic link"
     return targets
+
+
+def drop_nested(targets: list[CleanTarget]) -> list[CleanTarget]:
+    """
+    Return `targets` without those inside another of them, which go with it.
+
+    Args:
+        targets: Targets to delete.
+    """
+
+    return [
+        t
+        for t in targets
+        if not any(u is not t and _is_within(t.path, u.path) for u in targets)
+    ]
 
 
 def check_protected(target: CleanTarget, app_path: Path) -> None:
@@ -489,11 +515,14 @@ def remove_path(path: Path) -> None:
         if not isinstance(exc, PermissionError) or func not in (os.unlink, os.rmdir):
             raise exc
         try:
-            os.chmod(failed_path, stat.S_IRWXU)
+            # chmod follows links, which would change a directory outside the
+            # tree.
+            if not os.path.islink(failed_path):
+                os.chmod(failed_path, stat.S_IRWXU)
             # On POSIX, deleting an entry needs a writable parent directory;
             # only ever change directories inside the tree being deleted.
             parent = os.path.dirname(os.path.abspath(failed_path))
-            if os.name != "nt" and parent.startswith(root):
+            if os.name != "nt" and (parent + os.sep).startswith(root + os.sep):
                 os.chmod(parent, stat.S_IRWXU)
             func(failed_path)
         except OSError:
@@ -513,7 +542,7 @@ def remove_path(path: Path) -> None:
 def _exists(target: CleanTarget) -> bool:
     """Return whether a target exists, keeping symbolic links as such."""
 
-    if target.path.is_symlink():
+    if is_link(target.path):
         target.keep_reason = "is a symbolic link"
         return True
     return target.path.exists()
@@ -525,15 +554,48 @@ def _absolute(path: Path) -> Path:
     return Path(os.path.normcase(os.path.abspath(path.expanduser())))
 
 
+def _cache_dir() -> Path:
+    """
+    Return the build cache directory as the code that writes into it sees it.
+
+    A custom `FLET_CACHE_DIR` is resolved as the file system resolves it, links
+    first, then `..`. The default `~/.flet/cache` is not resolved, so a link
+    there stays a link.
+    """
+
+    root = get_cache_root()
+    default = Path.home() / ".flet" / "cache"
+    if _absolute(root) == _absolute(default):
+        return Path(os.path.abspath(default))
+    return Path(os.path.realpath(root))
+
+
+def _is_default_cache_dir(cache_dir: Path) -> bool:
+    """Return whether `cache_dir` is the default `~/.flet/cache`."""
+
+    return _absolute(cache_dir) == _absolute(Path.home() / ".flet" / "cache")
+
+
 def _is_within(path: Path, parent: Path) -> bool:
-    """Return whether `path` is `parent` or inside it, comparing real paths."""
+    """
+    Return whether `path` is `parent` or inside it.
+
+    Compares file identity, not spelling, so links and another letter case of
+    the same directory on a case-insensitive file system match too.
+    """
 
     try:
+        parent_stat = os.stat(parent)
         real_path = Path(os.path.realpath(path))
-        real_parent = Path(os.path.realpath(parent))
-    except OSError:
+    except (OSError, ValueError):
         return False
-    return real_path == real_parent or real_parent in real_path.parents
+    for candidate in (real_path, *real_path.parents):
+        try:
+            if os.path.samestat(os.stat(candidate), parent_stat):
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def _which(command: str) -> Optional[Path]:

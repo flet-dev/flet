@@ -31,13 +31,28 @@ _CACHEDIR_TAG_CONTENTS = (
 )
 
 
+def is_link(path: Path) -> bool:
+    """
+    Return whether `path` is a symbolic link, or a junction on Windows.
+
+    Args:
+        path: Path to check.
+    """
+    if os.path.islink(path):
+        return True
+    real = os.path.realpath(path)
+    unlinked = os.path.join(os.path.realpath(os.path.dirname(path)), path.name)
+    return os.path.normcase(real) != os.path.normcase(unlinked)
+
+
 def ensure_cache_root() -> Path:
     """
     Return the Flet cache root, created if it doesn't exist.
 
     The cache root gets a `CACHEDIR.TAG`. The default `~/.flet/cache` always
-    gets one. A custom `FLET_CACHE_DIR` gets one only when Flet creates it,
-    since a directory that already exists may hold files that need a backup.
+    gets one, unless it is a link to another directory. A custom
+    `FLET_CACHE_DIR` gets one only when Flet creates it, since a directory that
+    already exists may hold files that need a backup.
 
     Returns:
         The cache root, as `get_cache_root()` resolves it.
@@ -45,7 +60,8 @@ def ensure_cache_root() -> Path:
     cache_root = get_cache_root()
     created = not cache_root.exists()
     cache_root.mkdir(parents=True, exist_ok=True)
-    if created or cache_root == Path.home() / ".flet" / "cache":
+    default = cache_root == Path.home() / ".flet" / "cache"
+    if created or (default and not is_link(cache_root)):
         try:
             # "x" never overwrites a tag, nor writes through a symlink.
             with open(cache_root / CACHEDIR_TAG, "x", encoding="utf-8") as f:

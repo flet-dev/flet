@@ -38,6 +38,20 @@ class TestCacheDirTag:
 
         assert (root / CACHEDIR_TAG).read_text().startswith(SIGNATURE)
 
+    def test_never_tags_through_a_linked_default_cache_root(self, home, tmp_path):
+        """A `~/.flet/cache` that links elsewhere is not tagged."""
+        elsewhere = tmp_path / "elsewhere"
+        elsewhere.mkdir()
+        (home / ".flet").mkdir()
+        try:
+            (home / ".flet" / "cache").symlink_to(elsewhere, target_is_directory=True)
+        except OSError:
+            pytest.skip("symbolic links are not available")
+
+        ensure_cache_root()
+
+        assert not (elsewhere / CACHEDIR_TAG).exists()
+
     def test_tags_custom_cache_root_flet_creates(self, tmp_path, monkeypatch):
         """A custom `FLET_CACHE_DIR` that Flet creates is tagged."""
         root = tmp_path / "custom" / "cache"

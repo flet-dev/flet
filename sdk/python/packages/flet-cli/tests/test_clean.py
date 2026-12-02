@@ -475,6 +475,14 @@ class TestUnused:
         for path in deleted:
             assert not path.exists(), path
 
+    def test_cache_keeps_current_client_being_extracted(self, app, home):
+        """The current client's extraction dir (`.{8 random}` suffix) is kept."""
+        clients = home / ".flet" / "client"
+        extracting = _write(clients / "flet-desktop-full-1.2.0.a1B2c3D4" / "f")
+
+        assert _clean(app, "--cache", "--unused", "--yes") == 0
+        assert extracting.exists()
+
     def test_cache_keeps_python_downloads_without_manifest(self, app, home):
         """Without a cached manifest, the Python and dart-bridge downloads stay."""
         cache = home / ".flet" / "cache"
@@ -562,6 +570,52 @@ class TestSafety:
         assert client.exists()
         assert not cache.exists()
 
+    def test_unused_keeps_symlinked_cache_and_its_contents(self, app, home, tmp_path):
+        """`--unused` doesn't list entries through a linked `~/.flet/cache`."""
+        elsewhere = _write(tmp_path / "elsewhere" / "build-template" / "v0" / "f")
+        (home / ".flet").mkdir()
+        _symlink(home / ".flet" / "cache", tmp_path / "elsewhere")
+
+        assert _clean(app, "--cache", "--unused", "--yes") == 0
+        assert elsewhere.exists()
+
+    def test_custom_cache_dir_resolves_links_before_dotdot(
+        self, app, home, tmp_path, monkeypatch
+    ):
+        """`FLET_CACHE_DIR` is resolved as builds resolve it: links, then `..`."""
+        (tmp_path / "shared" / "cache").mkdir(parents=True)
+        (tmp_path / "links").mkdir()
+        _symlink(tmp_path / "links" / "cache", tmp_path / "shared" / "cache")
+        unrelated = _write(tmp_path / "links" / "pyodide" / "keep.txt")
+        cache = _write(tmp_path / "shared" / "pyodide" / "f")
+        monkeypatch.setenv(
+            "FLET_CACHE_DIR", os.path.join(tmp_path / "links" / "cache", "..")
+        )
+
+        assert _clean(app, "--cache", "--yes") == 0
+        assert unrelated.exists()
+        assert not cache.exists()
+
+    def test_deletes_cache_inside_build_dir_once(self, app, home, monkeypatch):
+        """A cache inside the app's `build` dir goes with it, without errors."""
+        _flet_build_dir(app)
+        _write(app / "build" / "cache" / "pyodide" / "f")
+        monkeypatch.setenv("FLET_CACHE_DIR", str(app / "build" / "cache"))
+
+        assert _clean(app, "--cache", "--yes") == 0
+        assert not (app / "build").exists()
+
+    def test_keeps_sdk_named_in_another_case(self, app, home, monkeypatch):
+        """On a case-insensitive file system, `JAVA_HOME` in another case keeps it."""
+        jdk = _jdk()
+        other_case = Path(str(jdk).swapcase())
+        if not other_case.exists():
+            pytest.skip("the file system is case-sensitive")
+        monkeypatch.setenv("JAVA_HOME", str(other_case))
+
+        assert _clean(app, "--sdks", "--yes") == 0
+        assert jdk.exists()
+
     def test_keeps_symlinked_target_and_its_contents(self, app, home, tmp_path):
         """A target that is a symbolic link is kept, and what it points to too."""
         elsewhere = _write(tmp_path / "elsewhere" / "precious.txt")
@@ -609,6 +663,24 @@ class TestSafety:
 
 class TestRemovePath:
     """`remove_path` deletes what plain `shutil.rmtree` can't."""
+
+    @pytest.mark.skipif(os.name == "nt", reason="POSIX permissions")
+    def test_never_changes_what_a_link_points_to(self, tmp_path):
+        """A link in a read-only dir is deleted without changing its target."""
+        if os.geteuid() == 0:
+            pytest.skip("root ignores permissions")
+        elsewhere = tmp_path / "elsewhere"
+        elsewhere.mkdir()
+        elsewhere.chmod(0o755)
+        sub = tmp_path / "tree" / "sub"
+        sub.mkdir(parents=True)
+        _symlink(sub / "link", elsewhere)
+        sub.chmod(stat.S_IREAD | stat.S_IEXEC)
+
+        remove_path(tmp_path / "tree")
+
+        assert not (tmp_path / "tree").exists()
+        assert stat.S_IMODE(elsewhere.stat().st_mode) == 0o755
 
     def test_deletes_read_only_entries(self, tmp_path):
         """Read-only files, and on POSIX read-only dirs, are deleted."""

@@ -15,6 +15,7 @@ from flet_cli.utils.clean_targets import (
     CleanTarget,
     check_protected,
     dir_size,
+    drop_nested,
     format_size,
     get_build_target,
     get_cache_targets,
@@ -73,9 +74,9 @@ class Command(BaseCommand):
             help="Also delete the SDKs Flet installed: the Flutter SDKs in "
             "`~/flutter`, the JDKs in `~/java` and the Android SDK in "
             "`~/Android/sdk` (Android emulators that use it stop working until it "
-            "is installed again). Android Studio's SDK, and an SDK that `PATH`, "
-            "`FLUTTER_ROOT`, "
-            "`JAVA_HOME`, `ANDROID_HOME` or `ANDROID_SDK_ROOT` point to, are kept. "
+            "is installed again). The SDK at Android Studio's default location, and "
+            "an SDK that `PATH`, `FLUTTER_ROOT`, `JAVA_HOME`, `ANDROID_HOME` or "
+            "`ANDROID_SDK_ROOT` point to, are kept. "
             "The SDKs are downloaded again when a build needs them",
         )
         parser.add_argument(
@@ -148,7 +149,7 @@ class Command(BaseCommand):
             if target.keep_reason is None:
                 check_protected(target, app_path)
 
-        to_delete = [t for t in targets if t.keep_reason is None]
+        to_delete = drop_nested([t for t in targets if t.keep_reason is None])
         kept = [t for t in targets if t.keep_reason is not None]
 
         if not to_delete:
@@ -187,6 +188,8 @@ class Command(BaseCommand):
             try:
                 remove_path(target.path)
                 freed += target.size or 0
+            except FileNotFoundError:
+                pass
             except OSError as e:
                 failed.append((target, e))
 
