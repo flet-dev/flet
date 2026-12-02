@@ -87,3 +87,35 @@ async def test_theme(flet_app: ftt.FletTestApp):
         "theme_1",
         await scr_1.capture(pixel_ratio=flet_app.screenshots_pixel_ratio),
     )
+
+
+@pytest.mark.asyncio(loop_scope="function")
+async def test_selection_round_trip(flet_app: ftt.FletTestApp):
+    """A selection made in the client is a set in Python, and Python's own
+    in-place change to it reaches the client."""
+    changes = []
+    button = ft.SegmentedButton(
+        selected={"1"},
+        allow_multiple_selection=True,
+        segments=[ft.Segment(value=v, label=v) for v in ("1", "2", "3")],
+        on_change=lambda e: changes.append(e.data),
+    )
+    flet_app.page.add(button)
+    flet_app.page.update()
+    await flet_app.tester.pump_and_settle()
+
+    await flet_app.tester.tap(await flet_app.tester.find_by_text("2"))
+    await flet_app.tester.pump_and_settle()
+    assert button.selected == {"1", "2"}
+    assert isinstance(button.selected, set)
+
+    # In place: only "3" is sent, on top of the client's own {"1", "2"}.
+    button.selected.add("3")
+    button.update()
+    await flet_app.tester.pump_and_settle()
+
+    # The client reports what it holds when the next segment is tapped.
+    await flet_app.tester.tap(await flet_app.tester.find_by_text("1"))
+    await flet_app.tester.pump_and_settle()
+    assert button.selected == {"2", "3"}
+    assert sorted(changes[-1]) == ["2", "3"]
