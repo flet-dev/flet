@@ -2,7 +2,9 @@
 
 import asyncio
 import importlib
+from types import SimpleNamespace
 from typing import Any, Optional
+from unittest.mock import AsyncMock
 
 import msgpack
 import pytest
@@ -200,6 +202,22 @@ class TestOnDismiss:
     """Auto-update after a dialog's `on_dismiss` handler."""
 
     @pytest.mark.asyncio
+    async def test_dismiss_without_handler_only_removes_dialog(self, session):
+        status = ft.Text("Original")
+        _register(session, status)
+        dialog = ft.SnackBar(ft.Text("Saved"))
+        session.page.show_dialog(dialog)
+        session.connection.clear()
+
+        status.value = "Pending"
+        await session.dispatch_event(dialog._i, "dismiss", None)
+
+        assert dialog._i not in session.index
+        assert [m["id"] for m in session.connection.messages] == [
+            session.page._dialogs._i
+        ]
+
+    @pytest.mark.asyncio
     async def test_on_dismiss_changes_are_sent(self, session):
         """Changes made in a dialog's `on_dismiss` handler reach the client."""
         status = ft.Text("Open")
@@ -288,3 +306,63 @@ class TestGeneratorMain:
         assert _sent(session, status, "value", "Step 2")
         assert _sent(session, status, "value", "Step 3")
         session.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [
+        ("automatic", ["Pending"]),
+        ("explicit", ["Sent explicitly"]),
+        ("disabled", []),
+    ],
+)
+async def test_host_app_updates_before_initial_pump(
+    session, monkeypatch, mode, expected
+):
+    """The first pump sees exactly the changes the host app's main() publishes."""
+    testing = pytest.importorskip("flet.testing")
+    status = ft.Text("Original")
+    _register(session, status)
+
+    def main(page):
+        if mode == "explicit":
+            status.value = "Sent explicitly"
+            status.update()
+        elif mode == "disabled":
+            ft.context.disable_auto_update()
+        status.value = "Pending"
+
+    shutdown = asyncio.Event()
+
+    async def run_server(entrypoint, **kwargs):
+        await _on_session_created(entrypoint)(session)
+        await shutdown.wait()
+
+    values_at_pump = None
+
+    async def pump(tester, **kwargs):
+        nonlocal values_at_pump
+        values_at_pump = [
+            value
+            for obj, key, value in session.connection.changes
+            if obj is status and key == "value"
+        ]
+
+    for name in ("FLET_TEST_DEVICE_MODE", "FLET_TEST_APP_BINARY", "FLET_TEST_USE_HTTP"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(ft, "run_async", run_server)
+    monkeypatch.setattr(testing.Tester, "pump_and_settle", pump)
+    monkeypatch.setattr(
+        asyncio,
+        "create_subprocess_exec",
+        AsyncMock(return_value=SimpleNamespace(stdout=None, returncode=None)),
+    )
+    app = testing.FletTestApp(".", flet_app_main=main, tcp_port=12345)
+    try:
+        await app.start()
+    finally:
+        shutdown.set()
+
+    assert values_at_pump == expected
+    assert _sent(session, status, "value", "Pending") == (mode == "automatic")

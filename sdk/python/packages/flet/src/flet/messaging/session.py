@@ -629,13 +629,16 @@ class Session:
         Args:
             control: Control that handled the event, or `None` for the page.
         """
-        # call auto-update
-        if context.auto_update_enabled() and not context.was_update_called():
-            await self.__auto_update(self.__mounted_control(control))
+        await self._auto_update_if_needed(control)
         context.reset_update_called()
 
         # unregister unreferenced services
         self.page._services.unregister_services()
+
+    async def _auto_update_if_needed(self, control: BaseControl | None):
+        """Send pending changes if the current handler relies on auto-update."""
+        if context.auto_update_enabled() and not context.was_update_called():
+            await self.__auto_update(self.__mounted_control(control))
 
     def __mounted_control(self, control: BaseControl | None) -> BaseControl:
         """

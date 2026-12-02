@@ -476,10 +476,9 @@ class BasePage(AdaptiveControl):
                 # dismissed without changing the value
             ):
                 await dialog._trigger_event("dismiss", e)
-                # The handler ran as its own event and got its own auto-update,
-                # which respects an explicit `.update()` it made, so the
-                # dismissal itself sends nothing more.
-                context.mark_update_called()
+            # Removal already sent its patch. Any user callback ran as a
+            # separate event with its own auto-update.
+            context.mark_update_called()
 
         setattr(dialog, _MANAGED_DIALOG_DISMISS_ORIGINAL, original_on_dismiss)
         setattr(dialog, _MANAGED_DIALOG_DISMISS_WRAPPER, wrapped_on_dismiss)
