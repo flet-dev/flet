@@ -68,8 +68,8 @@ def test_deprecated_decorator_uses_runtime_reason_not_docs_reason():
     assert "new_function" not in warning_text
 
 
-def test_deprecated_class_warns_on_init_and_post_init():
-    """`@deprecated_class` should warn on both init and post-init hooks."""
+def test_deprecated_class_warns_once_per_instance():
+    """`@deprecated_class` warns from `__init__`, not again from post-init."""
 
     @deprecated_class(
         reason="Use NewClass instead.",
@@ -89,8 +89,7 @@ def test_deprecated_class_warns_on_init_and_post_init():
         obj = OldClass(1)
 
     assert obj.value == 2
-    # __init__ and __post_init__ are both wrapped in deprecated_class.
-    assert len(captured) == 2
+    assert len(captured) == 1
     for warning in captured:
         warning_text = str(warning.message)
         assert "OldClass is deprecated since version 1.0.0" in warning_text
@@ -160,3 +159,25 @@ def test_deprecated_warning_points_to_user_code_through_flet_frames():
     warning = captured[0]
     assert warning.filename == __file__
     assert warning.lineno == expected_line
+
+
+def test_deprecated_class_warns_from_post_init_when_init_is_replaced():
+    """A dataclass applied after `@deprecated_class` replaces the wrapped init."""
+
+    @dataclass
+    @deprecated_class(
+        reason="Use NewClass instead.", version="1.0.0", delete_version="2.0.0"
+    )
+    @dataclass
+    class OldClass:
+        value: int
+
+        def __post_init__(self):
+            pass
+
+    with warnings.catch_warnings(record=True) as captured:
+        warnings.simplefilter("always", DeprecationWarning)
+        OldClass(1)
+
+    assert len(captured) == 1
+    assert "OldClass is deprecated" in str(captured[0].message)

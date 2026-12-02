@@ -1,0 +1,27 @@
+[project]
+name = "data-table-column-widths"
+version = "1.0.0"
+description = "Demonstrates a scrolling DataTable with a fixed-width column and relative S/M/L column sizes, truncating overflowing cell text with an ellipsis."
+requires-python = ">=3.10"
+keywords = ["data table", "column width", "scrolling", "ellipsis"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Layout/DataTable"]
+
+[tool.flet.metadata]
+title = "Column widths"
+docs_intro = "In scrolling mode, a column has a fixed `width`, or a `size` share of the table width."
+controls = ["SafeArea", "DataTable", "DataColumn", "DataCell", "Text"]
+layout_pattern = "table-view"
+complexity = "basic"
+features = ["scrolling mode", "fixed column width", "relative column size", "text ellipsis overflow"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"

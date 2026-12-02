@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,7 @@ import 'package:provider/provider.dart';
 import 'flet_app_errors_handler.dart';
 import 'flet_core_extension.dart';
 import 'flet_extension.dart';
+import 'host_requests.dart';
 import 'models/asset_source.dart';
 import 'models/boot_status.dart';
 import 'models/control.dart';
@@ -75,6 +77,30 @@ class FletBackend extends ChangeNotifier {
   /// under its host's: host `app.1.` + embedded `x.` gives `app.1.x.`, so an
   /// embedded app can never reach keys outside its host's space.
   final String storagePrefix;
+
+  /// Whether to run this app's Pyodide worker with an opaque origin on web.
+  /// A top-level app defaults to `window.flet.isolated`. Embedded apps can
+  /// opt in, and every descendant of an isolated backend inherits isolation.
+  /// Direct worker requests follow the browser's cross-site cookie rules.
+  final bool isolated;
+
+  /// Most bytes this app may keep in `ft.FileStorage`, or `null` for no limit.
+  /// A top-level app has none; an embedded one gets
+  /// [defaultEmbeddedFileStorageQuota] unless its host sets one.
+  final int? fileStorageQuota;
+
+  /// Most bytes this app may keep in `ft.SharedPreferences` (keys and values
+  /// under its [storagePrefix]), or `null` for no limit. A top-level app has
+  /// none; an embedded one gets [defaultEmbeddedSharedPreferencesQuota]
+  /// unless its host sets one, so it can't fill the store its host shares
+  /// (on web, the origin's `localStorage`, about 5 MB).
+  final int? sharedPreferencesQuota;
+
+  /// Quotas on ancestor prefixes whose usage includes this app's keys.
+  final Map<String, int> ancestorPreferenceQuotas;
+
+  static const defaultEmbeddedFileStorageQuota = 50 * 1024 * 1024;
+  static const defaultEmbeddedSharedPreferencesQuota = 1024 * 1024;
 
   /// Notifies the boot screen of the current [BootStatus] (stage, any startup
   /// error, and whether boot is done). Kept in sync with [isLoading]/[error].
@@ -157,13 +183,36 @@ class FletBackend extends ChangeNotifier {
       FletBackendChannelBuilder? channelBuilder,
       DataChannelFactory? dataChannelFactory,
       String? storagePrefix,
+      bool? isolated,
+      int? fileStorageQuota,
+      int? sharedPreferencesQuota,
       FletBackend? parentFletBackend})
       : _parentFletBackend =
             parentFletBackend != null ? WeakReference(parentFletBackend) : null,
+        isolated = parentFletBackend?.isolated == true ||
+            (isolated ?? (parentFletBackend == null && getIsolatedPython())),
         storagePrefix = resolveStoragePrefix(
             storagePrefix: storagePrefix,
             parentPrefix: parentFletBackend?.storagePrefix,
             pageUri: pageUri),
+        fileStorageQuota = _storageQuota(
+            fileStorageQuota,
+            defaultEmbeddedFileStorageQuota,
+            parentFletBackend,
+            storagePrefix,
+            parentFletBackend?.fileStorageQuota),
+        sharedPreferencesQuota = _storageQuota(
+            sharedPreferencesQuota,
+            defaultEmbeddedSharedPreferencesQuota,
+            parentFletBackend,
+            storagePrefix,
+            parentFletBackend?.sharedPreferencesQuota),
+        ancestorPreferenceQuotas = Map.unmodifiable({
+          ...?parentFletBackend?.ancestorPreferenceQuotas,
+          if (parentFletBackend?.sharedPreferencesQuota != null)
+            parentFletBackend!.storagePrefix:
+                parentFletBackend.sharedPreferencesQuota!,
+        }),
         _reconnectTimeoutMs = reconnectTimeoutMs,
         _reconnectIntervalMs = reconnectIntervalMs,
         _channelBuilder = channelBuilder,
@@ -210,6 +259,15 @@ class FletBackend extends ChangeNotifier {
         });
       }
     }
+  }
+
+  static int? _storageQuota(int? requested, int embeddedDefault,
+      FletBackend? parent, String? prefix, int? parentLimit) {
+    if (parent == null) return requested;
+    final limit = requested ?? embeddedDefault;
+    return prefix == "" && parentLimit != null
+        ? math.min(limit, parentLimit)
+        : limit;
   }
 
   /// The [storagePrefix] for a backend.
@@ -265,6 +323,38 @@ class FletBackend extends ChangeNotifier {
   /// its `WebView` content runs in a sandboxed frame.
   bool get isEmbedded => _isEmbedded;
 
+  late final HostRequests _hostRequests = HostRequests(
+      send: (id, name, args) => _parentFletBackend?.target
+          ?.triggerControlEventById(controlId!, "guest_request",
+              {"request_id": id, "request": name, "args": args}));
+
+  /// Asks the host app to do [name] with [args] (`page.request_host()`).
+  ///
+  /// The host answers with `FletApp.on_guest_request`, or the request fails
+  /// at once when the app isn't embedded or its host has no handler. Returns
+  /// the reply: see [HostRequests].
+  Future<Map<String, dynamic>> requestHost(String name, dynamic args,
+      {Duration? timeout}) {
+    if (!_isEmbedded) {
+      return Future.value(hostRequestError(
+          "not_embedded", "The app isn't embedded in another app."));
+    }
+    final parent = _parentFletBackend?.target;
+    final control = parent == null || parent._disposed
+        ? null
+        : parent.controlsIndex.get(controlId!);
+    if (control == null || !control.hasEventHandler("guest_request")) {
+      return Future.value(hostRequestError(
+          "unhandled", "The host app doesn't handle requests."));
+    }
+    return _hostRequests.request(name, args, timeout: timeout);
+  }
+
+  /// Completes this embedded app's request [id] with its host's [reply]
+  /// (`FletApp` `reply_guest_request`). Returns `false` if it isn't waiting.
+  bool completeHostRequest(int id, Map reply) =>
+      _hostRequests.complete(id, reply);
+
   /// Waits until this embedded app has rendered its UI and stayed quiet.
   ///
   /// Resolves `{"status": "idle"}` once at least one page update arrived and
@@ -277,8 +367,11 @@ class FletBackend extends ChangeNotifier {
   /// Only for embedded apps (a [FletApp] control inside another Flet app):
   /// it lets the host know when the embedded app is ready, e.g. before a
   /// screenshot. Costs nothing unless a call is pending.
+  ///
+  /// With [requireUpdate] `false`, the app also counts as idle when it sends
+  /// no update at all for [idleMs], e.g. after a tap that changes nothing.
   Future<Map<String, dynamic>> waitIdle(
-      {int idleMs = 300, int timeoutMs = 30000}) {
+      {int idleMs = 300, int timeoutMs = 30000, bool requireUpdate = true}) {
     if (!_isEmbedded) {
       return Future.value({
         "status": "error",
@@ -295,6 +388,8 @@ class FletBackend extends ChangeNotifier {
         Duration(milliseconds: timeoutMs), () => _completeIdle(waiter, "timeout"));
     if (!isLoading && error.isNotEmpty) {
       _completeIdle(waiter, "error", error);
+    } else if (!requireUpdate) {
+      _restartIdleTimer(waiter);
     }
     return waiter.completer.future;
   }
@@ -334,6 +429,7 @@ class FletBackend extends ChangeNotifier {
   void dispose() {
     debugPrint("Disposing Flet backend.");
     _failIdle("The embedded app was closed.");
+    _hostRequests.cancelAll("unhandled", "The app was closed.");
     _disposed = true;
     _page.removeListener(_onPageUpdated);
     _page.dispose();
@@ -367,13 +463,19 @@ class FletBackend extends ChangeNotifier {
             address: pageUri.toString(),
             args: args ?? {},
             forcePyodide: forcePyodide == true,
+            isolated: isolated,
+            // Only a trusted parent can designate an archive for the page to fetch.
+            allowAppPackageProxy: _parentFletBackend == null ||
+                _parentFletBackend?.target?.isolated == false,
             embedded: controlId != null,
             onDisconnect: onChannelDisconnect,
             onPacket: _onPacket);
       }
       await _backendChannel!.connect();
+      if (_disposed || connectionId != _connectionId) return;
       _registerClient();
     } on FletAppStartupException catch (e) {
+      if (_disposed || connectionId != _connectionId) return;
       debugPrint("Flet app failed to start: $e");
       isLoading = false;
       error = e.toString();
@@ -381,6 +483,7 @@ class FletBackend extends ChangeNotifier {
       errorsHandler?.onError(error);
       _failIdle(error);
     } catch (e) {
+      if (_disposed || connectionId != _connectionId) return;
       debugPrint("Error connecting to Flet backend: $e");
       error = e.toString();
       _onDisconnect();
@@ -587,6 +690,7 @@ class FletBackend extends ChangeNotifier {
     // EmbeddedWindowService instead.
     if (isDesktopPlatform() && controlId == null) {
       var windowState = await getWindowState();
+      if (_disposed) return;
       debugPrint("Window state updated: $windowState");
       var window = page.child("window", visibleOnly: false)!;
       updateControl(window.id, windowState.toMap());
@@ -788,6 +892,8 @@ class FletBackend extends ChangeNotifier {
           "Calling ${req.name} method of inexistent control: ${req.controlId}";
     }
 
+    // The guest session resolves connection-bound calls when it disconnects.
+    if (_disposed) return;
     _send(Message(
         action: MessageAction.invokeControlMethod,
         payload: InvokeMethodResponseBody(
@@ -855,6 +961,7 @@ class FletBackend extends ChangeNotifier {
       return;
     }
 
+    _hostRequests.cancelAll("unhandled", "The app was disconnected.");
     var nextReconnectDelayMs = _reconnectDelayMs;
     if (nextReconnectDelayMs == 0) {
       _reconnectStarted = DateTime.now().millisecondsSinceEpoch;

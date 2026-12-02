@@ -1,7 +1,7 @@
 from dataclasses import field
-from typing import Optional
+from typing import Annotated, Optional
 
-from flet.controls.base_control import control
+from flet.controls.base_control import ClientPolicy, control
 from flet.controls.border import BorderSide
 from flet.controls.box import BoxConstraints
 from flet.controls.buttons import OutlinedBorder
@@ -9,7 +9,11 @@ from flet.controls.control import Control
 from flet.controls.control_event import ControlEventHandler
 from flet.controls.control_state import ControlStateValue
 from flet.controls.layout_control import LayoutControl
-from flet.controls.material.textfield import KeyboardType, TextCapitalization
+from flet.controls.material.textfield import (
+    KeyboardType,
+    TextCapitalization,
+    TextInputAction,
+)
 from flet.controls.padding import PaddingValue
 from flet.controls.text_style import TextStyle
 from flet.controls.types import (
@@ -40,7 +44,7 @@ class SearchBar(LayoutControl):
     in a :class:`~flet.ListView`.
     """
 
-    value: str = ""
+    value: Annotated[str, ClientPolicy.WRITABLE] = ""
     """
     The text in the search bar.
     """
@@ -241,7 +245,7 @@ class SearchBar(LayoutControl):
 
     keyboard_type: KeyboardType = KeyboardType.TEXT
     """
-    The type of action button to use for the keyboard.
+    The type of onscreen keyboard to use for the search bar and the search view.
     """
 
     autofocus: bool = False
@@ -292,6 +296,18 @@ class SearchBar(LayoutControl):
     Fired when the search bar loses focus.
     """
 
+    text_input_action: Optional[TextInputAction] = None
+    """
+    The action button of the onscreen keyboard, for both the search bar and the
+    search view.
+
+    Every action also calls :attr:`on_submit`.
+
+    If unset, the action defaults to :attr:`flet.TextInputAction.DONE` unless
+    :attr:`keyboard_type` is :attr:`flet.KeyboardType.MULTILINE`, in which case
+    it defaults to :attr:`flet.TextInputAction.NEWLINE`.
+    """
+
     def __contains__(self, item):
         return item in self.controls
 
@@ -302,6 +318,14 @@ class SearchBar(LayoutControl):
     async def focus(self):
         """Requests focus for this control."""
         await self._invoke_method("focus")
+
+    async def blur(self):
+        """
+        Removes focus from this control, including the text field of its open view.
+
+        On mobile, this also hides the on-screen keyboard.
+        """
+        await self._invoke_method("blur")
 
     async def open_view(self):
         """Opens the search view."""

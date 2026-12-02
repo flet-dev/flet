@@ -69,6 +69,7 @@ if TYPE_CHECKING:
     )
     from flet.controls.base_control import (
         BaseControl,
+        ClientPolicy,
         Value,
         control,
         value,
@@ -158,8 +159,10 @@ if TYPE_CHECKING:
     from flet.controls.core.draggable import Draggable
     from flet.controls.core.flet_app import (
         FletApp,
+        FletAppGuestRequestEvent,
         FletAppOutputEvent,
         FletAppWindowEvent,
+        HostRequest,
     )
     from flet.controls.core.gesture_detector import GestureDetector
     from flet.controls.core.grid_view import GridView
@@ -261,6 +264,7 @@ if TYPE_CHECKING:
     from flet.controls.cupertino.cupertino_segmented_button import (
         CupertinoSegmentedButton,
     )
+    from flet.controls.cupertino.cupertino_sheet import CupertinoSheet
     from flet.controls.cupertino.cupertino_slider import CupertinoSlider
     from flet.controls.cupertino.cupertino_sliding_segmented_button import (
         CupertinoSlidingSegmentedButton,
@@ -319,6 +323,8 @@ if TYPE_CHECKING:
         FletPageDisconnectedException,
         FletUnimplementedPlatformException,
         FletUnsupportedPlatformException,
+        HostRequestError,
+        HostRequestRefused,
     )
     from flet.controls.geometry import (
         Rect,
@@ -385,6 +391,7 @@ if TYPE_CHECKING:
     from flet.controls.material.datatable import (
         DataCell,
         DataColumn,
+        DataColumnSize,
         DataColumnSortEvent,
         DataRow,
         DataTable,
@@ -590,6 +597,7 @@ if TYPE_CHECKING:
         FilePickerUploadFile,
         PickFiles,
     )
+    from flet.controls.services.file_storage import FileStorage
     from flet.controls.services.gyroscope import (
         Gyroscope,
         GyroscopeReadingEvent,
@@ -834,6 +842,7 @@ __all__ = [
     "CircleBorder",
     "CircularRectangleNotchShape",
     "ClientAction",
+    "ClientPolicy",
     "ClipBehavior",
     "Clipboard",
     "ColorFilter",
@@ -883,6 +892,7 @@ __all__ = [
     "CupertinoPicker",
     "CupertinoRadio",
     "CupertinoSegmentedButton",
+    "CupertinoSheet",
     "CupertinoSlider",
     "CupertinoSlidingSegmentedButton",
     "CupertinoSwitch",
@@ -894,6 +904,7 @@ __all__ = [
     "DataChannel",
     "DataChannelOpenEvent",
     "DataColumn",
+    "DataColumnSize",
     "DataColumnSortEvent",
     "DataRow",
     "DataTable",
@@ -945,6 +956,7 @@ __all__ = [
     "FilePickerResultEvent",
     "FilePickerUploadEvent",
     "FilePickerUploadFile",
+    "FileStorage",
     "FilledButton",
     "FilledButtonTheme",
     "FilledIconButton",
@@ -952,6 +964,7 @@ __all__ = [
     "FilledTonalIconButton",
     "FilterQuality",
     "FletApp",
+    "FletAppGuestRequestEvent",
     "FletAppOutputEvent",
     "FletAppWindowEvent",
     "FletException",
@@ -973,6 +986,9 @@ __all__ = [
     "GyroscopeReadingEvent",
     "HapticFeedback",
     "Hero",
+    "HostRequest",
+    "HostRequestError",
+    "HostRequestRefused",
     "HoverEvent",
     "Icon",
     "IconButton",
@@ -1390,6 +1406,7 @@ _LAZY = {
     "CircleBorder": "flet.controls.buttons",
     "CircularRectangleNotchShape": "flet.controls.types",
     "ClientAction": "flet.controls.client_action",
+    "ClientPolicy": "flet.controls.base_control",
     "ClipBehavior": "flet.controls.types",
     "Clipboard": "flet.controls.services.clipboard",
     "ColorFilter": "flet.controls.box",
@@ -1439,6 +1456,7 @@ _LAZY = {
     "CupertinoPicker": "flet.controls.cupertino.cupertino_picker",
     "CupertinoRadio": "flet.controls.cupertino.cupertino_radio",
     "CupertinoSegmentedButton": "flet.controls.cupertino.cupertino_segmented_button",
+    "CupertinoSheet": "flet.controls.cupertino.cupertino_sheet",
     "CupertinoSlider": "flet.controls.cupertino.cupertino_slider",
     "CupertinoSlidingSegmentedButton": "flet.controls.cupertino.cupertino_sliding_segmented_button",  # noqa: E501
     "CupertinoSwitch": "flet.controls.cupertino.cupertino_switch",
@@ -1450,6 +1468,7 @@ _LAZY = {
     "DataChannel": "flet.data_channel",
     "DataChannelOpenEvent": "flet.data_channel",
     "DataColumn": "flet.controls.material.datatable",
+    "DataColumnSize": "flet.controls.material.datatable",
     "DataColumnSortEvent": "flet.controls.material.datatable",
     "DataRow": "flet.controls.material.datatable",
     "DataTable": "flet.controls.material.datatable",
@@ -1503,6 +1522,7 @@ _LAZY = {
     "FilePickerResultEvent": "flet.controls.services.file_picker",
     "FilePickerUploadEvent": "flet.controls.services.file_picker",
     "FilePickerUploadFile": "flet.controls.services.file_picker",
+    "FileStorage": "flet.controls.services.file_storage",
     "FilledButton": "flet.controls.material.filled_button",
     "FilledButtonTheme": "flet.controls.theme",
     "FilledIconButton": "flet.controls.material.icon_button",
@@ -1510,12 +1530,16 @@ _LAZY = {
     "FilledTonalIconButton": "flet.controls.material.icon_button",
     "FilterQuality": "flet.controls.box",
     "FletApp": "flet.controls.core.flet_app",
+    "FletAppGuestRequestEvent": "flet.controls.core.flet_app",
     "FletAppOutputEvent": "flet.controls.core.flet_app",
     "FletAppWindowEvent": "flet.controls.core.flet_app",
     "FletException": "flet.controls.exceptions",
     "FletPageDisconnectedException": "flet.controls.exceptions",
     "FletUnimplementedPlatformException": "flet.controls.exceptions",
     "FletUnsupportedPlatformException": "flet.controls.exceptions",
+    "HostRequest": "flet.controls.core.flet_app",
+    "HostRequestError": "flet.controls.exceptions",
+    "HostRequestRefused": "flet.controls.exceptions",
     "Flip": "flet.controls.transform",
     "FloatingActionButton": "flet.controls.material.floating_action_button",
     "FloatingActionButtonLocation": "flet.controls.types",
