@@ -18,7 +18,10 @@ class _SlidePickerControlState extends State<SlidePickerControl> {
 
   void _onColorChanged(Color color) {
     final colorHex = color.toHex();
-    widget.control.updateProperties({"color": colorHex}, notify: true);
+    // No `notify`: rebuilding would pass the new color as `pickerColor`, and
+    // SlidePicker's indicator compares against `pickerColor` and restores it on
+    // tap, so the original color must stay until Python changes it.
+    widget.control.updateProperties({"color": colorHex});
     widget.control.triggerEvent("color_change", colorHex);
   }
 
