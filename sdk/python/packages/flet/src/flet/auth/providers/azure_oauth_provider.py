@@ -17,7 +17,7 @@ class AzureOAuthProvider(OAuthProvider):
         self,
         client_id: str,
         client_secret: str,
-        redirect_url: str,
+        redirect_url: Optional[str] = None,
         tenant: Optional[str] = "common",
     ) -> None:
         super().__init__(

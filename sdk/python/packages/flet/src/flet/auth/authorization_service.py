@@ -107,17 +107,16 @@ class AuthorizationService(Authorization):
         Generate authorization URL and CSRF state for OAuth redirect flow.
 
         Args:
-            extra_authorization_params: Optional query params merged over
-                `provider.authorization_params` for this request only (does not
-                mutate the shared provider). Existing provider keys win over
-                extras when both set the same name — pass extras that should
-                only fill gaps via the caller's own merge.
+            extra_authorization_params: Optional query params for this request
+                only (does not mutate the shared provider). They only fill
+                gaps: a key already present in `provider.authorization_params`
+                keeps the provider's value.
             redirect_url: Effective redirect URI for this request (e.g. from
                 a :class:`~flet.WebAuth` session). When set, overrides
                 ``provider.redirect_url`` for authorize and later token exchange.
-            ensure_pkce: When ``True``, generate a fresh S256 PKCE pair for this
-                request if the provider does not already supply one. Does not
-                mutate the shared provider.
+            ensure_pkce: When ``True``, always generate a fresh S256 PKCE
+                pair for this request (even when the provider supplies its
+                own challenge/verifier). Does not mutate the shared provider.
 
         Returns:
             A tuple of `(authorization_url, state)`.

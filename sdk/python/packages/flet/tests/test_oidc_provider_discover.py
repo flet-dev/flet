@@ -12,7 +12,7 @@ from flet.auth.oidc_provider import OIDCProvider
 
 
 DISCOVERY_DOC = {
-    "issuer": "https://example.auth0.com/",
+    "issuer": "https://example.auth0.com",
     "authorization_endpoint": "https://example.auth0.com/authorize",
     "token_endpoint": "https://example.auth0.com/oauth/token",
     "userinfo_endpoint": "https://example.auth0.com/userinfo",
@@ -71,6 +71,9 @@ async def test_discover_populates_endpoints_not_redirect():
 
 @pytest.mark.asyncio
 async def test_discover_strips_trailing_slash_on_issuer():
+    # The discovery URL is built without a double slash, but the issuer
+    # comparison itself is exact: doc issuer "https://example.auth0.com"
+    # does not equal the requested "https://example.auth0.com/".
     mock_get = AsyncMock(return_value=_mock_response(DISCOVERY_DOC))
     with patch("httpx.AsyncClient") as client_cls:
         client = AsyncMock()
@@ -79,15 +82,89 @@ async def test_discover_strips_trailing_slash_on_issuer():
         client.get = mock_get
         client_cls.return_value = client
 
-        await OIDCProvider.discover(
-            "https://example.auth0.com/",
-            client_id="cid",
-        )
+        with pytest.raises(ValueError, match="issuer"):
+            await OIDCProvider.discover(
+                "https://example.auth0.com/",
+                client_id="cid",
+            )
 
     assert (
         mock_get.await_args.args[0]
         == "https://example.auth0.com/.well-known/openid-configuration"
     )
+
+
+@pytest.mark.asyncio
+async def test_discover_issuer_mismatch_raises():
+    bad = dict(DISCOVERY_DOC, issuer="https://evil.example.com")
+    mock_get = AsyncMock(return_value=_mock_response(bad))
+    with patch("httpx.AsyncClient") as client_cls:
+        client = AsyncMock()
+        client.__aenter__.return_value = client
+        client.__aexit__.return_value = None
+        client.get = mock_get
+        client_cls.return_value = client
+
+        with pytest.raises(ValueError, match="issuer"):
+            await OIDCProvider.discover(
+                "https://example.auth0.com", client_id="cid"
+            )
+
+
+@pytest.mark.asyncio
+async def test_discover_missing_issuer_raises():
+    bad = dict(DISCOVERY_DOC)
+    del bad["issuer"]
+    mock_get = AsyncMock(return_value=_mock_response(bad))
+    with patch("httpx.AsyncClient") as client_cls:
+        client = AsyncMock()
+        client.__aenter__.return_value = client
+        client.__aexit__.return_value = None
+        client.get = mock_get
+        client_cls.return_value = client
+
+        with pytest.raises(ValueError, match="issuer"):
+            await OIDCProvider.discover(
+                "https://example.auth0.com", client_id="cid"
+            )
+
+
+@pytest.mark.asyncio
+async def test_discover_defaults_user_id_fn_to_sub():
+    mock_get = AsyncMock(return_value=_mock_response(DISCOVERY_DOC))
+    with patch("httpx.AsyncClient") as client_cls:
+        client = AsyncMock()
+        client.__aenter__.return_value = client
+        client.__aexit__.return_value = None
+        client.get = mock_get
+        client_cls.return_value = client
+
+        provider = await OIDCProvider.discover(
+            "https://example.auth0.com", client_id="cid"
+        )
+
+    assert provider.user_endpoint == DISCOVERY_DOC["userinfo_endpoint"]
+    assert provider.user_id_fn is not None
+    assert provider.user_id_fn({"sub": "user-123"}) == "user-123"
+
+
+@pytest.mark.asyncio
+async def test_discover_explicit_user_id_fn_preserved():
+    mock_get = AsyncMock(return_value=_mock_response(DISCOVERY_DOC))
+    with patch("httpx.AsyncClient") as client_cls:
+        client = AsyncMock()
+        client.__aenter__.return_value = client
+        client.__aexit__.return_value = None
+        client.get = mock_get
+        client_cls.return_value = client
+
+        provider = await OIDCProvider.discover(
+            "https://example.auth0.com",
+            client_id="cid",
+            user_id_fn=lambda u: u["oid"],
+        )
+
+    assert provider.user_id_fn({"oid": "x"}) == "x"
 
 
 @pytest.mark.asyncio

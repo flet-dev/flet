@@ -88,13 +88,17 @@ class OIDCProvider(OAuthProvider):
         :class:`~flet.WebAuth` session.
 
         Args:
-            issuer: OIDC issuer base URL (trailing slash optional).
+            issuer: OIDC issuer base URL. A trailing slash is stripped when
+                building the discovery URL, but the document's `issuer` must
+                equal this value exactly (see `Raises`).
             client_id: OAuth client ID.
             client_secret: Client secret; use ``""`` for public native clients.
             scopes: Base OAuth scopes.
             user_scopes: Extra scopes when fetching the user profile.
             group_scopes: Extra scopes when fetching groups.
             user_id_fn: Optional user id extractor for ``userinfo`` responses.
+                Defaults to the standard ``sub`` claim when the discovery
+                document exposes a userinfo endpoint.
             authorization_params: Extra authorize query parameters.
             code_challenge: Optional PKCE challenge.
             code_challenge_method: Optional PKCE method (e.g. ``S256``).
@@ -104,7 +108,10 @@ class OIDCProvider(OAuthProvider):
             A configured :class:`OIDCProvider` instance.
 
         Raises:
-            ValueError: If required endpoints are missing from the document.
+            ValueError: If the document's `issuer` does not exactly equal
+                the requested `issuer` (compared as given, with no
+                trailing-slash normalization), or if required endpoints are
+                missing from the document.
             httpx.HTTPStatusError: If the discovery HTTP request fails.
         """
         import httpx
@@ -116,6 +123,17 @@ class OIDCProvider(OAuthProvider):
             resp = await client.get(discovery_url)
             resp.raise_for_status()
             doc: dict[str, Any] = resp.json()
+
+        # The discovery document must be for the issuer we asked about:
+        # accepting endpoints from a different issuer would send credentials
+        # and tokens to the wrong party. Compare exactly as given — a
+        # trailing-slash difference is a mismatch, not a formatting detail.
+        discovered_issuer = doc.get("issuer")
+        if discovered_issuer != issuer:
+            raise ValueError(
+                "OIDC discovery issuer mismatch: requested "
+                f"{issuer!r}, document declares {discovered_issuer!r}."
+            )
 
         authorization_endpoint = doc.get("authorization_endpoint")
         token_endpoint = doc.get("token_endpoint")
@@ -138,7 +156,18 @@ class OIDCProvider(OAuthProvider):
             scopes=scopes,
             user_scopes=user_scopes,
             user_endpoint=doc.get("userinfo_endpoint"),
-            user_id_fn=user_id_fn,
+            # `sub` is the standard OIDC subject claim: default to it when
+            # the IdP exposes userinfo and the caller gave no extractor, so
+            # fetch_user works out of the box.
+            user_id_fn=(
+                user_id_fn
+                if user_id_fn is not None
+                else (
+                    (lambda u: u["sub"])
+                    if doc.get("userinfo_endpoint")
+                    else None
+                )
+            ),
             group_scopes=group_scopes,
             code_challenge=code_challenge,
             code_challenge_method=code_challenge_method,
