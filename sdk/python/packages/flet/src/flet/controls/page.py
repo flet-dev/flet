@@ -1883,7 +1883,7 @@ class Page(BasePage):
 
         if is_desktop and on_open_authorization_url is not None:
             # Desktop honors a custom opener for the loopback flow.
-            session.set_loopback_opener(on_open_authorization_url)
+            session._loopback_opener = on_open_authorization_url
 
         try:
             authorization_url, state = self._get_authorization_data_compat(

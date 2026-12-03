@@ -85,18 +85,10 @@ class WebAuthSession:
     # Whether this session's authenticate() is waiting on the client. The
     # client's cancel isn't per session, so only that session may send it.
     _waiting: bool = field(default=False, repr=False)
+    # Opens the browser on desktop instead of UrlLauncher; receives the
+    # authorization URL and may return an awaitable. Set by `Page.login` to
+    # honor `on_open_authorization_url`.
     _loopback_opener: Callable[[str], Any] | None = field(default=None, repr=False)
-
-    def set_loopback_opener(self, opener: Callable[[str], Any] | None) -> None:
-        """
-        Set a custom opener for the desktop loopback flow.
-
-        The opener receives the authorization URL and may return an
-        awaitable. Used by `Page.login` to honor
-        `on_open_authorization_url` on desktop; direct `WebAuth` callers
-        normally leave the default (`UrlLauncher`) opener in place.
-        """
-        self._loopback_opener = opener
 
     async def authenticate(
         self,
