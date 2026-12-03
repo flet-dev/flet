@@ -222,7 +222,7 @@ class ServiceRegistry(Service):
                 return
             restore = self.__snapshot_update_state()
             try:
-                self.__internal_update()
+                self._internal_update()
             except BaseException:
                 if not self.__was_sent(service):
                     for i in range(len(self._services) - 1, -1, -1):
@@ -325,22 +325,7 @@ class ServiceRegistry(Service):
             removed_count = original_len - len(self._services)
             if removed_count > 0:
                 logger.debug("Removed %s services from the registry", removed_count)
-                self.__internal_update()
-
-    def __internal_update(self):
-        """
-        Push an update without marking the handler's update-called flag.
-
-        Why: service (un)registration is internal bookkeeping, not a user-driven
-        `.update()`. Leaving the flag untouched keeps the auto-update behavior
-        based solely on whether the user called `.update()` themselves.
-        """
-        was_called = context.was_update_called()
-        try:
-            self.update()
-        finally:
-            if not was_called:
-                context.reset_update_called()
+                self._internal_update()
 
 
 @dataclass
@@ -971,7 +956,17 @@ class Page(BasePage):
                 whole page state.
         """
         context.mark_update_called()
+        self._send_update(*controls)
 
+    def _send_update(self, *controls: BaseControl) -> None:
+        """
+        Sends pending changes like `update()`, without counting as an explicit
+        `.update()` that turns auto-update off.
+
+        Args:
+            *controls: Specific controls to patch. When omitted, patches the
+                whole page state.
+        """
         if len(controls) == 0:
             self.__update(self)
         else:
@@ -1352,7 +1347,7 @@ class Page(BasePage):
             )
             await self._trigger_event("views_pop_until", event_data=None, e=e)
 
-        self.update()
+        self._internal_update()
 
     def get_upload_url(self, file_name: str, expires: int) -> str:
         """

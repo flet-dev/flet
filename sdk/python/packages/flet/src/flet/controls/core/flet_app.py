@@ -460,7 +460,7 @@ class FletApp(LayoutControl):
                     if inspect.isawaitable(result):
                         result = await result
             finally:
-                await session.after_event(session.index.get(self._i))
+                await session.after_event(self)
             if result is HostRequest.UNHANDLED:
                 return _unhandled_request(e)
             return {"result": result}

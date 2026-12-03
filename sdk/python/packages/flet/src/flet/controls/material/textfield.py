@@ -453,7 +453,10 @@ class TextField(FormFieldControl, AdaptiveControl):
     """
 
     value: Annotated[
-        Optional[str], ClientPolicy.WRITABLE, ClientPolicy.ENABLED_ONLY
+        Optional[str],
+        ClientPolicy.WRITABLE,
+        ClientPolicy.ENABLED_ONLY,
+        ClientPolicy.EDITABLE_ONLY,
     ] = ""
     """
     Current value of this text field.
@@ -783,7 +786,9 @@ class TextField(FormFieldControl, AdaptiveControl):
     """
 
     on_change: Annotated[
-        Optional[ControlEventHandler["TextField"]], ClientPolicy.ENABLED_ONLY
+        Optional[ControlEventHandler["TextField"]],
+        ClientPolicy.ENABLED_ONLY,
+        ClientPolicy.EDITABLE_ONLY,
     ] = None
     """
     Called when the typed input for the TextField has changed.

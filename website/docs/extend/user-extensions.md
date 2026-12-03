@@ -338,7 +338,7 @@ Generally, there are three types of controls in Flet:
 
 When creating a visual control that should participate in layout (size, position, transforms, margin, etc.), define a dataclass-based control annotated with `@ft.control("control_name")` and inherit from [`LayoutControl`](../controls/layoutcontrol.md). In its Dart counterpart (`src/flet_spinkit.dart`), wrap your Flutter widget with `LayoutControl(...)`.
 
-When creating a dialog or other popup control (opened with `page.show_dialog(...)`), define a dataclass-based control annotated with `@ft.control("control_name")` and inherit from [`DialogControl`](../controls/dialogcontrol.md). In its Dart counterpart, show the dialog/popup (for example, `showDialog` or `showModalBottomSheet`) and return a placeholder widget like `SizedBox.shrink()` instead of wrapping with `LayoutControl(...)` or `BaseControl(...)`.
+When creating a dialog or other popup control (opened with `page.show_dialog(...)`), define a dataclass-based control annotated with `@ft.control("control_name")` and inherit from [`DialogControl`](../controls/dialogcontrol.md). In its Dart counterpart, show the dialog/popup (for example, `showDialog` or `showModalBottomSheet`) and return a placeholder widget like `SizedBox.shrink()` instead of wrapping with `LayoutControl(...)` or `BaseControl(...)`. When the popup closes with a result, send the value and trigger `change` before you send `open=False` and trigger `dismiss`: Python ignores a closed dialog's `change`. See [dialogs that report a pick](../updates/breaking-changes/v1-2-0/client-writable-properties.md#migration-guide).
 
 When creating a service control (Clipboard, Battery, Audio, etc.), define a dataclass-based control annotated with `@ft.control("control_name")` and inherit from [`Service`](../controls/service.md). In its Dart counterpart, implement `FletService` and register it via `FletExtension.createService` (no widget wrapper).
 
@@ -505,9 +505,10 @@ widget.control.updateProperties({"stars": stars});
 widget.control.triggerEvent("change", stars);
 ```
 
-Mark each field the Dart code sends with `Annotated[..., ft.ClientPolicy.WRITABLE]`.
-Add `ft.ClientPolicy.ENABLED_ONLY` to each field or handler that the widget updates or calls
-only while enabled.
+Mark each field the Dart code sends with [`ClientPolicy.WRITABLE`][flet.ClientPolicy.WRITABLE], as in
+`Annotated[..., ft.ClientPolicy.WRITABLE]`. Add [`ClientPolicy.ENABLED_ONLY`][flet.ClientPolicy.ENABLED_ONLY] to each field or handler that the
+widget updates or calls only while enabled. If the control has a `read_only` field, add
+[`ClientPolicy.EDITABLE_ONLY`][flet.ClientPolicy.EDITABLE_ONLY] to the fields and handlers the widget doesn't update or call while read-only.
 
 ```python
 from typing import Annotated, Optional
@@ -524,7 +525,9 @@ class Rating(ft.LayoutControl):
 ```
 
 For events that only Python dispatches, mark the `on_*` handler with
-`ft.ClientPolicy.SERVER_ONLY_EVENT`. Subclasses inherit both restrictions.
+[`ClientPolicy.SERVER_ONLY_EVENT`][flet.ClientPolicy.SERVER_ONLY_EVENT]. For a `bool` field the widget only ever sets to `False`, such as an `open` the user
+can close but not open, add [`ClientPolicy.CLOSE_ONLY`][flet.ClientPolicy.CLOSE_ONLY]. Subclasses inherit these restrictions.
+[`ClientPolicy`][flet.ClientPolicy] describes each marker.
 
 Python ignores any other property it receives, because a client can send anything. Treat
 a marked field as user input in the same way as the data of an event: it can hold any
