@@ -1637,9 +1637,12 @@ class BaseBuildCommand(BaseFlutterCommand):
                 from flet_cli.utils.template_cache import get_cached_template_zip
 
                 template_source = DEFAULT_TEMPLATE_URL.format(version=template_ref)
-                template_url = str(
-                    get_cached_template_zip(template_source, template_ref)
-                )
+                try:
+                    template_url = str(
+                        get_cached_template_zip(template_source, template_ref)
+                    )
+                except Exception as e:
+                    self.cleanup(1, f"Unable to download the build template: {e}")
                 checkout = None
 
         hash.update(template_source)

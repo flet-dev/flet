@@ -73,6 +73,7 @@
 * flet-color-pickers: `ColorPicker` and `SlidePicker` now update `color` in Python when the user picks a color, like the other pickers do. `ColorPicker` sent it under another name and `SlidePicker` didn't send it, so `color` kept its initial value ([#7163](https://github.com/flet-dev/flet/pull/7163)) by @joaoaracheski.
 * Fix `flet build` waiting forever, without showing a prompt, when a command it runs asks for input, and using a full CPU core while a command it streams keeps running after closing its output by @ndonkoHenri.
 * Fix the Windows console staying in the UTF-8 code page after `flet build` is interrupted by @ndonkoHenri.
+* Fix `flet build` failing on every later run after a proxy answered the build template download with a web page, and waiting forever when the template download stops receiving data by @ndonkoHenri.
 
 ### Documentation
 
