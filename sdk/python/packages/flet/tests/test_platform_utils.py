@@ -23,6 +23,11 @@ class TestIsLinuxServer:
         monkeypatch.setenv("WAYLAND_DISPLAY", "")
         assert platform_utils.is_linux_server()
 
+    def test_empty_x11_display_is_server(self, monkeypatch):
+        """An empty `DISPLAY` names no X11 display, so the host is headless."""
+        monkeypatch.setenv("DISPLAY", "")
+        assert platform_utils.is_linux_server()
+
     def test_wayland_display_is_not_server(self, monkeypatch):
         """A Wayland session without XWayland sets only `WAYLAND_DISPLAY`."""
         monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")

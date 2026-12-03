@@ -118,9 +118,9 @@ def is_linux_server():
     The environment is considered a Linux server when:
     - the host platform is Linux and not mobile;
     - it is not Windows Subsystem for Linux (WSL);
-    - the `DISPLAY` (X11) environment variable is not set and the
-      `WAYLAND_DISPLAY` (Wayland) one is not set or empty, so there is no display
-      to open a window on. A Wayland session without XWayland sets only
+    - neither the `DISPLAY` (X11) nor the `WAYLAND_DISPLAY` (Wayland)
+      environment variable has a non-empty value, so there is no display to open
+      a window on. A Wayland session without XWayland sets only
       `WAYLAND_DISPLAY`.
 
     Returns:
@@ -133,9 +133,7 @@ def is_linux_server():
             with open(p, encoding="utf-8") as file:
                 if "microsoft" in file.read():
                     return False  # it's WSL, not a server
-        return os.environ.get("DISPLAY") is None and not os.environ.get(
-            "WAYLAND_DISPLAY"
-        )
+        return not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY")
     return False
 
 
