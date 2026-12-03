@@ -1,9 +1,12 @@
 package dev.flet.flet;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Bundle;
 import android.util.Log;
 
 import androidx.activity.ComponentActivity;
@@ -11,11 +14,10 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.browser.auth.AuthTabIntent;
+import androidx.browser.customtabs.CustomTabsClient;
 
 import java.lang.ref.WeakReference;
-import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import io.flutter.embedding.engine.plugins.FlutterPlugin;
@@ -30,12 +32,13 @@ import io.flutter.plugin.common.MethodChannel.Result;
  * Platform WebAuth: open a sign-in URL and return the redirect callback URL.
  * No OAuth protocol logic (PKCE/state/token) — that stays in Python.
  *
- * <p>Always uses Chrome
+ * <p>Uses Chrome
  * <a href="https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab">Auth Tab</a>
- * when a launcher is available (Chrome 137+). Per Chrome docs, AuthTabIntent
- * falls back to a Custom Tab automatically on older browsers. OAuth still requires a
- * redirect URI ({@code <scheme>://oauth_callback}); Auth Tab captures it without an
- * intent-filter when Auth Tab is supported.
+ * when available (Chrome 137+), without pinning any browser package: otherwise
+ * the intent falls back to a Custom Tab in the user's default browser.
+ * OAuth still requires a redirect URI ({@code <scheme>://oauth_callback});
+ * Auth Tab captures it without an intent-filter when Auth Tab is supported,
+ * and the Custom Tab fallback returns through {@link WebAuthRedirectActivity}.
  */
 public class FletWebAuthPlugin
     implements FlutterPlugin, MethodCallHandler, ActivityAware {
@@ -43,44 +46,46 @@ public class FletWebAuthPlugin
   private static final String CHANNEL = "dev.flet/web_auth";
   private static final String TAG = "FletWebAuth";
 
-  private static final List<String> CHROME_PACKAGES =
-      Arrays.asList(
-          "com.android.chrome",
-          "com.chrome.beta",
-          "com.chrome.dev",
-          "com.chrome.canary",
-          "com.google.android.apps.chrome");
+  /** Meta-data key written by `flet build` with the build-time scheme. */
+  static final String CALLBACK_SCHEME_META_DATA = "dev.flet.web_auth.callback_scheme";
 
   @Nullable private static WeakReference<FletWebAuthPlugin> activePlugin;
 
   private MethodChannel channel;
+  @Nullable private Context appContext;
   private Activity activity;
   private ActivityPluginBinding activityBinding;
   @Nullable private ActivityResultLauncher<Intent> authTabLauncher;
   @Nullable private PendingAuth pending;
 
   /**
-   * Optional: {@link WebAuthRedirectActivity} may still deliver a custom-scheme
-   * hop when Auth Tab falls back to a plain Custom Tab on older Chrome.
+   * Deliver a custom-scheme redirect to the pending authenticate call.
+   * ({@link WebAuthRedirectActivity} may still deliver a custom-scheme hop
+   * when Auth Tab falls back to a plain Custom Tab on older Chrome.)
+   *
+   * @return true when a pending call consumed the redirect (the caller may
+   *     then bring the app to the foreground).
    */
-  static void onRedirectUri(@NonNull Uri uri) {
+  static boolean onRedirectUri(@NonNull Uri uri) {
     FletWebAuthPlugin plugin = activePlugin != null ? activePlugin.get() : null;
     if (plugin == null || plugin.pending == null) {
-      return;
+      return false;
     }
     String expectedScheme = plugin.pending.scheme;
     if (expectedScheme != null
         && uri.getScheme() != null
         && !expectedScheme.equalsIgnoreCase(uri.getScheme())) {
-      return;
+      return false;
     }
     Map<String, Object> map = new HashMap<>();
     map.put("callback_url", uri.toString());
     plugin.finishPending(map);
+    return true;
   }
 
   @Override
   public void onAttachedToEngine(@NonNull FlutterPluginBinding binding) {
+    appContext = binding.getApplicationContext();
     channel = new MethodChannel(binding.getBinaryMessenger(), CHANNEL);
     channel.setMethodCallHandler(this);
     activePlugin = new WeakReference<>(this);
@@ -111,7 +116,11 @@ public class FletWebAuthPlugin
 
   @Override
   public void onDetachedFromActivityForConfigChanges() {
-    teardownActivity();
+    // A configuration change recreates the activity but the Flutter engine
+    // (and the pending MethodChannel result) survives: keep any in-flight
+    // login instead of cancelling it, and re-register the launcher on
+    // reattach.
+    teardownActivity(false);
   }
 
   @Override
@@ -121,20 +130,27 @@ public class FletWebAuthPlugin
 
   @Override
   public void onDetachedFromActivity() {
-    teardownActivity();
+    teardownActivity(true);
   }
 
-  private void teardownActivity() {
+  private void teardownActivity(boolean cancelPending) {
     activityBinding = null;
     activity = null;
-    authTabLauncher = null;
-    if (pending != null) {
+    if (authTabLauncher != null) {
+      authTabLauncher.unregister();
+      authTabLauncher = null;
+    }
+    if (cancelPending && pending != null) {
       finishPending(errorMap("cancelled", "Activity detached during WebAuth."));
     }
   }
 
   @Override
   public void onMethodCall(@NonNull MethodCall call, @NonNull Result result) {
+    if ("get_callback_scheme".equals(call.method)) {
+      result.success(buildCallbackScheme());
+      return;
+    }
     if ("cancel".equals(call.method)) {
       if (pending != null) {
         finishPending(errorMap("cancelled", "WebAuth cancelled."));
@@ -186,13 +202,10 @@ public class FletWebAuthPlugin
         builder.setEphemeralBrowsingEnabled(true);
       }
       AuthTabIntent authTabIntent = builder.build();
-      String chrome = findInstalledChromePackage();
-      if (chrome != null) {
-        authTabIntent.intent.setPackage(chrome);
-        Log.i(TAG, "Launching AuthTabIntent via " + chrome);
-      } else {
-        Log.i(TAG, "Launching AuthTabIntent (default Custom Tabs provider)");
-      }
+      // No browser package is pinned: Auth Tab is used when available and
+      // the intent otherwise falls back to a Custom Tab in the user's
+      // default browser.
+      Log.i(TAG, "Launching AuthTabIntent (no browser package pinned)");
       authTabIntent.launch(authTabLauncher, Uri.parse(url), scheme);
     } catch (Exception ex) {
       pending = null;
@@ -203,25 +216,48 @@ public class FletWebAuthPlugin
     }
   }
 
-  @Nullable
-  private String findInstalledChromePackage() {
-    if (activity == null) {
-      return null;
-    }
-    PackageManager pm = activity.getPackageManager();
-    for (String pkg : CHROME_PACKAGES) {
-      if (isPackageInstalled(pm, pkg)) {
-        return pkg;
+  /** The callback scheme `flet build` wrote into the app manifest meta-data. */
+  @NonNull
+  private Map<String, Object> buildCallbackScheme() {
+    Context context = activity != null ? activity : appContext;
+    String scheme = null;
+    if (context != null) {
+      try {
+        ApplicationInfo info =
+            context
+                .getPackageManager()
+                .getApplicationInfo(
+                    context.getPackageName(), PackageManager.GET_META_DATA);
+        Bundle metaData = info.metaData;
+        if (metaData != null) {
+          scheme = metaData.getString(CALLBACK_SCHEME_META_DATA);
+        }
+      } catch (PackageManager.NameNotFoundException e) {
+        Log.w(TAG, "Could not read WebAuth callback scheme meta-data", e);
       }
     }
-    return null;
+    if (scheme == null || scheme.isEmpty()) {
+      return errorMap(
+          "callback_scheme_unavailable",
+          "No WebAuth callback scheme was registered at build time.");
+    }
+    Map<String, Object> map = new HashMap<>();
+    map.put("callback_scheme", scheme);
+    return map;
   }
 
-  private static boolean isPackageInstalled(PackageManager pm, String packageName) {
+  private boolean isAuthTabSupported() {
+    Context context = activity != null ? activity : appContext;
+    if (context == null) {
+      return false;
+    }
     try {
-      pm.getPackageInfo(packageName, 0);
-      return true;
-    } catch (PackageManager.NameNotFoundException e) {
+      // Check the provider the unpinned intent would use (the default
+      // Custom Tabs provider); isAuthTabSupported requires that package.
+      String provider = CustomTabsClient.getPackageName(context, null);
+      return provider != null && CustomTabsClient.isAuthTabSupported(context, provider);
+    } catch (Exception e) {
+      Log.w(TAG, "Could not determine Auth Tab support", e);
       return false;
     }
   }
@@ -243,11 +279,18 @@ public class FletWebAuthPlugin
       return;
     }
     if (code == AuthTabIntent.RESULT_CANCELED) {
-      finishPending(
-          errorMap(
-              "cancelled",
-              "Authorization cancelled or Auth Tab unsupported (need Chrome 137+). "
-                  + "Update Chrome and try again."));
+      // Most cancellations are the user simply closing the tab; only claim
+      // Auth Tab is unsupported when it actually is.
+      if (isAuthTabSupported()) {
+        finishPending(errorMap("cancelled", "Authorization cancelled."));
+      } else {
+        finishPending(
+            errorMap(
+                "cancelled",
+                "Authorization cancelled. Auth Tab is not available on this "
+                    + "device (it needs Chrome 137+); the sign-in page was "
+                    + "opened in your default browser instead."));
+      }
       return;
     }
     finishPending(errorMap("authenticate_failed", "Auth Tab failed with result code " + code + "."));
