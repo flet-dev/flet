@@ -88,14 +88,17 @@ def _default_authorization_impl() -> "type[Authorization]":
 
     Deferring these imports keeps the auth subsystem out of the cold-start
     import graph for apps that never call `Page.login`.
+
+    `AuthorizationService` is the implementation on every platform,
+    including Pyodide: it builds the authorize URL with stdlib and does
+    token/user HTTP through the browser there (`httpx`/`oauthlib` are
+    excluded on Emscripten). Returning the abstract `Authorization` base
+    on Pyodide crashed `login()` with ``Authorization() takes no
+    arguments``.
     """
-    if not is_pyodide():
-        from flet.auth.authorization_service import AuthorizationService
+    from flet.auth.authorization_service import AuthorizationService
 
-        return AuthorizationService
-    from flet.auth.authorization import Authorization
-
-    return Authorization
+    return AuthorizationService
 
 
 logger = logging.getLogger("flet")

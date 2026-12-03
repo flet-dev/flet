@@ -1,14 +1,19 @@
 import base64
+import contextlib
 import hashlib
+import inspect
+import json
 import secrets
 import time
 from collections.abc import Mapping
 from typing import Any, Optional
+from urllib.parse import urlencode
 
 from flet.auth.authorization import Authorization
 from flet.auth.oauth_provider import OAuthProvider
 from flet.auth.oauth_token import OAuthToken
 from flet.auth.user import User
+from flet.utils.platform_utils import is_pyodide
 from flet.version import flet_version
 
 __all__ = ["AuthorizationService"]
@@ -20,6 +25,53 @@ def _generate_pkce_pair() -> tuple[str, str]:
     digest = hashlib.sha256(verifier.encode("ascii")).digest()
     challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
     return verifier, challenge
+
+
+async def _pyfetch_text(
+    url: str,
+    *,
+    method: str,
+    headers: dict[str, str],
+    body: Optional[str] = None,
+) -> str:
+    """Fetch `url` in the browser (Pyodide) and return the response text.
+
+    `httpx` cannot run on Emscripten (no sockets), so Pyodide apps go
+    through the browser's `fetch` via `pyodide.http.pyfetch` instead.
+    Non-2xx responses raise `RuntimeError` naming the status, mirroring
+    `httpx`'s `raise_for_status()` on the non-Pyodide path.
+    """
+    from pyodide.http import pyfetch
+
+    kwargs: dict[str, Any] = {"method": method, "headers": headers}
+    if body is not None:
+        kwargs["body"] = body
+    response = await pyfetch(url, **kwargs)
+    read_text = getattr(response, "string", None) or response.text
+    text = read_text()
+    if inspect.isawaitable(text):
+        text = await text
+    if response.status >= 400:
+        raise RuntimeError(f"HTTP {response.status} requesting {url}: {text}")
+    return text
+
+
+def _parse_token_payload(text: str) -> dict[str, Any]:
+    """Parse an OAuth token-endpoint JSON body (stdlib `oauthlib` stand-in)."""
+    payload = json.loads(text)
+    if not isinstance(payload, dict):
+        raise ValueError(f"Invalid token response: {text}")
+    if payload.get("error"):
+        description = payload.get("error_description") or payload["error"]
+        raise ValueError(f"Token request failed: {description}")
+    if "access_token" not in payload:
+        raise ValueError(f"Token response has no access_token: {text}")
+    if payload.get("expires_at") is None and payload.get("expires_in") is not None:
+        with contextlib.suppress(TypeError, ValueError):
+            payload["expires_at"] = time.time() + float(payload["expires_in"])
+    if isinstance(payload.get("scope"), str):
+        payload["scope"] = payload["scope"].split()
+    return payload
 
 
 class AuthorizationService(Authorization):
@@ -121,8 +173,6 @@ class AuthorizationService(Authorization):
         Returns:
             A tuple of `(authorization_url, state)`.
         """
-        from oauthlib.oauth2 import WebApplicationClient
-
         self.state = secrets.token_urlsafe(16)
         effective_redirect = redirect_url or self.provider.redirect_url
         if not effective_redirect:
@@ -146,12 +196,36 @@ class AuthorizationService(Authorization):
             if self.provider.code_verifier:
                 self.__request_code_verifier = self.provider.code_verifier
 
-        client = WebApplicationClient(self.provider.client_id)
         params = dict(self.provider.authorization_params or {})
         if extra_authorization_params:
             # Caller-supplied extras fill gaps only; explicit provider params win.
             for key, value in extra_authorization_params.items():
                 params.setdefault(key, value)
+        if is_pyodide():
+            # oauthlib is excluded on Emscripten: build the same URL with
+            # stdlib. Extra/provider params fill in after the core fields.
+            query: dict[str, Any] = {
+                "response_type": "code",
+                "client_id": self.provider.client_id,
+                "redirect_uri": effective_redirect,
+            }
+            if self.scope:
+                query["scope"] = " ".join(self.scope)
+            query["state"] = self.state
+            if code_challenge:
+                query["code_challenge"] = code_challenge
+                if code_challenge_method:
+                    query["code_challenge_method"] = code_challenge_method
+            for key, value in params.items():
+                query.setdefault(key, value)
+            separator = "&" if "?" in self.provider.authorization_endpoint else "?"
+            return (
+                f"{self.provider.authorization_endpoint}{separator}{urlencode(query)}"
+            ), self.state
+
+        from oauthlib.oauth2 import WebApplicationClient
+
+        client = WebApplicationClient(self.provider.client_id)
         authorization_url = client.prepare_request_uri(
             self.provider.authorization_endpoint,
             effective_redirect,
@@ -163,9 +237,7 @@ class AuthorizationService(Authorization):
         )
         return authorization_url, self.state
 
-    async def request_token(
-        self, code: str, *, code_verifier: Optional[str] = None
-    ):
+    async def request_token(self, code: str, *, code_verifier: Optional[str] = None):
         """
         Exchange authorization code for access token and optional profile data.
 
@@ -180,15 +252,42 @@ class AuthorizationService(Authorization):
             httpx.HTTPStatusError: If token endpoint returns a non-success status.
         """
 
-        import httpx
-        from oauthlib.oauth2 import WebApplicationClient
-
         verifier = (
             code_verifier
             if code_verifier is not None
             else self.__request_code_verifier or self.provider.code_verifier
         )
         redirect_uri = self.__request_redirect_url or self.provider.redirect_url
+        headers = self.__get_default_headers()
+        headers["content-type"] = "application/x-www-form-urlencoded"
+
+        if is_pyodide():
+            # httpx/oauthlib are excluded on Emscripten: POST the same
+            # form body through the browser and parse JSON with stdlib.
+            form: dict[str, str] = {
+                "grant_type": "authorization_code",
+                "code": code,
+                "client_id": self.provider.client_id,
+            }
+            if redirect_uri:
+                form["redirect_uri"] = redirect_uri
+            if verifier:
+                form["code_verifier"] = verifier
+            if self.provider.client_secret:
+                form["client_secret"] = self.provider.client_secret
+            text = await _pyfetch_text(
+                self.provider.token_endpoint,
+                method="POST",
+                headers=headers,
+                body=urlencode(form),
+            )
+            self.__token = self.__convert_token(_parse_token_payload(text))
+            await self.__fetch_user_and_groups()
+            return
+
+        import httpx
+        from oauthlib.oauth2 import WebApplicationClient
+
         client = WebApplicationClient(self.provider.client_id)
         data = client.prepare_request_body(
             code=code,
@@ -197,8 +296,6 @@ class AuthorizationService(Authorization):
             include_client_id=True,
             code_verifier=verifier,
         )
-        headers = self.__get_default_headers()
-        headers["content-type"] = "application/x-www-form-urlencoded"
 
         async with httpx.AsyncClient(follow_redirects=True) as client:
             resp = await client.post(
@@ -274,10 +371,35 @@ class AuthorizationService(Authorization):
         ):
             return None
 
+        assert self.__token is not None
+        headers = self.__get_default_headers()
+        headers["content-type"] = "application/x-www-form-urlencoded"
+
+        if is_pyodide():
+            form: dict[str, str] = {
+                "grant_type": "refresh_token",
+                "refresh_token": self.__token.refresh_token,
+                "client_id": self.provider.client_id,
+            }
+            if self.provider.redirect_url:
+                form["redirect_uri"] = self.provider.redirect_url
+            if self.provider.client_secret:
+                form["client_secret"] = self.provider.client_secret
+            text = await _pyfetch_text(
+                self.provider.token_endpoint,
+                method="POST",
+                headers=headers,
+                body=urlencode(form),
+            )
+            t = _parse_token_payload(text)
+            if t.get("refresh_token") is None:
+                t["refresh_token"] = self.__token.refresh_token
+            self.__token = self.__convert_token(t)
+            return None
+
         import httpx
         from oauthlib.oauth2 import WebApplicationClient
 
-        assert self.__token is not None
         client = WebApplicationClient(self.provider.client_id)
         data = client.prepare_refresh_body(
             client_id=self.provider.client_id,
@@ -285,9 +407,6 @@ class AuthorizationService(Authorization):
             refresh_token=self.__token.refresh_token,
             redirect_uri=self.provider.redirect_url,
         )
-        headers = self.__get_default_headers()
-        headers["content-type"] = "application/x-www-form-urlencoded"
-
         async with httpx.AsyncClient(follow_redirects=True) as client:
             refresh_resp = await client.post(
                 self.provider.token_endpoint, content=data, headers=headers
@@ -315,13 +434,21 @@ class AuthorizationService(Authorization):
             httpx.HTTPStatusError: If user endpoint request fails.
         """
 
-        import httpx
-
         assert self.__token is not None
         assert self.provider.user_endpoint is not None
 
         headers = self.__get_default_headers()
         headers["Authorization"] = f"Bearer {self.__token.access_token}"
+
+        if is_pyodide():
+            text = await _pyfetch_text(
+                self.provider.user_endpoint, method="GET", headers=headers
+            )
+            assert self.provider.user_id_fn is not None
+            uj = json.loads(text)
+            return User(uj, str(self.provider.user_id_fn(uj)))
+
+        import httpx
 
         async with httpx.AsyncClient(follow_redirects=True) as client:
             user_resp = await client.get(self.provider.user_endpoint, headers=headers)
