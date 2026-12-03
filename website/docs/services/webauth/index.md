@@ -82,8 +82,11 @@ web apps, setting it selects the server-callback `page.login` path instead
 Pass `expect={"state": "..."}` to `session.authenticate(...)` to accept
 only callbacks carrying those exact query/fragment parameters (scheme,
 host, port, and path must also match `session.redirect_url`).
-Non-matching callbacks are ignored and the wait continues; `page.login`
-always passes its OAuth `state` this way. Failures raise
+On web, on desktop, and on Android's redirect activity (which other apps
+can send URLs to), a non-matching callback is ignored and the wait
+continues. The iOS sign-in sheet and Android's Auth Tab end with the
+redirect they reach, so there a non-matching one fails with
+`invalid_callback`. `page.login` always passes its OAuth `state` this way. Failures raise
 `flet.WebAuthError` with a stable `code` (`cancelled`, `timeout`,
 `popup_blocked`, `no_browser`, `invalid_url`, `invalid_redirect_url`,
 `concurrent_authenticate`, `already_used`, `invalid_callback`,

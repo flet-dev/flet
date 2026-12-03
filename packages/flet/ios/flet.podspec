@@ -1,6 +1,11 @@
+require 'yaml'
+
+# The package's own version, so the two never drift apart.
+pubspec = YAML.load_file(File.join(__dir__, '..', 'pubspec.yaml'))
+
 Pod::Spec.new do |s|
   s.name             = 'flet'
-  s.version          = '1.1.4'
+  s.version          = pubspec['version'].to_s.sub(/[+].*/, '')
   s.summary          = 'Flet Flutter package with native WebAuth support'
   s.description      = 'Flet core Flutter package'
   s.homepage         = 'https://flet.dev'

@@ -92,7 +92,9 @@ final class FletWebAuthPlugin: NSObject, FlutterPlugin, ASWebAuthenticationPrese
     pendingResult = result
 
     // Declared first so the completion handler can check session identity.
-    var authSessionRef: ASWebAuthenticationSession?
+    // Weak: the session owns this handler, so a strong capture would keep
+    // every session alive. `self.session` holds it until it completes.
+    weak var authSessionRef: ASWebAuthenticationSession?
     let authSession = ASWebAuthenticationSession(
       url: url,
       callbackURLScheme: callbackScheme

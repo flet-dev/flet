@@ -11,10 +11,22 @@ const _callbackFileName = 'web_auth_callback.html';
 
 Completer<Map<String, dynamic>>? _activeCompleter;
 
+/// A page's path as hosts with "clean URLs" may serve it: without a trailing
+/// slash or `.html`. Such a host sends `/web_auth_callback.html?…` on to
+/// `/web_auth_callback?…`, and the callback page then posts that URL.
+String _pagePath(String path) {
+  var page = path;
+  while (page.endsWith('/')) {
+    page = page.substring(0, page.length - 1);
+  }
+  return page.endsWith('.html') ? page.substring(0, page.length - 5) : page;
+}
+
 /// Whether [callbackUrl] is the callback [redirectUrl] waits for.
 ///
-/// Scheme, host, port and path must match, and every `expect` entry must be
-/// present with exactly that value (query string first, then fragment).
+/// Scheme, host, port and path must match (the path with or without `.html`
+/// and a trailing slash), and every `expect` entry must be present with
+/// exactly that value (query string first, then fragment).
 bool _matchesCallback(
     String callbackUrl, String redirectUrl, Map<String, String>? expect) {
   final callback = Uri.tryParse(callbackUrl);
@@ -25,7 +37,7 @@ bool _matchesCallback(
   if (callback.scheme != redirect.scheme ||
       callback.host != redirect.host ||
       callback.port != redirect.port ||
-      callback.path != redirect.path) {
+      _pagePath(callback.path) != _pagePath(redirect.path)) {
     return false;
   }
   if (expect != null) {

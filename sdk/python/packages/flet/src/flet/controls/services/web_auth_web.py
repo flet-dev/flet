@@ -6,6 +6,14 @@ from urllib.parse import parse_qs, urlparse
 WEB_AUTH_CALLBACK_PATH = "/web_auth_callback.html"
 
 
+def _page_path(path: str) -> str:
+    """A page's path as hosts with "clean URLs" may serve it: without a
+    trailing slash or ``.html``. Such a host sends
+    ``/web_auth_callback.html?…`` on to ``/web_auth_callback?…``."""
+    page = path.rstrip("/")
+    return page.removesuffix(".html")
+
+
 def matches_callback_url(
     callback_url: str | None,
     redirect_url: str,
@@ -13,7 +21,8 @@ def matches_callback_url(
 ) -> bool:
     """Whether ``callback_url`` is the callback ``redirect_url`` waits for.
 
-    Scheme, host, port and path must equal the redirect URL's. Every
+    Scheme, host, port and path must equal the redirect URL's, the path
+    with or without ``.html`` and a trailing slash. Every
     ``expect`` entry must be present with exactly that value, looked up in
     the callback's query string first and then its fragment.
     """
@@ -26,7 +35,7 @@ def matches_callback_url(
             callback.scheme.lower() != redirect.scheme.lower()
             or (callback.hostname or "").lower() != (redirect.hostname or "").lower()
             or callback.port != redirect.port
-            or callback.path != redirect.path
+            or _page_path(callback.path) != _page_path(redirect.path)
         ):
             return False
         if expect:

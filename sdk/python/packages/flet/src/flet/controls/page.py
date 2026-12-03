@@ -1468,6 +1468,18 @@ class Page(BasePage):
             kwargs["extra_authorization_params"] = extra_authorization_params
         if accepts_kwargs or "redirect_url" in params:
             kwargs["redirect_url"] = redirect_url
+        elif redirect_url is not None:
+            # Its URL keeps its own redirect, which WebAuth isn't listening
+            # on: the sign-in would never come back, and the login would only
+            # end with a timeout. Say so now.
+            logger.warning(
+                "%s.get_authorization_data() takes no redirect_url, so its "
+                "sign-in page won't return to WebAuth's %s and this login "
+                "will time out. Accept redirect_url (and ensure_pkce) keyword "
+                "arguments, as Authorization.get_authorization_data() does.",
+                type(authorization).__name__,
+                redirect_url,
+            )
         if accepts_kwargs or "ensure_pkce" in params:
             kwargs["ensure_pkce"] = ensure_pkce
         return fn(**kwargs)
@@ -1669,9 +1681,7 @@ class Page(BasePage):
         # provider.redirect_url (see plan 004 Resolved decisions).
         use_server_callback = False
         if self.web and not pyodide:
-            use_server_callback = bool(
-                selects_server_callback or provider.redirect_url
-            )
+            use_server_callback = bool(selects_server_callback or provider.redirect_url)
         elif (
             not self.web
             and self._is_webauth_login_platform()
@@ -1778,9 +1788,7 @@ class Page(BasePage):
         anything after that is reported via `on_login` only.
         """
         web_auth = WebAuth()
-        is_desktop = (
-            not self.web and not self._is_mobile_login_platform()
-        )
+        is_desktop = not self.web and not self._is_mobile_login_platform()
         try:
             session = await web_auth.start(
                 callback_scheme=callback_scheme,
@@ -1850,9 +1858,7 @@ class Page(BasePage):
                     # `timeout`, ...) so apps can branch on it; anything else
                     # is an unexpected authorize failure.
                     error=(
-                        ex.code
-                        if isinstance(ex, WebAuthError)
-                        else "authorize_failed"
+                        ex.code if isinstance(ex, WebAuthError) else "authorize_failed"
                     ),
                     error_description=str(ex),
                     authorization=auth,

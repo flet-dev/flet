@@ -155,9 +155,7 @@ async def test_start_on_web_uses_dart_derived_static_callback():
         )
         session = await web_auth.start()
         assert session.redirect_url == "http://127.0.0.1:8550/web_auth_callback.html"
-        assert web_auth._invoke_method.await_args.args[1] == {
-            "web_redirect_url": None
-        }
+        assert web_auth._invoke_method.await_args.args[1] == {"web_redirect_url": None}
     finally:
         _context_page.reset(token)
 
@@ -282,6 +280,31 @@ def test_matches_callback_url():
     )
 
 
+@pytest.mark.parametrize(
+    "served_as",
+    [
+        "/web_auth_callback",  # "clean URLs": Cloudflare, Vercel, Netlify
+        "/web_auth_callback/",
+        "/web_auth_callback.html/",
+    ],
+)
+def test_matches_callback_url_on_hosts_with_clean_urls(served_as):
+    redirect = "https://app.example/web_auth_callback.html"
+    assert matches_callback_url(
+        f"https://app.example{served_as}?fb_code=c&nonce=n", redirect, {"nonce": "n"}
+    )
+    under = "https://app.example/my-app/web_auth_callback.html"
+    assert matches_callback_url(
+        f"https://app.example/my-app{served_as}?state=s", under, {"state": "s"}
+    )
+    assert not matches_callback_url(
+        f"https://app.example/other{served_as}?state=s", under, {"state": "s"}
+    )
+    assert not matches_callback_url(
+        "https://app.example/web_auth_callback_x?state=s", redirect, {"state": "s"}
+    )
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "platform",
@@ -322,15 +345,19 @@ def test_static_callback_page_is_neutral_and_present():
     assert roots, "repo root not found from test file"
     root = roots[0]
     template_copy = (
-        "sdk/python/templates/build/"
-        "{{cookiecutter.out_dir}}/web/web_auth_callback.html"
+        "sdk/python/templates/build/{{cookiecutter.out_dir}}/web/web_auth_callback.html"
     )
+    # The two committed copies. `flet_web/web` is built from `client/web`
+    # and isn't in a clean checkout, so it's checked only when built.
     copies = [
         root / "client" / "web" / "web_auth_callback.html",
         root / template_copy,
-        root
-        / "sdk/python/packages/flet-web/src/flet_web/web/web_auth_callback.html",
     ]
+    built = (
+        root / "sdk/python/packages/flet-web/src/flet_web/web/web_auth_callback.html"
+    )
+    if built.parent.is_dir():
+        copies.append(built)
     for copy in copies:
         assert copy.is_file(), copy
         text = copy.read_text(encoding="utf-8")
@@ -405,6 +432,106 @@ async def test_loopback_ignores_wrong_expect_and_idle_connection(monkeypatch):
     finally:
         if idle is not None:
             idle.close()
+        _context_page.reset(token)
+
+
+def _bindable(port: int) -> bool:
+    """Whether the port can be listened on again, as asyncio would."""
+    probe = socket.socket()
+    probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        probe.bind(("127.0.0.1", port))
+        return True
+    except OSError:
+        return False
+    finally:
+        probe.close()
+
+
+@pytest.mark.asyncio
+async def test_two_desktop_sessions_at_once_each_get_their_own(monkeypatch):
+    s = _desktop_session(PagePlatform.WINDOWS)
+    token = _context_page.set(s.page)
+    monkeypatch.setattr(
+        "flet.controls.services.web_auth._open_loopback_url", lambda url: None
+    )
+    try:
+        first = await WebAuth().start()
+        second = await WebAuth().start()
+        assert first.redirect_url != second.redirect_url
+
+        async def answer(session, value: str) -> None:
+            await asyncio.sleep(0.05)
+            await asyncio.to_thread(
+                urlopen, f"{session.redirect_url}?code={value}&state={value}", timeout=5
+            )
+
+        results = await asyncio.gather(
+            first.authenticate("https://idp.example/a", expect={"state": "a"}),
+            second.authenticate("https://idp.example/b", expect={"state": "b"}),
+            answer(second, "b"),
+            answer(first, "a"),
+        )
+        assert "code=a" in results[0]
+        assert "code=b" in results[1]
+    finally:
+        _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ending", ["timeout", "cancel", "wait_for", "unused"])
+async def test_a_pinned_port_is_free_again_however_the_session_ends(
+    monkeypatch, ending
+):
+    s = _desktop_session(PagePlatform.WINDOWS)
+    token = _context_page.set(s.page)
+    monkeypatch.setattr(
+        "flet.controls.services.web_auth._open_loopback_url", lambda url: None
+    )
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    try:
+        session = await WebAuth().start(loopback_port=port)
+        assert not _bindable(port)
+        if ending == "timeout":
+            with pytest.raises(WebAuthError) as exc:
+                await session.authenticate("https://idp.example/a", timeout=0.2)
+            assert exc.value.code == "timeout"
+        elif ending == "cancel":
+            waiting = asyncio.create_task(
+                session.authenticate("https://idp.example/a", timeout=10)
+            )
+            await asyncio.sleep(0.05)
+            await session.cancel()
+            with pytest.raises(WebAuthError) as exc:
+                await waiting
+            assert exc.value.code == "cancelled"
+        elif ending == "wait_for":
+            with pytest.raises(asyncio.TimeoutError):
+                await asyncio.wait_for(
+                    session.authenticate("https://idp.example/a", timeout=10), 0.2
+                )
+        else:
+            await session.cancel()  # started, never used
+        assert _bindable(port)
+
+        # And a new sign-in on the same port works.
+        again = await WebAuth().start(loopback_port=port)
+
+        async def answer() -> None:
+            await asyncio.sleep(0.05)
+            await asyncio.to_thread(
+                urlopen, f"{again.redirect_url}?code=ok&state=s", timeout=5
+            )
+
+        callback, _ = await asyncio.gather(
+            again.authenticate("https://idp.example/b", expect={"state": "s"}),
+            answer(),
+        )
+        assert "code=ok" in callback
+    finally:
         _context_page.reset(token)
 
 

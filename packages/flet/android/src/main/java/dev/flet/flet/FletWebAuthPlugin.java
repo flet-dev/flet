@@ -71,10 +71,11 @@ public class FletWebAuthPlugin
     if (plugin == null || plugin.pending == null) {
       return false;
     }
-    String expectedScheme = plugin.pending.scheme;
-    if (expectedScheme != null
-        && uri.getScheme() != null
-        && !expectedScheme.equalsIgnoreCase(uri.getScheme())) {
+    // The redirect activity is exported, so any app can send it a URL with
+    // our scheme. Only this login's redirect ends the wait; anything else is
+    // ignored and the login goes on.
+    if (!plugin.pending.matches(uri)) {
+      Log.w(TAG, "Ignored a redirect that is not this login's");
       return false;
     }
     Map<String, Object> map = new HashMap<>();
@@ -194,7 +195,7 @@ public class FletWebAuthPlugin
       }
 
       boolean ephemeral = Boolean.TRUE.equals(args.get("ephemeral"));
-      pending = new PendingAuth(result, scheme);
+      pending = new PendingAuth(result, scheme, Uri.parse(redirectUrl), stringMap(args.get("expect")));
       activePlugin = new WeakReference<>(this);
 
       AuthTabIntent.Builder builder = new AuthTabIntent.Builder();
@@ -308,13 +309,69 @@ public class FletWebAuthPlugin
     return map;
   }
 
+  /** The `expect` argument as strings; empty when absent. */
+  @NonNull
+  private static Map<String, String> stringMap(@Nullable Object value) {
+    Map<String, String> map = new HashMap<>();
+    if (value instanceof Map) {
+      for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+        if (entry.getKey() != null && entry.getValue() != null) {
+          map.put(entry.getKey().toString(), entry.getValue().toString());
+        }
+      }
+    }
+    return map;
+  }
+
   private static final class PendingAuth {
     final Result result;
     final String scheme;
+    final Uri redirectUri;
+    final Map<String, String> expect;
 
-    PendingAuth(Result result, String scheme) {
+    PendingAuth(Result result, String scheme, Uri redirectUri, Map<String, String> expect) {
       this.result = result;
       this.scheme = scheme;
+      this.redirectUri = redirectUri;
+      this.expect = expect;
+    }
+
+    /**
+     * Whether {@code uri} is this login's redirect: the redirect URL's scheme,
+     * host and path, and every expected parameter, in the query or the
+     * fragment. The same test as `matches_callback_url` in Python.
+     */
+    boolean matches(@NonNull Uri uri) {
+      String uriScheme = uri.getScheme();
+      if (uriScheme == null || !uriScheme.equalsIgnoreCase(scheme)) {
+        return false;
+      }
+      if (!sameIgnoringCase(uri.getHost(), redirectUri.getHost())
+          || !orEmpty(uri.getPath()).equals(orEmpty(redirectUri.getPath()))) {
+        return false;
+      }
+      Uri fragment = null;
+      for (Map.Entry<String, String> entry : expect.entrySet()) {
+        String value = uri.getQueryParameter(entry.getKey());
+        if (value == null && uri.getEncodedFragment() != null) {
+          if (fragment == null) {
+            fragment = Uri.parse("flet://fragment/?" + uri.getEncodedFragment());
+          }
+          value = fragment.getQueryParameter(entry.getKey());
+        }
+        if (!entry.getValue().equals(value)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    private static boolean sameIgnoringCase(@Nullable String a, @Nullable String b) {
+      return orEmpty(a).equalsIgnoreCase(orEmpty(b));
+    }
+
+    private static String orEmpty(@Nullable String value) {
+      return value == null ? "" : value;
     }
   }
 }

@@ -81,13 +81,9 @@ class WebAuthSession:
     _loopback: LoopbackCapture | None = field(default=None, repr=False)
     _done: bool = field(default=False, repr=False)
     _cancelled: bool = field(default=False, repr=False)
-    _loopback_opener: Callable[[str], Any] | None = field(
-        default=None, repr=False
-    )
+    _loopback_opener: Callable[[str], Any] | None = field(default=None, repr=False)
 
-    def set_loopback_opener(
-        self, opener: Callable[[str], Any] | None
-    ) -> None:
+    def set_loopback_opener(self, opener: Callable[[str], Any] | None) -> None:
         """
         Set a custom opener for the desktop loopback flow.
 
@@ -119,7 +115,10 @@ class WebAuthSession:
             expect: Optional query/fragment parameters the callback must
                 carry to be accepted (see
                 :func:`flet.controls.services.web_auth_web.matches_callback_url`).
-                Non-matching callbacks are ignored and the wait continues.
+                A non-matching callback is ignored and the wait continues
+                on web, on desktop, and on Android's redirect activity. The
+                iOS sheet and Android's Auth Tab end at the redirect they
+                reach, so there it raises ``invalid_callback``.
                 ``page.login`` always passes its OAuth ``state``.
 
         Returns:
@@ -253,9 +252,7 @@ class WebAuth(Service):
             "WebAuth is supported on Android, iOS, web, Windows, Linux, and macOS."
         )
 
-    async def _resolve_web_redirect_url(
-        self, web_redirect_url: str | None
-    ) -> str:
+    async def _resolve_web_redirect_url(self, web_redirect_url: str | None) -> str:
         """Ask the browser (Dart) for the web redirect URL.
 
         Dart derives it from the real origin + base path, or validates an
@@ -363,9 +360,7 @@ class WebAuth(Service):
 
         if self._is_desktop_loopback_platform():
             if loopback_port is not None and not 1 <= int(loopback_port) <= 65535:
-                raise ValueError(
-                    "loopback_port must be a TCP port number (1-65535)."
-                )
+                raise ValueError("loopback_port must be a TCP port number (1-65535).")
             loopback = await LoopbackCapture.bind(
                 port=loopback_port,
                 complete_html=loopback_complete_html,

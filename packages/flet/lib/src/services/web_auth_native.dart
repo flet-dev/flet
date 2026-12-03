@@ -53,9 +53,10 @@ Future<Map<String, dynamic>> authenticateOnNative({
     }
     final map = Map<String, dynamic>.from(result);
     // Filter before completing the Python-visible result: a callback that
-    // is not ours must never be reported as this session's success. (The
-    // native session has ended by now, so it cannot keep waiting; Python
-    // surfaces this as an invalid_callback error instead.)
+    // is not ours must never be reported as this session's success. Android's
+    // redirect activity already ignores those and keeps waiting; the iOS
+    // sheet and the Auth Tab have ended at their redirect, so it can only
+    // be reported as invalid_callback.
     final callbackUrl = map["callback_url"]?.toString();
     if (callbackUrl != null &&
         !_matchesCallback(callbackUrl, args["redirect_url"]?.toString() ?? "",

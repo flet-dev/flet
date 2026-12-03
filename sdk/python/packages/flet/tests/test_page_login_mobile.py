@@ -183,9 +183,7 @@ async def test_login_android_webauth_success_skips_oauth_authorize(monkeypatch):
             )
 
             async def authenticate(url, *, ephemeral=False, timeout=300, expect=None):
-                session.authenticate_calls.append(
-                    {"url": url, "ephemeral": ephemeral}
-                )
+                session.authenticate_calls.append({"url": url, "ephemeral": ephemeral})
                 qs = parse_qs(urlparse(url).query)
                 state = qs.get("state", [""])[0]
                 captured["auth_url"] = url
@@ -203,9 +201,7 @@ async def test_login_android_webauth_success_skips_oauth_authorize(monkeypatch):
         assert self.provider.code_challenge == "provider-challenge"
         # ensure_pkce stored a per-request verifier on the auth service.
         assert self._AuthorizationService__request_code_verifier
-        captured["request_verifier"] = (
-            self._AuthorizationService__request_code_verifier
-        )
+        captured["request_verifier"] = self._AuthorizationService__request_code_verifier
 
     monkeypatch.setattr(AuthorizationService, "request_token", fake_request_token)
 
@@ -356,9 +352,7 @@ async def test_login_desktop_uses_webauth(monkeypatch, platform):
                 self.session.authenticate_calls.append(
                     {"url": url, "ephemeral": ephemeral}
                 )
-                return (
-                    f"http://127.0.0.1:8550/oauth_callback?code=desk&state={state}"
-                )
+                return f"http://127.0.0.1:8550/oauth_callback?code=desk&state={state}"
 
             self.session.authenticate = authenticate  # type: ignore[method-assign]
             return self.session
@@ -406,9 +400,7 @@ async def test_login_web_uses_webauth_by_default(monkeypatch):
                 )
                 qs = parse_qs(urlparse(url).query)
                 state = qs.get("state", [""])[0]
-                return (
-                    f"{self.session.redirect_url}?code=web-code&state={state}"
-                )
+                return f"{self.session.redirect_url}?code=web-code&state={state}"
 
             self.session.authenticate = authenticate  # type: ignore[method-assign]
             return self.session
@@ -473,9 +465,7 @@ async def test_logout_forces_ephemeral_reauth_on_next_login(monkeypatch):
             )
 
             async def authenticate(url, *, ephemeral=False, timeout=300, expect=None):
-                sess.authenticate_calls.append(
-                    {"url": url, "ephemeral": ephemeral}
-                )
+                sess.authenticate_calls.append({"url": url, "ephemeral": ephemeral})
                 qs = parse_qs(urlparse(url).query)
                 state = qs.get("state", [""])[0]
                 return f"{sess.redirect_url}?code=auth-code&state={state}"
@@ -542,9 +532,7 @@ async def test_web_logout_reauth_does_not_mutate_provider(monkeypatch):
                 )
                 qs = parse_qs(urlparse(url).query)
                 state = qs.get("state", [""])[0]
-                return (
-                    f"{self.session.redirect_url}?code=web-code&state={state}"
-                )
+                return f"{self.session.redirect_url}?code=web-code&state={state}"
 
             self.session.authenticate = authenticate  # type: ignore[method-assign]
             return self.session
@@ -578,10 +566,7 @@ def test_builtin_providers_redirect_url_optional():
     assert GitHubOAuthProvider("cid", "secret").redirect_url is None
     assert GoogleOAuthProvider("cid", "secret").redirect_url is None
     assert AzureOAuthProvider("cid", "secret").redirect_url is None
-    assert (
-        Auth0OAuthProvider("example.auth0.com", "cid", "secret").redirect_url
-        is None
-    )
+    assert Auth0OAuthProvider("example.auth0.com", "cid", "secret").redirect_url is None
     # Still accepted (not deprecated) when an app registers a server callback.
     assert (
         GitHubOAuthProvider(
@@ -640,9 +625,7 @@ async def test_login_web_redirect_url_set_uses_server_callback(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_login_pyodide_redirect_url_warns_and_uses_webauth(
-    monkeypatch, caplog
-):
+async def test_login_pyodide_redirect_url_warns_and_uses_webauth(monkeypatch, caplog):
     conn = _Conn()
     session = Session(conn)
     page = session.page
@@ -702,9 +685,7 @@ def _blocking_webauth(monkeypatch, release: asyncio.Event):
     class _BlockingFake(_FakeWebAuth):
         async def start(self, *, callback_scheme=None, loopback_port=None, **kwargs):
             self.start_calls.append(callback_scheme)
-            self.session = _FakeWebAuthSession(
-                f"{callback_scheme}://oauth_callback"
-            )
+            self.session = _FakeWebAuthSession(f"{callback_scheme}://oauth_callback")
 
             async def authenticate(url, *, ephemeral=False, timeout=300, expect=None):
                 self.session.authenticate_calls.append(
@@ -871,9 +852,7 @@ async def test_cancellation_resistant_authenticate_discarded_after_logout(
 
     class _StubbornFake(_FakeWebAuth):
         async def start(self, *, callback_scheme=None, loopback_port=None, **kwargs):
-            self.session = _FakeWebAuthSession(
-                f"{callback_scheme}://oauth_callback"
-            )
+            self.session = _FakeWebAuthSession(f"{callback_scheme}://oauth_callback")
 
             async def authenticate(url, *, ephemeral=False, timeout=300, expect=None):
                 self.session.authenticate_calls.append(
@@ -903,7 +882,7 @@ async def test_cancellation_resistant_authenticate_discarded_after_logout(
 
 
 @pytest.mark.asyncio
-async def test_login_old_authorization_signature_still_works(monkeypatch):
+async def test_login_old_authorization_signature_still_works(monkeypatch, caplog):
     """Custom Authorization classes with the pre-1.2 signatures keep working."""
     conn = _Conn()
     session = Session(conn)
@@ -944,23 +923,26 @@ async def test_login_old_authorization_signature_still_works(monkeypatch):
             self.session = _FakeWebAuthSession(
                 f"{callback_scheme}://oauth_callback",
                 callback_url=(
-                    f"{callback_scheme}://oauth_callback"
-                    "?code=old-code&state=old-state"
+                    f"{callback_scheme}://oauth_callback?code=old-code&state=old-state"
                 ),
             )
             return self.session
 
     monkeypatch.setattr("flet.controls.page.WebAuth", _OldFake)
 
-    await page.login(
-        _make_provider(),
-        callback_scheme="com.example.app.auth",
-        authorization=OldAuth,
-    )
-    await _flush()
+    with caplog.at_level(logging.WARNING, logger="flet"):
+        await page.login(
+            _make_provider(),
+            callback_scheme="com.example.app.auth",
+            authorization=OldAuth,
+        )
+        await _flush()
 
     assert token_codes == ["old-code"]
     assert login_events and not login_events[0].error
+    # Its URL can't carry WebAuth's redirect: a real provider wouldn't come
+    # back, so it is told why rather than left to time out.
+    assert "OldAuth.get_authorization_data() takes no redirect_url" in caplog.text
 
 
 @pytest.mark.asyncio

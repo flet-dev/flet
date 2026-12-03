@@ -811,7 +811,8 @@ class BaseBuildCommand(BaseFlutterCommand):
             help="WebAuth OAuth callback URI scheme for Android/iOS "
             "(e.g. `com.example.myapp.auth`). Defaults to `<bundle id>.auth`. "
             "Config: tool.flet.web_auth.callback_scheme. "
-            "Must match the scheme passed to page.login(callback_scheme=...).",
+            "The app reads it at run time; register "
+            "`<scheme>://oauth_callback` with the identity provider.",
         )
         parser.add_argument(
             "--android-signing-key-store",
@@ -1260,7 +1261,8 @@ class BaseBuildCommand(BaseFlutterCommand):
             or f"{org_name}.{project_name_slug}"
         )
 
-        # Prefer pyproject / CLI here; refreshed again after extensions register.
+        # Resolved once, here: the Android manifest and the iOS Info.plist
+        # are both rendered from this value.
         web_auth_resolved = self._resolve_web_auth_scheme_info(bundle_id=bundle_id)
         web_auth_callback_scheme = web_auth_resolved.scheme
         if web_auth_callback_scheme:
@@ -1880,10 +1882,6 @@ class BaseBuildCommand(BaseFlutterCommand):
                     f"Registered app user extensions {self.emojis['checkmark']}"
                 )
 
-        # Make sure template_data carries the resolved WebAuth callback
-        # scheme for the cookiecutter pass.
-        self.refresh_web_auth_template_scheme()
-
         self.apply_extension_settings()
 
     def apply_extension_settings(self):
@@ -1979,43 +1977,6 @@ class BaseBuildCommand(BaseFlutterCommand):
         except ValueError as e:
             self.cleanup(1, str(e))
         return resolved
-
-    def refresh_web_auth_template_scheme(self, log_style=None) -> Optional[str]:
-        """
-        Resolve WebAuth callback scheme into `template_data` for cookiecutter.
-
-        This is the single write of the scheme into the template data: the
-        cookiecutter pass renders it literally into the Android manifest
-        (redirect activity + meta-data) and, on iOS, the
-        `FletWebAuthCallbackScheme` Info.plist entry. There is no manifest
-        placeholder and no post-generation patching.
-
-        Returns:
-            The scheme string (default ``sanitize(<bundle id>).auth``).
-        """
-        assert self.options
-        assert self.get_pyproject
-        assert self.template_data is not None
-
-        resolved = self._resolve_web_auth_scheme_info(
-            bundle_id=self.template_data.get("bundle_id")
-        )
-        scheme = resolved.scheme
-        options = self.template_data.setdefault("_options", {})
-        options.setdefault("web_auth", {})["callback_scheme"] = scheme
-        if self.config_platform == "ios":
-            info_plist = options.setdefault("info_plist", {})
-            if scheme:
-                info_plist["FletWebAuthCallbackScheme"] = scheme
-            else:
-                info_plist.pop("FletWebAuthCallbackScheme", None)
-        if scheme and log_style is not None:
-            console.log(
-                f"WebAuth callback scheme: {scheme} (from {resolved.source})",
-                style=log_style,
-                markup=False,
-            )
-        return scheme
 
     def customize_icons(self):
         """

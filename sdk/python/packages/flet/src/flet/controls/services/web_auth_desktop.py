@@ -11,7 +11,6 @@ from flet.controls.services.web_auth_web import matches_callback_url
 
 # Shared callback segment: path on http(s)/loopback, host on mobile custom schemes.
 OAUTH_CALLBACK_PATH = "/oauth_callback"
-DEFAULT_LOOPBACK_PORT = 8550
 
 _LOOPBACK_COMPLETE_HTML = (
     "<!DOCTYPE html><html><head><meta charset='utf-8'>"
