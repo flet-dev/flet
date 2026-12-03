@@ -1542,7 +1542,9 @@ class Page(BasePage):
           ignored for redirect resolution (with a warning), and the three
           server-callback selectors above raise, as there is no server.
         * **Android/iOS** — WebAuth (Auth Tab / `ASWebAuthenticationSession`).
-          Pass `callback_scheme` (default `<bundle id>.auth` at build time).
+          The callback scheme registered at build time (default
+          `<bundle id>.auth`, sanitized) is used automatically; pass
+          `callback_scheme` only for builds that registered none.
         * **Windows/Linux/macOS with Python on the client machine** — WebAuth
           system browser + Python loopback on a free ephemeral port
           (`http://127.0.0.1:<port>/oauth_callback`); pass `loopback_port`
@@ -1589,8 +1591,10 @@ class Page(BasePage):
                 Classes written against the pre-1.2 `Authorization` signatures
                 keep working.
             callback_scheme: Custom URI scheme for mobile WebAuth redirects
-                (e.g. ``com.example.myapp.auth``). Required on Android/iOS;
-                ignored on web/desktop.
+                (e.g. ``com.example.myapp.auth``). Optional on Android/iOS:
+                when omitted, the scheme registered at build time is used;
+                when passed, it must match that registered scheme. Ignored
+                on web/desktop.
             loopback_port: Optional fixed loopback port for desktop WebAuth
                 (Windows/Linux/macOS). `None` (default) picks a free
                 ephemeral port. Ignored on mobile/web.

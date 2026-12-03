@@ -76,6 +76,37 @@ Future<Map<String, dynamic>> authenticateOnNative({
   }
 }
 
+/// Ask the native plugin for the WebAuth callback scheme that `flet build`
+/// registered in the app at build time (Android manifest meta-data /
+/// iOS `FletWebAuthCallbackScheme` Info.plist key).
+Future<Map<String, dynamic>> resolveMobileCallbackScheme() async {
+  try {
+    final result = await _channel.invokeMethod<dynamic>("get_callback_scheme");
+    if (result is Map) {
+      final map = Map<String, dynamic>.from(result);
+      final scheme = map["callback_scheme"]?.toString();
+      if (scheme != null && scheme.isNotEmpty) {
+        return {"callback_scheme": scheme};
+      }
+      if (map["error"] != null) {
+        return map;
+      }
+    } else if (result is String && result.isNotEmpty) {
+      return {"callback_scheme": result};
+    }
+    return {
+      "error": "callback_scheme_unavailable",
+      "error_description":
+          "No WebAuth callback scheme was registered at build time.",
+    };
+  } on PlatformException catch (e) {
+    return {
+      "error": "callback_scheme_unavailable",
+      "error_description": e.message ?? e.code,
+    };
+  }
+}
+
 Future<void> cancelOnNative() async {
   try {
     await _channel.invokeMethod("cancel");

@@ -32,6 +32,15 @@ class WebAuthService extends FletService {
           'error': 'unsupported_platform',
           'error_description': 'WebAuth redirect resolution is web-only.',
         };
+      case "resolve_mobile_callback_scheme":
+        if (kIsWeb) {
+          return {
+            'error': 'unsupported_platform',
+            'error_description':
+                'Mobile callback scheme resolution is not available on web.',
+          };
+        }
+        return web_auth_native.resolveMobileCallbackScheme();
       case "authenticate":
         if (kIsWeb) {
           final timeout = args["timeout"];

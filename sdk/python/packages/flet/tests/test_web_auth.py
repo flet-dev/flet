@@ -73,14 +73,50 @@ def mobile_session():
 
 @pytest.mark.asyncio
 async def test_start_requires_callback_scheme_on_mobile(mobile_session):
+    # No explicit scheme and the build registered none -> ValueError.
     web_auth = WebAuth()
+    web_auth._invoke_method = AsyncMock(  # type: ignore[method-assign]
+        return_value={
+            "error": "callback_scheme_unavailable",
+            "error_description": "No build-time scheme.",
+        }
+    )
     with pytest.raises(ValueError, match="callback_scheme"):
         await web_auth.start()
 
 
 @pytest.mark.asyncio
+async def test_start_uses_build_time_scheme_when_no_override(mobile_session):
+    web_auth = WebAuth()
+    web_auth._invoke_method = AsyncMock(  # type: ignore[method-assign]
+        return_value={"callback_scheme": "com.example.built.auth"}
+    )
+    session = await web_auth.start()
+    assert session.redirect_url == "com.example.built.auth://oauth_callback"
+    assert web_auth._invoke_method.await_args.args[0] == (
+        "resolve_mobile_callback_scheme"
+    )
+
+
+@pytest.mark.asyncio
+async def test_start_override_mismatching_build_scheme_raises(mobile_session):
+    web_auth = WebAuth()
+    web_auth._invoke_method = AsyncMock(  # type: ignore[method-assign]
+        return_value={"callback_scheme": "com.example.built.auth"}
+    )
+    with pytest.raises(ValueError, match="does not match"):
+        await web_auth.start(callback_scheme="com.example.other.auth")
+
+
+@pytest.mark.asyncio
 async def test_start_sets_redirect_url_from_scheme(mobile_session):
     web_auth = WebAuth()
+    web_auth._invoke_method = AsyncMock(  # type: ignore[method-assign]
+        return_value={
+            "error": "callback_scheme_unavailable",
+            "error_description": "No build-time scheme.",
+        }
+    )
     session = await web_auth.start(callback_scheme="com.example.app.auth")
     assert session.redirect_url == "com.example.app.auth://oauth_callback"
 

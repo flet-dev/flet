@@ -281,6 +281,28 @@ class WebAuth(Service):
             "WebAuth client did not return a web redirect URL.",
         )
 
+    async def _resolve_mobile_callback_scheme(self) -> str | None:
+        """Ask the client for the callback scheme registered at build time.
+
+        `flet build` writes the scheme into the app (Android manifest
+        meta-data / iOS ``FletWebAuthCallbackScheme`` Info.plist key) and the
+        native plugin answers ``get_callback_scheme``. Returns `None` when
+        the build registered no scheme, or when the client cannot answer
+        (e.g. a client built before this contract existed) — the caller then
+        falls back to an explicit `callback_scheme` or fails.
+        """
+        try:
+            raw = await self._invoke_method("resolve_mobile_callback_scheme", {})
+        except Exception:
+            return None
+        if isinstance(raw, dict):
+            scheme = raw.get("callback_scheme")
+            if scheme:
+                return str(scheme).strip().lower()
+        elif isinstance(raw, str) and raw:
+            return raw.strip().lower()
+        return None
+
     async def start(
         self,
         *,
@@ -294,9 +316,12 @@ class WebAuth(Service):
 
         Args:
             callback_scheme: Custom URI scheme for mobile redirects
-                (e.g. ``com.example.myapp.auth``). Required on Android/iOS.
-                Must match the scheme registered at build time (default
-                ``<bundle id>.auth``). Ignored on web and desktop.
+                (e.g. ``com.example.myapp.auth``). On Android/iOS this is
+                optional when the build registered a scheme (the
+                `flet build` default is ``<bundle id>.auth``, sanitized);
+                pass it only for builds that registered none. When passed
+                and the build did register a scheme, the two must match.
+                Ignored on web and desktop.
             loopback_port: TCP port for desktop loopback redirects
                 (``http://127.0.0.1:<port>/oauth_callback``). ``None``
                 (default) picks a free ephemeral port; an ``int`` pins
@@ -353,11 +378,21 @@ class WebAuth(Service):
             )
 
         scheme = (callback_scheme or "").strip().lower().rstrip(":/")
+        build_scheme = await self._resolve_mobile_callback_scheme()
+        if scheme and build_scheme and scheme != build_scheme:
+            raise ValueError(
+                f"callback_scheme {scheme!r} does not match the scheme "
+                f"registered for this app at build time ({build_scheme!r}). "
+                "Pass the registered scheme, or omit callback_scheme to "
+                "use it."
+            )
+        scheme = scheme or build_scheme or ""
         if not scheme:
             raise ValueError(
                 "callback_scheme is required on Android/iOS for WebAuth. "
                 "Pass the scheme registered for this app "
-                "(default: <bundle id>.auth)."
+                "(default: <bundle id>.auth), or build the app with "
+                "`flet build` so the scheme is registered at build time."
             )
         # Custom-scheme host mirrors the desktop loopback /oauth_callback path.
         redirect_url = f"{scheme}://{OAUTH_CALLBACK_PATH.lstrip('/')}"
