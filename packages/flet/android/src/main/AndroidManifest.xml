@@ -1,23 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+      No WebAuth activity here: the custom-scheme redirect activity is
+      declared by the app's own manifest with its resolved scheme —
+      `flet build` renders it into the app template. Declaring it in this
+      library manifest would require a manifest placeholder that
+      non-`flet build` hosts do not define, breaking their manifest merge.
+      Those hosts therefore get the Auth Tab path only (no Custom Tab
+      fallback). Auth Tab itself does not need an intent-filter.
+    -->
     <application>
-        <!--
-          Custom-scheme OAuth callback for WebAuth external-browser fallback.
-          Scheme comes from the app's manifestPlaceholders webAuthCallbackScheme
-          (set by flet build from tool.flet.web_auth.callback_scheme / default
-          <bundle id>.auth). Auth Tab does not need this activity; the OS does
-          when the IdP redirects after a full browser authorize.
-        -->
-        <activity
-            android:name="dev.flet.flet.WebAuthRedirectActivity"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="${webAuthCallbackScheme}" android:host="oauth_callback" />
-            </intent-filter>
-        </activity>
     </application>
 </manifest>

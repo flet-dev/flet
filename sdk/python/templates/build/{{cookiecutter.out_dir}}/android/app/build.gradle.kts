@@ -81,11 +81,6 @@ android {
         targetSdk = resolvedTargetSdk
         versionCode = flutterVersionCode
         versionName = flutterVersionName
-{% if cookiecutter._options.web_auth.callback_scheme %}
-        // WebAuth callback URI scheme (Auth Tab / custom-scheme redirect)
-        manifestPlaceholders.putAll(mapOf("webAuthCallbackScheme" to "{{ cookiecutter._options.web_auth.callback_scheme }}"))
-{% endif %}
-
         println("Gradle build config:")
         println("  minSdkVersion: $resolvedMinSdk")
         println("  targetSdkVersion: $resolvedTargetSdk")

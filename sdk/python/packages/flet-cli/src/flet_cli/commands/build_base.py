@@ -33,10 +33,8 @@ from flet_platform_assets import (
     web_targets_from_manifest,
     write,
 )
-from packaging.requirements import InvalidRequirement, Requirement
-from packaging.utils import canonicalize_name
+from packaging.requirements import Requirement
 from rich.markup import escape
-from rich.panel import Panel
 from rich.table import Column, Table
 
 import flet.version
@@ -48,7 +46,6 @@ from flet_cli.commands.flutter_base import (
     error_style,
     verbose1_style,
     verbose2_style,
-    warning_style,
 )
 from flet_cli.commands.options import PassThroughArgsAction
 from flet_cli.utils.android import (
@@ -1251,16 +1248,20 @@ class BaseBuildCommand(BaseFlutterCommand):
             )
 
         assert self.flutter_dir
-        from flet_cli.utils.web_auth_callback import (
-            resolve_web_auth_callback_scheme_info,
+        # The one bundle-id derivation: applicationId, file names and the
+        # WebAuth default scheme all come from this value (CLI
+        # --bundle-id/--org, platform setting, or org + project slug).
+        org_name = (
+            self.options.org_name or self.get_platform_setting("org") or "com.flet"
+        )
+        bundle_id = (
+            self.options.bundle_id
+            or self.get_platform_setting("bundle_id")
+            or f"{org_name}.{project_name_slug}"
         )
 
         # Prefer pyproject / CLI here; refreshed again after extensions register.
-        web_auth_resolved = resolve_web_auth_callback_scheme_info(
-            cli_scheme=getattr(self.options, "web_auth_callback_scheme", None),
-            get_pyproject=self.get_pyproject,
-            config_platform=self.config_platform,
-        )
+        web_auth_resolved = self._resolve_web_auth_scheme_info(bundle_id=bundle_id)
         web_auth_callback_scheme = web_auth_resolved.scheme
         if web_auth_callback_scheme:
             console.log(
@@ -1291,9 +1292,6 @@ class BaseBuildCommand(BaseFlutterCommand):
         # Resolved before the context, because the PWA background falls
         # through to it.
         splash = self._resolve_splash()
-        org_name = (
-            self.options.org_name or self.get_platform_setting("org") or "com.flet"
-        )
 
         self.template_data = {
             "out_dir": self.flutter_dir.name,
@@ -1372,9 +1370,7 @@ class BaseBuildCommand(BaseFlutterCommand):
             "org_name": org_name,
             # The template derives nothing from these: the build names files
             # after the bundle ID too, such as the app's Linux icons.
-            "bundle_id": self.options.bundle_id
-            or self.get_platform_setting("bundle_id")
-            or f"{org_name}.{project_name_slug}",
+            "bundle_id": bundle_id,
             "company_name": (
                 self.options.company_name or self.get_pyproject("tool.flet.company")
             ),
@@ -1396,7 +1392,9 @@ class BaseBuildCommand(BaseFlutterCommand):
                     if self.package_platform == "Android"
                     else []
                 ),
-                "info_plist": self.get_info_plist(impeller),
+                "info_plist": self.get_info_plist(
+                    impeller, web_auth_callback_scheme=web_auth_callback_scheme
+                ),
                 "macos_entitlements": self.get_macos_entitlements(),
                 "ios_entitlements": self.get_ios_entitlements(),
                 "ios_export_options": ios_signing["export_options"],
@@ -1965,29 +1963,52 @@ class BaseBuildCommand(BaseFlutterCommand):
 
         self.save_yaml(self.pubspec_path, pubspec)
 
-    def refresh_web_auth_template_scheme(self, log_style=None) -> Optional[str]:
-        """
-        Resolve WebAuth callback scheme into `template_data` for cookiecutter.
-
-        Returns:
-            The scheme string (default ``<bundle id>.auth``).
-        """
+    def _resolve_web_auth_scheme_info(self, *, bundle_id=None):
+        """Resolve the WebAuth scheme, failing the build on invalid config."""
         from flet_cli.utils.web_auth_callback import (
             resolve_web_auth_callback_scheme_info,
         )
 
+        try:
+            resolved = resolve_web_auth_callback_scheme_info(
+                cli_scheme=getattr(self.options, "web_auth_callback_scheme", None),
+                get_pyproject=self.get_pyproject,
+                config_platform=self.config_platform,
+                bundle_id=bundle_id,
+            )
+        except ValueError as e:
+            self.cleanup(1, str(e))
+        return resolved
+
+    def refresh_web_auth_template_scheme(self, log_style=None) -> Optional[str]:
+        """
+        Resolve WebAuth callback scheme into `template_data` for cookiecutter.
+
+        This is the single write of the scheme into the template data: the
+        cookiecutter pass renders it literally into the Android manifest
+        (redirect activity + meta-data) and, on iOS, the
+        `FletWebAuthCallbackScheme` Info.plist entry. There is no manifest
+        placeholder and no post-generation patching.
+
+        Returns:
+            The scheme string (default ``sanitize(<bundle id>).auth``).
+        """
         assert self.options
         assert self.get_pyproject
         assert self.template_data is not None
 
-        resolved = resolve_web_auth_callback_scheme_info(
-            cli_scheme=getattr(self.options, "web_auth_callback_scheme", None),
-            get_pyproject=self.get_pyproject,
-            config_platform=self.config_platform,
+        resolved = self._resolve_web_auth_scheme_info(
+            bundle_id=self.template_data.get("bundle_id")
         )
         scheme = resolved.scheme
         options = self.template_data.setdefault("_options", {})
         options.setdefault("web_auth", {})["callback_scheme"] = scheme
+        if self.config_platform == "ios":
+            info_plist = options.setdefault("info_plist", {})
+            if scheme:
+                info_plist["FletWebAuthCallbackScheme"] = scheme
+            else:
+                info_plist.pop("FletWebAuthCallbackScheme", None)
         if scheme and log_style is not None:
             console.log(
                 f"WebAuth callback scheme: {scheme} (from {resolved.source})",
@@ -1995,60 +2016,6 @@ class BaseBuildCommand(BaseFlutterCommand):
                 markup=False,
             )
         return scheme
-
-    def ensure_web_auth_callback_config(self):
-        """
-        Wire WebAuth callback scheme into Android project files.
-
-        Uses ``tool.flet.web_auth.callback_scheme`` /
-        ``--web-auth-callback-scheme``, defaulting to ``<bundle id>.auth``.
-        Separate from ``deep_linking.scheme``. iOS ASWebAuthenticationSession
-        does not require Info.plist URL types for custom schemes.
-        """
-        from flet_cli.utils.web_auth_callback import (
-            patch_android_web_auth_scheme,
-            resolve_web_auth_callback_scheme_info,
-        )
-
-        assert self.options
-        assert self.flutter_dir
-        assert self.get_pyproject
-
-        resolved = resolve_web_auth_callback_scheme_info(
-            cli_scheme=getattr(self.options, "web_auth_callback_scheme", None),
-            get_pyproject=self.get_pyproject,
-            config_platform=self.config_platform,
-        )
-        scheme = resolved.scheme
-        if self.template_data is not None:
-            options = self.template_data.setdefault("_options", {})
-            options.setdefault("web_auth", {})["callback_scheme"] = scheme
-        if not scheme:
-            return
-
-        console.log(
-            f"WebAuth callback scheme: {scheme} (from {resolved.source})",
-            markup=False,
-        )
-
-        if self.package_platform in {"Android"}:
-            if patch_android_web_auth_scheme(self.flutter_dir, scheme):
-                console.log(
-                    f"Configured Android webAuthCallbackScheme={scheme}",
-                    style=verbose1_style,
-                )
-            else:
-                console.print(
-                    Panel(
-                        "Could not set [cyan]webAuthCallbackScheme[/cyan] in "
-                        "android/app/build.gradle(.kts). Add "
-                        f'manifestPlaceholders += [webAuthCallbackScheme: "{scheme}"] '
-                        "under defaultConfig, or ensure the file exists after "
-                        "flutter create.",
-                        style=warning_style,
-                        expand=False,
-                    )
-                )
 
     def customize_icons(self):
         """
@@ -3111,7 +3078,9 @@ class BaseBuildCommand(BaseFlutterCommand):
             f"Copyright © {datetime.date.today().year} {company}" if company else None
         )
 
-    def get_info_plist(self, impeller: bool) -> dict:
+    def get_info_plist(
+        self, impeller: bool, web_auth_callback_scheme: Optional[str] = None
+    ) -> dict:
         """
         Resolve the entries added to the iOS or macOS app's `Info.plist`.
 
@@ -3132,6 +3101,14 @@ class BaseBuildCommand(BaseFlutterCommand):
             if self.package_platform == "Darwin" and not impeller
             else {}
         )
+
+        # WebAuth build-time callback scheme (iOS only): a custom key the
+        # native plugin reads via Bundle.main — deliberately NOT a
+        # CFBundleURLTypes entry, so the scheme does not become
+        # system-claimable. User [tool.flet.ios.info] / --info-plist values
+        # below may still override it.
+        if self.config_platform == "ios" and web_auth_callback_scheme:
+            info_plist["FletWebAuthCallbackScheme"] = web_auth_callback_scheme
 
         # merge values from "--permissions" arg:
         for p in self.resolve_permissions():
