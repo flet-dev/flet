@@ -1,6 +1,5 @@
 import asyncio
 import contextlib
-import copy
 import dataclasses
 import inspect
 import logging

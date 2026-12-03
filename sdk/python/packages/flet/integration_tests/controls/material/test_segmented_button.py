@@ -119,3 +119,32 @@ async def test_selection_round_trip(flet_app: ftt.FletTestApp):
     await flet_app.tester.pump_and_settle()
     assert button.selected == {"2", "3"}
     assert sorted(changes[-1]) == ["2", "3"]
+
+
+@pytest.mark.asyncio(loop_scope="function")
+async def test_selection_in_client_order_round_trip(flet_app: ftt.FletTestApp):
+    """A Python change applies to a selection the client holds in its own,
+    unsorted order."""
+    changes = []
+    button = ft.SegmentedButton(
+        selected={"2"},
+        allow_multiple_selection=True,
+        segments=[ft.Segment(value=v, label=v) for v in ("1", "2", "3")],
+        on_change=lambda e: changes.append(e.data),
+    )
+    flet_app.page.add(button)
+    flet_app.page.update()
+    await flet_app.tester.pump_and_settle()
+
+    await flet_app.tester.tap(await flet_app.tester.find_by_text("1"))
+    await flet_app.tester.pump_and_settle()
+    assert changes[-1] == ["2", "1"]  # the client keeps its own order
+
+    button.selected.discard("1")
+    button.update()
+    await flet_app.tester.pump_and_settle()
+
+    await flet_app.tester.tap(await flet_app.tester.find_by_text("3"))
+    await flet_app.tester.pump_and_settle()
+    assert button.selected == {"2", "3"}
+    assert sorted(changes[-1]) == ["2", "3"]

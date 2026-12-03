@@ -11,6 +11,7 @@ from enum import Enum
 from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
 from flet.utils.from_dict import convert_value, from_dict
+from flet.utils.sets import sorted_set_items
 from flet.utils.typing_utils import field_annotation
 
 logger = logging.getLogger("flet")
@@ -202,10 +203,12 @@ def _is_control(value: Any) -> bool:
 
 def refresh_client_snapshot(obj: Any, field_name: str, value: Any) -> None:
     """
-    Records that the client has `value` for a list or dict field of `obj`.
+    Records that the client has `value` for a list, dict or set field of `obj`.
 
     The next diff compares the field with this snapshot, so it sends only later
-    changes. A field holding neither loses its snapshot.
+    changes. A set is recorded as the sorted list it is sent as; set fields are
+    compared by their items, so the order the client keeps them in doesn't matter.
+    A field holding none of these loses its snapshot.
 
     Dataclasses in the value start their change tracking here, as they would when a
     diff sends them, so the next diff sends later Python edits made to them in place.
@@ -215,6 +218,8 @@ def refresh_client_snapshot(obj: Any, field_name: str, value: Any) -> None:
         field_name: The name of the field.
         value: The value the client has.
     """
+    if isinstance(value, (set, frozenset)):
+        value = sorted_set_items(value)
     for snapshots_name, kind in (("__prev_lists", list), ("__prev_dicts", dict)):
         snapshots = getattr(obj, snapshots_name, None)
         if snapshots is None:

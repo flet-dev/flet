@@ -2113,9 +2113,45 @@ class TestFieldRules:
 class TestDiffAfterClientUpdates:
     def test_accepted_list_is_not_sent_back(self, session):
         """A list the client sent is what it has, so the next update sends nothing."""
+
+        @ft.control("Names")
+        class Names(ft.LayoutControl):
+            names: Annotated[list[str], ft.ClientPolicy.WRITABLE] = field(
+                default_factory=list
+            )
+
+        host = Names(names=["a"])
+        _mount(session, host)
+
+        session.apply_patch(host._i, {"names": ["a", "b"]})
+
+        assert host.names == ["a", "b"]
+        assert _patch_ops(session) == []
+
+    def test_python_edit_after_an_accepted_list_is_sent(self, session):
+        """A later Python edit of the list is diffed against the client's list."""
+
+        @ft.control("Names")
+        class Names(ft.LayoutControl):
+            names: Annotated[list[str], ft.ClientPolicy.WRITABLE] = field(
+                default_factory=list
+            )
+
+        host = Names(names=["a"])
+        _mount(session, host)
+        session.apply_patch(host._i, {"names": ["a", "b"]})
+
+        host.names.append("c")
+        [message] = _patch_ops(session)
+
+        [operation] = message.body.patch[1:]
+        assert operation[2:] == [2, "c"]
+
+    def test_accepted_set_is_not_sent_back(self, session):
+        """A selection the client sent, in its own order, isn't sent back."""
         button = ft.SegmentedButton(
             allow_multiple_selection=True,
-            selected=["a"],
+            selected={"b"},
             segments=[
                 ft.Segment(value="a", label="a"),
                 ft.Segment(value="b", label="b"),
@@ -2123,16 +2159,16 @@ class TestDiffAfterClientUpdates:
         )
         _mount(session, button)
 
-        session.apply_patch(button._i, {"selected": ["a", "b"]})
+        session.apply_patch(button._i, {"selected": ["b", "a"]})
 
-        assert button.selected == ["a", "b"]
+        assert button.selected == {"a", "b"}
         assert _patch_ops(session) == []
 
-    def test_python_edit_after_an_accepted_list_is_sent(self, session):
-        """A later Python edit of the list is diffed against the client's list."""
+    def test_python_edit_after_an_accepted_set_is_sent(self, session):
+        """A later Python edit of the set replaces the client's selection."""
         button = ft.SegmentedButton(
             allow_multiple_selection=True,
-            selected=["a"],
+            selected={"b"},
             segments=[
                 ft.Segment(value="a", label="a"),
                 ft.Segment(value="b", label="b"),
@@ -2140,13 +2176,13 @@ class TestDiffAfterClientUpdates:
             ],
         )
         _mount(session, button)
-        session.apply_patch(button._i, {"selected": ["a", "b"]})
+        session.apply_patch(button._i, {"selected": ["b", "a"]})
 
-        button.selected.append("c")
+        button.selected.discard("a")
         [message] = _patch_ops(session)
 
         [operation] = message.body.patch[1:]
-        assert operation[2:] == [2, "c"]
+        assert operation[-2:] == ["selected", ["b"]]
 
     def test_python_edit_after_a_first_accepted_list_is_sent(self, session):
         """A list the client set on a field that held `None` is diffed afterwards."""

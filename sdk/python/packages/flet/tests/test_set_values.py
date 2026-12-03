@@ -249,6 +249,26 @@ class TestClientValues:
         patch_dataclass(tags, {"tags": [["x"]]})
         assert tags.tags == {"a"}
 
+    def test_client_change_is_not_sent_back(self):
+        """The next diff doesn't send the client's own set change back to it."""
+        tags = Tags(tags={"a"})
+        client = send(tags)
+        client["tags"] = ["b", "a"]
+        patch_dataclass(tags, {"tags": ["b", "a"]})
+
+        assert update(tags, client) == []
+
+    def test_python_change_after_client_order(self):
+        """A Python change to a set the client sent in its own order is applied."""
+        tags = Tags(tags={"2"})
+        client = send(tags)
+        client["tags"] = ["2", "1"]
+        patch_dataclass(tags, {"tags": ["2", "1"]})
+        tags.tags.discard("1")
+
+        update(tags, client)
+        assert client["tags"] == ["2"]
+
 
 class TestConvertValue:
     """`convert_value()` builds sets from lists."""
