@@ -10,6 +10,7 @@
 * Linux apps built with `flet build linux` that include `flet-webview` need `libwebkit2gtk-4.1-dev` to build and `libwebkit2gtk-4.1-0` to run, so they no longer run before Debian 12 and Ubuntu 22.04, even when they show a `WebView` only on other platforms ([#6530](https://github.com/flet-dev/flet/issues/6530), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 * `WebView.scroll_to()` and `WebView.scroll_by()` raise `FletUnsupportedPlatformException` on macOS, which doesn't support them ([#6530](https://github.com/flet-dev/flet/issues/6530), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 * `CupertinoBottomSheet` no longer gives a `CupertinoPicker`, `CupertinoDatePicker` or `CupertinoTimerPicker` content a default height of 220 and a background: like any other content, a picker is placed on a sheet only when `height`, `padding` or `bgcolor` is set. To keep the previous size, set `height=220`; `height`, `padding` and `bgcolor` set around other content, such as a `CupertinoActionSheet`, now apply too. See the [CupertinoBottomSheet: a picker needs a height](/docs/updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height) guide ([#7153](https://github.com/flet-dev/flet/pull/7153)) by @ndonkoHenri.
+* Mobile WebAuth callback schemes are resolved at build time and must be valid URI schemes. Bundle IDs containing `_` are sanitized (`com.example.my_app` becomes `com.example.my-app.auth`), so register the resulting `<scheme>://oauth_callback` URI with your identity provider; invalid explicitly configured schemes are rejected during build ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
 
 ### New features
 
@@ -30,6 +31,8 @@
 * Add `FileStorage` for persistent files with atomic writes and named locks. Files live in the browser's OPFS on web and under the app support directory on desktop and mobile. Locks coordinate tabs on web and callers within a single client process elsewhere. Embedded apps use their configured storage prefix ([#7138](https://github.com/flet-dev/flet/pull/7138)) by @FeodorFitsner.
 * Add `FletApp.file_storage_quota` and `FletApp.shared_preferences_quota`: the most bytes an embedded app may keep in `FileStorage` (default 50 MB) and in `SharedPreferences` (default 1 MB). On web the host and its embedded apps share one `localStorage`, about 5 MB, so the default keeps an embedded app from filling it. Top-level apps have no limit ([#7138](https://github.com/flet-dev/flet/pull/7138)) by @FeodorFitsner.
 * Add `TextField.clear()` and `CupertinoTextField.clear()` to empty a field, including in a declarative app, where a field whose `value` is not bound to state can't be changed otherwise ([#5979](https://github.com/flet-dev/flet/issues/5979), [#7149](https://github.com/flet-dev/flet/pull/7149)) by @ndonkoHenri.
+* Add `ft.WebAuth` for authorization flows on Android, iOS, web, Windows, Linux and macOS. `page.login()` uses it while Python retains OAuth state, PKCE and token exchange; the web popup uses a static callback page, so standalone `WebAuth` works without server-side OAuth state, including in Pyodide ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+* Add `OIDCProvider.discover()` for OIDC metadata discovery and `--web-auth-callback-scheme` / `tool.flet.web_auth.callback_scheme` for mobile callback registration at build time. Packaged apps read the registered scheme automatically ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
 
 ### Improvements
 
@@ -44,6 +47,10 @@
   * Axes: `ChartAxis.label_alignment`.
   * Events: `ChartEventType` values for secondary-button (right-click) taps and long presses.
 * `CupertinoBottomSheet` places any content on a sheet when `height`, `padding` or `bgcolor` is set, such as a picker under a Cancel/Done toolbar; before, these properties applied only to a picker given directly as `content`. The sheet also stays above the on-screen keyboard and applies changes made while it is open ([#7153](https://github.com/flet-dev/flet/pull/7153)) by @ndonkoHenri.
+* On web, `page.login()` preserves the existing server-callback flow when `provider.redirect_url` or legacy callback handlers are configured; otherwise it uses the WebAuth popup, including in Pyodide. Built-in providers no longer require `redirect_url`, and `web_redirect_url` can override the browser-derived same-origin callback URL ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+* `page.logout()` makes the next `page.login()` require interactive re-authentication (ephemeral WebAuth session plus `prompt=login` on mobile; OIDC `prompt=login` / `max_age=0` on web) without mutating a shared `OAuthProvider` ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+* Desktop WebAuth uses a free ephemeral loopback port by default (`loopback_port` pins one), accepts only callbacks matching the redirect URL and expected parameters, and supports cancellation and stable `ft.WebAuthError.code` values ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+
 
 ### Deprecations
 
@@ -71,6 +78,8 @@
 * Fix custom controls that set their own properties in `build()` failing with "Frozen controls cannot be updated" in declarative apps, and changes to a property such as `margin` of an isolated control not being applied when its component renders again ([#6155](https://github.com/flet-dev/flet/issues/6155), [#7161](https://github.com/flet-dev/flet/pull/7161)) by @FeodorFitsner.
 * Fix a component that returns a `TextField` or `CupertinoTextField` with `value=None` as its root control failing with "Frozen controls cannot be updated" when it re-renders after the user has typed, which stopped all further component updates ([#7149](https://github.com/flet-dev/flet/pull/7149)) by @FeodorFitsner.
 * flet-color-pickers: `ColorPicker` and `SlidePicker` now update `color` in Python when the user picks a color, like the other pickers do. `ColorPicker` sent it under another name and `SlidePicker` didn't send it, so `color` kept its initial value ([#7163](https://github.com/flet-dev/flet/pull/7163)) by @joaoaracheski.
+* Restore `page.login()`'s fire-and-forget behavior: it returns after opening sign-in and reports the result through `page.on_login`. A newer login, logout or page close discards stale work; custom `Authorization` classes using the pre-1.2 method signatures remain compatible, and remote-Python desktop clients avoid binding loopback on the wrong machine ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+
 
 ### Documentation
 
@@ -84,7 +93,6 @@
 * flet-secure-storage: an app embedded with `FletApp` gets its own `SecureStorage` space too, under the same prefix as its `SharedPreferences`: `get()`, `set()`, `contains_key()` and `remove()` use its own keys, `get_all()` lists only those, without the prefix, and `clear()` removes only those ([#7137](https://github.com/flet-dev/flet/pull/7137)) by @FeodorFitsner.
 * On web, don't open `javascript:`, `blob:` or `filesystem:` URLs from `UrlLauncher.launch_url()`, `UrlLauncher.open_window()`, a control's `url` or a `Markdown` link, and don't load them in a `WebView`; a scheme hidden behind leading spaces or tabs (`" java\tscript:"`) is recognized as the browser would. An `open_window()` `title` starting with `_` no longer acts as a browser target such as `_self` ([#7136](https://github.com/flet-dev/flet/pull/7136)) by @FeodorFitsner.
 * An app embedded with `FletApp` opens a `_self`, `_parent` or `_top` link in a new tab instead of replacing its host's page, and on web its `WebView` (flet-webview) shows the page in a sandboxed frame, apart from the host's page ([#7136](https://github.com/flet-dev/flet/pull/7136)) by @FeodorFitsner.
-* Give each app embedded with `FletApp` its own `SharedPreferences` space: its keys go under a prefix set with the new `FletApp.storage_prefix`, by default one derived from its URL, so an embedded app and its host, or two embedded apps, keep separate keys; `get_keys()` and `clear()` only see the embedded app's own. `""` shares the host's keys as before. On web, a page can set the top-level app's prefix with `window.flet.storagePrefix`, and an embedded app's prefix nests under its host's. Data an embedded app saved before this change stays under the old, unprefixed keys ([#7135](https://github.com/flet-dev/flet/pull/7135)) by @FeodorFitsner.
 
 ## 1.1.3
 

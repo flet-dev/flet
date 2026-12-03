@@ -635,6 +635,7 @@ if TYPE_CHECKING:
         UrlLauncher,
         WebViewConfiguration,
     )
+    from flet.controls.services.web_auth import WebAuth, WebAuthError, WebAuthSession
     from flet.controls.services.user_accelerometer import (
         UserAccelerometer,
         UserAccelerometerReadingEvent,
@@ -1263,6 +1264,9 @@ __all__ = [
     "UrlLauncher",
     "UrlTarget",
     "UserAccelerometer",
+    "WebAuth",
+    "WebAuthError",
+    "WebAuthSession",
     "UserAccelerometerReadingEvent",
     "Value",
     "ValueKey",
@@ -1827,6 +1831,9 @@ _LAZY = {
     "UrlTarget": "flet.controls.types",
     "UserAccelerometer": "flet.controls.services.user_accelerometer",
     "UserAccelerometerReadingEvent": "flet.controls.services.user_accelerometer",
+    "WebAuth": "flet.controls.services.web_auth",
+    "WebAuthError": "flet.controls.services.web_auth",
+    "WebAuthSession": "flet.controls.services.web_auth",
     "Value": "flet.controls.base_control",
     "ValueKey": "flet.controls.keys",
     "VerticalAlignment": "flet.controls.types",

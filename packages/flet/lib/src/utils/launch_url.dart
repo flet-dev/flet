@@ -52,8 +52,7 @@ Future<bool> openWebBrowser(
     Uri.parse(urlObj.url),
     mode: resolvedMode,
     webViewConfiguration: webViewConfiguration ?? const WebViewConfiguration(),
-    browserConfiguration:
-        browserConfiguration ?? const BrowserConfiguration(),
+    browserConfiguration: browserConfiguration ?? const BrowserConfiguration(),
     webOnlyWindowName: target,
   );
   return true;
@@ -76,9 +75,8 @@ Future<bool> openWindow(
     debugPrint("Not opening ${urlObj.url}: its scheme can't be opened on web.");
     return false;
   }
-  openPopupBrowserWindow(urlObj.url, popupWindowName(title),
+  return openPopupBrowserWindow(urlObj.url, popupWindowName(title),
       (width ?? 1200).round(), (height ?? 800).round());
-  return true;
 }
 
 const _pageTargets = {"_self", "_parent", "_top"};

@@ -1,0 +1,200 @@
+---
+class_name: "flet.WebAuth"
+title: "WebAuth"
+---
+
+import {ClassAll, CodeExample, Image} from '@site/src/components/crocodocs';
+
+Protocol-agnostic service that opens a system sign-in page and returns the
+redirect callback URL. Used by [`page.login`](../../cookbook/authentication.md)
+on Android, iOS, web, Windows, Linux, and macOS.
+
+`WebAuth` knows nothing about OAuth. URL building, CSRF `state`, PKCE, and
+token exchange stay in Python (`AuthorizationService` /
+[`OAuthProvider`](../../types/auth/oauthprovider/index.md)).
+
+On **Android**, authenticate uses Chrome
+[Auth Tab](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab)
+via `AuthTabIntent` when Auth Tab is available, without pinning any browser
+package. With **Chrome 137+**, a slim Auth Tab captures
+`<scheme>://oauth_callback` and returns to the app automatically. When Auth
+Tab is not available, the intent falls back to a Custom Tab in the user's
+default browser, and the redirect returns through the app's redirect activity,
+which brings the app back to the foreground. The OAuth redirect URI
+(`<scheme>://oauth_callback`) is still required with the IdP; Auth Tab does not need
+a manifest intent-filter for that capture. On **iOS**, it uses
+`ASWebAuthenticationSession`. On **web**, it opens a popup and the static
+`/web_auth_callback.html` page posts the full callback URL over
+`BroadcastChannel('flet_web_auth')` (no server OAuth state). On
+**Windows/Linux/macOS**, Python binds a loopback listener and opens the system
+browser; the redirect is `http://127.0.0.1:<port>/oauth_callback` on a free
+ephemeral port by default (pin a fixed port with `loopback_port` when the
+provider requires a pre-registered port, e.g. Auth0).
+
+## Platform Support
+
+| Platform  | Windows | macOS | Linux | iOS | Android | Web |
+|-----------|---------|-------|-------|-----|---------|-----|
+| Supported | ✅       | ✅     | ✅     | ✅   | ✅       | ✅   |
+
+## Usage
+
+`WebAuth` ships in core `flet` — no extra package.
+
+```python
+# Mobile (packaged with `flet build`: the scheme registered at build time is
+# read back automatically; pass callback_scheme=... only for builds that
+# registered none)
+session = await ft.WebAuth().start()
+# session.redirect_url == "com.example.myapp.auth://oauth_callback"
+
+# Web (no scheme; app-origin static callback page)
+session = await ft.WebAuth().start()
+# session.redirect_url == "https://your.app/web_auth_callback.html"
+
+# Windows / Linux / macOS (Python loopback; free ephemeral port by default)
+session = await ft.WebAuth().start()  # or loopback_port=8550 to pin a port
+# session.redirect_url == "http://127.0.0.1:<port>/oauth_callback"
+
+callback_url = await session.authenticate(auth_url, ephemeral=False)
+```
+
+Or use [`page.login`](../../cookbook/authentication.md) (web/desktop need no
+`callback_scheme`; on mobile it uses the scheme registered at build time;
+desktop may pass `loopback_port=...`).
+
+### Web redirect URL
+
+On web, WebAuth owns redirect resolution: by default the redirect URL is
+`<your app's origin + base path>/web_auth_callback.html`, derived in the
+browser so served and Pyodide apps — including apps published under a
+sub-path — work without configuration. Pass
+`web_redirect_url="https://your.app/custom_callback.html"` (to
+`WebAuth().start()` or `page.login()`) to use your own same-origin page;
+that page must post the full callback URL to
+`BroadcastChannel('flet_web_auth')`. A cross-origin `web_redirect_url`
+fails immediately. WebAuth never reads `provider.redirect_url`; on served
+web apps, setting it selects the server-callback `page.login` path instead
+(see [Authentication](../../cookbook/authentication.md)).
+
+### Matching and errors
+
+Pass `expect={"state": "..."}` to `session.authenticate(...)` to accept
+only callbacks carrying those exact query/fragment parameters (scheme,
+host, port, and path must also match `session.redirect_url`).
+Non-matching callbacks are ignored and the wait continues; `page.login`
+always passes its OAuth `state` this way. Failures raise
+`flet.WebAuthError` with a stable `code` (`cancelled`, `timeout`,
+`popup_blocked`, `no_browser`, `invalid_url`, `invalid_redirect_url`,
+`concurrent_authenticate`, `already_used`, `invalid_callback`,
+`authenticate_failed`) so apps can branch on the failure kind.
+`await session.cancel()` ends a pending wait with code `cancelled` and
+releases the desktop loopback port.
+
+### Build callback scheme
+
+`flet build` / `flet debug` auto-registers a default callback scheme of
+**`<bundle id>.auth`** (the bundle id sanitized into a valid URI scheme, e.g.
+`com.example.my_app` → `com.example.my-app.auth`; separate from
+[`deep_linking`](../../publish/index.md#deep-linking)). The scheme is written
+into the packaged app (Android manifest meta-data, iOS `FletWebAuthCallbackScheme`
+Info.plist key) and read back at runtime, so a packaged app does **not** pass
+it in code: `WebAuth().start()` and `page.login(provider)` just work.
+
+Override when needed:
+
+```toml
+[tool.flet.web_auth]
+callback_scheme = "com.example.myapp.auth"
+```
+
+```bash
+flet build apk --web-auth-callback-scheme com.example.myapp.auth
+```
+
+An explicitly configured scheme must be a valid URI scheme (letters, digits,
+`+`, `-`, `.`, starting with a letter — underscores are not allowed) and is
+rejected at build time otherwise. Register `<scheme>://oauth_callback` with
+your IdP. Passing `callback_scheme=...` in code is only needed for builds
+that registered no scheme, and must match the registered scheme when one
+exists (a mismatch fails at `start()`).
+
+:::note
+Android hosts that embed the `flet` Flutter package without `flet build` do
+not get the redirect activity/intent-filter, so they have the Auth Tab path
+only (no Custom Tab fallback).
+:::
+
+See [Publishing — WebAuth callback scheme](../../publish/index.md#webauth-callback-scheme).
+
+PKCE and `state` are generated in Python for every WebAuth path (web,
+mobile, and desktop). The `page.login` parameters
+`on_open_authorization_url`, `complete_page_html`, and `redirect_to_page`
+select the server-callback path on served web apps (and raise in Pyodide
+apps, which have no server); on desktop, a custom opener and completion
+HTML are honored by the loopback flow. They are ignored on mobile.
+
+## Auth0 native (PKCE) on Android / iOS
+
+Use an Auth0 **Native** application (public client). Do **not** put a
+client secret in a packaged APK/IPA.
+
+### 1. Create a Native application
+
+In Auth0: **Applications → Create Application**. Choose **Native**, then
+**Create**.
+
+<Image src="/docs/assets/services/webauth/auth0-create-native.png" width="85%" caption="Create a Native Auth0 application" />
+
+### 2. Copy Domain and Client ID
+
+Open the app **Settings** tab. Copy **Domain** and **Client ID** into your
+app env. Leave the client secret unused.
+
+<Image src="/docs/assets/services/webauth/auth0-settings-credentials.png" width="85%" caption="Domain and Client ID on the Settings tab" />
+
+### 3. Register callback URLs (URLs tab)
+
+Open the **URLs** tab. Add the same URI to **Allowed Callback URLs** and
+**Allowed Logout URLs**. It must match `session.redirect_url`.
+
+Examples:
+
+```text
+com.example.myapp.auth://oauth_callback
+http://127.0.0.1:8550/web_auth_callback.html
+http://127.0.0.1:8550/oauth_callback
+```
+
+Mobile uses `<callback_scheme>://oauth_callback`. Web uses the static
+`/web_auth_callback.html` page. Desktop (Windows/Linux/macOS) loopback uses a
+free ephemeral port by default, so register
+`http://127.0.0.1:8550/oauth_callback` only together with an explicit
+`loopback_port=8550` (as in the example below). The server-callback
+`page.login` path on web still uses `/oauth_callback`.
+
+<Image src="/docs/assets/services/webauth/auth0-urls-callbacks.png" width="85%" caption="Allowed Callback / Logout URLs on the URLs tab" />
+
+### 4. Configure the Flet app
+
+```text
+AUTH0_DOMAIN=your-tenant.us.auth0.com
+AUTH0_CLIENT_ID=your-native-app-client-id
+WEBAUTH_CALLBACK_SCHEME=com.example.myapp.auth
+```
+
+Prefer [`Auth0OAuthProvider`](../../types/auth/auth0oauthprovider.md) for
+Auth0 (fixed endpoints). Use
+[`OIDCProvider.discover`](../../types/auth/oidcprovider.md) only when you
+have an OIDC issuer discovery URL and no preset.
+
+Package `.env` with `include` or `--include` if you use one (dotfiles are
+excluded by default — [Publishing](../../publish/index.md#default-exclusions)).
+
+Packaged example: `sdk/python/examples/apps/webauth`.
+
+<CodeExample path="services/webauth/main.py" language="python" />
+
+## Description
+
+<ClassAll name="flet.WebAuth" separateSignature={true} />

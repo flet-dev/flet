@@ -1,15 +1,77 @@
+import base64
+import contextlib
+import hashlib
+import inspect
+import json
 import secrets
 import time
 from collections.abc import Mapping
 from typing import Any, Optional
+from urllib.parse import urlencode
 
 from flet.auth.authorization import Authorization
 from flet.auth.oauth_provider import OAuthProvider
 from flet.auth.oauth_token import OAuthToken
 from flet.auth.user import User
+from flet.utils.platform_utils import is_pyodide
 from flet.version import flet_version
 
 __all__ = ["AuthorizationService"]
+
+
+def _generate_pkce_pair() -> tuple[str, str]:
+    """Return ``(code_verifier, S256 code_challenge)`` for one auth request."""
+    verifier = secrets.token_urlsafe(64)
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+    return verifier, challenge
+
+
+async def _pyfetch_text(
+    url: str,
+    *,
+    method: str,
+    headers: dict[str, str],
+    body: Optional[str] = None,
+) -> str:
+    """Fetch `url` in the browser (Pyodide) and return the response text.
+
+    `httpx` cannot run on Emscripten (no sockets), so Pyodide apps go
+    through the browser's `fetch` via `pyodide.http.pyfetch` instead.
+    Non-2xx responses raise `RuntimeError` naming the status, mirroring
+    `httpx`'s `raise_for_status()` on the non-Pyodide path.
+    """
+    from pyodide.http import pyfetch
+
+    kwargs: dict[str, Any] = {"method": method, "headers": headers}
+    if body is not None:
+        kwargs["body"] = body
+    response = await pyfetch(url, **kwargs)
+    read_text = getattr(response, "string", None) or response.text
+    text = read_text()
+    if inspect.isawaitable(text):
+        text = await text
+    if response.status >= 400:
+        raise RuntimeError(f"HTTP {response.status} requesting {url}: {text}")
+    return text
+
+
+def _parse_token_payload(text: str) -> dict[str, Any]:
+    """Parse an OAuth token-endpoint JSON body (stdlib `oauthlib` stand-in)."""
+    payload = json.loads(text)
+    if not isinstance(payload, dict):
+        raise ValueError(f"Invalid token response: {text}")
+    if payload.get("error"):
+        description = payload.get("error_description") or payload["error"]
+        raise ValueError(f"Token request failed: {description}")
+    if "access_token" not in payload:
+        raise ValueError(f"Token response has no access_token: {text}")
+    if payload.get("expires_at") is None and payload.get("expires_in") is not None:
+        with contextlib.suppress(TypeError, ValueError):
+            payload["expires_at"] = time.time() + float(payload["expires_in"])
+    if isinstance(payload.get("scope"), str):
+        payload["scope"] = payload["scope"].split()
+    return payload
 
 
 class AuthorizationService(Authorization):
@@ -43,6 +105,9 @@ class AuthorizationService(Authorization):
         self.provider = provider
         self.__token: Optional[OAuthToken] = None
         self.user: Optional[User] = None
+        self.state: Optional[str] = None
+        self.__request_code_verifier: Optional[str] = None
+        self.__request_redirect_url: Optional[str] = None
 
         # fix scopes
         self.scope.extend(self.provider.scopes)
@@ -83,38 +148,142 @@ class AuthorizationService(Authorization):
         await self.__refresh_token()
         return self.__token
 
-    def get_authorization_data(self) -> tuple[str, str]:
+    def get_authorization_data(
+        self,
+        extra_authorization_params: Optional[Mapping[str, str]] = None,
+        *,
+        redirect_url: Optional[str] = None,
+        ensure_pkce: bool = False,
+    ) -> tuple[str, str]:
         """
         Generate authorization URL and CSRF state for OAuth redirect flow.
+
+        Args:
+            extra_authorization_params: Optional query params for this request
+                only (does not mutate the shared provider). They only fill
+                gaps: a key already present in `provider.authorization_params`
+                keeps the provider's value.
+            redirect_url: Effective redirect URI for this request (e.g. from
+                a :class:`~flet.WebAuth` session). When set, overrides
+                ``provider.redirect_url`` for authorize and later token exchange.
+            ensure_pkce: When ``True``, always generate a fresh S256 PKCE
+                pair for this request (even when the provider supplies its
+                own challenge/verifier). Does not mutate the shared provider.
 
         Returns:
             A tuple of `(authorization_url, state)`.
         """
+        self.state = secrets.token_urlsafe(16)
+        effective_redirect = redirect_url or self.provider.redirect_url
+        if not effective_redirect:
+            raise ValueError(
+                "redirect_url is required: pass it to get_authorization_data() "
+                "(e.g. from WebAuth session.redirect_url) or set "
+                "OAuthProvider.redirect_url."
+            )
+        self.__request_redirect_url = effective_redirect
+
+        self.__request_code_verifier = None
+        if ensure_pkce:
+            # Fresh pair for this request; do not mutate shared provider fields.
+            verifier, challenge = _generate_pkce_pair()
+            self.__request_code_verifier = verifier
+            code_challenge = challenge
+            code_challenge_method = "S256"
+        else:
+            code_challenge = self.provider.code_challenge
+            code_challenge_method = self.provider.code_challenge_method
+            if self.provider.code_verifier:
+                self.__request_code_verifier = self.provider.code_verifier
+
+        params = dict(self.provider.authorization_params or {})
+        if extra_authorization_params:
+            # Caller-supplied extras fill gaps only; explicit provider params win.
+            for key, value in extra_authorization_params.items():
+                params.setdefault(key, value)
+        if is_pyodide():
+            # oauthlib is excluded on Emscripten: build the same URL with
+            # stdlib. Extra/provider params fill in after the core fields.
+            query: dict[str, Any] = {
+                "response_type": "code",
+                "client_id": self.provider.client_id,
+                "redirect_uri": effective_redirect,
+            }
+            if self.scope:
+                query["scope"] = " ".join(self.scope)
+            query["state"] = self.state
+            if code_challenge:
+                query["code_challenge"] = code_challenge
+                if code_challenge_method:
+                    query["code_challenge_method"] = code_challenge_method
+            for key, value in params.items():
+                query.setdefault(key, value)
+            separator = "&" if "?" in self.provider.authorization_endpoint else "?"
+            return (
+                f"{self.provider.authorization_endpoint}{separator}{urlencode(query)}"
+            ), self.state
+
         from oauthlib.oauth2 import WebApplicationClient
 
-        self.state = secrets.token_urlsafe(16)
         client = WebApplicationClient(self.provider.client_id)
         authorization_url = client.prepare_request_uri(
             self.provider.authorization_endpoint,
-            self.provider.redirect_url,
+            effective_redirect,
             scope=self.scope,
             state=self.state,
-            code_challenge=self.provider.code_challenge,
-            code_challenge_method=self.provider.code_challenge_method,
-            **self.provider.authorization_params,
+            code_challenge=code_challenge,
+            code_challenge_method=code_challenge_method,
+            **params,
         )
         return authorization_url, self.state
 
-    async def request_token(self, code: str):
+    async def request_token(self, code: str, *, code_verifier: Optional[str] = None):
         """
         Exchange authorization code for access token and optional profile data.
 
         Args:
             code: Provider-issued authorization code returned to redirect URL.
+            code_verifier: Optional PKCE verifier for this exchange. When set,
+                used instead of the verifier from the last
+                :meth:`get_authorization_data` / ``provider.code_verifier`` so a
+                shared provider is not mutated across concurrent logins.
 
         Raises:
             httpx.HTTPStatusError: If token endpoint returns a non-success status.
         """
+
+        verifier = (
+            code_verifier
+            if code_verifier is not None
+            else self.__request_code_verifier or self.provider.code_verifier
+        )
+        redirect_uri = self.__request_redirect_url or self.provider.redirect_url
+        headers = self.__get_default_headers()
+        headers["content-type"] = "application/x-www-form-urlencoded"
+
+        if is_pyodide():
+            # httpx/oauthlib are excluded on Emscripten: POST the same
+            # form body through the browser and parse JSON with stdlib.
+            form: dict[str, str] = {
+                "grant_type": "authorization_code",
+                "code": code,
+                "client_id": self.provider.client_id,
+            }
+            if redirect_uri:
+                form["redirect_uri"] = redirect_uri
+            if verifier:
+                form["code_verifier"] = verifier
+            if self.provider.client_secret:
+                form["client_secret"] = self.provider.client_secret
+            text = await _pyfetch_text(
+                self.provider.token_endpoint,
+                method="POST",
+                headers=headers,
+                body=urlencode(form),
+            )
+            self.__token = self.__convert_token(_parse_token_payload(text))
+            await self.__fetch_user_and_groups()
+            return
 
         import httpx
         from oauthlib.oauth2 import WebApplicationClient
@@ -122,13 +291,11 @@ class AuthorizationService(Authorization):
         client = WebApplicationClient(self.provider.client_id)
         data = client.prepare_request_body(
             code=code,
-            redirect_uri=self.provider.redirect_url,
+            redirect_uri=redirect_uri,
             client_secret=self.provider.client_secret,
             include_client_id=True,
-            code_verifier=self.provider.code_verifier,
+            code_verifier=verifier,
         )
-        headers = self.__get_default_headers()
-        headers["content-type"] = "application/x-www-form-urlencoded"
 
         async with httpx.AsyncClient(follow_redirects=True) as client:
             resp = await client.post(
@@ -204,10 +371,35 @@ class AuthorizationService(Authorization):
         ):
             return None
 
+        assert self.__token is not None
+        headers = self.__get_default_headers()
+        headers["content-type"] = "application/x-www-form-urlencoded"
+
+        if is_pyodide():
+            form: dict[str, str] = {
+                "grant_type": "refresh_token",
+                "refresh_token": self.__token.refresh_token,
+                "client_id": self.provider.client_id,
+            }
+            if self.provider.redirect_url:
+                form["redirect_uri"] = self.provider.redirect_url
+            if self.provider.client_secret:
+                form["client_secret"] = self.provider.client_secret
+            text = await _pyfetch_text(
+                self.provider.token_endpoint,
+                method="POST",
+                headers=headers,
+                body=urlencode(form),
+            )
+            t = _parse_token_payload(text)
+            if t.get("refresh_token") is None:
+                t["refresh_token"] = self.__token.refresh_token
+            self.__token = self.__convert_token(t)
+            return None
+
         import httpx
         from oauthlib.oauth2 import WebApplicationClient
 
-        assert self.__token is not None
         client = WebApplicationClient(self.provider.client_id)
         data = client.prepare_refresh_body(
             client_id=self.provider.client_id,
@@ -215,9 +407,6 @@ class AuthorizationService(Authorization):
             refresh_token=self.__token.refresh_token,
             redirect_uri=self.provider.redirect_url,
         )
-        headers = self.__get_default_headers()
-        headers["content-type"] = "application/x-www-form-urlencoded"
-
         async with httpx.AsyncClient(follow_redirects=True) as client:
             refresh_resp = await client.post(
                 self.provider.token_endpoint, content=data, headers=headers
@@ -245,13 +434,21 @@ class AuthorizationService(Authorization):
             httpx.HTTPStatusError: If user endpoint request fails.
         """
 
-        import httpx
-
         assert self.__token is not None
         assert self.provider.user_endpoint is not None
 
         headers = self.__get_default_headers()
         headers["Authorization"] = f"Bearer {self.__token.access_token}"
+
+        if is_pyodide():
+            text = await _pyfetch_text(
+                self.provider.user_endpoint, method="GET", headers=headers
+            )
+            assert self.provider.user_id_fn is not None
+            uj = json.loads(text)
+            return User(uj, str(self.provider.user_id_fn(uj)))
+
+        import httpx
 
         async with httpx.AsyncClient(follow_redirects=True) as client:
             user_resp = await client.get(self.provider.user_endpoint, headers=headers)
