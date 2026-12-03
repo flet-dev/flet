@@ -52,6 +52,7 @@
 
 ### Bug fixes
 
+* Fix `ft.run()` serving the app in a browser instead of opening the desktop window in a Linux Wayland session without XWayland, where only `WAYLAND_DISPLAY` is set ([#7175](https://github.com/flet-dev/flet/pull/7175)) by @ndonkoHenri.
 * Fix an open dialog staying on screen, and no longer closing, when its control is hidden, removed or moved to another view; `AlertDialog`, `CupertinoAlertDialog`, `BottomSheet`, `CupertinoBottomSheet`, `DatePicker`, `TimePicker` and `DateRangePicker` remove their popup with the control and show it again when an open control comes back ([#7158](https://github.com/flet-dev/flet/pull/7158)) by @ndonkoHenri.
 * Fix `DatePicker`, `TimePicker` and `DateRangePicker` not closing when `open` is set to `False`, such as with `page.pop_dialog()` ([#7158](https://github.com/flet-dev/flet/pull/7158)) by @ndonkoHenri.
 * Fix an event handler's changes not being sent until a later event when the handler also calls a page method that sends its own update, such as `page.show_dialog()`, `page.pop_dialog()` or `page.add()`, calls `page.schedule_update()` before an `await`, removes the control that raised the event, or is a dialog's `on_dismiss` ([#7157](https://github.com/flet-dev/flet/pull/7157)) by @ndonkoHenri.
