@@ -1565,15 +1565,20 @@ For native mobile OAuth (`page.login` + core [`WebAuth`](../services/webauth/ind
 Flet registers a **WebAuth callback scheme** (separate from
 [Deep linking](#deep-linking)).
 
-**Default:** `<bundle id>.auth` derived from `tool.flet.bundle_id` /
-`tool.flet.<platform>.bundle_id`, or `tool.flet.org` + app name. If none
-yields a valid scheme, fallback is `flet.auth`.
+**Default:** `<bundle id>.auth` derived from the same bundle id as the app's
+applicationId (`--bundle-id` / `tool.flet.<platform>.bundle_id` /
+`tool.flet.bundle_id`, or `--org` / `tool.flet.org` + project name), sanitized
+into a valid URI scheme (e.g. `com.example.my_app` → `com.example.my-app.auth`).
+An explicitly configured scheme that is not a valid URI scheme is rejected at
+build time.
 
 `flet build` / `flet debug` logs the chosen scheme and its source, e.g.
 `WebAuth callback scheme: com.example.myapp.auth (from bundle id (…))`.
 
-Pass the same scheme to `page.login(..., callback_scheme=...)` and register
-`<scheme>://oauth_callback` with your IdP.
+The scheme is written into the packaged app (Android manifest meta-data, iOS
+`FletWebAuthCallbackScheme` Info.plist key) and read back at runtime — a
+packaged app does not pass it to `page.login(...)` or `WebAuth().start()`.
+Register `<scheme>://oauth_callback` with your IdP.
 
 #### Resolution order
 
@@ -1589,8 +1594,10 @@ Pass the same scheme to `page.login(..., callback_scheme=...)` and register
 callback_scheme = "com.example.myapp.auth"
 ```
 
-Then match `page.login(callback_scheme=...)` and the IdP callback URI
-(e.g. `com.example.myapp.auth://oauth_callback`).
+Then register the IdP callback URI
+(e.g. `com.example.myapp.auth://oauth_callback`). `callback_scheme=...` in
+code is only for builds that registered no scheme, and must match the
+registered scheme when one exists.
 
 Auth0 Native + PKCE walkthrough:
 [WebAuth — Auth0 native](../services/webauth/index.md#auth0-native-pkce-on-android--ios).

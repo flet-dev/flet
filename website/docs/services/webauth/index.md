@@ -13,12 +13,14 @@ on Android, iOS, web, Windows, Linux, and macOS.
 token exchange stay in Python (`AuthorizationService` /
 [`OAuthProvider`](../../types/auth/oauthprovider/index.md)).
 
-On **Android**, authenticate always uses Chrome
+On **Android**, authenticate uses Chrome
 [Auth Tab](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab)
-via `AuthTabIntent` (pins Chrome when installed). With **Chrome 137+**, a slim
-Auth Tab captures `<scheme>://oauth_callback` and returns to the app automatically.
-On older Chrome, Auth Tab falls back to a Custom Tab per Chrome’s docs — update
-Chrome for the best experience. The OAuth redirect URI
+via `AuthTabIntent` when Auth Tab is available, without pinning any browser
+package. With **Chrome 137+**, a slim Auth Tab captures
+`<scheme>://oauth_callback` and returns to the app automatically. When Auth
+Tab is not available, the intent falls back to a Custom Tab in the user's
+default browser, and the redirect returns through the app's redirect activity,
+which brings the app back to the foreground. The OAuth redirect URI
 (`<scheme>://oauth_callback`) is still required with the IdP; Auth Tab does not need
 a manifest intent-filter for that capture. On **iOS**, it uses
 `ASWebAuthenticationSession`. On **web**, it opens a popup and the static
@@ -40,8 +42,10 @@ provider requires a pre-registered port, e.g. Auth0).
 `WebAuth` ships in core `flet` — no extra package.
 
 ```python
-# Mobile
-session = await ft.WebAuth().start(callback_scheme="com.example.myapp.auth")
+# Mobile (packaged with `flet build`: the scheme registered at build time is
+# read back automatically; pass callback_scheme=... only for builds that
+# registered none)
+session = await ft.WebAuth().start()
 # session.redirect_url == "com.example.myapp.auth://oauth_callback"
 
 # Web (no scheme; app-origin static callback page)
@@ -56,8 +60,8 @@ callback_url = await session.authenticate(auth_url, ephemeral=False)
 ```
 
 Or use [`page.login`](../../cookbook/authentication.md) (web/desktop need no
-`callback_scheme`; mobile passes `callback_scheme=...`; desktop may pass
-`loopback_port=...`).
+`callback_scheme`; on mobile it uses the scheme registered at build time;
+desktop may pass `loopback_port=...`).
 
 ### Web redirect URL
 
@@ -89,9 +93,13 @@ releases the desktop loopback port.
 
 ### Build callback scheme
 
-`flet build` / `flet debug` auto-registers a default Android callback scheme
-of **`<bundle id>.auth`** (separate from
-[`deep_linking`](../../publish/index.md#deep-linking)).
+`flet build` / `flet debug` auto-registers a default callback scheme of
+**`<bundle id>.auth`** (the bundle id sanitized into a valid URI scheme, e.g.
+`com.example.my_app` → `com.example.my-app.auth`; separate from
+[`deep_linking`](../../publish/index.md#deep-linking)). The scheme is written
+into the packaged app (Android manifest meta-data, iOS `FletWebAuthCallbackScheme`
+Info.plist key) and read back at runtime, so a packaged app does **not** pass
+it in code: `WebAuth().start()` and `page.login(provider)` just work.
 
 Override when needed:
 
@@ -104,9 +112,18 @@ callback_scheme = "com.example.myapp.auth"
 flet build apk --web-auth-callback-scheme com.example.myapp.auth
 ```
 
-Pass the **same** scheme to `page.login(callback_scheme=...)` or
-`WebAuth().start(callback_scheme=...)`. Register
-`<scheme>://oauth_callback` with your IdP.
+An explicitly configured scheme must be a valid URI scheme (letters, digits,
+`+`, `-`, `.`, starting with a letter — underscores are not allowed) and is
+rejected at build time otherwise. Register `<scheme>://oauth_callback` with
+your IdP. Passing `callback_scheme=...` in code is only needed for builds
+that registered no scheme, and must match the registered scheme when one
+exists (a mismatch fails at `start()`).
+
+:::note
+Android hosts that embed the `flet` Flutter package without `flet build` do
+not get the redirect activity/intent-filter, so they have the Auth Tab path
+only (no Custom Tab fallback).
+:::
 
 See [Publishing — WebAuth callback scheme](../../publish/index.md#webauth-callback-scheme).
 

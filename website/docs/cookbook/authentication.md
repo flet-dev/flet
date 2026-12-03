@@ -53,20 +53,23 @@ Flet authentication features:
 ### Android / iOS (WebAuth)
 
 * Pack the app with `flet build apk` / `ipa`.
-* Callback scheme defaults to `<bundle id>.auth`. Check the
+* Callback scheme defaults to `<bundle id>.auth` (sanitized, e.g.
+  `com.example.my_app` → `com.example.my-app.auth`). Check the
   `WebAuth callback scheme: …` line in `flet build` output. Override with
   `[tool.flet.web_auth] callback_scheme` or `--web-auth-callback-scheme`.
-  Register `<scheme>://oauth_callback` with the IdP and pass the same scheme to
-  `page.login(..., callback_scheme=...)`.
+  Register `<scheme>://oauth_callback` with the IdP. The packaged app reads
+  the registered scheme automatically — do not pass it in code.
 * For Auth0, create a **Native** (public) app and use PKCE with empty
   `client_secret`. Register callback URIs on the Auth0 **URLs** tab —
   see [WebAuth — Auth0 native](../services/webauth/index.md#auth0-native-pkce-on-android--ios).
 * Ship IdP config via `.env` + `python-dotenv` if you like; package the file with
   `include = [".env"]` or `flet build apk --include .env` (dotfiles are excluded
   by default — [Publishing](../publish/index.md#default-exclusions)).
-* Call `page.login(provider, callback_scheme=...)` — Flet uses core
+* Call `page.login(provider)` — Flet uses core
   [`WebAuth`](../services/webauth/index.md) for the browser + redirect; Python
   builds the authorize URL (PKCE + state) and exchanges the code.
+  (`callback_scheme=...` is only for builds that registered no scheme, and
+  must match the registered scheme when one exists.)
 * For arbitrary OIDC issuers only, bootstrap endpoints with
   `OIDCProvider.discover(issuer)` (redirect still comes from the WebAuth
   session). Prefer presets like `Auth0OAuthProvider` when endpoints are known.
