@@ -1,6 +1,9 @@
+import json
 from typing import Any, Callable, Optional
 
+from flet.auth.authorization_service import _pyfetch_text
 from flet.auth.oauth_provider import OAuthProvider
+from flet.utils.platform_utils import is_pyodide
 
 __all__ = ["OIDCProvider"]
 
@@ -115,17 +118,31 @@ class OIDCProvider(OAuthProvider):
                 the requested `issuer` (compared as given, with no
                 trailing-slash normalization), or if required endpoints are
                 missing from the document.
-            httpx.HTTPStatusError: If the discovery HTTP request fails.
+            httpx.HTTPStatusError: If the discovery HTTP request fails
+                (`RuntimeError` naming the status in Pyodide, where the
+                browser's `fetch` is used).
         """
-        import httpx
-
         base = issuer.rstrip("/")
         discovery_url = f"{base}/.well-known/openid-configuration"
 
-        async with httpx.AsyncClient(follow_redirects=True) as client:
-            resp = await client.get(discovery_url)
-            resp.raise_for_status()
-            doc: dict[str, Any] = resp.json()
+        doc: dict[str, Any]
+        if is_pyodide():
+            # httpx is not installed on Emscripten: use the browser's fetch,
+            # as AuthorizationService does for the token and user requests.
+            doc = json.loads(
+                await _pyfetch_text(
+                    discovery_url,
+                    method="GET",
+                    headers={"Accept": "application/json"},
+                )
+            )
+        else:
+            import httpx
+
+            async with httpx.AsyncClient(follow_redirects=True) as client:
+                resp = await client.get(discovery_url)
+                resp.raise_for_status()
+                doc = resp.json()
 
         # The discovery document must be for the issuer we asked about:
         # accepting endpoints from a different issuer would send credentials

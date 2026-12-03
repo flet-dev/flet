@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
 
 import '../flet_service.dart';
 import 'web_auth_native.dart' as web_auth_native;
@@ -21,6 +20,22 @@ class WebAuthService extends FletService {
     // Method name only: args can carry an authorization URL with
     // sensitive query parameters (e.g. login_hint).
     debugPrint("WebAuthService.$name");
+    if (kIsWeb && control.backend.isEmbedded) {
+      // A guest app on the web shares its host's page: the popup, the
+      // BroadcastChannel and the pending sign-in are the host's. Python's
+      // WebAuth.start() refuses this too, but a guest's Python can call these
+      // methods directly, so they are refused here: a guest can neither catch
+      // the host's callback nor cancel its sign-in.
+      if (name == "cancel") {
+        return null;
+      }
+      return {
+        'error': 'unsupported_platform',
+        'error_description': 'WebAuth is not supported in an embedded Flet '
+            'app on the web: the host page owns the origin, so the host must '
+            'handle authentication.',
+      };
+    }
     switch (name) {
       case "resolve_web_redirect_url":
         if (kIsWeb) {

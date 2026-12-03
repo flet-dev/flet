@@ -81,6 +81,9 @@ class WebAuthSession:
     _loopback: LoopbackCapture | None = field(default=None, repr=False)
     _done: bool = field(default=False, repr=False)
     _cancelled: bool = field(default=False, repr=False)
+    # Whether this session's authenticate() is waiting on the client. The
+    # client's cancel isn't per session, so only that session may send it.
+    _waiting: bool = field(default=False, repr=False)
     _loopback_opener: Callable[[str], Any] | None = field(default=None, repr=False)
 
     def set_loopback_opener(self, opener: Callable[[str], Any] | None) -> None:
@@ -142,6 +145,7 @@ class WebAuthSession:
                 "WebAuthSession.authenticate() can only be called once.",
             )
         self._done = True
+        self._waiting = True
         try:
             if self._loopback is not None:
                 raw = await self._web_auth._authenticate_loopback(
@@ -168,6 +172,8 @@ class WebAuthSession:
         except asyncio.CancelledError:
             await self._cancel_quietly()
             raise
+        finally:
+            self._waiting = False
         if isinstance(raw, dict):
             error = raw.get("error")
             if error:
@@ -210,7 +216,11 @@ class WebAuthSession:
         if self._loopback is not None:
             await self._loopback.cancel()
             return
-        await self._web_auth._cancel()
+        # On web and mobile the client's cancel ends whatever sign-in it is
+        # running. Only a session that is waiting owns that sign-in: one that
+        # was never used, or has finished, must not end another's.
+        if self._waiting:
+            await self._web_auth._cancel()
 
 
 @control("WebAuth")

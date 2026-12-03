@@ -977,3 +977,190 @@ async def test_login_desktop_remote_python_skips_loopback(monkeypatch):
     assert webauth_created == []  # LoopbackCapture.bind never reached
     assert len(conn.oauth_authorize_calls) == 1
     assert launched  # authorization page opened from the client side
+
+
+# --- review follow-ups (#7179) ------------------------------------------------
+
+
+# The page holds its session weakly: keep each test's alive.
+_sessions: list[Session] = []
+
+
+def _page(*, web: bool = False):
+    session = Session(_Conn())
+    _sessions.append(session)
+    page = session.page
+    page.web = web
+    if not web:
+        page.platform = PagePlatform.ANDROID
+    return page
+
+
+def _android_page():
+    return _page()
+
+
+@pytest.mark.asyncio
+async def test_callback_params_come_from_query_and_fragment(monkeypatch):
+    """A redirect URL with its own query, and the response in the fragment."""
+    page = _android_page()
+    login_events: list[LoginEvent] = []
+
+    async def on_login(e: LoginEvent):
+        login_events.append(e)
+
+    page.on_login = on_login
+
+    class _FragmentFake(_FakeWebAuth):
+        async def start(self, *, callback_scheme=None, **kwargs):
+            session = await super().start(callback_scheme=callback_scheme)
+
+            async def authenticate(url, *, ephemeral=False, timeout=300, expect=None):
+                state = parse_qs(urlparse(url).query)["state"][0]
+                return f"{session.redirect_url}?tenant=t#code=frag-code&state={state}"
+
+            session.authenticate = authenticate  # type: ignore[method-assign]
+            return session
+
+    monkeypatch.setattr("flet.controls.page.WebAuth", _FragmentFake)
+    request_token = AsyncMock(return_value=None)
+    monkeypatch.setattr(AuthorizationService, "request_token", request_token)
+
+    await page.login(_make_provider(), callback_scheme="com.example.app.auth")
+    await _flush()
+
+    assert login_events and not login_events[0].error
+    assert request_token.await_args.args[0] == "frag-code"
+
+
+@pytest.mark.asyncio
+async def test_a_webauth_error_from_start_raises_with_its_code(monkeypatch):
+    page = _android_page()
+
+    class _Refusing(_FakeWebAuth):
+        async def start(self, **kwargs):
+            raise WebAuthError("invalid_redirect_url", "Not this origin.")
+
+    monkeypatch.setattr("flet.controls.page.WebAuth", _Refusing)
+
+    with pytest.raises(WebAuthError) as exc:
+        await page.login(_make_provider(), callback_scheme="com.example.app.auth")
+    assert exc.value.code == "invalid_redirect_url"
+
+
+@pytest.mark.asyncio
+async def test_a_start_that_resumes_after_logout_is_dropped(monkeypatch):
+    page = _android_page()
+    login_events: list[LoginEvent] = []
+
+    async def on_login(e: LoginEvent):
+        login_events.append(e)
+
+    page.on_login = on_login
+    resume = asyncio.Event()
+
+    class _Slow(_FakeWebAuth):
+        async def start(self, *, callback_scheme=None, **kwargs):
+            await resume.wait()
+            return await super().start(callback_scheme=callback_scheme)
+
+    monkeypatch.setattr("flet.controls.page.WebAuth", _Slow)
+    _Slow._callback_url = "com.example.app.auth://oauth_callback?code=c&state=x"
+
+    login = asyncio.create_task(
+        page.login(_make_provider(), callback_scheme="com.example.app.auth")
+    )
+    await _flush()
+    page.logout()
+    resume.set()
+    await login
+    await _flush()
+
+    session = _FakeWebAuth.last.session
+    assert session is not None
+    assert session.authenticate_calls == []  # sign-in never opened
+    assert session.cancel_calls == 1  # its session released
+    assert login_events == []
+
+
+@pytest.mark.asyncio
+async def test_a_failing_authorization_url_releases_the_session(monkeypatch):
+    page = _android_page()
+    _install_fake_webauth(monkeypatch)
+
+    class _Broken(AuthorizationService):
+        def get_authorization_data(self, *args, **kwargs):
+            raise RuntimeError("no URL today")
+
+    with pytest.raises(RuntimeError, match="no URL today"):
+        await page.login(
+            _make_provider(),
+            callback_scheme="com.example.app.auth",
+            authorization=_Broken,
+        )
+    assert _FakeWebAuth.last.session.cancel_calls == 1
+
+
+@pytest.mark.asyncio
+async def test_a_saved_token_restored_after_logout_publishes_nothing(monkeypatch):
+    page = _android_page()
+    login_events: list[LoginEvent] = []
+
+    async def on_login(e: LoginEvent):
+        login_events.append(e)
+
+    page.on_login = on_login
+    resume = asyncio.Event()
+
+    async def slow_dehydrate(self, saved_token):
+        await resume.wait()
+
+    monkeypatch.setattr(AuthorizationService, "dehydrate_token", slow_dehydrate)
+
+    restore = asyncio.create_task(page.login(_make_provider(), saved_token="t"))
+    await _flush()
+    page.logout()
+    resume.set()
+    await restore
+    await _flush()
+
+    assert login_events == []
+
+
+@pytest.mark.asyncio
+async def test_a_server_callback_finishing_after_logout_publishes_nothing(
+    monkeypatch,
+):
+    page = _page(web=True)
+    login_events: list[LoginEvent] = []
+
+    async def on_login(e: LoginEvent):
+        login_events.append(e)
+
+    page.on_login = on_login
+
+    async def fake_open_window(self, url, **kwargs):
+        pass
+
+    monkeypatch.setattr("flet.controls.page.UrlLauncher.open_window", fake_open_window)
+    resume = asyncio.Event()
+
+    async def slow_request_token(self, code, *, code_verifier=None):
+        await resume.wait()
+
+    monkeypatch.setattr(AuthorizationService, "request_token", slow_request_token)
+
+    provider = _make_provider(redirect_url="https://app.example.com/oauth_callback")
+    auth = await page.login(provider)
+    completion = asyncio.create_task(
+        page._authorize_callback({"state": auth.state, "code": "srv-code"})
+    )
+    await _flush()
+    page.logout()  # during the token exchange
+    resume.set()
+    await completion
+    await _flush()
+
+    assert login_events == []
+    # The flag logout set for the next login is still set.
+    assert page._Page__reauth_after_logout is True

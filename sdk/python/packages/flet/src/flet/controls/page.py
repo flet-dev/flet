@@ -845,6 +845,9 @@ class Page(BasePage):
         # its generation is current. login()/logout() advance the generation,
         # and a new login cancels the pending one's wait/session.
         self.__login_generation: int = 0
+        # The generation of the login waiting for a server callback, which
+        # arrives through `_authorize_callback()` rather than a task.
+        self.__server_login_generation: Optional[int] = None
         self.__login_task: Optional[asyncio.Task] = None
         self.__login_webauth_session: Optional[Any] = None
         # Strong references to fire-and-forget tasks (session cancels,
@@ -1647,6 +1650,8 @@ class Page(BasePage):
                 error_description="",
                 interactive=False,
                 authorization=auth,
+                # A logout or another login during the restore wins.
+                generation=generation,
             )
             return auth
 
@@ -1726,6 +1731,7 @@ class Page(BasePage):
                         path=base_path.rstrip("/") + self.route
                     )
                 auth_attrs["completePageUrl"] = complete_page_url.geturl()
+            self.__server_login_generation = generation
             self.session.connection.oauth_authorize(auth_attrs)
             if on_open_authorization_url:
                 await on_open_authorization_url(authorization_url)
@@ -1784,7 +1790,8 @@ class Page(BasePage):
         Start a WebAuth login inline, then wait in a background task.
 
         Start/open failures that are detectable up front (unsupported
-        platform, embedded web app, bad arguments) raise to `login()`;
+        platform, embedded web app, bad arguments, a `WebAuthError` from
+        `start()` such as `invalid_redirect_url`) raise to `login()`;
         anything after that is reported via `on_login` only.
         """
         web_auth = WebAuth()
@@ -1796,7 +1803,7 @@ class Page(BasePage):
                 web_redirect_url=web_redirect_url,
                 loopback_complete_html=complete_page_html if is_desktop else None,
             )
-        except (ValueError, FletUnsupportedPlatformException):
+        except (ValueError, FletUnsupportedPlatformException, WebAuthError):
             raise
         except Exception as ex:
             await self._emit_login_event(
@@ -1807,16 +1814,29 @@ class Page(BasePage):
             )
             return
 
+        if generation != self.__login_generation:
+            # A logout or a newer login happened while start() waited on the
+            # client: this login is over. Release its session (a desktop
+            # port) without touching the newer one.
+            await self.__cancel_webauth_session(session)
+            return
+
         if is_desktop and on_open_authorization_url is not None:
             # Desktop honors a custom opener for the loopback flow.
             session.set_loopback_opener(on_open_authorization_url)
 
-        authorization_url, state = self._get_authorization_data_compat(
-            auth,
-            reauth_params or None,
-            redirect_url=session.redirect_url,
-            ensure_pkce=True,
-        )
+        try:
+            authorization_url, state = self._get_authorization_data_compat(
+                auth,
+                reauth_params or None,
+                redirect_url=session.redirect_url,
+                ensure_pkce=True,
+            )
+        except BaseException:
+            # start() may have bound a desktop port: free it, or a pinned
+            # port stays taken and the next login can't start.
+            await self.__cancel_webauth_session(session)
+            raise
         with contextlib.suppress(Exception):
             auth.state = state
 
@@ -1866,10 +1886,11 @@ class Page(BasePage):
                 )
                 return
 
+            # Both, as the callback matchers read them: the redirect URL may
+            # carry its own query while the response is in the fragment.
+            # The query wins where both have a name.
             parsed = urlparse(callback_url)
-            params = parse_qs(parsed.query)
-            if not params and parsed.fragment:
-                params = parse_qs(parsed.fragment)
+            params = {**parse_qs(parsed.fragment), **parse_qs(parsed.query)}
 
             def _first(name: str) -> Optional[str]:
                 values = params.get(name)
@@ -2015,6 +2036,10 @@ class Page(BasePage):
             error_description=data.get("error_description"),
             code=data.get("code"),
             authorization=auth,
+            # Its login's generation: a logout or a newer login while the
+            # token is being exchanged discards this completion, and leaves
+            # the re-authentication flag that logout set.
+            generation=self.__server_login_generation,
         )
 
     def logout(self) -> None:

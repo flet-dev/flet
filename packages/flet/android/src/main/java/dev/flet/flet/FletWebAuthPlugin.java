@@ -57,6 +57,13 @@ public class FletWebAuthPlugin
   private ActivityPluginBinding activityBinding;
   @Nullable private ActivityResultLauncher<Intent> authTabLauncher;
   @Nullable private PendingAuth pending;
+  /**
+   * Results still owed by tabs whose login was cancelled while they stayed
+   * open (a timeout, say). Auth Tab results carry no request ID, so the next
+   * ones to arrive are those tabs': they are dropped rather than completing,
+   * or cancelling, a newer login.
+   */
+  private int staleResults;
 
   /**
    * Deliver a custom-scheme redirect to the pending authenticate call.
@@ -141,6 +148,8 @@ public class FletWebAuthPlugin
       authTabLauncher.unregister();
       authTabLauncher = null;
     }
+    // Its launcher is gone, and with it every result still owed.
+    staleResults = 0;
     if (cancelPending && pending != null) {
       finishPending(errorMap("cancelled", "Activity detached during WebAuth."));
     }
@@ -154,6 +163,8 @@ public class FletWebAuthPlugin
     }
     if ("cancel".equals(call.method)) {
       if (pending != null) {
+        // Its tab stays open, and will report when it closes.
+        staleResults++;
         finishPending(errorMap("cancelled", "WebAuth cancelled."));
       }
       result.success(null);
@@ -259,12 +270,23 @@ public class FletWebAuthPlugin
   }
 
   private void onAuthTabResult(AuthTabIntent.AuthResult authResult) {
+    int code = authResult.resultCode;
+    Uri resultUri = authResult.resultUri;
+    // This login's own redirect is never stale. Anything else, while results
+    // are owed, is a cancelled login's tab reporting late.
+    boolean ours =
+        code == AuthTabIntent.RESULT_OK
+            && resultUri != null
+            && pending != null
+            && pending.matches(resultUri);
+    if (!ours && staleResults > 0) {
+      staleResults--;
+      return;
+    }
     if (pending == null) {
       return;
     }
-    int code = authResult.resultCode;
     if (code == AuthTabIntent.RESULT_OK) {
-      Uri resultUri = authResult.resultUri;
       if (resultUri == null) {
         finishPending(errorMap("authenticate_failed", "Auth Tab returned no redirect URI."));
         return;
@@ -338,7 +360,7 @@ public class FletWebAuthPlugin
 
     /**
      * Whether {@code uri} is this login's redirect: the redirect URL's scheme,
-     * host and path, and every expected parameter, in the query or the
+     * host, port and path, and every expected parameter, in the query or the
      * fragment. The same test as `matches_callback_url` in Python.
      */
     boolean matches(@NonNull Uri uri) {
@@ -347,6 +369,7 @@ public class FletWebAuthPlugin
         return false;
       }
       if (!sameIgnoringCase(uri.getHost(), redirectUri.getHost())
+          || uri.getPort() != redirectUri.getPort()
           || !orEmpty(uri.getPath()).equals(orEmpty(redirectUri.getPath()))) {
         return false;
       }

@@ -10,7 +10,6 @@ import pytest
 
 from flet.auth.oidc_provider import OIDCProvider
 
-
 DISCOVERY_DOC = {
     "issuer": "https://example.auth0.com",
     "authorization_endpoint": "https://example.auth0.com/authorize",
@@ -106,9 +105,7 @@ async def test_discover_issuer_mismatch_raises():
         client_cls.return_value = client
 
         with pytest.raises(ValueError, match="issuer"):
-            await OIDCProvider.discover(
-                "https://example.auth0.com", client_id="cid"
-            )
+            await OIDCProvider.discover("https://example.auth0.com", client_id="cid")
 
 
 @pytest.mark.asyncio
@@ -124,9 +121,7 @@ async def test_discover_missing_issuer_raises():
         client_cls.return_value = client
 
         with pytest.raises(ValueError, match="issuer"):
-            await OIDCProvider.discover(
-                "https://example.auth0.com", client_id="cid"
-            )
+            await OIDCProvider.discover("https://example.auth0.com", client_id="cid")
 
 
 @pytest.mark.asyncio
@@ -195,3 +190,26 @@ async def test_discover_http_error_raises():
 
         with pytest.raises(httpx.HTTPStatusError):
             await OIDCProvider.discover("https://example.auth0.com", client_id="cid")
+
+
+@pytest.mark.asyncio
+async def test_discover_uses_the_browser_fetch_in_pyodide(monkeypatch):
+    """httpx isn't installed on Emscripten."""
+    import json
+
+    import flet.auth.oidc_provider as oidc
+
+    fetched: list[str] = []
+
+    async def fake_fetch(url, *, method, headers, body=None):
+        fetched.append(url)
+        return json.dumps(DISCOVERY_DOC)
+
+    monkeypatch.setattr(oidc, "is_pyodide", lambda: True)
+    monkeypatch.setattr(oidc, "_pyfetch_text", fake_fetch)
+    with patch("httpx.AsyncClient", side_effect=AssertionError("httpx used")):
+        provider = await OIDCProvider.discover(
+            "https://example.auth0.com", client_id="cid", client_secret=""
+        )
+    assert fetched == ["https://example.auth0.com/.well-known/openid-configuration"]
+    assert provider.token_endpoint == DISCOVERY_DOC["token_endpoint"]

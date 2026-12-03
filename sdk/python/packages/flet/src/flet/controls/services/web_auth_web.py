@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from typing import Optional
 from urllib.parse import parse_qs, urlparse
 
 # Static BroadcastChannel page (no server OAuth state). Served from the web
@@ -12,6 +13,16 @@ def _page_path(path: str) -> str:
     `/web_auth_callback.html?…` on to `/web_auth_callback?…`."""
     page = path.rstrip("/")
     return page.removesuffix(".html")
+
+
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _effective_port(url) -> Optional[int]:
+    """The port a URL reaches: its own, or its scheme's default. A browser
+    drops an explicit default port (`:443`), so the two must compare equal,
+    as they do in Dart's `Uri.port`."""
+    return url.port or _DEFAULT_PORTS.get(url.scheme.lower())
 
 
 def matches_callback_url(
@@ -34,7 +45,7 @@ def matches_callback_url(
         if (
             callback.scheme.lower() != redirect.scheme.lower()
             or (callback.hostname or "").lower() != (redirect.hostname or "").lower()
-            or callback.port != redirect.port
+            or _effective_port(callback) != _effective_port(redirect)
             or _page_path(callback.path) != _page_path(redirect.path)
         ):
             return False

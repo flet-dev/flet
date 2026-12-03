@@ -572,3 +572,56 @@ async def test_authenticate_desktop_loopback_captures_callback(monkeypatch):
         )
     finally:
         _context_page.reset(token)
+
+
+@pytest.mark.parametrize(
+    "callback, redirect, ok",
+    [
+        ("https://app.example/cb.html?s=1", "https://app.example:443/cb.html", True),
+        ("http://app.example:80/cb.html?s=1", "http://app.example/cb.html", True),
+        ("https://app.example:8443/cb.html?s=1", "https://app.example/cb.html", False),
+    ],
+)
+def test_matches_callback_url_compares_effective_ports(callback, redirect, ok):
+    # A browser drops an explicit default port from the callback it posts.
+    assert matches_callback_url(callback, redirect, {"s": "1"}) is ok
+
+
+@pytest.mark.asyncio
+async def test_only_the_waiting_session_cancels_the_client(mobile_session):
+    """The client's cancel isn't per session: an unused or finished session
+    must not end another's sign-in."""
+    calls: list[str] = []
+    release = asyncio.Event()
+
+    async def invoke(name, args=None, **kwargs):
+        calls.append(name)
+        if name == "authenticate":
+            await release.wait()
+            return {"callback_url": "com.example.app.auth://oauth_callback?s=a"}
+        return {}
+
+    web_auth = WebAuth()
+    web_auth._invoke_method = invoke  # type: ignore[method-assign]
+    a = await web_auth.start(callback_scheme="com.example.app.auth")
+    b = await web_auth.start(callback_scheme="com.example.app.auth")
+
+    waiting = asyncio.create_task(a.authenticate("https://idp.example/a"))
+    await asyncio.sleep(0)
+    await b.cancel()  # never used
+    assert "cancel" not in calls
+
+    release.set()
+    assert (await waiting).endswith("?s=a")
+    await a.cancel()  # finished
+    assert "cancel" not in calls
+
+    c = await web_auth.start(callback_scheme="com.example.app.auth")
+    release.clear()
+    waiting = asyncio.create_task(c.authenticate("https://idp.example/c"))
+    await asyncio.sleep(0)
+    await c.cancel()  # the one waiting
+    assert calls.count("cancel") == 1
+    release.set()
+    with contextlib.suppress(Exception):
+        await waiting
