@@ -1026,6 +1026,7 @@ docs:
       - types/boxshape.md
       - types/brightness.md
       - types/cardvariant.md
+      - types/clientpolicy.md
       - types/clipbehavior.md
       - types/colors.md
       - types/contextmenutrigger.md

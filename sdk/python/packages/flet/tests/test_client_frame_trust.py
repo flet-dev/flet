@@ -4,6 +4,7 @@ import asyncio
 import datetime
 import logging
 import weakref
+from dataclasses import dataclass, field
 from typing import Annotated, ClassVar, Optional
 
 import flet_fluent_ui as fluent
@@ -27,7 +28,7 @@ from flet.messaging.session import (
     _warned_client_fields,
 )
 from flet.pubsub.pubsub_hub import PubSubHub
-from flet.utils.validation import V, validate
+from flet.utils.validation import V, ValidationRules, validate
 
 SHARED_STYLE = ft.TextStyle(size=10)
 
@@ -42,6 +43,18 @@ class _Chooser(ft.LayoutControl):
 @ft.value
 class _LaterChoice:
     index: int
+
+
+@ft.value
+class _Tag:
+    label: str = ""
+    notes: list[str] = field(default_factory=list)
+
+
+@dataclass
+class _PlainTag:
+    label: str = ""
+    notes: list[str] = field(default_factory=list)
 
 
 def _encode(value) -> bytes:
@@ -401,7 +414,7 @@ class TestLegitimateClientUpdates:
             (lambda: ft.AlertDialog(title="t", open=True), {"open": False}),
             (lambda: ft.CupertinoSheet(ft.Text("s"), open=True), {"open": False}),
             (lambda: ft.SnackBar(ft.Text("s"), open=True), {"open": False}),
-            (lambda: ft.DatePicker(), {"open": False, "entry_mode": "input"}),
+            (lambda: ft.DatePicker(open=True), {"open": False, "entry_mode": "input"}),
         ],
     )
     def test_field_sent_by_the_dart_client_is_applied(self, session, make, patch):
@@ -1539,6 +1552,113 @@ class TestControlDeclarations:
         assert CodeField._client_writable == {"language", "selection", "value"}
         assert PlainSubclass._client_writable == CodeField._client_writable
 
+    def test_restriction_on_a_plain_base_survives_redeclaring(self, session):
+        """A subclass that redeclares a field keeps a restriction its base declares."""
+
+        @dataclass(kw_only=True)
+        class Expandable(ft.LayoutControl):
+            expanded: Annotated[bool, ft.ClientPolicy.CLOSE_ONLY] = False
+            on_toggle: Annotated[Handler["Expandable"], ClientPolicy.ENABLED_ONLY] = (
+                None
+            )
+
+        @ft.control("Drawer")
+        class Drawer(Expandable):
+            expanded: Annotated[bool, ft.ClientPolicy.WRITABLE] = False
+            on_toggle: Optional[Handler["Drawer"]] = None
+
+        assert Drawer._client_writable == {"expanded"}
+        assert Drawer._client_close_only == {"expanded"}
+        assert Drawer._enabled_only == {"on_toggle"}
+
+        opened = Drawer(expanded=True)
+        closed = Drawer()
+        _mount(session, opened, closed)
+        session.apply_patch(opened._i, {"expanded": False})
+        session.apply_patch(closed._i, {"expanded": True})
+        assert opened.expanded is False
+        assert closed.expanded is False
+
+    @pytest.mark.asyncio
+    async def test_editable_only_follows_the_declaration_not_a_name(self, session):
+        """A read-only control blocks the fields it marks, whatever they're called."""
+        edits = []
+
+        @ft.control("Note")
+        class Note(ft.LayoutControl):
+            text: Annotated[
+                str, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.EDITABLE_ONLY
+            ] = "kept"
+            value: Annotated[str, ft.ClientPolicy.WRITABLE] = ""
+            read_only: bool = True
+            on_edit: Annotated[
+                Optional[Handler["Note"]], ft.ClientPolicy.EDITABLE_ONLY
+            ] = None
+            on_change: Optional[Handler["Note"]] = None
+
+        note = Note(on_edit=edits.append, on_change=edits.append)
+        _mount(session, note)
+
+        session.apply_patch(note._i, {"text": "forged", "value": "free"})
+        await session.dispatch_event(note._i, "edit", None)
+        await session.dispatch_event(note._i, "change", None)
+        assert note.text == "kept"
+        assert note.value == "free"
+        assert len(edits) == 1
+
+        note.read_only = False
+        session.apply_patch(note._i, {"text": "typed"})
+        await session.dispatch_event(note._i, "edit", None)
+        assert note.text == "typed"
+        assert len(edits) == 2
+
+    def test_editable_only_requires_a_read_only_field(self):
+        """A control can't mark input as editable-only without a `read_only` field."""
+        with pytest.raises(
+            ValueError, match=r"Bad: ClientPolicy\.EDITABLE_ONLY requires a read_only"
+        ):
+
+            @ft.control("Bad")
+            class Bad(ft.LayoutControl):
+                text: Annotated[str, ft.ClientPolicy.EDITABLE_ONLY] = ""
+
+    def test_dialog_subclass_receives_its_close_without_redeclaring_open(self, session):
+        """A dialog keeps the base `open` declaration: it can close, not open."""
+
+        @ft.control("Notice")
+        class Notice(ft.DialogControl):
+            message: str = ""
+
+        assert "open" in Notice._client_writable
+        assert Notice._client_close_only == {"open"}
+        opened = Notice(open=True)
+        closed = Notice()
+        _mount(session, opened, closed)
+
+        session.apply_patch(opened._i, {"open": False})
+        session.apply_patch(closed._i, {"open": True})
+
+        assert opened.open is False
+        assert closed.open is False
+
+    def test_hidden_control_can_only_close_through_close_only_fields(self, session):
+        """A hidden control only takes a close-only field set to `False`."""
+
+        @ft.control("Drawer")
+        class Drawer(ft.LayoutControl):
+            expanded: Annotated[
+                bool, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.CLOSE_ONLY
+            ] = True
+            open: Annotated[bool, ft.ClientPolicy.WRITABLE] = True
+
+        drawer = Drawer()
+        _mount(session, ft.Column([drawer], visible=False))
+
+        session.apply_patch(drawer._i, {"expanded": False, "open": False})
+
+        assert drawer.expanded is False
+        assert drawer.open is True
+
     def test_python_only_composite_control_has_no_writable_fields(self):
         """A field added by a Python-only control isn't writable by a client."""
 
@@ -1560,12 +1680,15 @@ class TestControlDeclarations:
         assert field._client_writable == {"selection"}
         assert ft.TextField._client_writable == {"selection", "value"}
 
-    def test_dialog_field_is_writable_only_for_opted_in_subclasses(self):
+    def test_dialog_redeclaring_open_without_writable_opts_out(self):
+        """Redeclaring `open` without the marker opts out; it stays close-only."""
+
         @ft.control("CustomDialog")
         class CustomDialog(ft.DialogControl):
-            pass
+            open: bool = False
 
         assert "open" not in CustomDialog._client_writable
+        assert CustomDialog._client_close_only == {"open"}
         assert "open" in ft.SnackBar._client_writable
 
     def test_client_writable_coexists_with_validation_metadata(self):
@@ -1699,3 +1822,371 @@ class TestFluentControls:
         assert dialog.open is False
         session.apply_patch(dialog._i, {"open": True})
         assert dialog.open is False
+
+    @pytest.mark.parametrize(
+        "make",
+        [
+            lambda **kw: fluent.Flyout(content=ft.Text("a"), flyout=ft.Text("p"), **kw),
+            lambda **kw: fluent.TeachingTip(content=ft.Text("a"), title="Tip", **kw),
+        ],
+        ids=["Flyout", "TeachingTip"],
+    )
+    def test_popup_can_only_be_closed_by_the_client(self, session, make):
+        """A client only reports a popup closing, so it can't open one."""
+        closed = make()
+        opened = make(open=True)
+        _mount(session, closed, opened)
+
+        session.apply_patch(closed._i, {"open": True})
+        session.apply_patch(opened._i, {"open": False})
+
+        assert closed.open is False
+        assert opened.open is False
+
+
+class TestClosedOverlays:
+    @pytest.mark.asyncio
+    async def test_picker_that_was_never_opened_ignores_input(self, session):
+        """A closed picker shows no dialog, so no value or `change` comes from it."""
+        calls = []
+        picker = ft.DatePicker(on_change=calls.append)
+        _mount(session, picker)
+        when = datetime.datetime(2001, 1, 1, tzinfo=datetime.timezone.utc)
+
+        session.apply_patch(picker._i, {"value": when})
+        await session.dispatch_event(picker._i, "change", when.isoformat())
+
+        assert picker.value is None
+        assert calls == []
+
+    @pytest.mark.asyncio
+    async def test_picker_closed_by_the_user_reports_its_pick(self, session):
+        """A picker reports its value and `change` before the close and `dismiss`."""
+        changes, dismisses = [], []
+        picker = ft.DatePicker(
+            open=True, on_change=changes.append, on_dismiss=dismisses.append
+        )
+        _mount(session, picker)
+        when = datetime.datetime(2026, 5, 20, tzinfo=datetime.timezone.utc)
+
+        session.apply_patch(picker._i, {"value": when})
+        await session.dispatch_event(picker._i, "change", when.isoformat())
+        session.apply_patch(picker._i, {"open": False})
+        await session.dispatch_event(picker._i, "dismiss", False)
+        await session.dispatch_event(picker._i, "change", when.isoformat())
+
+        assert picker.value == when
+        assert picker.open is False
+        assert len(changes) == 1
+        assert len(dismisses) == 1
+
+    @pytest.mark.asyncio
+    async def test_change_after_the_close_is_ignored(self, session):
+        """A closed picker shows nothing to pick from, so `change` can't follow."""
+        changes = []
+        picker = ft.TimePicker(open=True, on_change=changes.append)
+        _mount(session, picker)
+
+        session.apply_patch(picker._i, {"value": "10:00", "open": False})
+        await session.dispatch_event(picker._i, "change", "10:00")
+
+        assert changes == []
+
+    def test_picker_closed_by_python_ignores_a_value(self, session):
+        """A picker Python closed sends its old value, which the server keeps."""
+        picker = ft.DatePicker(open=True)
+        _mount(session, picker)
+        picker.open = False
+        _patch_ops(session)
+        when = datetime.datetime(2001, 1, 1, tzinfo=datetime.timezone.utc)
+
+        session.apply_patch(picker._i, {"value": when, "open": False})
+
+        assert picker.value is None
+
+    def test_popover_can_be_closed_but_not_opened(self, session):
+        """A client only reports a popover closing, so it can't open one."""
+        from flet_shadcn_ui import Popover
+
+        closed = Popover(content=ft.Text("a"), popover=ft.Text("p"))
+        opened = Popover(content=ft.Text("b"), popover=ft.Text("q"), open=True)
+        _mount(session, closed, opened)
+
+        session.apply_patch(closed._i, {"open": True})
+        session.apply_patch(opened._i, {"open": False})
+
+        assert closed.open is False
+        assert opened.open is False
+
+    @pytest.mark.asyncio
+    async def test_event_is_checked_in_the_order_it_arrived(self, session):
+        """An action sent before the close that follows it still runs."""
+        actions = []
+        snack_bar = ft.SnackBar(
+            ft.Text("s"), action="Undo", open=True, on_action=actions.append
+        )
+        _mount(session, snack_bar)
+
+        pending = session.dispatch_event(snack_bar._i, "action", None)
+        session.apply_patch(snack_bar._i, {"open": False})
+        await pending
+
+        assert len(actions) == 1
+
+    @pytest.mark.asyncio
+    async def test_event_for_a_control_removed_before_it_runs_is_dropped(self, session):
+        """A click queued while its button is removed doesn't run the handler."""
+        clicks = []
+        button = ft.Button("b", on_click=lambda e: clicks.append(e))
+        _mount(session, button)
+
+        pending = session.dispatch_event(button._i, "click", None)
+        session.page.controls.remove(button)
+        _patch_ops(session)
+        await pending
+
+        assert clicks == []
+
+    @pytest.mark.asyncio
+    async def test_event_runs_on_the_control_that_replaced_its_instance(self, session):
+        """A re-render that keeps the control's ID still gets its queued event."""
+        clicks = []
+        old = ft.Button("b", on_click=lambda e: clicks.append("old"))
+        _mount(session, old)
+
+        pending = session.dispatch_event(old._i, "click", None)
+        new = ft.Button("b", on_click=lambda e: clicks.append("new"))
+        new._i = old._i
+        session.page.controls[-1] = new
+        _patch_ops(session)
+        await pending
+
+        assert clicks == ["new"]
+
+
+class TestFieldRules:
+    def test_value_outside_the_field_rules_is_sent_back(self, session):
+        """A client value the field's rules reject is replaced with the server's."""
+        slider = ft.Slider(min=0, max=10, value=5)
+        _mount(session, slider)
+        session.connection.messages.clear()
+
+        session.apply_patch(slider._i, {"value": 999})
+
+        assert slider.value == 5
+        operation = session.connection.messages[0].body.patch[1]
+        assert operation[2:] == ["value", 5]
+
+    def test_related_values_are_checked_together(self, session):
+        """A range moved past its old end is valid once both ends are applied."""
+        range_slider = ft.RangeSlider(min=0, max=10, start_value=2, end_value=4)
+        _mount(session, range_slider)
+
+        session.apply_patch(range_slider._i, {"start_value": 6, "end_value": 8})
+
+        assert (range_slider.start_value, range_slider.end_value) == (6, 8)
+
+    def test_invalid_pair_restores_both_values(self, session):
+        """When related values are invalid together, both keep the server's values."""
+        range_slider = ft.RangeSlider(min=0, max=10, start_value=2, end_value=4)
+        _mount(session, range_slider)
+
+        session.apply_patch(range_slider._i, {"start_value": 8, "end_value": 6})
+
+        assert (range_slider.start_value, range_slider.end_value) == (2, 4)
+
+    def test_field_python_left_invalid_still_accepts_input(self, session):
+        """A rule Python's own state already breaks doesn't block every client value."""
+        slider = ft.Slider(min=0, max=10, value=8)
+        _mount(session, slider)
+        slider.max = 5
+
+        session.apply_patch(slider._i, {"value": 7})
+
+        assert slider.value == 7
+
+    def test_value_of_the_wrong_type_is_restored(self, session):
+        """A value a rule can't compare is rejected, and later values still work."""
+        slider = ft.Slider(min=0, max=10, value=5)
+        _mount(session, slider)
+
+        session.apply_patch(slider._i, {"value": "high"})
+        assert slider.value == 5
+
+        session.apply_patch(slider._i, {"value": 7})
+        assert slider.value == 7
+
+    def test_class_rule_rejects_what_the_widget_can_not_send(self, session):
+        """A single-selection button doesn't accept two selected segments."""
+        button = ft.SegmentedButton(
+            selected=["a"],
+            segments=[
+                ft.Segment(value="a", label="a"),
+                ft.Segment(value="b", label="b"),
+            ],
+        )
+        _mount(session, button)
+
+        session.apply_patch(button._i, {"selected": ["a", "b"]})
+
+        assert button.selected == ["a"]
+
+    def test_rejected_list_restores_the_pending_python_value(self, session):
+        """A rejected list leaves the value Python set, which goes to the client."""
+
+        @ft.control("Picks")
+        class Picks(ft.LayoutControl):
+            picks: Annotated[
+                list[_LaterChoice], ft.ClientPolicy.WRITABLE, V.length_eq(1)
+            ] = field(default_factory=lambda: [_LaterChoice(0)])
+
+        picks = Picks()
+        _mount(session, picks)
+        pending = [_LaterChoice(5)]
+        picks.picks = pending
+        session.connection.messages.clear()
+
+        session.apply_patch(picks._i, {"picks": [{"index": 1}, {"index": 2}]})
+
+        assert picks.picks is pending
+        operation = session.connection.messages[0].body.patch[1]
+        assert operation[2] == "picks"
+
+        pending[0].index = 6
+        [message] = _patch_ops(session)
+
+        [operation] = message.body.patch[1:]
+        assert operation[2:] == ["index", 6]
+
+    def test_rule_of_another_field_checks_the_changed_one(self, session):
+        """A rule declared on one field applies when the field it reads changes."""
+
+        @ft.control("Span")
+        class Span(ft.LayoutControl):
+            start: Annotated[int, ft.ClientPolicy.WRITABLE] = 0
+            end: Annotated[int, ft.ClientPolicy.WRITABLE, V.ge_field("start")] = 5
+
+        span = Span()
+        _mount(session, span)
+
+        session.apply_patch(span._i, {"start": 9})
+        assert span.start == 0
+        session.apply_patch(span._i, {"start": 4})
+        assert span.start == 4
+
+    def test_parent_rule_rolls_back_a_nested_control(self, session):
+        """A child value that breaks a rule of its parent is restored and sent back."""
+
+        @ft.control("Level")
+        class Level(ft.Control):
+            value: Annotated[int, ft.ClientPolicy.WRITABLE, V.ge(0)] = 0
+
+        @ft.control("Gauge")
+        class Gauge(ft.LayoutControl):
+            limit: int = 5
+            level: Annotated[Level, ft.ClientPolicy.WRITABLE] = field(
+                default_factory=Level
+            )
+
+            __validation_rules__: ValidationRules = (
+                V.ensure(lambda gauge: gauge.level.value <= gauge.limit),
+            )
+
+        gauge = Gauge()
+        _mount(session, gauge)
+        session.connection.messages.clear()
+
+        session.apply_patch(gauge._i, {"level": {"value": 9}})
+
+        assert gauge.level.value == 0
+        [message] = session.connection.messages
+        assert message.body.id == gauge.level._i
+        assert message.body.patch[1][2:] == ["value", 0]
+
+        session.apply_patch(gauge._i, {"level": {"value": 4}})
+
+        assert gauge.level.value == 4
+
+
+class TestDiffAfterClientUpdates:
+    def test_accepted_list_is_not_sent_back(self, session):
+        """A list the client sent is what it has, so the next update sends nothing."""
+        button = ft.SegmentedButton(
+            allow_multiple_selection=True,
+            selected=["a"],
+            segments=[
+                ft.Segment(value="a", label="a"),
+                ft.Segment(value="b", label="b"),
+            ],
+        )
+        _mount(session, button)
+
+        session.apply_patch(button._i, {"selected": ["a", "b"]})
+
+        assert button.selected == ["a", "b"]
+        assert _patch_ops(session) == []
+
+    def test_python_edit_after_an_accepted_list_is_sent(self, session):
+        """A later Python edit of the list is diffed against the client's list."""
+        button = ft.SegmentedButton(
+            allow_multiple_selection=True,
+            selected=["a"],
+            segments=[
+                ft.Segment(value="a", label="a"),
+                ft.Segment(value="b", label="b"),
+                ft.Segment(value="c", label="c"),
+            ],
+        )
+        _mount(session, button)
+        session.apply_patch(button._i, {"selected": ["a", "b"]})
+
+        button.selected.append("c")
+        [message] = _patch_ops(session)
+
+        [operation] = message.body.patch[1:]
+        assert operation[2:] == [2, "c"]
+
+    def test_python_edit_after_a_first_accepted_list_is_sent(self, session):
+        """A list the client set on a field that held `None` is diffed afterwards."""
+
+        @ft.control("Tags")
+        class Tags(ft.LayoutControl):
+            tags: Annotated[Optional[list[str]], ft.ClientPolicy.WRITABLE] = None
+
+        tags = Tags()
+        _mount(session, tags)
+        session.apply_patch(tags._i, {"tags": ["a"]})
+
+        tags.tags.append("b")
+        [message] = _patch_ops(session)
+
+        [operation] = message.body.patch[1:]
+        assert operation[2:] == [1, "b"]
+
+    @pytest.mark.parametrize("make_tag", [_Tag, _PlainTag], ids=["value", "dataclass"])
+    def test_python_edit_of_a_received_dataclass_is_sent(self, session, make_tag):
+        """Python's in-place edits of list elements the client sent are diffed."""
+
+        @ft.control("Tagged")
+        class Tagged(ft.LayoutControl):
+            tags: Annotated[list[make_tag], ft.ClientPolicy.WRITABLE] = field(
+                default_factory=list
+            )
+
+        tagged = Tagged(tags=[make_tag(label="a")])
+        _mount(session, tagged)
+        session.apply_patch(tagged._i, {"tags": [{"label": "b", "notes": ["x"]}]})
+        _patch_ops(session)
+
+        [tag] = tagged.tags
+        tag.label = "c"
+        tag.notes.append("y")
+        [message] = _patch_ops(session)
+        sent = _encode(message.body.patch)
+
+        assert b"c" in sent and b"y" in sent
+
+        tag.label = "d"
+        [message] = _patch_ops(session)
+
+        assert b"d" in _encode(message.body.patch)

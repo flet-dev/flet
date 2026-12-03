@@ -40,13 +40,15 @@ class _DatePickerControlState extends State<DatePickerControl>
         control.getIconData("switch_to_input_icon");
     var locale = control.getLocale("locale");
 
+    /// Reports the closed dialog to Python: the picked value and `change` while
+    /// the picker still counts as open there, then the close and `dismiss`.
     void onClosed(DateTime? dateValue) {
       control.updateProperties({"_open": false}, python: false);
-      control.updateProperties(
-          {if (dateValue != null) "value": dateValue, "open": false});
       if (dateValue != null) {
+        control.updateProperties({"value": dateValue});
         control.triggerEvent("change", dateValue);
       }
+      control.updateProperties({"open": false});
       control.triggerEvent("dismiss", dateValue == null);
     }
 

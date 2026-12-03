@@ -18,7 +18,10 @@ class RatingBar(ft.LayoutControl):
     """
 
     value: Annotated[
-        ft.Number, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+        ft.Number,
+        ft.ClientPolicy.WRITABLE,
+        ft.ClientPolicy.ENABLED_ONLY,
+        ft.ClientPolicy.EDITABLE_ONLY,
     ] = 0
     """
     The rating, from `0` to :attr:`max`. Fractional ratings fill stars
@@ -63,7 +66,9 @@ class RatingBar(ft.LayoutControl):
     """
 
     on_change: Annotated[
-        Optional[ft.ControlEventHandler["RatingBar"]], ft.ClientPolicy.ENABLED_ONLY
+        Optional[ft.ControlEventHandler["RatingBar"]],
+        ft.ClientPolicy.ENABLED_ONLY,
+        ft.ClientPolicy.EDITABLE_ONLY,
     ] = None
     """
     Called when the user changes the rating.

@@ -44,18 +44,18 @@ class _DateRangePickerControlState extends State<DateRangePickerControl>
         control.getIconData("switch_to_input_icon");
     var locale = control.getLocale("locale");
 
+    /// Reports the closed dialog to Python: the picked value and `change` while
+    /// the picker still counts as open there, then the close and `dismiss`.
     void onClosed(DateTimeRange<DateTime>? dateRangeValue) {
       control.updateProperties({"_open": false}, python: false);
-      control.updateProperties({
-        if (dateRangeValue != null) ...{
+      if (dateRangeValue != null) {
+        control.updateProperties({
           "start_value": dateRangeValue.start,
           "end_value": dateRangeValue.end,
-        },
-        "open": false
-      });
-      if (dateRangeValue != null) {
+        });
         control.triggerEvent("change", dateRangeValue);
       }
+      control.updateProperties({"open": false});
       control.triggerEvent("dismiss", dateRangeValue == null);
     }
 

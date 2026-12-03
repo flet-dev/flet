@@ -39,13 +39,15 @@ class _TimePickerControlState extends State<TimePickerControl>
         control.getIconData("switch_to_input_icon");
     var locale = control.getLocale("locale");
 
+    /// Reports the closed dialog to Python: the picked value and `change` while
+    /// the picker still counts as open there, then the close and `dismiss`.
     void onClosed(TimeOfDay? timeValue) {
       control.updateProperties({"_open": false}, python: false);
-      control.updateProperties(
-          {if (timeValue != null) "value": timeValue, "open": false});
       if (timeValue != null) {
+        control.updateProperties({"value": timeValue});
         control.triggerEvent("change", timeValue);
       }
+      control.updateProperties({"open": false});
       control.triggerEvent("dismiss", timeValue == null);
     }
 

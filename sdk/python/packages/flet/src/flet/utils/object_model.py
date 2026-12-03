@@ -45,7 +45,8 @@ def patch_dataclass(
 
     A nested value object is replaced with a patched copy, because one object is often
     shared by many controls and sessions. A nested control is patched in place, limited
-    to fields marked with `ClientPolicy.WRITABLE`. Nested objects ignore private keys.
+    to fields marked with :attr:`flet.ClientPolicy.WRITABLE`. Nested objects ignore
+    private keys.
 
     For `@control` / `@value` objects (those with `_values` and
     `_prop_defaults`), Prop fields are written directly into `_values` rather
@@ -94,6 +95,7 @@ def patch_dataclass(
                 changes = getattr(obj, log_name, None)
                 if changes:
                     changes.pop(field_name, None)
+            refresh_client_snapshot(obj, field_name, value)
 
     field_names = {f.name for f in dataclasses.fields(cls)}
 
@@ -188,6 +190,105 @@ def patch_dataclass(
 def _is_control(value: Any) -> bool:
     """Whether `value` is a control or a control class."""
     return hasattr(value, "_client_writable")
+
+
+def refresh_client_snapshot(obj: Any, field_name: str, value: Any) -> None:
+    """
+    Records that the client has `value` for a list or dict field of `obj`.
+
+    The next diff compares the field with this snapshot, so it sends only later
+    changes. A field holding neither loses its snapshot.
+
+    Dataclasses in the value start their change tracking here, as they would when a
+    diff sends them, so the next diff sends later Python edits made to them in place.
+
+    Args:
+        obj: The `@control` or `@value` instance, after it was sent to the client.
+        field_name: The name of the field.
+        value: The value the client has.
+    """
+    for snapshots_name, kind in (("__prev_lists", list), ("__prev_dicts", dict)):
+        snapshots = getattr(obj, snapshots_name, None)
+        if snapshots is None:
+            continue
+        if isinstance(value, kind):
+            snapshots[field_name] = kind(value)
+            if _holds_dataclass(value):
+                _track_client_dataclasses(obj, value)
+        else:
+            snapshots.pop(field_name, None)
+
+
+def _holds_dataclass(value: Any) -> bool:
+    """Whether a list or dict holds a dataclass instance at any depth."""
+    items = value.values() if isinstance(value, dict) else value
+    return any(
+        (dataclasses.is_dataclass(item) and not isinstance(item, type))
+        or (isinstance(item, (list, dict)) and _holds_dataclass(item))
+        for item in items
+    )
+
+
+def _track_client_dataclasses(obj: Any, value: Any) -> None:
+    """
+    Starts the change tracking of the dataclasses in `value`, which the client has.
+
+    A diff that sends a dataclass links it to its control, starts its change log and
+    records its own snapshots. A dataclass the client sent, or one sent outside a
+    diff, gets the same here.
+
+    Args:
+        obj: The `@control` or `@value` instance holding `value`.
+        value: The list or dict the client has.
+    """
+    # Imported here: these modules build on this one.
+    import msgpack
+
+    from flet.controls.base_control import BaseControl
+    from flet.controls.object_patch import DiffBuilder
+    from flet.messaging.protocol import configure_encode_object_for_msgpack
+
+    if isinstance(obj, BaseControl):
+        parent = obj
+    else:
+        parent_ref = getattr(obj, "_parent", None)
+        parent = parent_ref() if parent_ref else None
+    builder = DiffBuilder(None, None, control_cls=BaseControl)
+    for _ in builder._configure_dataclass(value, parent, frozen=False):
+        pass
+    # Encoding records the snapshots of each dataclass, as sending it does.
+    msgpack.packb(value, default=configure_encode_object_for_msgpack(BaseControl))
+
+
+def restore_fields(obj: Any, values: dict[str, Any]) -> None:
+    """
+    Writes back field values read from `obj` before a client patch, without
+    conversion or change tracking.
+
+    A dataclass value that a patch replaced with a patched copy also becomes the diff
+    snapshot again.
+
+    Args:
+        obj: The `@control` or `@value` instance the values were read from.
+        values: The values to restore, by field name.
+    """
+    _values = getattr(obj, "_values", None)
+    _prop_defaults = getattr(type(obj), "_prop_defaults", None)
+    prev_classes = getattr(obj, "__prev_classes", {})
+    for name, value in values.items():
+        if (
+            _values is not None
+            and _prop_defaults is not None
+            and name in _prop_defaults
+        ):
+            if value == _prop_defaults[name]:
+                _values.pop(name, None)
+            else:
+                _values[name] = value
+        else:
+            object.__setattr__(obj, name, value)
+        if name in prev_classes and dataclasses.is_dataclass(value):
+            prev_classes[name] = value
 
 
 def _admits_container(tp: Any) -> bool:
