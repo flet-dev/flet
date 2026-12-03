@@ -12,6 +12,7 @@ import msgpack
 import pytest
 
 import flet as ft
+import flet_color_pickers as fcp
 from flet.controls.base_control import BaseControl, ClientPolicy
 from flet.controls.context import _context_page
 from flet.controls.control_event import ControlEventHandler as Handler
@@ -399,6 +400,7 @@ class TestLegitimateClientUpdates:
                 {"selected": ["a"]},
             ),
             (lambda: ft.AlertDialog(title="t", open=True), {"open": False}),
+            (lambda: ft.CupertinoSheet(ft.Text("s"), open=True), {"open": False}),
             (lambda: ft.SnackBar(ft.Text("s"), open=True), {"open": False}),
             (lambda: ft.DatePicker(open=True), {"open": False, "entry_mode": "input"}),
         ],
@@ -1751,6 +1753,21 @@ class TestControlDeclarations:
             @ft.control("Bad")
             class Bad(ft.LayoutControl):
                 value: Annotated[int, ft.ClientPolicy.SERVER_ONLY_EVENT] = 0
+
+
+class TestColorPickers:
+    @pytest.mark.parametrize(
+        "picker",
+        [fcp.ColorPicker, fcp.SlidePicker, fcp.BlockPicker],
+    )
+    def test_picked_color_reaches_python(self, session, picker):
+        """The color a user picks updates the picker's `color` in Python."""
+        control = picker(color="#ff000000")
+        _mount(session, control)
+
+        session.apply_patch(control._i, {"color": "#ff2196f3"})
+
+        assert control.color == "#ff2196f3"
 
 
 class TestFluentControls:

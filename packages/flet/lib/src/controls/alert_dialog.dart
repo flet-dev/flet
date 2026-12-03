@@ -10,6 +10,7 @@ import '../utils/misc.dart';
 import '../utils/numbers.dart';
 import '../utils/text.dart';
 import '../widgets/control_inherited_notifier.dart';
+import '../widgets/dialog_route_owner.dart';
 import '../widgets/error.dart';
 import 'base_controls.dart';
 
@@ -22,15 +23,12 @@ class AlertDialogControl extends StatefulWidget {
   State<AlertDialogControl> createState() => _AlertDialogControlState();
 }
 
-class _AlertDialogControlState extends State<AlertDialogControl> {
-  // Route this widget pushed via `showDialog`.  Kept as state so the
-  // dismiss path can pop *this* dialog specifically (via removeRoute)
-  // instead of relying on `Navigator.pop()` which targets the topmost
-  // route — that breaks when a sibling `use_dialog` host has already
-  // appended a newer dialog above ours.
-  ModalRoute? _dialogRoute;
-
+class _AlertDialogControlState extends State<AlertDialogControl>
+    with DialogRouteOwner {
   Control get control => widget.control;
+
+  @override
+  Control get dialogControl => widget.control;
 
   Widget _createAlertDialog(BuildContext context) {
     return ControlInheritedNotifier(
@@ -98,7 +96,7 @@ class _AlertDialogControlState extends State<AlertDialogControl> {
     final lastOpen = control.getBool("_open", false)!;
     var modal = control.getBool("modal", false)!;
 
-    if (open && (open != lastOpen)) {
+    if (open && !lastOpen && canShowDialog) {
       if (control.get("title") == null &&
           control.get("content") == null &&
           control.children("actions").isEmpty) {
@@ -108,47 +106,24 @@ class _AlertDialogControlState extends State<AlertDialogControl> {
 
       control.updateProperties({"_open": open}, python: false);
 
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        showDialog(
-            barrierDismissible: !modal,
-            // Render the barrier in the dialog widget so it updates live.
-            barrierColor: Colors.transparent,
-            useSafeArea: false,
-            useRootNavigator: false,
-            context: context,
-            builder: (context) {
-              _dialogRoute ??= ModalRoute.of(context);
-              return _createAlertDialog(context);
-            }).then((value) {
-          final route = _dialogRoute;
-          _dialogRoute = null;
-          // showDialog future completes on pop() — before the exit animation
-          // finishes.  Wait for the route's transition to fully complete so
-          // the dismiss event fires after the closing animation ends.
-          (route?.completed ?? Future.value()).then((_) {
-            debugPrint("Dismissing AlertDialog(${control.id})");
-            control.updateProperties({"_open": false}, python: false);
-            control.updateProperties({"open": false});
-            control.triggerEvent("dismiss");
-          });
-        });
+      showDialogRoute<dynamic>(
+          (context, builder) => showDialog(
+              barrierDismissible: !modal,
+              // Render the barrier in the dialog widget so it updates live.
+              barrierColor: Colors.transparent,
+              useSafeArea: false,
+              useRootNavigator: false,
+              context: context,
+              builder: builder),
+          _createAlertDialog, (_) {
+        debugPrint("Dismissing AlertDialog(${control.id})");
+        control.updateProperties({"_open": false}, python: false);
+        control.updateProperties({"open": false});
+        control.triggerEvent("dismiss");
       });
     } else if (!open && lastOpen) {
-      // Mark closed now so this branch doesn't re-fire, then close this
-      // dialog's own route after the frame. Popping during build throws
-      // "setState() called during build" when the same frame opens another
-      // route/overlay (e.g. a SnackBar). Targeting `_dialogRoute` (not the
-      // topmost route) keeps this from racing `View`'s confirm-pop, which now
-      // also pops its own route — see `test_pop_view_confirm`. `_dialogRoute`
-      // is left set so the open path's `.then` still fires `dismiss` after the
-      // close animation completes.
       control.updateProperties({"_open": false}, python: false);
-      final route = _dialogRoute;
-      if (route != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          closeModalRoute(route);
-        });
-      }
+      closeDialogRoute();
     }
     return const SizedBox.shrink();
   }

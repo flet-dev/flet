@@ -1009,15 +1009,38 @@ class Session:
         unreferenced page services.
 
         Args:
-            control: Control that handled the event, or `None`.
+            control: Control that handled the event, or `None` for the page.
         """
-        # call auto-update
-        if context.auto_update_enabled() and not context.was_update_called():
-            await self.__auto_update(control)
+        await self._auto_update_if_needed(control)
         context.reset_update_called()
 
         # unregister unreferenced services
         self.page._services.unregister_services()
+
+    async def _auto_update_if_needed(self, control: BaseControl | None):
+        """Send pending changes if the current handler relies on auto-update."""
+        if context.auto_update_enabled() and not context.was_update_called():
+            await self.__auto_update(self.__mounted_control(control))
+
+    def __mounted_control(self, control: BaseControl | None) -> BaseControl:
+        """
+        Returns the mounted instance of `control` or of its nearest mounted ancestor.
+
+        A handler can unmount the control that raised its event, as dismissing a
+        dialog removes the dialog from the page. Auto-update then starts from the
+        closest ancestor still on the page, or from the page itself.
+
+        Args:
+            control: Control that handled the event, or `None` for the page.
+
+        Returns:
+            The control auto-update starts from.
+        """
+        while control is not None:
+            if (mounted := self.__index.get(control._i)) is not None:
+                return mounted
+            control = control.parent
+        return self.__page
 
     async def __auto_update(self, control: BaseControl | None):
         """
@@ -1246,6 +1269,9 @@ class Session:
         pending effect hook setup/cleanup callbacks. Errors inside effect processing
         are reported to the client via :meth:`error`.
         """
+        # The task copies the context of whoever started it, often an event
+        # handler. Its updates must not count as that handler's `.update()`.
+        context.reset_auto_update()
         try:
             while not self.__closed:
                 await self.__updates_ready.wait()

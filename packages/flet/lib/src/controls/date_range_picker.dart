@@ -6,18 +6,31 @@ import '../utils/form_field.dart';
 import '../utils/icons.dart';
 import '../utils/locale.dart';
 import '../utils/numbers.dart';
-import '../utils/picker_dialog.dart';
 import '../utils/time.dart';
+import '../widgets/dialog_route_owner.dart';
 
-class DateRangePickerControl extends StatelessWidget {
+class DateRangePickerControl extends StatefulWidget {
   final Control control;
 
   const DateRangePickerControl({super.key, required this.control});
 
   @override
+  State<DateRangePickerControl> createState() => _DateRangePickerControlState();
+}
+
+class _DateRangePickerControlState extends State<DateRangePickerControl>
+    with DialogRouteOwner {
+  @override
+  Control get dialogControl => widget.control;
+
+  @override
   Widget build(BuildContext context) {
+    final control = widget.control;
     debugPrint("DateRangePicker build: ${control.id}");
 
+    bool lastOpen = control.getBool("_open", false)!;
+
+    var open = control.getBool("open", false)!;
     var currentDate = control.getDateTime("current_date");
     var startValue = control.getDateTime("start_value");
     var endValue = control.getDateTime("end_value");
@@ -35,18 +48,18 @@ class DateRangePickerControl extends StatelessWidget {
     /// the picker still counts as open there, then the close and `dismiss`.
     void onClosed(DateTimeRange<DateTime>? dateRangeValue) {
       control.updateProperties({"_open": false}, python: false);
-      control.updateProperties({
-        "start_value": dateRangeValue?.start ?? startValue,
-        "end_value": dateRangeValue?.end ?? endValue,
-      });
       if (dateRangeValue != null) {
+        control.updateProperties({
+          "start_value": dateRangeValue.start,
+          "end_value": dateRangeValue.end,
+        });
         control.triggerEvent("change", dateRangeValue);
       }
       control.updateProperties({"open": false});
       control.triggerEvent("dismiss", dateRangeValue == null);
     }
 
-    Widget createSelectDateDialog() {
+    Widget createSelectDateDialog(BuildContext context) {
       Widget dialog = DateRangePickerDialog(
         initialDateRange: value,
         firstDate: control.getDateTime("first_date", DateTime(1900))!,
@@ -81,17 +94,21 @@ class DateRangePickerControl extends StatelessWidget {
               context: context, locale: locale, child: dialog);
     }
 
-    updatePickerDialog<DateTimeRange<DateTime>>(
-      control,
-      show: (builder) => showDialog<DateTimeRange<DateTime>>(
-          barrierDismissible: !control.getBool("modal", false)!,
-          barrierColor: control.getColor("barrier_color", context),
-          useRootNavigator: false,
-          context: context,
-          builder: builder),
-      buildDialog: createSelectDateDialog,
-      onClosed: onClosed,
-    );
+    if (open && !lastOpen && canShowDialog) {
+      control.updateProperties({"_open": true}, python: false);
+      showDialogRoute<DateTimeRange<DateTime>>(
+          (context, builder) => showDialog<DateTimeRange<DateTime>>(
+              barrierDismissible: !control.getBool("modal", false)!,
+              barrierColor: control.getColor("barrier_color", context),
+              useRootNavigator: false,
+              context: context,
+              builder: builder),
+          createSelectDateDialog,
+          onClosed);
+    } else if (!open && lastOpen) {
+      control.updateProperties({"_open": false}, python: false);
+      closeDialogRoute();
+    }
     return const SizedBox.shrink();
   }
 }
