@@ -1,6 +1,7 @@
 package dev.flet.flet;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -14,7 +15,6 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.browser.auth.AuthTabIntent;
-import androidx.browser.customtabs.CustomTabsClient;
 
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
@@ -207,6 +207,17 @@ public class FletWebAuthPlugin
       // default browser.
       Log.i(TAG, "Launching AuthTabIntent (no browser package pinned)");
       authTabIntent.launch(authTabLauncher, Uri.parse(url), scheme);
+    } catch (ActivityNotFoundException ex) {
+      // No activity can handle the intent: there is no browser (or Custom
+      // Tabs provider) on the device at all. Report it as its own error so
+      // apps can prompt the user to install a browser instead of surfacing
+      // the raw Android exception message.
+      pending = null;
+      result.success(
+          errorMap(
+              "no_browser",
+              "No web browser is installed on this device. Install a browser "
+                  + "such as Chrome and try again."));
     } catch (Exception ex) {
       pending = null;
       result.success(
@@ -246,22 +257,6 @@ public class FletWebAuthPlugin
     return map;
   }
 
-  private boolean isAuthTabSupported() {
-    Context context = activity != null ? activity : appContext;
-    if (context == null) {
-      return false;
-    }
-    try {
-      // Check the provider the unpinned intent would use (the default
-      // Custom Tabs provider); isAuthTabSupported requires that package.
-      String provider = CustomTabsClient.getPackageName(context, null);
-      return provider != null && CustomTabsClient.isAuthTabSupported(context, provider);
-    } catch (Exception e) {
-      Log.w(TAG, "Could not determine Auth Tab support", e);
-      return false;
-    }
-  }
-
   private void onAuthTabResult(AuthTabIntent.AuthResult authResult) {
     if (pending == null) {
       return;
@@ -279,18 +274,12 @@ public class FletWebAuthPlugin
       return;
     }
     if (code == AuthTabIntent.RESULT_CANCELED) {
-      // Most cancellations are the user simply closing the tab; only claim
-      // Auth Tab is unsupported when it actually is.
-      if (isAuthTabSupported()) {
-        finishPending(errorMap("cancelled", "Authorization cancelled."));
-      } else {
-        finishPending(
-            errorMap(
-                "cancelled",
-                "Authorization cancelled. Auth Tab is not available on this "
-                    + "device (it needs Chrome 137+); the sign-in page was "
-                    + "opened in your default browser instead."));
-      }
+      // The user closed the tab or pressed back. RESULT_CANCELED is what
+      // both Auth Tab and its Custom Tab fallback return on dismissal, so
+      // it always means user cancellation — Auth Tab support cannot be
+      // inferred from it (a device with no browser at all fails earlier,
+      // at launch, with `no_browser`).
+      finishPending(errorMap("cancelled", "Authorization cancelled by user."));
       return;
     }
     finishPending(errorMap("authenticate_failed", "Auth Tab failed with result code " + code + "."));

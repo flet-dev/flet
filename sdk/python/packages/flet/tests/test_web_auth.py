@@ -237,6 +237,21 @@ async def test_authenticate_raises_webauth_error_with_code(mobile_session):
     assert exc.value.code == "popup_blocked"
 
 
+@pytest.mark.asyncio
+async def test_authenticate_raises_no_browser_code(mobile_session):
+    web_auth = WebAuth()
+    web_auth._invoke_method = AsyncMock(  # type: ignore[method-assign]
+        return_value={
+            "error": "no_browser",
+            "error_description": "No web browser is installed on this device.",
+        }
+    )
+    session = await web_auth.start(callback_scheme="com.example.app.auth")
+    with pytest.raises(WebAuthError) as exc:
+        await session.authenticate("https://idp.example/authorize")
+    assert exc.value.code == "no_browser"
+
+
 def test_matches_callback_url():
     redirect = "https://app.example/web_auth_callback.html"
     assert matches_callback_url(

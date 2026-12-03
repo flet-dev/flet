@@ -85,7 +85,7 @@ host, port, and path must also match `session.redirect_url`).
 Non-matching callbacks are ignored and the wait continues; `page.login`
 always passes its OAuth `state` this way. Failures raise
 `flet.WebAuthError` with a stable `code` (`cancelled`, `timeout`,
-`popup_blocked`, `invalid_url`, `invalid_redirect_url`,
+`popup_blocked`, `no_browser`, `invalid_url`, `invalid_redirect_url`,
 `concurrent_authenticate`, `already_used`, `invalid_callback`,
 `authenticate_failed`) so apps can branch on the failure kind.
 `await session.cancel()` ends a pending wait with code `cancelled` and

@@ -38,7 +38,7 @@ class WebAuthError(RuntimeError):
     WebAuth failure with a stable, machine-readable ``code``.
 
     Codes include ``cancelled``, ``timeout``, ``popup_blocked``,
-    ``invalid_url``, ``invalid_redirect_url``, and
+    ``no_browser``, ``invalid_url``, ``invalid_redirect_url``, and
     ``concurrent_authenticate``. The human-readable detail is the
     exception message.
     """

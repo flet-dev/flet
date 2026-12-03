@@ -19,6 +19,7 @@ from flet.auth.providers.azure_oauth_provider import AzureOAuthProvider
 from flet.auth.providers.github_oauth_provider import GitHubOAuthProvider
 from flet.auth.providers.google_oauth_provider import GoogleOAuthProvider
 from flet.controls.page import LoginEvent
+from flet.controls.services.web_auth import WebAuthError
 from flet.controls.types import PagePlatform
 from flet.messaging.connection import Connection
 from flet.messaging.session import Session
@@ -284,6 +285,38 @@ async def test_login_android_webauth_cancelled_emits_error(monkeypatch):
     request_token.assert_not_awaited()
     assert login_events
     assert login_events[0].error == "authorize_failed"
+
+
+@pytest.mark.asyncio
+async def test_login_android_webauth_error_code_is_preserved(monkeypatch):
+    conn = _Conn()
+    session = Session(conn)
+    page = session.page
+    page.web = False
+    page.platform = PagePlatform.ANDROID
+    login_events: list[LoginEvent] = []
+
+    async def on_login(e: LoginEvent):
+        login_events.append(e)
+
+    page.on_login = on_login
+
+    _install_fake_webauth(monkeypatch)
+
+    async def _raise_cancelled(self, url, **kwargs):
+        raise WebAuthError("cancelled", "Authorization cancelled by user.")
+
+    monkeypatch.setattr(_FakeWebAuthSession, "authenticate", _raise_cancelled)
+    request_token = AsyncMock()
+    monkeypatch.setattr(AuthorizationService, "request_token", request_token)
+
+    await page.login(_make_provider(), callback_scheme="com.example.app.auth")
+    await _flush()
+
+    request_token.assert_not_awaited()
+    assert login_events
+    assert login_events[0].error == "cancelled"
+    assert login_events[0].error_description == "Authorization cancelled by user."
 
 
 @pytest.mark.asyncio

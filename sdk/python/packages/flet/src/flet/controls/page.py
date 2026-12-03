@@ -61,7 +61,7 @@ from flet.controls.query_string import QueryString
 from flet.controls.ref import Ref
 from flet.controls.services.service import Service
 from flet.controls.services.url_launcher import UrlLauncher
-from flet.controls.services.web_auth import WebAuth
+from flet.controls.services.web_auth import WebAuth, WebAuthError
 from flet.controls.types import (
     AppLifecycleState,
     Brightness,
@@ -1843,7 +1843,14 @@ class Page(BasePage):
                 raise  # superseded / logged out / page closed: stay silent
             except Exception as ex:
                 await self._emit_login_event(
-                    error="authorize_failed",
+                    # Keep the stable WebAuth code (`cancelled`, `no_browser`,
+                    # `timeout`, ...) so apps can branch on it; anything else
+                    # is an unexpected authorize failure.
+                    error=(
+                        ex.code
+                        if isinstance(ex, WebAuthError)
+                        else "authorize_failed"
+                    ),
                     error_description=str(ex),
                     authorization=auth,
                     generation=generation,
@@ -1940,14 +1947,13 @@ class Page(BasePage):
             control=self,
             name="login",
         )
-        if not e.error:
-            if code not in [None, ""]:
-                try:
-                    await self._request_token_compat(
-                        auth, code, code_verifier=code_verifier
-                    )
-                except Exception as ex:
-                    e.error = str(ex)
+        if not e.error and code not in [None, ""]:
+            try:
+                await self._request_token_compat(
+                    auth, code, code_verifier=code_verifier
+                )
+            except Exception as ex:
+                e.error = str(ex)
         # The login may have been superseded *during* the token exchange;
         # in that case this flow publishes nothing after all.
         if generation is not None and generation != self.__login_generation:
