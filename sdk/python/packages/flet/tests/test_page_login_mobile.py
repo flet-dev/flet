@@ -74,6 +74,7 @@ class _FakeWebAuthSession:
         self._raise_error = raise_error
         self.authenticate_calls: list[dict[str, Any]] = []
         self.cancel_calls = 0
+        self.finish_calls: list[dict[str, Any]] = []
 
     async def authenticate(
         self,
@@ -94,6 +95,9 @@ class _FakeWebAuthSession:
     async def cancel(self):
         self.cancel_calls += 1
 
+    async def finish(self, *, html=None, url=None):
+        self.finish_calls.append({"html": html, "url": url})
+
 
 class _FakeWebAuth:
     last: _FakeWebAuth | None = None
@@ -112,7 +116,6 @@ class _FakeWebAuth:
         callback_scheme: str | None = None,
         loopback_port: int | None = None,
         web_redirect_url: str | None = None,
-        loopback_complete_html: str | None = None,
     ):
         self.start_calls.append(callback_scheme)
         self.loopback_port_calls.append(loopback_port)
@@ -375,6 +378,52 @@ async def test_login_desktop_uses_webauth(monkeypatch, platform):
     request_token.assert_awaited_once()
     assert login_events
     assert not login_events[0].error
+    # The browser tab that came back is told the sign-in worked.
+    assert len(fake.session.finish_calls) == 1
+    assert "You're signed in" in fake.session.finish_calls[0]["html"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "token_error, complete_page_html, shown",
+    [
+        (None, "<p>Welcome back</p>", "<p>Welcome back</p>"),
+        (RuntimeError("bad code"), "<p>Welcome back</p>", "didn't finish"),
+        (RuntimeError("bad code"), None, "didn't finish"),
+    ],
+)
+async def test_desktop_browser_is_shown_how_the_sign_in_went(
+    monkeypatch, token_error, complete_page_html, shown
+):
+    """complete_page_html is the success page; a failure says so instead."""
+    page = _page()
+    page.platform = PagePlatform.WINDOWS
+    page.session.connection.local_data_transport = True
+
+    class _DesktopFake(_FakeWebAuth):
+        async def start(self, **kwargs):
+            self.session = _FakeWebAuthSession("http://127.0.0.1:9/oauth_callback")
+
+            async def authenticate(url, *, ephemeral=False, timeout=300, expect=None):
+                state = parse_qs(urlparse(url).query)["state"][0]
+                return f"http://127.0.0.1:9/oauth_callback?code=c&state={state}"
+
+            self.session.authenticate = authenticate  # type: ignore[method-assign]
+            return self.session
+
+    monkeypatch.setattr("flet.controls.page.WebAuth", _DesktopFake)
+    monkeypatch.setattr(
+        AuthorizationService,
+        "request_token",
+        AsyncMock(side_effect=token_error),
+    )
+
+    await page.login(_make_provider(), complete_page_html=complete_page_html)
+    await _flush()
+
+    finish_calls = _FakeWebAuth.last.session.finish_calls
+    assert len(finish_calls) == 1
+    assert shown in finish_calls[0]["html"]
 
 
 @pytest.mark.asyncio

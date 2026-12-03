@@ -14,6 +14,7 @@ from flet.controls.services.web_auth_desktop import (
     OAUTH_CALLBACK_PATH,
     LoopbackCapture,
     authenticate_loopback,
+    finish_response,
     open_loopback_url,
 )
 from flet.controls.services.web_auth_web import (
@@ -205,6 +206,35 @@ class WebAuthSession:
         with contextlib.suppress(Exception):
             await self.cancel()
 
+    async def finish(self, *, html: str | None = None, url: str | None = None) -> None:
+        """
+        Show how the sign-in went in the browser it came back from.
+
+        On desktop, the user's own browser tab returns to the loopback
+        listener, and stays open once the app has the callback: the app
+        can't close it. That request is held until `finish()` answers it,
+        so the tab can show the real outcome, decided after the token
+        exchange. Without a call, the browser gets a neutral "You can close
+        this window and return to the app." page after 30 seconds, or at
+        once when the session is cancelled.
+
+        Call it after `authenticate()` returns. Only the first call counts.
+        On web and mobile it does nothing: the popup or sign-in sheet closes
+        itself and the app shows the result.
+
+        Args:
+            html: The page to show.
+            url: Where to send the browser instead, an absolute `http(s)`
+                URL, such as the app's own "you're signed in" page.
+
+        Raises:
+            ValueError: If both are given, or `url` isn't an absolute
+                `http(s)` URL.
+        """
+        finish_response(html=html, url=url)  # validates on every platform
+        if self._loopback is not None:
+            self._loopback.finish(html=html, url=url)
+
     async def cancel(self) -> None:
         """Cancel this session's in-flight authenticate (best-effort).
 
@@ -319,7 +349,6 @@ class WebAuth(Service):
         callback_scheme: str | None = None,
         loopback_port: int | None = None,
         web_redirect_url: str | None = None,
-        loopback_complete_html: str | None = None,
     ) -> WebAuthSession:
         """
         Begin a WebAuth session and return the platform redirect URL.
@@ -342,8 +371,6 @@ class WebAuth(Service):
                 as long as the page there posts to the BroadcastChannel.
                 When omitted, the browser derives
                 `<origin><base>/web_auth_callback.html`. Ignored off web.
-            loopback_complete_html: Optional HTML for the desktop loopback
-                completion page. Ignored off desktop.
 
         Returns:
             A :class:`WebAuthSession` with `redirect_url` set.
@@ -386,10 +413,7 @@ class WebAuth(Service):
         if self._is_desktop_loopback_platform():
             if loopback_port is not None and not 1 <= int(loopback_port) <= 65535:
                 raise ValueError("loopback_port must be a TCP port number (1-65535).")
-            loopback = await LoopbackCapture.bind(
-                port=loopback_port,
-                complete_html=loopback_complete_html,
-            )
+            loopback = await LoopbackCapture.bind(port=loopback_port)
             return WebAuthSession(
                 redirect_url=loopback.redirect_url,
                 _web_auth=self,

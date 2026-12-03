@@ -89,9 +89,12 @@ Flet authentication features:
   `http://127.0.0.1:8550/oauth_callback` with the IdP.
 * Flet opens the system browser; Python captures the redirect on loopback and
   exchanges the code (same PKCE / state path as mobile/web).
-* `on_open_authorization_url` replaces how the browser is opened, and
-  `complete_page_html` is the page the browser shows once the redirect is
-  captured. `redirect_to_page` has no effect on desktop.
+* The browser tab stays open once the sign-in comes back, so it is told how
+  the sign-in went: "You're signed in", or "Sign-in didn't finish" if the
+  provider refused or the code couldn't be exchanged. Pass
+  `complete_page_html` to show your own page on success.
+* `on_open_authorization_url` replaces how the browser is opened.
+  `redirect_to_page` has no effect on desktop.
 * With Python on another machine than the desktop client, the loopback
   can't work, so `page.login()` uses the server-callback path instead.
 

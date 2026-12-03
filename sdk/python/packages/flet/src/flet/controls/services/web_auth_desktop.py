@@ -24,6 +24,50 @@ _LOOPBACK_COMPLETE_HTML = (
 # stall completion (issue 7).
 _REQUEST_READ_TIMEOUT_SECONDS = 5.0
 
+# How long the browser's callback request waits for `finish()` before it is
+# answered with the neutral page: long enough for a token exchange.
+_FINISH_TIMEOUT_SECONDS = 30.0
+
+
+def _page_response(html: str) -> bytes:
+    body = html.encode("utf-8")
+    return (
+        b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+        + f"Content-Length: {len(body)}\r\n".encode("ascii")
+        + b"Cache-Control: no-store\r\nConnection: close\r\n\r\n"
+        + body
+    )
+
+
+def _redirect_response(url: str) -> bytes:
+    return (
+        b"HTTP/1.1 302 Found\r\n"
+        + f"Location: {url}\r\n".encode()
+        + b"Content-Length: 0\r\nCache-Control: no-store\r\n"
+        + b"Connection: close\r\n\r\n"
+    )
+
+
+def finish_response(*, html: str | None = None, url: str | None = None) -> bytes:
+    """The answer to the browser's callback request: a page, or a redirect.
+
+    Raises:
+        ValueError: If both are given, or `url` isn't an absolute http(s)
+            URL on one line.
+    """
+    if html is not None and url is not None:
+        raise ValueError("Pass html or url to finish(), not both.")
+    if url is not None:
+        parsed = urlparse(url)
+        if (
+            parsed.scheme.lower() not in ("http", "https")
+            or not parsed.netloc
+            or any(c in url for c in "\r\n")
+        ):
+            raise ValueError("finish(url=...) takes an absolute http(s) URL.")
+        return _redirect_response(url)
+    return _page_response(_LOOPBACK_COMPLETE_HTML if html is None else html)
+
 
 class LoopbackCancelledError(RuntimeError):
     """Raised in a pending loopback wait when the capture is cancelled."""
@@ -37,12 +81,14 @@ class LoopbackCapture:
     port: int = 0
     path: str = OAUTH_CALLBACK_PATH
     redirect_url: str = ""
-    complete_html: str = _LOOPBACK_COMPLETE_HTML
     _server: asyncio.AbstractServer | None = field(default=None, repr=False)
     _result: asyncio.Future[str] = field(default=None, repr=False)  # type: ignore[assignment]
     _closed: bool = field(default=False, repr=False)
     _expect: dict[str, str] | None = field(default=None, repr=False)
     _writers: set[asyncio.StreamWriter] = field(default_factory=set, repr=False)
+    # The browser's callback request, held open until `finish()` answers it.
+    _held: asyncio.StreamWriter | None = field(default=None, repr=False)
+    _answer: asyncio.Future[bytes] | None = field(default=None, repr=False)
 
     @classmethod
     async def bind(
@@ -50,12 +96,11 @@ class LoopbackCapture:
         *,
         port: int | None = None,
         path: str = OAUTH_CALLBACK_PATH,
-        complete_html: str | None = None,
     ) -> LoopbackCapture:
         capture = cls(port=0 if port is None else int(port), path=path)
-        if complete_html:
-            capture.complete_html = complete_html
-        capture._result = asyncio.get_running_loop().create_future()
+        loop = asyncio.get_running_loop()
+        capture._result = loop.create_future()
+        capture._answer = loop.create_future()
         capture._server = await asyncio.start_server(
             capture._handle_client,
             host=capture.host,
@@ -113,30 +158,40 @@ class LoopbackCapture:
             except Exception:
                 callback_url = None
 
-            if callback_url:
-                body = self.complete_html.encode("utf-8")
-                status = b"200 OK"
+            if callback_url and self._result and not self._result.done():
+                # This login's callback: hold the request, so the browser
+                # shows how the sign-in went once the app knows (finish()).
+                self._writers.discard(writer)
+                self._held = writer
+                self._result.set_result(callback_url)
+                assert self._answer is not None
+                try:
+                    response = await asyncio.wait_for(
+                        asyncio.shield(self._answer), _FINISH_TIMEOUT_SECONDS
+                    )
+                except asyncio.TimeoutError:
+                    response = finish_response()
+            elif callback_url:
+                # The same callback again (a reload): the neutral page.
+                response = finish_response()
             else:
                 # Not our callback (or expect mismatch): plain 404, and the
                 # listener keeps waiting for the real one.
                 body = b"Not Found"
-                status = b"404 Not Found"
-            try:
-                writer.write(
-                    b"HTTP/1.1 "
-                    + status
-                    + b"\r\nContent-Type: text/html; charset=utf-8\r\n"
+                response = (
+                    b"HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\n"
                     + f"Content-Length: {len(body)}\r\n".encode("ascii")
                     + b"Connection: close\r\n\r\n"
                     + body
                 )
+            try:
+                writer.write(response)
                 await writer.drain()
             except (ConnectionError, RuntimeError):
                 pass
-
-            if callback_url and self._result and not self._result.done():
-                self._result.set_result(callback_url)
         finally:
+            if self._held is writer:
+                self._held = None
             self._writers.discard(writer)
             with contextlib.suppress(Exception):
                 writer.close()
@@ -152,7 +207,21 @@ class LoopbackCapture:
         finally:
             await self.close()
 
+    def finish(self, *, html: str | None = None, url: str | None = None) -> None:
+        """Answer the browser's held callback request (see `finish_response`).
+
+        Only the first answer counts; one given before the callback arrives
+        is used when it does.
+        """
+        response = finish_response(html=html, url=url)
+        if self._answer is not None and not self._answer.done():
+            self._answer.set_result(response)
+
     async def cancel(self) -> None:
+        # A browser already back and waiting is answered now, not after the
+        # finish timeout.
+        if self._answer is not None and not self._answer.done():
+            self._answer.set_result(finish_response())
         if self._result and not self._result.done():
             self._result.set_exception(LoopbackCancelledError("WebAuth cancelled."))
             # Mark retrieved so an abandoned session does not log
@@ -173,7 +242,8 @@ class LoopbackCapture:
         # Shut any still-open connections (e.g. idle speculative browser
         # sockets) instead of waiting for them: since Python 3.12
         # Server.wait_closed() waits for every connection to finish,
-        # which is exactly the hang in issue 7.
+        # which is exactly the hang in issue 7. The held callback request
+        # isn't among them: it waits for finish(), or its own timeout.
         for writer in list(self._writers):
             with contextlib.suppress(Exception):
                 writer.close()

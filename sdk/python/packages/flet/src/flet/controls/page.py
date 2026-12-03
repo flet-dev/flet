@@ -103,6 +103,25 @@ def _default_authorization_impl() -> "type[Authorization]":
 
 logger = logging.getLogger("flet")
 
+# The pages a desktop browser shows once `page.login()` knows how the sign-in
+# went (WebAuthSession.finish()).
+_SIGNED_IN_PAGE_HTML = (
+    "<!DOCTYPE html><html><head><meta charset='utf-8'>"
+    "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+    "<title>Signed in</title></head>"
+    "<body style='font-family:system-ui,sans-serif;text-align:center;"
+    "margin-top:20vh'><h1 style='font-size:1.4em'>You're signed in</h1>"
+    "<p>You can close this window and return to the app.</p></body></html>"
+)
+_SIGN_IN_FAILED_PAGE_HTML = (
+    "<!DOCTYPE html><html><head><meta charset='utf-8'>"
+    "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+    "<title>Sign-in didn't finish</title></head>"
+    "<body style='font-family:system-ui,sans-serif;text-align:center;"
+    "margin-top:20vh'><h1 style='font-size:1.4em'>Sign-in didn't finish</h1>"
+    "<p>Return to the app to see why.</p></body></html>"
+)
+
 
 AT = TypeVar("AT", bound="Authorization")
 InputT = ParamSpec("InputT")
@@ -1598,8 +1617,10 @@ class Page(BasePage):
                 loopback browser opening. By default WebAuth opens the page.
             complete_page_html: HTML of the page that the browser shows when
                 the provider redirects back. On served web apps it selects
-                the server-callback path; on desktop it is the loopback
-                completion page.
+                the server-callback path. On desktop it is the page the
+                user's browser tab shows once the sign-in succeeded; a
+                failed one shows a "Sign-in didn't finish" page, and without
+                it a successful one shows "You're signed in".
             redirect_to_page: Whether to send the browser back to the app's
                 current page and route when the provider redirects back
                 (server-callback web path only).
@@ -1816,7 +1837,6 @@ class Page(BasePage):
                 callback_scheme=callback_scheme,
                 loopback_port=loopback_port,
                 web_redirect_url=web_redirect_url,
-                loopback_complete_html=complete_page_html if is_desktop else None,
             )
         except (ValueError, FletUnsupportedPlatformException, WebAuthError):
             raise
@@ -1864,6 +1884,7 @@ class Page(BasePage):
                 authorization_url=authorization_url,
                 state=state,
                 prefer_ephemeral_session=prefer_ephemeral_session,
+                complete_page_html=complete_page_html,
             )
         )
 
@@ -1876,8 +1897,12 @@ class Page(BasePage):
         authorization_url: str,
         state: str,
         prefer_ephemeral_session: bool = False,
+        complete_page_html: Optional[str] = None,
     ) -> None:
         """Background wait for a WebAuth login (fire-and-forget, plan 004 F)."""
+        # Whether the sign-in succeeded, for the page the desktop browser
+        # shows (session.finish()); anything short of a token is a failure.
+        signed_in = False
         try:
             try:
                 callback_url = await session.authenticate(
@@ -1949,14 +1974,23 @@ class Page(BasePage):
                 # done (best-effort; the user may already have switched).
                 self.__track_background_task(self.window.to_front())
 
-            await self._emit_login_event(
+            e = await self._emit_login_event(
                 error=None,
                 error_description=None,
                 code=code,
                 authorization=auth,
                 generation=generation,
             )
+            signed_in = e is not None and not e.error
         finally:
+            # On desktop the user's browser tab is still waiting on the
+            # loopback: show it how the sign-in went. (Elsewhere a no-op.)
+            with contextlib.suppress(Exception):
+                await session.finish(
+                    html=(complete_page_html or _SIGNED_IN_PAGE_HTML)
+                    if signed_in
+                    else _SIGN_IN_FAILED_PAGE_HTML
+                )
             if generation == self.__login_generation:
                 self.__login_task = None
                 self.__login_webauth_session = None
@@ -1971,9 +2005,12 @@ class Page(BasePage):
         interactive: bool = True,
         authorization: "Optional[Authorization]" = None,
         generation: Optional[int] = None,
-    ) -> None:
+    ) -> Optional[LoginEvent]:
         """
         Exchange authorization code when needed and emit `on_login`.
+
+        Returns the event it emitted, or `None` when the completion was
+        discarded (logged out, or superseded by a newer login).
 
         Operates on the *captured* `authorization` (plan 004 D): a flow
         never re-reads shared page auth state for its token exchange. When
@@ -1983,9 +2020,9 @@ class Page(BasePage):
         """
         auth = authorization if authorization is not None else self.__authorization
         if auth is None:
-            return  # logged out before completion: discard silently
+            return None  # logged out before completion: discard silently
         if generation is not None and generation != self.__login_generation:
-            return  # superseded by a newer login/logout: discard silently
+            return None  # superseded by a newer login/logout: discard silently
         e = LoginEvent(
             error=error,
             error_description=error_description,
@@ -2002,13 +2039,14 @@ class Page(BasePage):
         # The login may have been superseded *during* the token exchange;
         # in that case this flow publishes nothing after all.
         if generation is not None and generation != self.__login_generation:
-            return
+            return None
         # Consume post-logout reauth only after a successful *interactive*
         # sign-in (authorization code). saved_token restore must not clear it.
         if interactive and not e.error and code not in [None, ""]:
             self.__reauth_after_logout = False
         if self.on_login:
             asyncio.create_task(self._trigger_event("login", event_data=None, e=e))
+        return e
 
     async def _authorize_callback(self, data: dict[str, Optional[str]]) -> None:
         """

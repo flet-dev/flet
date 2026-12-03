@@ -57,11 +57,38 @@ session = await ft.WebAuth().start()  # or loopback_port=8550 to pin a port
 # session.redirect_url == "http://127.0.0.1:<port>/oauth_callback"
 
 callback_url = await session.authenticate(auth_url, ephemeral=False)
+# ... exchange the code, then show the outcome in the desktop browser tab:
+await session.finish(html="<h1>You're signed in</h1>")
 ```
 
 Or use [`page.login`](../../cookbook/authentication.md) (web/desktop need no
 `callback_scheme`; on mobile it uses the scheme registered at build time;
 desktop may pass `loopback_port=...`).
+
+### What the desktop browser shows
+
+On Windows, Linux and macOS the sign-in happens in the user's own browser,
+and once it comes back to the loopback listener its tab stays open: the app
+can't close it. `authenticate()` returns as soon as the callback arrives,
+while the browser keeps waiting for an answer, so the tab can show how the
+sign-in actually went, once the app has exchanged the code:
+
+```python
+callback_url = await session.authenticate(auth_url, expect={"state": state})
+try:
+    token = await exchange(callback_url)
+except Exception:
+    await session.finish(html="<h1>Sign-in didn't finish</h1>")
+    raise
+await session.finish(url="https://your.app/signed-in")  # or html=...
+```
+
+`finish()` takes a page (`html=`) or an absolute `http(s)` URL to send the
+browser to (`url=`). Only the first call counts. Without one, the browser
+gets a neutral "You can close this window and return to the app." page
+after 30 seconds, or at once when the session is cancelled. On web and
+mobile `finish()` does nothing: the popup or sign-in sheet closes itself,
+and the app shows the result.
 
 ### Web redirect URL
 
@@ -157,9 +184,10 @@ PKCE and `state` are generated in Python for every WebAuth path (web,
 mobile, and desktop). The `page.login` parameters
 `on_open_authorization_url`, `complete_page_html`, and `redirect_to_page`
 select the server-callback path on served web apps (and raise `ValueError`
-in Pyodide apps, which have no server). On desktop, the custom opener and
-the completion HTML are used by the loopback flow, and `redirect_to_page`
-has no effect. All three are ignored on mobile.
+in Pyodide apps, which have no server). On desktop, the custom opener
+opens the browser, `complete_page_html` is the page the browser shows once
+the sign-in succeeded (a failed one shows "Sign-in didn't finish"), and
+`redirect_to_page` has no effect. All three are ignored on mobile.
 
 ## Auth0 native (PKCE) on Android / iOS
 

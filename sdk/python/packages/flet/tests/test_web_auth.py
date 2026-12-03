@@ -455,6 +455,7 @@ async def test_loopback_ignores_wrong_expect_and_idle_connection(monkeypatch):
             timeout=10,
             expect={"state": "good"},
         )
+        await session.finish()  # answers the browser, still waiting
         await task
         assert "code=good" in callback
         assert opened == ["https://idp.example/authorize"]
@@ -495,9 +496,14 @@ async def test_two_desktop_sessions_at_once_each_get_their_own(monkeypatch):
                 urlopen, f"{session.redirect_url}?code={value}&state={value}", timeout=5
             )
 
+        async def sign_in(session, url, state):
+            callback = await session.authenticate(url, expect={"state": state})
+            await session.finish()  # answers the browser, still waiting
+            return callback
+
         results = await asyncio.gather(
-            first.authenticate("https://idp.example/a", expect={"state": "a"}),
-            second.authenticate("https://idp.example/b", expect={"state": "b"}),
+            sign_in(first, "https://idp.example/a", "a"),
+            sign_in(second, "https://idp.example/b", "b"),
             answer(second, "b"),
             answer(first, "a"),
         )
@@ -555,8 +561,15 @@ async def test_a_pinned_port_is_free_again_however_the_session_ends(
                 urlopen, f"{again.redirect_url}?code=ok&state=s", timeout=5
             )
 
+        async def sign_in():
+            callback = await again.authenticate(
+                "https://idp.example/b", expect={"state": "s"}
+            )
+            await again.finish()  # answers the browser, still waiting
+            return callback
+
         callback, _ = await asyncio.gather(
-            again.authenticate("https://idp.example/b", expect={"state": "s"}),
+            sign_in(),
             answer(),
         )
         assert "code=ok" in callback
@@ -591,6 +604,7 @@ async def test_authenticate_desktop_loopback_captures_callback(monkeypatch):
 
         task = asyncio.create_task(hit_callback())
         callback = await session.authenticate(auth_url, timeout=10)
+        await session.finish()  # answers the browser, still waiting
         await task
         assert opened == [auth_url]
         assert "code=abc" in callback
@@ -654,3 +668,120 @@ async def test_only_the_waiting_session_cancels_the_client(mobile_session):
     release.set()
     with contextlib.suppress(Exception):
         await waiting
+
+
+# --- finish(): what the desktop browser shows ---------------------------------
+
+
+def _raw_get(url: str) -> tuple[int, dict[str, str], str]:
+    """A GET that doesn't follow redirects: (status, headers, body)."""
+    import http.client
+
+    parsed = urlparse(url)
+    conn = http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=10)
+    try:
+        target = parsed.path + (f"?{parsed.query}" if parsed.query else "")
+        conn.request("GET", target)
+        response = conn.getresponse()
+        return (
+            response.status,
+            {k.lower(): v for k, v in response.getheaders()},
+            response.read().decode("utf-8"),
+        )
+    finally:
+        conn.close()
+
+
+async def _signed_in(session, finish=None):
+    """Signs in on a real loopback; returns what the browser got back."""
+    browser = asyncio.create_task(
+        asyncio.to_thread(_raw_get, f"{session.redirect_url}?code=c&state=s")
+    )
+    callback = await session.authenticate(
+        "https://idp.example/a", timeout=10, expect={"state": "s"}
+    )
+    assert "code=c" in callback
+    # The browser is still waiting: the app hasn't said how it went.
+    await asyncio.sleep(0.1)
+    assert not browser.done()
+    if finish is not None:
+        await finish(session)
+    return await browser
+
+
+@pytest.fixture
+def desktop(monkeypatch):
+    s = _desktop_session(PagePlatform.WINDOWS)
+    token = _context_page.set(s.page)
+    monkeypatch.setattr(
+        "flet.controls.services.web_auth._open_loopback_url", lambda url: None
+    )
+    yield s
+    _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_finish_shows_the_page_the_app_gives(desktop):
+    session = await WebAuth().start()
+    status, headers, body = await _signed_in(
+        session, lambda s: s.finish(html="<h1>Welcome, Ada</h1>")
+    )
+    assert status == 200
+    assert headers["content-type"].startswith("text/html")
+    assert body == "<h1>Welcome, Ada</h1>"
+
+
+@pytest.mark.asyncio
+async def test_finish_can_send_the_browser_elsewhere(desktop):
+    session = await WebAuth().start()
+    status, headers, _ = await _signed_in(
+        session, lambda s: s.finish(url="https://app.example/signed-in")
+    )
+    assert status == 302
+    assert headers["location"] == "https://app.example/signed-in"
+
+
+@pytest.mark.asyncio
+async def test_without_finish_the_browser_gets_the_neutral_page(desktop, monkeypatch):
+    monkeypatch.setattr(
+        "flet.controls.services.web_auth_desktop._FINISH_TIMEOUT_SECONDS", 0.3
+    )
+    session = await WebAuth().start()
+    status, _, body = await _signed_in(session)
+    assert status == 200
+    assert "You can close this window and return to the app." in body
+
+
+@pytest.mark.asyncio
+async def test_cancel_answers_a_waiting_browser_at_once(desktop):
+    session = await WebAuth().start()
+    status, _, body = await _signed_in(session, lambda s: s.cancel())
+    assert status == 200
+    assert "return to the app" in body
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"url": "javascript:alert(1)"},
+        {"url": "/relative"},
+        {"url": "https://app.example/\r\nSet-Cookie: x=1"},
+        {"html": "<p/>", "url": "https://app.example/"},
+    ],
+)
+async def test_finish_refuses_what_it_cannot_answer_with(desktop, kwargs):
+    session = await WebAuth().start()
+    with pytest.raises(ValueError):
+        await session.finish(**kwargs)
+    await session.cancel()
+
+
+@pytest.mark.asyncio
+async def test_finish_does_nothing_on_mobile(mobile_session):
+    web_auth = WebAuth()
+    web_auth._invoke_method = AsyncMock(return_value={})  # type: ignore[method-assign]
+    session = await web_auth.start(callback_scheme="com.example.app.auth")
+    await session.finish(html="<p>ok</p>")
+    calls = [c.args[0] for c in web_auth._invoke_method.await_args_list]
+    assert "cancel" not in calls and "authenticate" not in calls

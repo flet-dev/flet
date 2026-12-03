@@ -41,6 +41,13 @@ _LOOPBACK_PORT_RAW = os.environ.get("WEBAUTH_LOOPBACK_PORT", "").strip()
 LOOPBACK_PORT = int(_LOOPBACK_PORT_RAW) if _LOOPBACK_PORT_RAW else 8550
 
 
+SIGNED_IN_PAGE = """<!doctype html><html><head><meta charset="utf-8">
+<title>Signed in</title></head>
+<body style="font-family:system-ui,sans-serif;text-align:center;margin-top:20vh">
+<h1>Signed in with Auth0</h1><p>You can close this tab and return to the app.</p>
+</body></html>"""
+
+
 def build_provider() -> Auth0OAuthProvider:
     domain = (
         os.environ.get("AUTH0_DOMAIN", "").strip().removeprefix("https://").rstrip("/")
@@ -183,6 +190,10 @@ async def main(page: ft.Page) -> None:
         login_kwargs: dict = {"fetch_user": True}
         if not is_mobile and not page.web:
             login_kwargs["loopback_port"] = LOOPBACK_PORT
+            # The browser tab the sign-in returns to stays open on desktop:
+            # this is what it shows once the sign-in succeeded (a failed one
+            # shows "Sign-in didn't finish").
+            login_kwargs["complete_page_html"] = SIGNED_IN_PAGE
         await page.login(provider, **login_kwargs)
 
     def logout_click(_e: ft.ControlEvent) -> None:
