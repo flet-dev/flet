@@ -97,3 +97,46 @@ class TestGetCachedTemplateZip:
             assert server.hits == 1
 
         assert zipfile.is_zipfile(result)
+
+    def test_concurrent_downloads_do_not_share_a_temporary_file(
+        self, cache_dir, monkeypatch
+    ):
+        """Two builds that download at once both get the template.
+
+        Each download waits just before it replaces the cache entry until the
+        other one gets there too.
+        """
+        both_downloaded = threading.Barrier(2, timeout=10)
+        replace = template_cache.os.replace
+
+        waited = set()
+
+        def replace_after_both_downloaded(src, dst):
+            if threading.get_ident() not in waited:
+                waited.add(threading.get_ident())
+                both_downloaded.wait()
+            replace(src, dst)
+
+        monkeypatch.setattr(template_cache.os, "replace", replace_after_both_downloaded)
+        results, errors = [], []
+
+        def build():
+            try:
+                results.append(
+                    template_cache.get_cached_template_zip(server.url, "1.2.3")
+                )
+            except Exception as e:
+                errors.append(e)
+
+        with Server(make_zip(), "application/zip") as server:
+            builds = [threading.Thread(target=build) for _ in range(2)]
+            for thread in builds:
+                thread.start()
+            for thread in builds:
+                thread.join(timeout=20)
+
+        assert errors == []
+        assert len(results) == 2
+        assert all(zipfile.is_zipfile(result) for result in results)
+        entry_dir = cache_dir / "build-template" / "v1.2.3"
+        assert [p.name for p in entry_dir.iterdir()] == ["flet-build-template.zip"]

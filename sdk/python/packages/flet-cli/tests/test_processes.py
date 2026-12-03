@@ -1,4 +1,6 @@
+import subprocess
 import sys
+import textwrap
 import threading
 import time
 
@@ -7,9 +9,7 @@ import pytest
 from flet_cli.utils import processes
 
 
-def run_with_watchdog(
-    child_code, capture_output=False, log=None, input=None, budget=20
-):
+def run_with_watchdog(child_code, log=None, input=None, budget=20):
     """Run `child_code` through processes.run, failing if it does not return."""
     result = {}
     done = threading.Event()
@@ -19,7 +19,7 @@ def run_with_watchdog(
             result["value"] = processes.run(
                 [sys.executable, "-c", child_code],
                 cwd=None,
-                capture_output=capture_output,
+                capture_output=False,
                 log=log,
                 input=input,
             )
@@ -33,26 +33,58 @@ def run_with_watchdog(
     return result["value"]
 
 
+def run_from_process_with_stdin(child_code, capture_output, stdin):
+    """Call `processes.run` from a new Python process whose stdin is `stdin`.
+
+    Under pytest, the test process's stdin is already at end of input, so a
+    command that inherited it would behave as if it got none. A separate
+    process with input on its stdin shows whether the command can read it.
+
+    Returns:
+        The finished process. Its stdout holds the command's output, then
+            `returncode <n>` for the command.
+    """
+    caller = textwrap.dedent(
+        f"""
+        import sys
+        from flet_cli.utils import processes
+
+        result = processes.run(
+            [sys.executable, "-c", {child_code!r}],
+            cwd=None,
+            capture_output={capture_output!r},
+            log=print,
+        )
+        if {capture_output!r}:
+            print(result.stdout + result.stderr)
+        print("returncode", result.returncode)
+        """
+    )
+    return subprocess.run(
+        [sys.executable, "-c", caller],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+
+
 class TestRun:
     """`processes.run` returns for commands that would otherwise stall it."""
 
-    def test_prompting_command_does_not_hang_when_streaming(self):
-        """A command that reads stdin gets end of input instead of waiting."""
-        logged = []
-        result = run_with_watchdog(
-            "import sys; print('asking', flush=True); input()",
-            log=logged.append,
+    @pytest.mark.parametrize("capture_output", [False, True])
+    def test_command_does_not_read_the_callers_stdin(self, capture_output):
+        """A command that reads stdin gets end of input, not the caller's input."""
+        result = run_from_process_with_stdin(
+            "print('asking', flush=True); print('read', input())",
+            capture_output=capture_output,
+            stdin="yes\n",
         )
 
-        assert result.returncode != 0
-        assert "asking" in logged
-
-    def test_prompting_command_does_not_hang_when_capturing(self):
-        """The capturing path gives the command an empty stdin too."""
-        result = run_with_watchdog("input()", capture_output=True)
-
-        assert result.returncode != 0
-        assert "EOFError" in result.stderr
+        assert "asking" in result.stdout
+        assert "read yes" not in result.stdout
+        assert "EOFError" in result.stdout
+        assert "returncode 0" not in result.stdout
 
     def test_input_is_still_written_to_stdin(self):
         """`input` reaches the command when streaming."""

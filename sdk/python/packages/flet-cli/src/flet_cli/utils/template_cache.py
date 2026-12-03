@@ -1,5 +1,7 @@
 import os
 import shutil
+import tempfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -10,6 +12,13 @@ Seconds the build template download may wait on the network at a time.
 
 It applies to each socket operation, not to the whole transfer, so a slow
 download that keeps receiving data still completes, and a stalled one fails.
+"""
+
+REPLACE_ATTEMPTS = 50
+"""
+Times a finished download tries to replace the cache entry, 0.1 s apart.
+
+Windows refuses to replace a file while another process replaces or reads it.
 """
 
 
@@ -35,6 +44,12 @@ def get_cached_template_zip(url: str, version: str) -> Path:
     200 with an HTML sign-in page would otherwise be cached under this name and
     served to every later build until the cache is deleted by hand.
 
+    Each download goes to its own temporary file next to the cache entry and
+    replaces the entry once it's complete, so builds running at the same time
+    don't interfere with each other's download. When the entry can't be
+    replaced because another build is using it, that build's archive is kept
+    and the download is discarded.
+
     Raises:
         ValueError: The downloaded payload is not a zip archive.
     """
@@ -46,12 +61,15 @@ def get_cached_template_zip(url: str, version: str) -> Path:
         return cache_path
 
     cache_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = cache_path.with_suffix(cache_path.suffix + ".tmp")
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f"{cache_path.name}.", suffix=".tmp", dir=cache_path.parent
+    )
+    tmp_path = Path(tmp_name)
 
     try:
         with (
+            os.fdopen(fd, "wb") as out,
             urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT_SECONDS) as resp,
-            open(tmp_path, "wb") as out,
         ):
             shutil.copyfileobj(resp, out)
             out.flush()
@@ -62,7 +80,17 @@ def get_cached_template_zip(url: str, version: str) -> Path:
                 "A proxy or network portal may have replaced the response; "
                 "check your connection and try again."
             )
-        os.replace(tmp_path, cache_path)
+        for _ in range(REPLACE_ATTEMPTS - 1):
+            try:
+                os.replace(tmp_path, cache_path)
+                break
+            except PermissionError:
+                if zipfile.is_zipfile(cache_path):
+                    tmp_path.unlink()
+                    break
+                time.sleep(0.1)
+        else:
+            os.replace(tmp_path, cache_path)
     except BaseException:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
