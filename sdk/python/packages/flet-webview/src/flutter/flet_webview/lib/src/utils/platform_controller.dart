@@ -44,14 +44,11 @@ Future<void> allowFileAccess(WebViewController controller) async {
 /// Loads the local file at [absoluteFilePath].
 ///
 /// On Windows the file is opened from its `file:///` URL instead of with
-/// [WebViewController.loadFile]. `webview_all_windows` serves `loadFile` from
-/// a WebView2 virtual host mapped to the file's folder, and it reports every
-/// successful removal of that mapping as a failure: once a file was loaded,
-/// loading another page or a file from another folder throws until the
-/// controller is disposed. A `file:///` URL needs no mapping, and WebView2
-/// resolves the page's sibling files relative to it. The page gets a `file:`
-/// origin instead of an `https:` one, so `fetch`, XHR and JavaScript modules
-/// cannot read local files from it.
+/// [WebViewController.loadFile], so that the page keeps its `localStorage`.
+/// `webview_all_windows` serves `loadFile` from a virtual host with a random
+/// name per controller, which gives the page a new origin, and empty storage,
+/// in every new WebView and on every app start. The `file:` origin has a limit:
+/// `fetch`, XHR and JavaScript modules cannot read local files from it.
 ///
 /// Throws an [ArgumentError] for a relative or missing path, as `loadFile`
 /// does on Windows and Linux.
