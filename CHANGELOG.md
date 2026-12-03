@@ -72,6 +72,9 @@
 * Fix custom controls that set their own properties in `build()` failing with "Frozen controls cannot be updated" in declarative apps, and changes to a property such as `margin` of an isolated control not being applied when its component renders again ([#6155](https://github.com/flet-dev/flet/issues/6155), [#7161](https://github.com/flet-dev/flet/pull/7161)) by @FeodorFitsner.
 * Fix a component that returns a `TextField` or `CupertinoTextField` with `value=None` as its root control failing with "Frozen controls cannot be updated" when it re-renders after the user has typed, which stopped all further component updates ([#7149](https://github.com/flet-dev/flet/pull/7149)) by @FeodorFitsner.
 * flet-color-pickers: `ColorPicker` and `SlidePicker` now update `color` in Python when the user picks a color, like the other pickers do. `ColorPicker` sent it under another name and `SlidePicker` didn't send it, so `color` kept its initial value ([#7163](https://github.com/flet-dev/flet/pull/7163)) by @joaoaracheski.
+* Fix `flet build` waiting forever, without showing a prompt, when a command it runs asks for input, and using a full CPU core while a command it streams keeps running after closing its output ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
+* Fix the Windows console staying in the UTF-8 code page after `flet build` is interrupted ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
+* Fix `flet build` failing on every later run after a proxy answered the build template download with a web page, and waiting forever when the template download stops receiving data ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 
 ### Documentation
 
