@@ -26,6 +26,7 @@ Thank you for your interest in contributing to Flet!
   - [Hotfixes](#hotfixes)
   - [Release preparation steps](#release-preparation-steps)
 - [New macOS environment for Flet developer](#new-macos-environment-for-flet-developer)
+- [Linux environment for Flet developer](#linux-environment-for-flet-developer)
 
 ## Clone repo
 
@@ -340,4 +341,117 @@ uv run pytest
 
 * For Android development, set up an Android emulator or connect a physical device.
 * For iOS development, you need Xcode and a Mac with Apple Silicon or an Intel Mac.
+* Refer to the official Flutter documentation for any platform-specific setup.
+
+## New Linux environment for Flet developer
+
+This section outlines how to prepare a fresh Linux (Ubuntu/Debian) environment for Flet development.
+
+### Prerequisites
+
+* **uv**: https://docs.astral.sh/uv/getting-started/installation/
+* **git**: https://git-scm.com/downloads
+* **Flutter**: https://docs.flutter.dev/get-started/install/linux
+* **FVM** - Flutter Version Manager: https://fvm.app/documentation/getting-started/installation
+* **Visual Studio Code**: https://code.visualstudio.com/
+
+### Install system packages
+
+Tools needed to download Flutter and build the Linux desktop client:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y curl git unzip xz-utils zip libglu1-mesa
+sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+```
+
+### Clone the repository
+
+```bash
+git clone https://github.com/flet-dev/flet.git
+cd flet
+```
+
+### Install Flutter
+
+Follow the [official guide](https://docs.flutter.dev/get-started/install/linux) to install Flutter, then add it to `PATH` in `~/.bashrc`:
+
+```bash
+export PATH="$HOME/flutter/bin:$PATH"
+```
+
+### Install FVM
+
+```bash
+dart pub global activate fvm
+```
+
+Add the pub cache to `PATH` in `~/.bashrc`:
+
+```bash
+export PATH="$PATH:$HOME/.pub-cache/bin"
+```
+
+Then, from the repository root, install the Flutter version pinned in `.fvmrc` and verify it:
+
+```bash
+fvm install
+fvm flutter doctor
+```
+
+### Install uv
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+### Set up Python SDK
+
+```bash
+cd sdk/python
+uv sync
+```
+
+### Set up Flutter client
+
+```bash
+cd client
+fvm flutter pub get
+```
+
+### Set environment variables
+
+Add the following to your shell profile (e.g., `~/.bashrc`), replacing `x64` with `arm64` on ARM machines:
+
+```bash
+export FLET_VIEW_PATH="$HOME/flet/client/build/linux/x64/release/bundle"
+export FLET_WEB_PATH="$HOME/flet/client/build/web"
+```
+
+Then reload: `source ~/.bashrc`
+
+### Build Flutter client
+
+```bash
+cd client
+fvm flutter build linux
+fvm flutter build web --wasm
+```
+
+When the build is complete, you should see the Flet bundle in the `FLET_VIEW_PATH`.
+
+### Verify installation
+
+Create a `hello.py` file with the updated example and run it with `uv run python hello.py`. You should see a window with "Hello, world!".
+
+### Running tests
+
+```bash
+cd sdk/python
+uv run pytest
+```
+
+### Additional notes
+
+* On WSL2, the desktop window is shown through WSLg, which needs Windows 11 or a recent Windows 10 build.
 * Refer to the official Flutter documentation for any platform-specific setup.

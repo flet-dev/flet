@@ -34,7 +34,7 @@
 
 ### Improvements
 
-* Bump the bundled Flutter to [3.50.1](https://github.com/flutter/flutter/blob/stable/CHANGELOG.md#3501) (from 3.47.9). Android builds use Gradle 9.5.0, Android Gradle Plugin 9.3.1 and Kotlin 2.4.20, with `android.newDsl=false` and `android.builtInKotlin=false` like Flutter's own app template; both can be overridden in `[tool.flet.android.gradle_properties]` ([#7156](https://github.com/flet-dev/flet/pull/7156)) by @FeodorFitsner.
+* Bump the bundled Flutter to [3.50.1](https://github.com/flutter/flutter/blob/stable/CHANGELOG.md#3501) (from 3.47.9). Android builds use Gradle 9.5.0, Android Gradle Plugin 9.3.1 and Kotlin 2.4.20, with `android.newDsl=false` and `android.builtInKotlin=false` like Flutter's own app template, and `android.r8.strictFullModeForKeepRules=false` so that `-keep class` rules still keep constructors; all three can be overridden in `[tool.flet.android.gradle_properties]` ([#7156](https://github.com/flet-dev/flet/pull/7156), [#7173](https://github.com/flet-dev/flet/pull/7173)) by @FeodorFitsner and @ndonkoHenri.
 * Add `blur()` to `TextField`, `CupertinoTextField`, `SearchBar`, `Dropdown` and `DropdownM2` to remove focus from code, which also hides the on-screen keyboard on mobile ([#6249](https://github.com/flet-dev/flet/issues/6249), [#7148](https://github.com/flet-dev/flet/pull/7148)) by @ndonkoHenri.
 * The error raised when code changes a control returned by a component names the control and the property, such as "TextField control is frozen and its `value` cannot be changed", and explains how to update component-owned values ([#7149](https://github.com/flet-dev/flet/pull/7149)) by @ndonkoHenri.
 * A `Dropdown` without a `width` fills a non-wrapping `Column` or a `View` with `horizontal_alignment=STRETCH`. It also fills a vertical `ListView` ([#7115](https://github.com/flet-dev/flet/pull/7115)) by @FeodorFitsner.
@@ -54,6 +54,7 @@
 
 ### Bug fixes
 
+* Fix `ft.run()` serving the app in a browser instead of opening the desktop window in a Linux Wayland session without XWayland, where only `WAYLAND_DISPLAY` is set ([#7175](https://github.com/flet-dev/flet/pull/7175)) by @ndonkoHenri.
 * Fix an open dialog staying on screen, and no longer closing, when its control is hidden, removed or moved to another view; `AlertDialog`, `CupertinoAlertDialog`, `BottomSheet`, `CupertinoBottomSheet`, `DatePicker`, `TimePicker` and `DateRangePicker` remove their popup with the control and show it again when an open control comes back ([#7158](https://github.com/flet-dev/flet/pull/7158)) by @ndonkoHenri.
 * Fix `DatePicker`, `TimePicker` and `DateRangePicker` not closing when `open` is set to `False`, such as with `page.pop_dialog()` ([#7158](https://github.com/flet-dev/flet/pull/7158)) by @ndonkoHenri.
 * Fix an event handler's changes not being sent until a later event when the handler also calls a page method that sends its own update, such as `page.show_dialog()`, `page.pop_dialog()` or `page.add()`, calls `page.schedule_update()` before an `await`, removes the control that raised the event, or is a dialog's `on_dismiss` ([#7157](https://github.com/flet-dev/flet/pull/7157)) by @ndonkoHenri.
@@ -74,6 +75,9 @@
 * Fix a component that returns a `TextField` or `CupertinoTextField` with `value=None` as its root control failing with "Frozen controls cannot be updated" when it re-renders after the user has typed, which stopped all further component updates ([#7149](https://github.com/flet-dev/flet/pull/7149)) by @FeodorFitsner.
 * Fix `flet clean` deleting a `build` directory that wasn't created by Flet; use `--force` to delete one anyway ([#6856](https://github.com/flet-dev/flet/issues/6856), [#7167](https://github.com/flet-dev/flet/pull/7167)) by @ndonkoHenri.
 * flet-color-pickers: `ColorPicker` and `SlidePicker` now update `color` in Python when the user picks a color, like the other pickers do. `ColorPicker` sent it under another name and `SlidePicker` didn't send it, so `color` kept its initial value ([#7163](https://github.com/flet-dev/flet/pull/7163)) by @joaoaracheski.
+* Fix `flet build` waiting forever, without showing a prompt, when a command it runs asks for input, and using a full CPU core while a command it streams keeps running after closing its output ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
+* Fix the Windows console staying in the UTF-8 code page after `flet build` is interrupted ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
+* Fix `flet build` failing on every later run after a proxy answered the build template download with a web page, and waiting forever when the template download stops receiving data ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 
 ### Documentation
 
