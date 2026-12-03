@@ -62,6 +62,7 @@ from flet_cli.utils.android import (
     normalize_android_services,
 )
 from flet_cli.utils.app_excludes import find_default_excludes
+from flet_cli.utils.clean_targets import write_build_dir_marker
 from flet_cli.utils.cli import parse_cli_bool_value
 from flet_cli.utils.extension_settings import (
     ExtensionSettings,
@@ -1015,6 +1016,7 @@ class BaseBuildCommand(BaseFlutterCommand):
                 )
                 shutil.rmtree(self.build_dir, ignore_errors=True)
         self.build_dir.mkdir(parents=True, exist_ok=True)
+        write_build_dir_marker(self.build_dir)
         version_marker.write_text(self.python_release.short, encoding="utf-8")
 
     def validate_target_platform(self):
@@ -1669,9 +1671,12 @@ class BaseBuildCommand(BaseFlutterCommand):
                 from flet_cli.utils.template_cache import get_cached_template_zip
 
                 template_source = DEFAULT_TEMPLATE_URL.format(version=template_ref)
-                template_url = str(
-                    get_cached_template_zip(template_source, template_ref)
-                )
+                try:
+                    template_url = str(
+                        get_cached_template_zip(template_source, template_ref)
+                    )
+                except Exception as e:
+                    self.cleanup(1, f"Unable to download the build template: {e}")
                 checkout = None
 
         hash.update(template_source)
@@ -2888,7 +2893,7 @@ class BaseBuildCommand(BaseFlutterCommand):
 
         # Drop the matching Pyodide runtime into the Flutter project's web/
         # directory so it ships in `flutter build web` output. Cached
-        # per-version under ~/.flet/pyodide/<version>/ so subsequent builds
+        # per-version under <Flet cache>/pyodide/<version>/ so subsequent builds
         # are no-ops.
         #
         # Skipped in CDN mode: `patch_index.py` then points `flet.pyodideUrl`
@@ -3578,6 +3583,12 @@ class BaseBuildCommand(BaseFlutterCommand):
         are off, as in Flutter's app template: with AGP 9's defaults, plugins
         that use the old `LibraryExtension` DSL (android_file_picker) or apply
         the Kotlin Gradle Plugin themselves fail to configure.
+        `android.r8.strictFullModeForKeepRules` is off so that a plain
+        `-keep class A` rule still keeps `A`'s no-argument constructor, as it
+        did before AGP 9. Libraries whose consumer rules rely on that, such as
+        Room 2.2.5 (pulled in by WorkManager 2.7.0 through Google Mobile Ads),
+        would otherwise lose constructors they create by reflection, and the
+        release app would crash on launch.
 
         Returns:
             Property names mapped to their values.
@@ -3593,6 +3604,7 @@ class BaseBuildCommand(BaseFlutterCommand):
                 "android.useAndroidX": "true",
                 "android.newDsl": "false",
                 "android.builtInKotlin": "false",
+                "android.r8.strictFullModeForKeepRules": "false",
                 "kotlin.incremental": "false",
             },
             self.get_pyproject("tool.flet.android.gradle_properties") or {},
