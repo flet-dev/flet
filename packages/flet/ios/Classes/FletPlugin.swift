@@ -19,16 +19,34 @@ final class FletWebAuthPlugin: NSObject, FlutterPlugin, ASWebAuthenticationPrese
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    if call.method == "cancel" {
-      session?.cancel()
-      session = nil
-      if let pending = pendingResult {
-        pending([
-          "error": "cancelled",
-          "error_description": "WebAuth cancelled.",
+    if call.method == "get_callback_scheme" {
+      // Build-time scheme written by `flet build` as a custom Info.plist
+      // key (not a CFBundleURLTypes entry).
+      if let scheme = Bundle.main.object(forInfoDictionaryKey: "FletWebAuthCallbackScheme") as? String,
+         !scheme.isEmpty {
+        result(["callback_scheme": scheme])
+      } else {
+        result([
+          "error": "callback_scheme_unavailable",
+          "error_description": "No WebAuth callback scheme was registered at build time.",
         ])
-        pendingResult = nil
       }
+      return
+    }
+
+    if call.method == "cancel" {
+      // Clear state before cancelling: the cancelled session's completion
+      // handler must neither invoke the result again nor clear the state of
+      // a session started afterwards (it checks session identity).
+      let oldSession = session
+      session = nil
+      let pending = pendingResult
+      pendingResult = nil
+      oldSession?.cancel()
+      pending?([
+        "error": "cancelled",
+        "error_description": "WebAuth cancelled.",
+      ])
       result(nil)
       return
     }
@@ -73,41 +91,47 @@ final class FletWebAuthPlugin: NSObject, FlutterPlugin, ASWebAuthenticationPrese
     let ephemeral = (args["ephemeral"] as? Bool) ?? false
     pendingResult = result
 
+    // Declared first so the completion handler can check session identity.
+    var authSessionRef: ASWebAuthenticationSession?
     let authSession = ASWebAuthenticationSession(
       url: url,
       callbackURLScheme: callbackScheme
     ) { [weak self] callbackURL, error in
       guard let self = self else { return }
-      defer {
-        self.session = nil
-        self.pendingResult = nil
-      }
+      // Only the session that is still current may complete the pending
+      // result or clear state: a superseded/cancelled session's completion
+      // must not call (or clear) a newer session's result.
+      guard let completed = authSessionRef, self.session === completed else { return }
+      self.session = nil
+      let pending = self.pendingResult
+      self.pendingResult = nil
       if let error = error as? ASWebAuthenticationSessionError,
          error.code == .canceledLogin {
-        self.pendingResult?([
+        pending?([
           "error": "cancelled",
           "error_description": "User cancelled authorization.",
         ])
         return
       }
       if let error = error {
-        self.pendingResult?([
+        pending?([
           "error": "authenticate_failed",
           "error_description": error.localizedDescription,
         ])
         return
       }
       guard let callbackURL = callbackURL else {
-        self.pendingResult?([
+        pending?([
           "error": "authenticate_failed",
           "error_description": "ASWebAuthenticationSession returned no callback URL.",
         ])
         return
       }
-      self.pendingResult?([
+      pending?([
         "callback_url": callbackURL.absoluteString,
       ])
     }
+    authSessionRef = authSession
     authSession.prefersEphemeralWebBrowserSession = ephemeral
     authSession.presentationContextProvider = self
     session = authSession
