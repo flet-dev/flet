@@ -287,11 +287,40 @@ def find_chrome() -> str:
     return ""
 
 
-class QuietHandler(http.server.SimpleHTTPRequestHandler):
-    """Static file handler that doesn't log every request."""
+class WebAppHandler(http.server.SimpleHTTPRequestHandler):
+    """Serve a web build whose page pings the server while it is responsive.
+
+    Chrome keeps running when a page crashes or freezes, so the pings are what
+    tells that the page is still alive.
+    """
+
+    PING_PATH = "/__launch_check_ping"
+    """Path the page requests every second."""
+
+    last_ping = 0.0
+    """`time.monotonic()` of the latest ping."""
+
+    def do_GET(self):
+        """Record a ping, add the ping script to the page, or serve a file."""
+        path = self.path.partition("?")[0]
+        if path == self.PING_PATH:
+            WebAppHandler.last_ping = time.monotonic()
+            self.send_response(204)
+            self.end_headers()
+        elif path == "/":
+            script = f"<script>setInterval(() => fetch('{self.PING_PATH}'), 1000)"
+            page = Path(self.directory, "index.html").read_bytes()
+            page += f"{script}</script>".encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(page)))
+            self.end_headers()
+            self.wfile.write(page)
+        else:
+            super().do_GET()
 
     def log_message(self, format, *args):
-        pass
+        """Don't log requests."""
 
 
 def check_web(args: argparse.Namespace) -> None:
@@ -299,7 +328,7 @@ def check_web(args: argparse.Namespace) -> None:
 
     Chrome writes console messages to its stderr with `--enable-logging`.
     """
-    handler = functools.partial(QuietHandler, directory=str(args.build_dir))
+    handler = functools.partial(WebAppHandler, directory=str(args.build_dir))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/"
@@ -329,16 +358,21 @@ def check_web(args: argparse.Namespace) -> None:
             def chrome_output() -> str:
                 return output_file.read_text(errors="replace")
 
+            def console() -> str:
+                return "\n".join(
+                    line for line in chrome_output().splitlines() if ":CONSOLE" in line
+                )
+
             if not wait_for(lambda: MARKER in chrome_output(), args.timeout):
                 fail(
-                    f"The app did not report ready within {args.timeout} s.",
-                    "\n".join(
-                        line
-                        for line in chrome_output().splitlines()
-                        if ":CONSOLE" in line
-                    ),
+                    f"The app did not report ready within {args.timeout} s.", console()
                 )
             log("The app reported ready.")
+            time.sleep(args.settle)
+            settled = time.monotonic()
+            if not wait_for(lambda: WebAppHandler.last_ping > settled, 30):
+                fail("The page crashed or froze after reporting ready.", console())
+            log(f"The app is still running after {args.settle} s.")
         finally:
             process.kill()
             process.wait()
