@@ -59,19 +59,22 @@ class WebAuthService extends FletService {
         }
         return web_auth_native.resolveMobileCallbackScheme();
       case "authenticate":
+        return _authenticate(args);
+      case "open_popup":
+        // page.login()'s server-callback path: only the popup, with the
+        // same prompt when the browser blocks it; the server gets the
+        // redirect.
         if (kIsWeb) {
-          final timeout = args["timeout"];
-          final rawExpect = args["expect"];
-          return web_auth_impl.authenticateOnWeb(
+          return web_auth_impl.openPopupOnWeb(
             url: args["url"]?.toString() ?? "",
-            redirectUrl: args["redirect_url"]?.toString() ?? "",
-            timeoutSeconds: timeout is num ? timeout.toDouble() : null,
-            expect: rawExpect is Map
-                ? rawExpect.map((k, v) => MapEntry(k.toString(), v.toString()))
-                : null,
+            promptContext: () =>
+                control.backend.pageNavigatorKey?.currentContext,
           );
         }
-        return web_auth_native.authenticateOnNative(args: args);
+        return {
+          'error': 'unsupported_platform',
+          'error_description': 'Opening a sign-in popup is web-only.',
+        };
       case "cancel":
         if (kIsWeb) {
           await web_auth_impl.cancelWebAuth();
@@ -82,6 +85,25 @@ class WebAuthService extends FletService {
       default:
         throw Exception("Unknown WebAuth method: $name");
     }
+  }
+
+  Future<Map<String, dynamic>> _authenticate(dynamic args) {
+    if (kIsWeb) {
+      final timeout = args["timeout"];
+      final rawExpect = args["expect"];
+      return web_auth_impl.authenticateOnWeb(
+        url: args["url"]?.toString() ?? "",
+        redirectUrl: args["redirect_url"]?.toString() ?? "",
+        timeoutSeconds: timeout is num ? timeout.toDouble() : null,
+        expect: rawExpect is Map
+            ? rawExpect.map((k, v) => MapEntry(k.toString(), v.toString()))
+            : null,
+        // For the "Continue to sign in" prompt, when the browser blocks the
+        // popup.
+        promptContext: () => control.backend.pageNavigatorKey?.currentContext,
+      );
+    }
+    return web_auth_native.authenticateOnNative(args: args);
   }
 
   @override

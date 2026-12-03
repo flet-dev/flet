@@ -491,6 +491,24 @@ class WebAuth(Service):
             expect=expect,
         )
 
+    async def _open_popup(self, url: str) -> dict:
+        """
+        Open `url` in the web sign-in popup, and nothing more: for
+        `page.login()`'s server-callback path, where the server, not WebAuth,
+        receives the redirect. When the browser blocks the popup, the user
+        is asked to continue, as `authenticate()` does.
+
+        Returns `{"opened": True}`, or an error (`popup_blocked`,
+        `cancelled`, `invalid_url`).
+        """
+        raw = await self._invoke_method(
+            "open_popup",
+            {"url": url},
+            # The prompt waits for the user.
+            timeout=3600,
+        )
+        return raw if isinstance(raw, dict) else {"opened": bool(raw)}
+
     async def _cancel(self) -> None:
         with contextlib.suppress(Exception):
             await self._invoke_method("cancel", {})

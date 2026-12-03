@@ -640,20 +640,22 @@ async def test_login_web_redirect_url_set_uses_server_callback(monkeypatch):
 
     page.on_login = on_login
 
-    webauth_created: list[bool] = []
+    sessions_started: list[bool] = []
 
-    def factory():
-        webauth_created.append(True)
-        return _FakeWebAuth()
+    async def fake_start(self, **kwargs):
+        sessions_started.append(True)
 
-    monkeypatch.setattr("flet.controls.page.WebAuth", factory)
+    monkeypatch.setattr("flet.controls.services.web_auth.WebAuth.start", fake_start)
 
     opened: list[str] = []
 
-    async def fake_open_window(self, url, **kwargs):
+    async def fake_open_popup(self, url):
         opened.append(url)
+        return {"opened": True}
 
-    monkeypatch.setattr("flet.controls.page.UrlLauncher.open_window", fake_open_window)
+    monkeypatch.setattr(
+        "flet.controls.services.web_auth.WebAuth._open_popup", fake_open_popup
+    )
     request_token = AsyncMock(return_value=None)
     monkeypatch.setattr(AuthorizationService, "request_token", request_token)
 
@@ -661,8 +663,9 @@ async def test_login_web_redirect_url_set_uses_server_callback(monkeypatch):
     auth = await page.login(provider)
     await _flush()
 
-    # Server callback: state stored server-side, page opened, no WebAuth.
-    assert webauth_created == []
+    # Server callback: state stored server-side, and no WebAuth session; the
+    # popup opens through WebAuth only for its blocked-popup prompt.
+    assert sessions_started == []
     assert len(conn.oauth_authorize_calls) == 1
     assert opened and "redirect_uri=https%3A%2F%2Fapp.example.com" in opened[0]
 
@@ -1188,10 +1191,12 @@ async def test_a_server_callback_finishing_after_logout_publishes_nothing(
 
     page.on_login = on_login
 
-    async def fake_open_window(self, url, **kwargs):
-        pass
+    async def fake_open_popup(self, url):
+        return {"opened": True}
 
-    monkeypatch.setattr("flet.controls.page.UrlLauncher.open_window", fake_open_window)
+    monkeypatch.setattr(
+        "flet.controls.services.web_auth.WebAuth._open_popup", fake_open_popup
+    )
     resume = asyncio.Event()
 
     async def slow_request_token(self, code, *, code_verifier=None):
@@ -1213,3 +1218,36 @@ async def test_a_server_callback_finishing_after_logout_publishes_nothing(
     assert login_events == []
     # The flag logout set for the next login is still set.
     assert page._Page__reauth_after_logout is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code", ["cancelled", "popup_blocked"])
+async def test_a_server_callback_popup_that_never_opened_is_reported(monkeypatch, code):
+    """The server path's popup goes through WebAuth's prompt; if the user
+    cancels it, or it stays blocked, on_login says so: nothing else will."""
+    conn = _Conn()
+    session = Session(conn)
+    page = session.page
+    page.web = True
+    events: list[LoginEvent] = []
+
+    async def on_login(e: LoginEvent):
+        events.append(e)
+
+    page.on_login = on_login
+    opened: list[str] = []
+
+    async def fake_open_popup(self, url):
+        opened.append(url)
+        return {"error": code, "error_description": "No popup."}
+
+    monkeypatch.setattr(
+        "flet.controls.services.web_auth.WebAuth._open_popup", fake_open_popup
+    )
+
+    await page.login(_make_provider(redirect_url="https://app.example/oauth_callback"))
+    await _flush()
+
+    assert len(conn.oauth_authorize_calls) == 1  # the server path
+    assert opened and "redirect_uri=https%3A%2F%2Fapp.example" in opened[0]
+    assert [e.error for e in events] == [code]

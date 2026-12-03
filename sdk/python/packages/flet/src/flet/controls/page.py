@@ -1772,8 +1772,15 @@ class Page(BasePage):
             if on_open_authorization_url:
                 await on_open_authorization_url(authorization_url)
             elif self.web:
-                await UrlLauncher().open_window(
-                    authorization_url, title="flet_oauth_signin"
+                # Through WebAuth, so a popup the browser blocks (Safari,
+                # after the click has been to Python) gets the "Continue to
+                # sign in" prompt, as on the WebAuth path. In the background:
+                # login() returns once the page is asked to open.
+                web_auth = WebAuth()
+                self.__track_background_task(
+                    self.__open_server_login_popup(
+                        web_auth, authorization_url, auth, generation
+                    )
                 )
             else:
                 await UrlLauncher().launch_url(authorization_url)
@@ -1805,6 +1812,24 @@ class Page(BasePage):
         if isinstance(platform, PagePlatform):
             return platform in {PagePlatform.ANDROID, PagePlatform.IOS}
         return platform in {"android", "ios"}
+
+    async def __open_server_login_popup(
+        self, web_auth: WebAuth, url: str, auth: "Authorization", generation: int
+    ) -> None:
+        """Opens a server-callback login's popup; reports a blocked or
+        cancelled one to `on_login`, since nothing else will come back."""
+        try:
+            result = await web_auth._open_popup(url)
+        except Exception as ex:  # noqa: BLE001
+            result = {"error": "authorize_failed", "error_description": str(ex)}
+        error = result.get("error") if isinstance(result, dict) else None
+        if error:
+            await self._emit_login_event(
+                error=str(error),
+                error_description=result.get("error_description"),
+                authorization=auth,
+                generation=generation,
+            )
 
     async def __start_webauth_login(
         self,
@@ -1900,9 +1925,6 @@ class Page(BasePage):
         complete_page_html: Optional[str] = None,
     ) -> None:
         """Background wait for a WebAuth login (fire-and-forget, plan 004 F)."""
-        # Whether the sign-in succeeded, for the page the desktop browser
-        # shows (session.finish()); anything short of a token is a failure.
-        signed_in = False
         try:
             try:
                 callback_url = await session.authenticate(
@@ -1913,18 +1935,66 @@ class Page(BasePage):
             except asyncio.CancelledError:
                 raise  # superseded / logged out / page closed: stay silent
             except Exception as ex:
+                await self._complete_webauth_callback(
+                    callback_url=None,
+                    failure=ex,
+                    session=session,
+                    auth=auth,
+                    generation=generation,
+                    state=state,
+                    complete_page_html=complete_page_html,
+                )
+                return
+            await self._complete_webauth_callback(
+                callback_url=callback_url,
+                failure=None,
+                session=session,
+                auth=auth,
+                generation=generation,
+                state=state,
+                complete_page_html=complete_page_html,
+            )
+        finally:
+            if generation == self.__login_generation:
+                self.__login_task = None
+                self.__login_webauth_session = None
+
+    async def _complete_webauth_callback(
+        self,
+        *,
+        callback_url: Optional[str],
+        failure: Optional[Exception],
+        session: Any,
+        auth: "Authorization",
+        generation: int,
+        state: str,
+        complete_page_html: Optional[str] = None,
+    ) -> bool:
+        """
+        Finish a WebAuth sign-in from what came back: the callback URL, or
+        the failure that ended it. Exchanges the code, fires `on_login`, and
+        shows the desktop browser how it went. Returns whether it signed in.
+
+        """
+        # Whether the sign-in succeeded, for the page the desktop browser
+        # shows (session.finish()); anything short of a token is a failure.
+        signed_in = False
+        try:
+            if failure is not None or callback_url is None:
                 await self._emit_login_event(
                     # Keep the stable WebAuth code (`cancelled`, `no_browser`,
                     # `timeout`, ...) so apps can branch on it; anything else
                     # is an unexpected authorize failure.
                     error=(
-                        ex.code if isinstance(ex, WebAuthError) else "authorize_failed"
+                        failure.code
+                        if isinstance(failure, WebAuthError)
+                        else "authorize_failed"
                     ),
-                    error_description=str(ex),
+                    error_description=str(failure),
                     authorization=auth,
                     generation=generation,
                 )
-                return
+                return False
 
             # Both, as the callback matchers read them: the redirect URL may
             # carry its own query while the response is in the fragment.
@@ -1948,7 +2018,7 @@ class Page(BasePage):
                     authorization=auth,
                     generation=generation,
                 )
-                return
+                return False
 
             if returned_state != state:
                 await self._emit_login_event(
@@ -1957,7 +2027,7 @@ class Page(BasePage):
                     authorization=auth,
                     generation=generation,
                 )
-                return
+                return False
 
             if code in (None, ""):
                 await self._emit_login_event(
@@ -1967,7 +2037,7 @@ class Page(BasePage):
                     authorization=auth,
                     generation=generation,
                 )
-                return
+                return False
 
             if not self.web and not self._is_mobile_login_platform():
                 # Bring the app window forward now that the browser flow is
@@ -1982,6 +2052,7 @@ class Page(BasePage):
                 generation=generation,
             )
             signed_in = e is not None and not e.error
+            return signed_in
         finally:
             # On desktop the user's browser tab is still waiting on the
             # loopback: show it how the sign-in went. (Elsewhere a no-op.)
@@ -1991,9 +2062,6 @@ class Page(BasePage):
                     if signed_in
                     else _SIGN_IN_FAILED_PAGE_HTML
                 )
-            if generation == self.__login_generation:
-                self.__login_task = None
-                self.__login_webauth_session = None
 
     async def _emit_login_event(
         self,
@@ -2100,9 +2168,9 @@ class Page(BasePage):
         Clears current authentication context.
 
         Also marks the next interactive [`login`][flet.Page.login] so it cannot
-        silently reuse an identity-provider browser SSO session: on Android/iOS
-        the next authorize uses an ephemeral WebAuth session and
-        `prompt=login`; on web it adds OIDC `prompt=login` / `max_age=0`.
+        silently reuse an identity-provider browser SSO session: the next
+        authorize request carries `prompt=login` and `max_age=0`, and on
+        Android/iOS uses an ephemeral WebAuth session.
         Clear any tokens you persisted yourself (for example with
         SharedPreferences) before or after calling this.
 

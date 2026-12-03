@@ -635,12 +635,12 @@ if TYPE_CHECKING:
         UrlLauncher,
         WebViewConfiguration,
     )
-    from flet.controls.services.web_auth import WebAuth, WebAuthError, WebAuthSession
     from flet.controls.services.user_accelerometer import (
         UserAccelerometer,
         UserAccelerometerReadingEvent,
     )
     from flet.controls.services.wakelock import Wakelock
+    from flet.controls.services.web_auth import WebAuth, WebAuthError, WebAuthSession
     from flet.controls.template_route import TemplateRoute
     from flet.controls.text_style import (
         StrutStyle,
@@ -1264,9 +1264,6 @@ __all__ = [
     "UrlLauncher",
     "UrlTarget",
     "UserAccelerometer",
-    "WebAuth",
-    "WebAuthError",
-    "WebAuthSession",
     "UserAccelerometerReadingEvent",
     "Value",
     "ValueKey",
@@ -1277,6 +1274,9 @@ __all__ = [
     "ViewsPopUntilEvent",
     "VisualDensity",
     "Wakelock",
+    "WebAuth",
+    "WebAuthError",
+    "WebAuthSession",
     "WebBrowserName",
     "WebDeviceInfo",
     "WebRenderer",

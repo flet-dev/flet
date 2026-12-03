@@ -90,6 +90,24 @@ after 30 seconds, or at once when the session is cancelled. On web and
 mobile `finish()` does nothing: the popup or sign-in sheet closes itself,
 and the app shows the result.
 
+### Safari and blocked popups
+
+Browsers let a page open a popup only while they are handling the user's
+click, and Safari doesn't wait for a click to go through Python and come back.
+So on the web the sign-in popup that `authenticate()` or
+[`page.login()`](../../cookbook/authentication.md) opens from a click handler
+is blocked there.
+
+When that happens, Flet shows a small "Continue to sign in" dialog over the
+app. Its **Continue** button opens the popup from that tap, which the browser
+allows; **Cancel** ends the sign-in with `cancelled`. It costs the user one
+more tap, only when the popup was blocked, and needs no change to the app. It
+works the same for `page.login()`'s server-callback path (a served web app
+with `provider.redirect_url` set): there, a cancelled or still-blocked popup
+is reported to `page.on_login` as `cancelled` or `popup_blocked`.
+
+On Android, iOS and desktop nothing is blocked.
+
 ### Web redirect URL
 
 On web, WebAuth owns redirect resolution: by default the redirect URL is

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:js_interop';
 
+import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
 import '../utils/launch_url.dart';
@@ -87,12 +88,27 @@ Map<String, dynamic> resolveWebRedirectUrl({String? overrideUrl}) {
   return {'redirect_url': overrideUrl};
 }
 
+const _popupBlocked = {
+  'error': 'popup_blocked',
+  'error_description':
+      'The sign-in popup was blocked by the browser. Allow popups for this '
+          'site and try again.',
+};
+
 /// Open [url] in a popup and wait for the OAuth callback via BroadcastChannel.
+///
+/// Nothing is awaited before the popup opens, so a call made from a gesture
+/// (a client action) opens it while the browser still allows that. When the
+/// browser blocks it anyway (Safari, after the click went through Python),
+/// [promptContext] gives a context under the page's navigator, and a small
+/// dialog asks the user to continue: its button opens the popup from a fresh
+/// tap. Without one, the call fails with `popup_blocked`.
 Future<Map<String, dynamic>> authenticateOnWeb({
   required String url,
   required String redirectUrl,
   double? timeoutSeconds,
   Map<String, String>? expect,
+  BuildContext? Function()? promptContext,
 }) async {
   if (!isOpenableWebUrl(url)) {
     return {
@@ -138,15 +154,15 @@ Future<Map<String, dynamic>> authenticateOnWeb({
 
   channel.addEventListener('message', listener);
 
+  void Function()? closePrompt;
   try {
     final opened = openPopupBrowserWindow(url, 'flet_oauth_signin', 1200, 800);
     if (!opened) {
-      return {
-        'error': 'popup_blocked',
-        'error_description':
-            'The sign-in popup was blocked by the browser. Allow popups '
-                'for this site and try again.',
-      };
+      final context = promptContext?.call();
+      if (context == null || !context.mounted) {
+        return _popupBlocked;
+      }
+      closePrompt = _promptToOpen(context, url, completer);
     }
     return await completer.future.timeout(
       timeout,
@@ -157,12 +173,107 @@ Future<Map<String, dynamic>> authenticateOnWeb({
       },
     );
   } finally {
+    closePrompt?.call();
     channel.removeEventListener('message', listener);
     channel.close();
     if (identical(_activeCompleter, completer)) {
       _activeCompleter = null;
     }
   }
+}
+
+/// Open [url] in the sign-in popup and return once it is open, without
+/// waiting for a callback: `page.login()`'s server-callback path, where the
+/// server receives the redirect. A blocked popup gets the same prompt as in
+/// [authenticateOnWeb].
+Future<Map<String, dynamic>> openPopupOnWeb({
+  required String url,
+  BuildContext? Function()? promptContext,
+}) async {
+  if (!isOpenableWebUrl(url)) {
+    return {
+      'error': 'invalid_url',
+      'error_description': 'Sign-in URL cannot be opened on web: $url',
+    };
+  }
+  if (openPopupBrowserWindow(url, 'flet_oauth_signin', 1200, 800)) {
+    return {'opened': true};
+  }
+  final context = promptContext?.call();
+  if (context == null || !context.mounted) {
+    return _popupBlocked;
+  }
+  final completer = Completer<Map<String, dynamic>>();
+  final close = _promptToOpen(context, url, completer,
+      onOpened: () => completer.complete({'opened': true}));
+  try {
+    return await completer.future;
+  } finally {
+    close();
+  }
+}
+
+/// Shows "Continue to sign in" over the app; returns a function that closes
+/// it, for when the sign-in ends some other way (cancelled, timed out).
+void Function() _promptToOpen(
+    BuildContext context, String url, Completer<Map<String, dynamic>> completer,
+    {void Function()? onOpened}) {
+  var showing = true;
+  NavigatorState? navigator;
+
+  void close() {
+    if (showing) {
+      showing = false;
+      navigator?.pop();
+    }
+  }
+
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) {
+      navigator = Navigator.of(dialogContext);
+      if (!showing) {
+        // The sign-in ended before the dialog was first built.
+        WidgetsBinding.instance.addPostFrameCallback((_) => navigator?.pop());
+      }
+      return AlertDialog(
+        title: const Text('Continue to sign in'),
+        content: const Text(
+            'Your browser blocked the sign-in window. Continue to open it.'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              close();
+              if (!completer.isCompleted) {
+                completer.complete({
+                  'error': 'cancelled',
+                  'error_description': 'Sign-in cancelled.',
+                });
+              }
+            },
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              // Inside this tap the browser allows the popup: open it before
+              // anything else.
+              final opened =
+                  openPopupBrowserWindow(url, 'flet_oauth_signin', 1200, 800);
+              close();
+              if (!opened) {
+                if (!completer.isCompleted) completer.complete(_popupBlocked);
+              } else {
+                onOpened?.call();
+              }
+            },
+            child: const Text('Continue'),
+          ),
+        ],
+      );
+    },
+  ).whenComplete(() => showing = false);
+  return close;
 }
 
 Future<void> cancelWebAuth() async {

@@ -43,6 +43,10 @@ Flet authentication features:
 * Call `await page.login(provider)` — Flet opens a popup via [`WebAuth`](../services/webauth/index.md).
   `page.login` returns as soon as the sign-in page opens; the result arrives
   via `page.on_login`.
+* **Safari** blocks a popup opened after the click has been to Python and
+  back, which is what `page.login()` from `on_click` does. Flet then shows a
+  "Continue to sign in" dialog whose button opens it from a fresh tap. The
+  server-callback path below gets the same dialog.
 * User signs in at the IdP; the provider redirects to `/web_auth_callback.html`.
 * The static callback page posts the full URL over BroadcastChannel; Flet exchanges the
   code for a token and calls `page.on_login`.
