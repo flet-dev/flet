@@ -33,6 +33,7 @@
 * Add `TextField.clear()` and `CupertinoTextField.clear()` to empty a field, including in a declarative app, where a field whose `value` is not bound to state can't be changed otherwise ([#5979](https://github.com/flet-dev/flet/issues/5979), [#7149](https://github.com/flet-dev/flet/pull/7149)) by @ndonkoHenri.
 * Add `ft.WebAuth` for authorization flows on Android, iOS, web, Windows, Linux and macOS. `page.login()` uses it while Python retains OAuth state, PKCE and token exchange; the web popup uses a static callback page, so standalone `WebAuth` works without server-side OAuth state, including in Pyodide ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
 * Add `OIDCProvider.discover()` for OIDC metadata discovery and `--web-auth-callback-scheme` / `tool.flet.web_auth.callback_scheme` for mobile callback registration at build time. Packaged apps read the registered scheme automatically ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+* An app embedded with `FletApp` can't use `WebAuth` on the web, Android or iOS, where the host owns the sign-in callback: `WebAuth.start()`, and `page.login()` when it would use WebAuth, raise `FletUnsupportedPlatformException`. It can ask its host to sign in for it with `page.request_host()`. On desktop it signs in through its own loopback port as before ([#7179](https://github.com/flet-dev/flet/pull/7179)) by @FeodorFitsner.
 
 ### Improvements
 

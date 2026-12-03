@@ -20,19 +20,21 @@ class WebAuthService extends FletService {
     // Method name only: args can carry an authorization URL with
     // sensitive query parameters (e.g. login_hint).
     debugPrint("WebAuthService.$name");
-    if (kIsWeb && control.backend.isEmbedded) {
-      // A guest app on the web shares its host's page: the popup, the
-      // BroadcastChannel and the pending sign-in are the host's. Python's
+    if (control.backend.isEmbedded) {
+      // A guest app shares its host's sign-in machinery: on the web the
+      // page, the popup and the BroadcastChannel; on Android and iOS the
+      // app's callback scheme and its one pending native session. Python's
       // WebAuth.start() refuses this too, but a guest's Python can call these
       // methods directly, so they are refused here: a guest can neither catch
-      // the host's callback nor cancel its sign-in.
+      // the host's callback nor cancel its sign-in. Desktop guests sign in
+      // through their own Python's loopback port and never call these.
       if (name == "cancel") {
         return null;
       }
       return {
         'error': 'unsupported_platform',
         'error_description': 'WebAuth is not supported in an embedded Flet '
-            'app on the web: the host page owns the origin, so the host must '
+            'app: the host owns the sign-in callback, so the host must '
             'handle authentication.',
       };
     }

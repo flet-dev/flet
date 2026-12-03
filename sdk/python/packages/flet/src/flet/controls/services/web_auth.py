@@ -356,17 +356,26 @@ class WebAuth(Service):
             WebAuthError: If the browser rejects a cross-origin
                 `web_redirect_url` or returns no redirect URL.
             FletUnsupportedPlatformException: On unsupported platforms,
-                embedded web apps, or remote-Python desktop.
+                in an embedded app on web, Android or iOS, or on
+                remote-Python desktop.
         """
         self._ensure_supported()
 
+        if (
+            getattr(self.page, "embedded", False)
+            and not self._is_desktop_loopback_platform()
+        ):
+            # On the web the host owns the page, the popup and the callback
+            # channel; on Android/iOS, the callback scheme and the one
+            # pending native session. Desktop loopback binds this app's own
+            # port, so it stays available.
+            raise FletUnsupportedPlatformException(
+                "WebAuth is not supported in an embedded Flet app on the web, "
+                "Android or iOS: the host owns the sign-in callback, so the "
+                "host must handle authentication."
+            )
+
         if self.page.web:
-            if getattr(self.page, "embedded", False):
-                raise FletUnsupportedPlatformException(
-                    "WebAuth is not supported in an embedded Flet app: the "
-                    "host page owns the origin, so the host must handle "
-                    "authentication."
-                )
             redirect_url = await self._resolve_web_redirect_url(web_redirect_url)
             return WebAuthSession(
                 redirect_url=redirect_url,

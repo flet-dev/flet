@@ -17,6 +17,7 @@ import pytest
 
 from flet.controls.base_control import BaseControl
 from flet.controls.context import _context_page
+from flet.controls.exceptions import FletUnsupportedPlatformException
 from flet.controls.services.web_auth import WebAuth, WebAuthError
 from flet.controls.services.web_auth_web import matches_callback_url
 from flet.controls.types import PagePlatform
@@ -219,6 +220,34 @@ async def test_web_start_embedded_raises():
         with pytest.raises(Exception, match="embedded"):
             await web_auth.start()
         web_auth._invoke_method.assert_not_awaited()
+    finally:
+        _context_page.reset(token)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("platform", [PagePlatform.ANDROID, PagePlatform.IOS])
+async def test_mobile_start_embedded_raises(mobile_session, platform):
+    # The callback scheme and the one pending native session are the host's.
+    mobile_session.page.platform = platform
+    mobile_session.page.embedded = True
+    web_auth = WebAuth()
+    web_auth._invoke_method = AsyncMock(  # type: ignore[method-assign]
+        return_value={"callback_scheme": "com.example.host.auth"}
+    )
+    with pytest.raises(FletUnsupportedPlatformException, match="embedded"):
+        await web_auth.start(callback_scheme="com.example.host.auth")
+    web_auth._invoke_method.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_desktop_start_embedded_uses_its_own_loopback():
+    s = _desktop_session(PagePlatform.MACOS)
+    s.page.embedded = True
+    token = _context_page.set(s.page)
+    try:
+        session = await WebAuth().start()
+        assert urlparse(session.redirect_url).hostname == "127.0.0.1"
+        await session.cancel()
     finally:
         _context_page.reset(token)
 

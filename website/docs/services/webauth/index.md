@@ -82,10 +82,14 @@ Hosts with "clean URLs" (Cloudflare, Vercel, Netlify, …) may serve
 `/web_auth_callback.html` as `/web_auth_callback`; the callback is accepted
 either way.
 
-An app [embedded](../../controls/fletapp.md) in another Flet app on the web
-can't use `WebAuth`: the host page owns the origin, the popup and the
-callback channel, so `start()` raises `FletUnsupportedPlatformException`
-and the host must handle authentication.
+An app [embedded](../../controls/fletapp.md) in another Flet app can't use
+`WebAuth` on the web, Android or iOS: the host owns the sign-in callback
+(on the web its origin, popup and callback channel; on Android and iOS its
+callback scheme), so `start()` raises `FletUnsupportedPlatformException`
+and the host must handle authentication. An embedded app can ask its host
+to sign in for it with [`page.request_host()`][flet.Page.request_host], if
+the host handles such a request. On desktop, an embedded app signs in
+through its own loopback port as usual.
 
 ### Matching and errors
 

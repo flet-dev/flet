@@ -1542,8 +1542,9 @@ class Page(BasePage):
         and returns **without waiting for the user**, as in earlier
         releases: the sign-in page is opened, and the result — token, user, or
         error — is delivered later via [`on_login`][flet.Page.on_login].
-        Start/open failures (unsupported platform, embedded web app, Pyodide
-        server-callback selectors, cross-origin `web_redirect_url`) raise
+        Start/open failures (unsupported platform, embedded app on web,
+        Android or iOS, Pyodide server-callback selectors, cross-origin
+        `web_redirect_url`) raise
         from this call; failures after the page opens arrive via `on_login`.
 
         Which path completes the flow is chosen here (WebAuth itself never
@@ -1636,7 +1637,8 @@ class Page(BasePage):
                 `callback_scheme` that differs from the one registered at
                 build time, or a `loopback_port` out of range.
             FletUnsupportedPlatformException: On a platform without
-                sign-in support, or in an app embedded in another on the web.
+                sign-in support, or in an app embedded in another on web,
+                Android or iOS.
             WebAuthError: If `WebAuth.start()` fails, for example with code
                 `invalid_redirect_url` for a cross-origin `web_redirect_url`.
         """
@@ -1803,9 +1805,9 @@ class Page(BasePage):
         Start a WebAuth login inline, then wait in a background task.
 
         Start/open failures that are detectable up front (unsupported
-        platform, embedded web app, bad arguments, a `WebAuthError` from
-        `start()` such as `invalid_redirect_url`) raise to `login()`;
-        anything after that is reported via `on_login` only.
+        platform, embedded app on web, Android or iOS, bad arguments, a
+        `WebAuthError` from `start()` such as `invalid_redirect_url`) raise
+        to `login()`; anything after that is reported via `on_login` only.
         """
         web_auth = WebAuth()
         is_desktop = not self.web and not self._is_mobile_login_platform()
