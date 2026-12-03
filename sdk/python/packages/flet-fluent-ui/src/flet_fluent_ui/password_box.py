@@ -21,7 +21,12 @@ class PasswordBox(ft.LayoutControl):
     ```
     """
 
-    value: Annotated[str, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY] = ""
+    value: Annotated[
+        str,
+        ft.ClientPolicy.WRITABLE,
+        ft.ClientPolicy.ENABLED_ONLY,
+        ft.ClientPolicy.EDITABLE_ONLY,
+    ] = ""
     """
     The current password.
     """
@@ -60,7 +65,9 @@ class PasswordBox(ft.LayoutControl):
     """
 
     on_change: Annotated[
-        Optional[ft.ControlEventHandler["PasswordBox"]], ft.ClientPolicy.ENABLED_ONLY
+        Optional[ft.ControlEventHandler["PasswordBox"]],
+        ft.ClientPolicy.ENABLED_ONLY,
+        ft.ClientPolicy.EDITABLE_ONLY,
     ] = None
     """
     Called when the password changes.

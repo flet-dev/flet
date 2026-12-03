@@ -20,7 +20,12 @@ class Textarea(ft.LayoutControl):
     ```
     """
 
-    value: Annotated[str, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY] = ""
+    value: Annotated[
+        str,
+        ft.ClientPolicy.WRITABLE,
+        ft.ClientPolicy.ENABLED_ONLY,
+        ft.ClientPolicy.EDITABLE_ONLY,
+    ] = ""
     """
     The current text of this textarea.
     """
@@ -101,7 +106,9 @@ class Textarea(ft.LayoutControl):
     """
 
     on_change: Annotated[
-        Optional[ft.ControlEventHandler["Textarea"]], ft.ClientPolicy.ENABLED_ONLY
+        Optional[ft.ControlEventHandler["Textarea"]],
+        ft.ClientPolicy.ENABLED_ONLY,
+        ft.ClientPolicy.EDITABLE_ONLY,
     ] = None
     """
     Called when the text changes.

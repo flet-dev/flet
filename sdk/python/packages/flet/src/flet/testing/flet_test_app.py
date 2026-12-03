@@ -280,7 +280,7 @@ class FletTestApp:
                 self.__page = page
                 self.__tester = Tester()
                 page.theme_mode = ft.ThemeMode.LIGHT
-                page.update()
+                page._internal_update()
 
                 # In device mode the app under test runs on-device (embedded
                 # Python over dart_bridge); this session is tester-only and
@@ -292,6 +292,8 @@ class FletTestApp:
                     elif callable(self.__flet_app_main):
                         self.__flet_app_main(page)
                 if not self.__skip_pump_and_settle:
+                    # Settle the frame containing the host app's initial changes.
+                    await page.session._auto_update_if_needed(page)
                     await self.__pump_and_settle_with_timeout("start")
             except Exception as e:
                 main_error = e

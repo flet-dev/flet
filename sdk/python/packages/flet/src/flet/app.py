@@ -385,7 +385,7 @@ def __get_on_session_created(
             # app. Generator apps are ready after their first yielded update.
             if session.page.test and not session.page._internals.get("test_ready"):
                 session.page._internals["test_ready"] = True
-                session.page.update()
+                session.page._internal_update()
 
         logger.info("App session started")
         try:

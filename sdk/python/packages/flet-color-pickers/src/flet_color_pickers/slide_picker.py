@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Optional
+from typing import Annotated, Optional
 
 import flet as ft
 from flet_color_pickers.color_picker import ColorLabelType
@@ -29,7 +29,7 @@ class SlidePicker(ft.LayoutControl):
     labels and indicators.
     """
 
-    color: Optional[ft.ColorValue] = None
+    color: Annotated[Optional[ft.ColorValue], ft.ClientPolicy.WRITABLE] = None
     """
     The currently selected color.
     """

@@ -21,7 +21,7 @@ class _ColorPickerControlState extends State<ColorPickerControl> {
       _pickerColor = color;
     });
     final colorHex = color.toHex();
-    widget.control.updateProperties({"picker_color": colorHex}, notify: true);
+    widget.control.updateProperties({"color": colorHex}, notify: true);
     widget.control.triggerEvent("color_change", colorHex);
   }
 
