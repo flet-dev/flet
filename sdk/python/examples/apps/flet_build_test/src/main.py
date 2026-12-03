@@ -1,3 +1,4 @@
+import asyncio
 import os
 import sys
 from pathlib import Path
@@ -32,6 +33,19 @@ READY_MARKER = "FLET_BUILD_TEST_READY"
 Printed once the page is built; CI's launch check waits for it
 (`.github/scripts/check_app_launch.py`).
 """
+
+ALIVE_MARKER = "FLET_BUILD_TEST_ALIVE"
+"""
+Printed every second after the page is built, so the launch check can tell that
+Python is still running.
+"""
+
+
+async def print_heartbeat():
+    """Print `ALIVE_MARKER` every second until the app stops."""
+    while True:
+        await asyncio.sleep(1)
+        print(ALIVE_MARKER, flush=True)
 
 
 def main(page: ft.Page):
@@ -85,6 +99,7 @@ def main(page: ft.Page):
     print(READY_MARKER, flush=True)
     if ready_file := os.getenv("FLET_BUILD_TEST_READY_FILE"):
         Path(ready_file).write_text(READY_MARKER)
+    page.run_task(print_heartbeat)
 
 
 if __name__ == "__main__":

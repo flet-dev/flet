@@ -16,7 +16,10 @@ Where the marker is read:
   goes.
 - `ios-simulator`: `Library/Caches/console.log` in the app's data container,
   where the app tees its Python output.
-- `web`: the browser console of a headless Chrome serving the build.
+- `web`: the browser console of a headless Chrome serving the build. The
+  app also prints `FLET_BUILD_TEST_ALIVE` every second, and a new one must
+  show up after the settle interval, because the page outlives its Python
+  worker.
 
 Usage:
     python check_app_launch.py macos build/macos
@@ -30,6 +33,7 @@ import functools
 import http.server
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -40,6 +44,12 @@ from pathlib import Path
 
 MARKER = "FLET_BUILD_TEST_READY"
 """Text the build-test app prints once its page is built."""
+
+ALIVE_MARKER = "FLET_BUILD_TEST_ALIVE"
+"""Text the build-test app prints every second once its page is built."""
+
+ALIVE_TIMEOUT = 15
+"""Seconds to wait for a heartbeat after the settle interval (web)."""
 
 READY_FILE_ENV = "FLET_BUILD_TEST_READY_FILE"
 """Environment variable naming the file the app writes the marker to."""
@@ -156,13 +166,62 @@ def check_windows(args: argparse.Namespace) -> None:
     check_desktop(find_one(args.build_dir, "*.exe"), args)
 
 
-def check_android(args: argparse.Namespace) -> None:
-    """Install the APK on a running device, launch it and read the device log."""
-    apk = find_one(args.build_dir, "*.apk")
-    adb = ["adb", "-s", args.serial] if args.serial else ["adb"]
-    package = args.package
+def find_apk(build_dir: Path, adb: list[str]) -> Path:
+    """Return the APK of `build_dir` that runs on the device.
 
-    log(f"Installing {apk.name}")
+    A `--split-per-abi` build has one APK per ABI, named like
+    `app-x86_64-release.apk`. The first ABI the device lists that has an APK
+    wins.
+    """
+    apks = sorted(build_dir.glob("*.apk"))
+    if len(apks) == 1:
+        return apks[0]
+    if not apks:
+        fail(f"No .apk in {build_dir}.")
+    abis = run([*adb, "shell", "getprop", "ro.product.cpu.abilist"]).stdout
+    abis = [abi for abi in abis.strip().split(",") if abi]
+    for abi in abis:
+        pattern = rf"(?:^|-){re.escape(abi)}(?:-|$)"
+        matches = [apk for apk in apks if re.search(pattern, apk.stem)]
+        if len(matches) == 1:
+            return matches[0]
+    fail(f"None of {[apk.name for apk in apks]} matches the device ABIs {abis}.")
+    return apks[0]
+
+
+def find_aapt2() -> str:
+    """Return the path of `aapt2`, from `PATH` or the newest SDK build tools."""
+    if aapt2 := shutil.which("aapt2"):
+        return aapt2
+    for var in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
+        if sdk := os.environ.get(var):
+            tools = sorted(
+                Path(sdk, "build-tools").glob("*/aapt2"),
+                key=lambda p: [int(n) for n in re.findall(r"\d+", p.parent.name)],
+            )
+            if tools:
+                return str(tools[-1])
+    fail("aapt2 was not found. Set ANDROID_HOME, or pass --package.")
+    return ""
+
+
+def check_android(args: argparse.Namespace) -> None:
+    """Install the APK on a running device, launch it and read the device log.
+
+    The check follows the process that `am start` created: the marker must
+    come from it, and it must still be running after the settle interval. An
+    app that crashes and gets restarted by Android therefore fails.
+    """
+    adb = ["adb", "-s", args.serial] if args.serial else ["adb"]
+    apk = find_apk(args.build_dir, adb)
+    package = args.package
+    if not package:
+        result = run([find_aapt2(), "dump", "packagename", str(apk)])
+        package = result.stdout.strip()
+        if result.returncode != 0 or not package:
+            fail(f"Could not read the application id of {apk.name}.", result.stderr)
+
+    log(f"Installing {apk.name} ({package})")
     result = run([*adb, "install", "-r", "-g", str(apk)])
     if result.returncode != 0:
         fail("adb install failed.", result.stdout + result.stderr)
@@ -170,6 +229,18 @@ def check_android(args: argparse.Namespace) -> None:
     # A large buffer, so that the marker isn't pushed out between two reads.
     run([*adb, "logcat", "-G", "16M"])
     run([*adb, "logcat", "-c"])
+
+    def pids() -> list[str]:
+        return run([*adb, "shell", "pidof", package]).stdout.split()
+
+    def device_log(*options: str) -> str:
+        return run([*adb, "logcat", "-d", "-v", "time", *options]).stdout
+
+    def crash_log() -> str:
+        crashes = device_log("-b", "crash")
+        tail = "\n".join(device_log().splitlines()[-300:])
+        return f"--- crash log ---\n{crashes}\n--- device log (tail) ---\n{tail}"
+
     # The last line of `resolve-activity --brief` is "<package>/<activity>".
     activity = (
         run(
@@ -195,22 +266,22 @@ def check_android(args: argparse.Namespace) -> None:
     if result.returncode != 0 or "Error" in result.stdout:
         fail("Could not launch the app.", result.stdout + result.stderr)
 
-    def logcat() -> str:
-        return run([*adb, "logcat", "-d", "-v", "time"]).stdout
+    # `am start -W` returns once the activity is up, so the app's process
+    # exists unless it already died.
+    launched = pids()
+    if not launched:
+        fail("The app stopped right after it was launched.", crash_log())
+    pid = launched[0]
+    log(f"The app runs as process {pid}.")
 
     def running() -> bool:
-        return bool(run([*adb, "shell", "pidof", package]).stdout.strip())
+        return pid in pids()
 
-    def crash_log() -> str:
-        crashes = run([*adb, "logcat", "-d", "-b", "crash", "-v", "time"]).stdout
-        return f"--- crash log ---\n{crashes}\n--- device log (tail) ---\n" + (
-            "\n".join(logcat().splitlines()[-300:])
-        )
+    def ready() -> bool:
+        return MARKER in device_log(f"--pid={pid}")
 
-    # `am start -W` returns once the activity is up, so from here on a missing
-    # process means the app died.
-    wait_for(lambda: MARKER in logcat() or not running(), args.timeout)
-    if MARKER not in logcat():
+    wait_for(lambda: ready() or not running(), args.timeout)
+    if not ready():
         state = (
             f"did not report ready within {args.timeout} s"
             if running()
@@ -287,37 +358,8 @@ def find_chrome() -> str:
     return ""
 
 
-class WebAppHandler(http.server.SimpleHTTPRequestHandler):
-    """Serve a web build whose page pings the server while it is responsive.
-
-    Chrome keeps running when a page crashes or freezes, so the pings are what
-    tells that the page is still alive.
-    """
-
-    PING_PATH = "/__launch_check_ping"
-    """Path the page requests every second."""
-
-    last_ping = 0.0
-    """`time.monotonic()` of the latest ping."""
-
-    def do_GET(self):
-        """Record a ping, add the ping script to the page, or serve a file."""
-        path = self.path.partition("?")[0]
-        if path == self.PING_PATH:
-            WebAppHandler.last_ping = time.monotonic()
-            self.send_response(204)
-            self.end_headers()
-        elif path == "/":
-            script = f"<script>setInterval(() => fetch('{self.PING_PATH}'), 1000)"
-            page = Path(self.directory, "index.html").read_bytes()
-            page += f"{script}</script>".encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(page)))
-            self.end_headers()
-            self.wfile.write(page)
-        else:
-            super().do_GET()
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    """Serve files without logging each request."""
 
     def log_message(self, format, *args):
         """Don't log requests."""
@@ -327,8 +369,11 @@ def check_web(args: argparse.Namespace) -> None:
     """Serve the web build, open it in headless Chrome, read its console.
 
     Chrome writes console messages to its stderr with `--enable-logging`.
+    Python runs in a web worker and its output reaches the console through
+    the page, so a new heartbeat after the settle interval shows that both
+    are still running.
     """
-    handler = functools.partial(WebAppHandler, directory=str(args.build_dir))
+    handler = functools.partial(QuietHandler, directory=str(args.build_dir))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/"
@@ -355,23 +400,25 @@ def check_web(args: argparse.Namespace) -> None:
         )
         try:
 
-            def chrome_output() -> str:
-                return output_file.read_text(errors="replace")
+            def console_lines() -> list[str]:
+                text = output_file.read_text(errors="replace")
+                return [line for line in text.splitlines() if ":CONSOLE" in line]
 
             def console() -> str:
-                return "\n".join(
-                    line for line in chrome_output().splitlines() if ":CONSOLE" in line
-                )
+                return "\n".join(console_lines())
 
-            if not wait_for(lambda: MARKER in chrome_output(), args.timeout):
+            def heartbeats() -> int:
+                return sum(ALIVE_MARKER in line for line in console_lines())
+
+            if not wait_for(lambda: MARKER in console(), args.timeout):
                 fail(
                     f"The app did not report ready within {args.timeout} s.", console()
                 )
             log("The app reported ready.")
             time.sleep(args.settle)
-            settled = time.monotonic()
-            if not wait_for(lambda: WebAppHandler.last_ping > settled, 30):
-                fail("The page crashed or froze after reporting ready.", console())
+            settled = heartbeats()
+            if not wait_for(lambda: heartbeats() > settled, ALIVE_TIMEOUT):
+                fail("Python stopped running after the app reported ready.", console())
             log(f"The app is still running after {args.settle} s.")
         finally:
             process.kill()
@@ -409,8 +456,7 @@ def main() -> None:
     parser.add_argument("--serial", help="adb device serial (android).")
     parser.add_argument(
         "--package",
-        default="com.flet.flet_build_test",
-        help="Application id (android, default: com.flet.flet_build_test).",
+        help="Application id (android, default: read from the APK with aapt2).",
     )
     parser.add_argument("--udid", default="booted", help="Simulator UDID.")
     args = parser.parse_args()
