@@ -206,11 +206,14 @@ class WebAuthSession:
             await self.cancel()
 
     async def cancel(self) -> None:
-        """Cancel an in-flight authenticate (best-effort).
+        """Cancel this session's in-flight authenticate (best-effort).
 
         Also releases a desktop loopback port when `authenticate()` was
         never called, and makes a later `authenticate()` fail with
-        code `cancelled`.
+        code `cancelled`. On web and mobile the sign-in is cancelled only
+        while this session's `authenticate()` is waiting: cancelling a
+        session that was never used, or has finished, leaves another
+        session's sign-in alone.
         """
         self._cancelled = True
         if self._loopback is not None:
@@ -346,7 +349,10 @@ class WebAuth(Service):
             A :class:`WebAuthSession` with `redirect_url` set.
 
         Raises:
-            ValueError: If `callback_scheme` is missing on mobile.
+            ValueError: On mobile, if no scheme was registered at build time
+                and `callback_scheme` is missing, or if it differs from the
+                registered one; on desktop, if `loopback_port` is out of
+                range.
             WebAuthError: If the browser rejects a cross-origin
                 `web_redirect_url` or returns no redirect URL.
             FletUnsupportedPlatformException: On unsupported platforms,

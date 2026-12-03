@@ -47,7 +47,9 @@ Flet authentication features:
 * The static callback page posts the full URL over BroadcastChannel; Flet exchanges the
   code for a token and calls `page.on_login`.
 * For same-tab / custom completion, pass `on_open_authorization_url`,
-  `complete_page_html`, or `redirect_to_page` (server-callback path via `/oauth_callback`).
+  `complete_page_html`, or `redirect_to_page` (server-callback path via
+  `/oauth_callback`; served web apps only — in Pyodide apps they raise
+  `ValueError`, as there is no server).
 * Flet app can retrieve API token with `await page.auth.get_token()` and user details from `page.auth.user`.
 
 ### Android / iOS (WebAuth)
@@ -74,7 +76,7 @@ Flet authentication features:
   `OIDCProvider.discover(issuer)` (redirect still comes from the WebAuth
   session). Prefer presets like `Auth0OAuthProvider` when endpoints are known.
 * `on_open_authorization_url`, `complete_page_html`, and `redirect_to_page` are
-  **web only** (ignored on mobile).
+  ignored on mobile.
 * See [WebAuth](../services/webauth/index.md) for build and API details.
 
 ### Windows / Linux / macOS (WebAuth)
@@ -87,6 +89,11 @@ Flet authentication features:
   `http://127.0.0.1:8550/oauth_callback` with the IdP.
 * Flet opens the system browser; Python captures the redirect on loopback and
   exchanges the code (same PKCE / state path as mobile/web).
+* `on_open_authorization_url` replaces how the browser is opened, and
+  `complete_page_html` is the page the browser shows once the redirect is
+  captured. `redirect_to_page` has no effect on desktop.
+* With Python on another machine than the desktop client, the loopback
+  can't work, so `page.login()` uses the server-callback path instead.
 
 ## Configuring OAuth provider
 
@@ -107,8 +114,18 @@ To integrate Flet authentication with GitHub a new [GitHub OAuth app](https://gi
 
 ```
 {application-url}/web_auth_callback.html   # web (WebAuth)
-{application-url}/oauth_callback           # desktop loopback (fixed loopback_port) / web server callback
+{application-url}/oauth_callback           # web server callback (provider.redirect_url set)
+http://127.0.0.1/oauth_callback            # desktop loopback
 ```
+
+GitHub accepts a loopback redirect on any port, so desktop apps can keep the
+default free port. Providers that need the exact port registered (Auth0, for
+one) need `loopback_port=` in `page.login()`.
+
+The example below sets `redirect_url`, which keeps a served web app on the
+server-callback path, so register `{application-url}/oauth_callback` for it.
+Leave `redirect_url` out to use WebAuth instead, and register
+`/web_auth_callback.html`.
 
 <Image src="assets/cookbook/authentication/github-new-oauth-app.png" alt="GitHub new OAuth app" width="55%" />
 
@@ -399,11 +416,9 @@ if ejt:
 Calling `page.logout()` resets `page.auth` and triggers `page.on_logout`.
 
 It also marks the next interactive `page.login` so the IdP browser session
-cannot silently sign the user back in:
-
-* **Android/iOS:** ephemeral WebAuth session when supported, plus
-  OIDC `prompt=login` (and `max_age=0`) on the authorize request.
-* **Web:** `prompt=login` and `max_age=0` on the authorize URL.
+cannot silently sign the user back in: on every platform, the authorize
+request carries `prompt=login` and `max_age=0`, and on Android and iOS the
+WebAuth session is also ephemeral where supported.
 
 Clear any tokens you persisted yourself (for example SharedPreferences) in the
 logout handler:

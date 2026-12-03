@@ -1539,8 +1539,8 @@ class Page(BasePage):
         Signs the user in with an OAuth provider.
 
         Without `saved_token`, this starts the OAuth authorization code flow
-        and returns **without waiting for the user** (fire-and-forget, as on
-        `main`): the sign-in page is opened, and the result — token, user, or
+        and returns **without waiting for the user**, as in earlier
+        releases: the sign-in page is opened, and the result — token, user, or
         error — is delivered later via [`on_login`][flet.Page.on_login].
         Start/open failures (unsupported platform, embedded web app, Pyodide
         server-callback selectors, cross-origin `web_redirect_url`) raise
@@ -1551,8 +1551,8 @@ class Page(BasePage):
 
         * **Served web app, `provider.redirect_url` set** — the *server
           callback*: that exact URL is sent as `redirect_uri` and the flow
-          completes through the app's `/oauth_callback` endpoint, exactly as
-          on `main`. Passing `on_open_authorization_url`,
+          completes through the app's `/oauth_callback` endpoint, as in
+          earlier releases. Passing `on_open_authorization_url`,
           `complete_page_html`, or `redirect_to_page` also selects it.
         * **Served web app, no `provider.redirect_url`** — [`WebAuth`][flet.WebAuth]:
           popup + same-origin `/web_auth_callback.html` (BroadcastChannel).
@@ -1607,7 +1607,10 @@ class Page(BasePage):
                 scope=...)`. Defaults to
                 [`AuthorizationService`][flet.auth.AuthorizationService].
                 Classes written against the pre-1.2 `Authorization` signatures
-                keep working.
+                keep working on the server-callback path. The WebAuth paths
+                need `get_authorization_data()` to take a `redirect_url`
+                argument; without one, a warning is logged and the sign-in
+                can't come back.
             callback_scheme: Custom URI scheme for mobile WebAuth redirects
                 (e.g. `com.example.myapp.auth`). Optional on Android/iOS:
                 when omitted, the scheme registered at build time is used;
@@ -1626,6 +1629,16 @@ class Page(BasePage):
             The authorization, also available as [`auth`][flet.Page.auth].
                 Without `saved_token`, it has no token or user until `on_login`
                 is called.
+
+        Raises:
+            ValueError: If the arguments can't work here: a server-callback
+                selector in a Pyodide app, no callback scheme on mobile, a
+                `callback_scheme` that differs from the one registered at
+                build time, or a `loopback_port` out of range.
+            FletUnsupportedPlatformException: On a platform without
+                sign-in support, or in an app embedded in another on the web.
+            WebAuthError: If `WebAuth.start()` fails, for example with code
+                `invalid_redirect_url` for a cross-origin `web_redirect_url`.
         """
         if authorization is None:
             authorization = _default_authorization_impl()

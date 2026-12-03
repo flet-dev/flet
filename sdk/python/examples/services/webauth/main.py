@@ -1,10 +1,13 @@
 """
-Mobile Auth0 OAuth via page.login + core WebAuth (native/public client + PKCE).
+Auth0 OAuth via page.login + core WebAuth (native/public client + PKCE).
 
-Create a Native application in Auth0. Register a callback URI that matches
-the WebAuth scheme from `flet build` (default `<bundle id>.auth`).
-Example: `dev.flet.auth0-mobile.auth://oauth_callback`. Leave client_secret
-empty — do not embed a secret in a packaged Flet app.
+Create a Native application in Auth0 and register its callback URLs:
+  Android/iOS: the scheme from `flet build`, here
+    `dev.flet.auth0-mobile.auth://oauth_callback` (see pyproject.toml)
+  Web: `<app origin>/web_auth_callback.html`
+  Windows/Linux/macOS: `http://127.0.0.1:8550/oauth_callback` (Auth0 needs
+    the exact port, so the app pins it with `loopback_port`)
+Leave client_secret empty — do not embed a secret in a packaged Flet app.
 
 Requires:
   - AUTH0_DOMAIN / AUTH0_CLIENT_ID env vars (e.g. via python-dotenv + .env)
@@ -21,17 +24,14 @@ AUTH0_DOMAIN = (
 AUTH0_CLIENT_ID = os.getenv("AUTH0_CLIENT_ID", "").strip()
 assert AUTH0_DOMAIN and AUTH0_CLIENT_ID, "set AUTH0_DOMAIN and AUTH0_CLIENT_ID"
 
-# Must match tool.flet.web_auth.callback_scheme / --web-auth-callback-scheme
-# ("WebAuth callback scheme: …").
-CALLBACK_SCHEME = os.getenv("WEBAUTH_CALLBACK_SCHEME", "dev.flet.auth0-mobile.auth")
-
 
 def main(page: ft.Page):
     provider = Auth0OAuthProvider(
         domain=AUTH0_DOMAIN,
         client_id=AUTH0_CLIENT_ID,
         client_secret="",  # public native client
-        redirect_url=f"{CALLBACK_SCHEME}://oauth_callback",
+        # No redirect_url: WebAuth supplies it on every platform. Setting one
+        # would select the server-callback path on served web apps.
         audience=os.getenv("AUTH0_AUDIENCE") or None,
     )
 
@@ -46,7 +46,9 @@ def main(page: ft.Page):
     page.on_login = on_login
 
     async def login_click(e):
-        await page.login(provider, callback_scheme=CALLBACK_SCHEME)
+        # The callback scheme is the one `flet build` registered; the port
+        # applies to desktop only.
+        await page.login(provider, loopback_port=8550)
 
     page.add(
         ft.SafeArea(

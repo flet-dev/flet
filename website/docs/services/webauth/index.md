@@ -73,26 +73,45 @@ sub-path — work without configuration. Pass
 `WebAuth().start()` or `page.login()`) to use your own same-origin page;
 that page must post the full callback URL to
 `BroadcastChannel('flet_web_auth')`. A cross-origin `web_redirect_url`
-fails immediately. WebAuth never reads `provider.redirect_url`; on served
-web apps, setting it selects the server-callback `page.login` path instead
-(see [Authentication](../../cookbook/authentication.md)).
+fails immediately: `start()`, and `page.login()`, raise `WebAuthError` with
+code `invalid_redirect_url`. WebAuth never reads `provider.redirect_url`; on
+served web apps, setting it selects the server-callback `page.login` path
+instead (see [Authentication](../../cookbook/authentication.md)).
+
+Hosts with "clean URLs" (Cloudflare, Vercel, Netlify, …) may serve
+`/web_auth_callback.html` as `/web_auth_callback`; the callback is accepted
+either way.
+
+An app [embedded](../../controls/fletapp.md) in another Flet app on the web
+can't use `WebAuth`: the host page owns the origin, the popup and the
+callback channel, so `start()` raises `FletUnsupportedPlatformException`
+and the host must handle authentication.
 
 ### Matching and errors
 
 Pass `expect={"state": "..."}` to `session.authenticate(...)` to accept
 only callbacks carrying those exact query/fragment parameters (scheme,
-host, port, and path must also match `session.redirect_url`).
+host, port, and path must also match `session.redirect_url`; the path with
+or without `.html` and a trailing slash, and `:443`/`:80` the same as no
+port).
 On web, on desktop, and on Android's redirect activity (which other apps
 can send URLs to), a non-matching callback is ignored and the wait
 continues. The iOS sign-in sheet and Android's Auth Tab end with the
 redirect they reach, so there a non-matching one fails with
-`invalid_callback`. `page.login` always passes its OAuth `state` this way. Failures raise
-`flet.WebAuthError` with a stable `code` (`cancelled`, `timeout`,
-`popup_blocked`, `no_browser`, `invalid_url`, `invalid_redirect_url`,
-`concurrent_authenticate`, `already_used`, `invalid_callback`,
-`authenticate_failed`) so apps can branch on the failure kind.
-`await session.cancel()` ends a pending wait with code `cancelled` and
-releases the desktop loopback port.
+`invalid_callback`. `page.login` always passes its OAuth `state` this way.
+Failures raise `flet.WebAuthError` with a stable `code` so apps can branch
+on the failure kind: `cancelled`, `timeout`, `popup_blocked`, `no_browser`,
+`invalid_url`, `invalid_redirect_url`, `concurrent_authenticate`,
+`already_used`, `invalid_callback` and `authenticate_failed`, and, less
+often, `unsupported_platform`, `callback_scheme_unavailable`,
+`invalid_arguments`, and on Android `null_activity` and
+`auth_tab_unavailable`.
+`await session.cancel()` ends this session's pending wait with code
+`cancelled` and releases the desktop loopback port. On web and mobile it
+cancels the sign-in only while this session's `authenticate()` is waiting,
+so cancelling an unused or finished session leaves another's alone. A
+session that is cancelled before `authenticate()` fails it with
+`cancelled`.
 
 ### Build callback scheme
 
@@ -133,9 +152,10 @@ See [Publishing — WebAuth callback scheme](../../publish/index.md#webauth-call
 PKCE and `state` are generated in Python for every WebAuth path (web,
 mobile, and desktop). The `page.login` parameters
 `on_open_authorization_url`, `complete_page_html`, and `redirect_to_page`
-select the server-callback path on served web apps (and raise in Pyodide
-apps, which have no server); on desktop, a custom opener and completion
-HTML are honored by the loopback flow. They are ignored on mobile.
+select the server-callback path on served web apps (and raise `ValueError`
+in Pyodide apps, which have no server). On desktop, the custom opener and
+the completion HTML are used by the loopback flow, and `redirect_to_page`
+has no effect. All three are ignored on mobile.
 
 ## Auth0 native (PKCE) on Android / iOS
 
@@ -183,8 +203,10 @@ free ephemeral port by default, so register
 ```text
 AUTH0_DOMAIN=your-tenant.us.auth0.com
 AUTH0_CLIENT_ID=your-native-app-client-id
-WEBAUTH_CALLBACK_SCHEME=com.example.myapp.auth
 ```
+
+The callback scheme isn't configured here: the packaged app uses the one
+`flet build` registered (see [Build callback scheme](#build-callback-scheme)).
 
 Prefer [`Auth0OAuthProvider`](../../types/auth/auth0oauthprovider.md) for
 Auth0 (fixed endpoints). Use

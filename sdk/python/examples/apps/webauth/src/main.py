@@ -31,6 +31,8 @@ from flet.auth.user import User
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
+# Shown as a hint only: the packaged app uses the scheme `flet build`
+# registered (tool.flet.web_auth.callback_scheme in pyproject.toml).
 CALLBACK_SCHEME = os.environ.get("WEBAUTH_CALLBACK_SCHEME", "com.flet.webauth.auth")
 _LOOPBACK_PORT_RAW = os.environ.get("WEBAUTH_LOOPBACK_PORT", "").strip()
 # Auth0 requires the exact redirect port to be registered in advance, so
@@ -179,9 +181,7 @@ async def main(page: ft.Page) -> None:
             page.update()
             return
         login_kwargs: dict = {"fetch_user": True}
-        if is_mobile:
-            login_kwargs["callback_scheme"] = CALLBACK_SCHEME
-        elif not page.web:
+        if not is_mobile and not page.web:
             login_kwargs["loopback_port"] = LOOPBACK_PORT
         await page.login(provider, **login_kwargs)
 
