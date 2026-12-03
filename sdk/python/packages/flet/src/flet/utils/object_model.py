@@ -199,6 +199,9 @@ def refresh_client_snapshot(obj: Any, field_name: str, value: Any) -> None:
     The next diff compares the field with this snapshot, so it sends only later
     changes. A field holding neither loses its snapshot.
 
+    Dataclasses in the value start their change tracking here, as they would when a
+    diff sends them, so the next diff sends later Python edits made to them in place.
+
     Args:
         obj: The `@control` or `@value` instance, after it was sent to the client.
         field_name: The name of the field.
@@ -210,8 +213,51 @@ def refresh_client_snapshot(obj: Any, field_name: str, value: Any) -> None:
             continue
         if isinstance(value, kind):
             snapshots[field_name] = kind(value)
+            if _holds_dataclass(value):
+                _track_client_dataclasses(obj, value)
         else:
             snapshots.pop(field_name, None)
+
+
+def _holds_dataclass(value: Any) -> bool:
+    """Whether a list or dict holds a dataclass instance at any depth."""
+    items = value.values() if isinstance(value, dict) else value
+    return any(
+        (dataclasses.is_dataclass(item) and not isinstance(item, type))
+        or (isinstance(item, (list, dict)) and _holds_dataclass(item))
+        for item in items
+    )
+
+
+def _track_client_dataclasses(obj: Any, value: Any) -> None:
+    """
+    Starts the change tracking of the dataclasses in `value`, which the client has.
+
+    A diff that sends a dataclass links it to its control, starts its change log and
+    records its own snapshots. A dataclass the client sent, or one sent outside a
+    diff, gets the same here.
+
+    Args:
+        obj: The `@control` or `@value` instance holding `value`.
+        value: The list or dict the client has.
+    """
+    # Imported here: these modules build on this one.
+    import msgpack
+
+    from flet.controls.base_control import BaseControl
+    from flet.controls.object_patch import DiffBuilder
+    from flet.messaging.protocol import configure_encode_object_for_msgpack
+
+    if isinstance(obj, BaseControl):
+        parent = obj
+    else:
+        parent_ref = getattr(obj, "_parent", None)
+        parent = parent_ref() if parent_ref else None
+    builder = DiffBuilder(None, None, control_cls=BaseControl)
+    for _ in builder._configure_dataclass(value, parent, frozen=False):
+        pass
+    # Encoding records the snapshots of each dataclass, as sending it does.
+    msgpack.packb(value, default=configure_encode_object_for_msgpack(BaseControl))
 
 
 def restore_fields(obj: Any, values: dict[str, Any]) -> None:

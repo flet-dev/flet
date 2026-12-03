@@ -104,6 +104,32 @@ class Rating(ft.LayoutControl):
 Subclasses retain inherited `ENABLED_ONLY`, `SERVER_ONLY_EVENT` and `CLOSE_ONLY`
 restrictions when they redeclare a field to change its default or refine its handler type.
 
+Once Python counts a dialog as closed, it ignores the dialog's own events, such as
+`change`, as it does for a hidden control; `dismiss` still arrives. If
+the Dart code of a dialog or picker reports a pick when it closes, report it while the
+dialog is still open: send the value, trigger `change`, then send `open=False` and
+trigger `dismiss`. Code that sends the value and `open=False` together and triggers
+`change` afterwards still updates the value, but Python drops its `change`:
+
+```dart
+void onClosed(DateTime? picked) {
+  if (picked != null) {
+    widget.control.updateProperties({"value": picked});
+    widget.control.triggerEvent("change", picked);
+  }
+  widget.control.updateProperties({"open": false});
+  widget.control.triggerEvent("dismiss", picked == null);
+}
+```
+
+Python checks each event when it arrives, so `change` is accepted even if `open=False`
+is applied before its handler runs. The handler can then see `open` as `False`, as in
+earlier releases.
+
+Upgrade a separately deployed client, such as a custom Flutter app built against an
+earlier `flet` package, together with the Python server: its pickers still use the
+earlier order and their `on_change` doesn't run.
+
 An extension using these policies needs `flet>=1.2.0`.
 
 Controls written only in Python need no change.
@@ -125,7 +151,9 @@ These affect what a client can do, and may matter to an app:
 - **Read-only controls.** Python ignores `value` and `change` of a read-only control
   that ships with Flet, such as a `TextField` with `read_only=True`. An extension marks
   its own with `ft.ClientPolicy.EDITABLE_ONLY`.
-- **Dialogs.** A client can close a dialog, but not open one.
+- **Dialogs.** A client can close a dialog, but not open one. A closed dialog accepts
+  more than a hidden control does, so a `DatePicker` that was never opened doesn't
+  run `on_change`.
 - **Events only Python triggers.** Python ignores `connect`, `disconnect`, `close`,
   `login`, `logout` and `views_pop_until` on the page when they come from a client. An
   extension can mark its own Python-originated event handlers with `ft.ClientPolicy.SERVER_ONLY_EVENT`.

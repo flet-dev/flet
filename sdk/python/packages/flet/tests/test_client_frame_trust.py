@@ -28,7 +28,7 @@ from flet.messaging.session import (
     _warned_client_fields,
 )
 from flet.pubsub.pubsub_hub import PubSubHub
-from flet.utils.validation import V, validate
+from flet.utils.validation import V, ValidationRules, validate
 
 SHARED_STYLE = ft.TextStyle(size=10)
 
@@ -43,6 +43,18 @@ class _Chooser(ft.LayoutControl):
 @ft.value
 class _LaterChoice:
     index: int
+
+
+@ft.value
+class _Tag:
+    label: str = ""
+    notes: list[str] = field(default_factory=list)
+
+
+@dataclass
+class _PlainTag:
+    label: str = ""
+    notes: list[str] = field(default_factory=list)
 
 
 def _encode(value) -> bytes:
@@ -2040,6 +2052,12 @@ class TestFieldRules:
         operation = session.connection.messages[0].body.patch[1]
         assert operation[2] == "picks"
 
+        pending[0].index = 6
+        [message] = _patch_ops(session)
+
+        [operation] = message.body.patch[1:]
+        assert operation[2:] == ["index", 6]
+
     def test_rule_of_another_field_checks_the_changed_one(self, session):
         """A rule declared on one field applies when the field it reads changes."""
 
@@ -2055,6 +2073,39 @@ class TestFieldRules:
         assert span.start == 0
         session.apply_patch(span._i, {"start": 4})
         assert span.start == 4
+
+    def test_parent_rule_rolls_back_a_nested_control(self, session):
+        """A child value that breaks a rule of its parent is restored and sent back."""
+
+        @ft.control("Level")
+        class Level(ft.Control):
+            value: Annotated[int, ft.ClientPolicy.WRITABLE, V.ge(0)] = 0
+
+        @ft.control("Gauge")
+        class Gauge(ft.LayoutControl):
+            limit: int = 5
+            level: Annotated[Level, ft.ClientPolicy.WRITABLE] = field(
+                default_factory=Level
+            )
+
+            __validation_rules__: ValidationRules = (
+                V.ensure(lambda gauge: gauge.level.value <= gauge.limit),
+            )
+
+        gauge = Gauge()
+        _mount(session, gauge)
+        session.connection.messages.clear()
+
+        session.apply_patch(gauge._i, {"level": {"value": 9}})
+
+        assert gauge.level.value == 0
+        [message] = session.connection.messages
+        assert message.body.id == gauge.level._i
+        assert message.body.patch[1][2:] == ["value", 0]
+
+        session.apply_patch(gauge._i, {"level": {"value": 4}})
+
+        assert gauge.level.value == 4
 
 
 class TestDiffAfterClientUpdates:
@@ -2111,3 +2162,31 @@ class TestDiffAfterClientUpdates:
 
         [operation] = message.body.patch[1:]
         assert operation[2:] == [1, "b"]
+
+    @pytest.mark.parametrize("make_tag", [_Tag, _PlainTag], ids=["value", "dataclass"])
+    def test_python_edit_of_a_received_dataclass_is_sent(self, session, make_tag):
+        """Python's in-place edits of list elements the client sent are diffed."""
+
+        @ft.control("Tagged")
+        class Tagged(ft.LayoutControl):
+            tags: Annotated[list[make_tag], ft.ClientPolicy.WRITABLE] = field(
+                default_factory=list
+            )
+
+        tagged = Tagged(tags=[make_tag(label="a")])
+        _mount(session, tagged)
+        session.apply_patch(tagged._i, {"tags": [{"label": "b", "notes": ["x"]}]})
+        _patch_ops(session)
+
+        [tag] = tagged.tags
+        tag.label = "c"
+        tag.notes.append("y")
+        [message] = _patch_ops(session)
+        sent = _encode(message.body.patch)
+
+        assert b"c" in sent and b"y" in sent
+
+        tag.label = "d"
+        [message] = _patch_ops(session)
+
+        assert b"d" in _encode(message.body.patch)

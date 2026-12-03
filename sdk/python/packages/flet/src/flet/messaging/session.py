@@ -509,6 +509,7 @@ class Session:
         patch: Any,
         writable: frozenset[str] | None = None,
         warn: bool = False,
+        staged: list[tuple[BaseControl, dict[str, Any]]] | None = None,
     ) -> None:
         """
         Applies the part of a client's patch that the client is allowed to change.
@@ -516,7 +517,8 @@ class Session:
         A field holding a control is patched by that control's own rules, in place. A
         value can't replace the control. A field marked with
         :attr:`flet.ClientPolicy.CLOSE_ONLY`, such as `open` of a dialog, only accepts
-        `False`. Values that fail the field's validation rules aren't kept.
+        `False`. Values that fail the validation rules of the control, or of a control
+        holding it, aren't kept.
 
         The client receives the current value of each field whose value is rejected.
 
@@ -525,6 +527,9 @@ class Session:
             patch: Property/value mapping sent by the client.
             writable: Names of the fields the client may change.
             warn: Whether to report a field of the control that isn't in `writable`.
+            staged: For a nested control, receives the control and the previous values
+                of the fields it accepted, so that the control holding it can restore
+                them if its own rules reject the patch.
         """
         if not isinstance(patch, dict):
             return
@@ -548,16 +553,31 @@ class Session:
         validated = allowed and has_rules(type(control))
         before = {
             name: getattr(control, name)
-            for name in (allowed if validated else ())
+            for name in (allowed if validated or staged is not None else ())
             if not isinstance(getattr(control, name, None), BaseControl)
         }
         failing_before = failing_rules(control) if validated else set()
-        patch_dataclass(control, allowed, patch_control=self.__apply_client_patch)
+        # Values each nested control accepted, which this control's rules can undo.
+        nested: list[tuple[BaseControl, dict[str, Any]]] = []
+        patch_dataclass(
+            control,
+            allowed,
+            patch_control=lambda child, child_patch: self.__apply_client_patch(
+                child, child_patch, staged=nested
+            ),
+        )
         if validated and failing_rules(control) - failing_before:
-            # A rule can relate fields, so every value of the patch goes back.
+            # A rule can relate fields, so every value of the patch goes back,
+            # including those of nested controls.
             logger.debug("Ignored invalid client values of %s", control)
             restore_fields(control, before)
             rejected.extend(before)
+            for child, child_before in reversed(nested):
+                restore_fields(child, child_before)
+                self.__schedule_field_values(child, list(child_before))
+        elif staged is not None:
+            staged.append((control, before))
+            staged.extend(nested)
 
         if rejected:
             self.__schedule_field_values(control, rejected)
