@@ -11,8 +11,11 @@ class OIDCProvider(OAuthProvider):
 
     Use this when the IdP exposes an OIDC discovery document
     (`/.well-known/openid-configuration`). For providers with known
-    endpoints (Auth0, Google, GitHub, Azure), prefer the dedicated
-    :class:`~flet.auth.providers` presets or a plain
+    endpoints, prefer their presets
+    (:class:`~flet.auth.Auth0OAuthProvider`,
+    :class:`~flet.auth.providers.GoogleOAuthProvider`,
+    :class:`~flet.auth.providers.GitHubOAuthProvider`,
+    :class:`~flet.auth.providers.AzureOAuthProvider`) or a plain
     :class:`~flet.auth.OAuthProvider` with explicit URLs.
 
     Attributes:
@@ -105,7 +108,7 @@ class OIDCProvider(OAuthProvider):
             code_verifier: Optional PKCE verifier.
 
         Returns:
-            A configured :class:`OIDCProvider` instance.
+            A configured :class:`~flet.auth.OIDCProvider` instance.
 
         Raises:
             ValueError: If the document's `issuer` does not exactly equal
