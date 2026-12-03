@@ -30,6 +30,7 @@
 * Add `FileStorage` for persistent files with atomic writes and named locks. Files live in the browser's OPFS on web and under the app support directory on desktop and mobile. Locks coordinate tabs on web and callers within a single client process elsewhere. Embedded apps use their configured storage prefix ([#7138](https://github.com/flet-dev/flet/pull/7138)) by @FeodorFitsner.
 * Add `FletApp.file_storage_quota` and `FletApp.shared_preferences_quota`: the most bytes an embedded app may keep in `FileStorage` (default 50 MB) and in `SharedPreferences` (default 1 MB). On web the host and its embedded apps share one `localStorage`, about 5 MB, so the default keeps an embedded app from filling it. Top-level apps have no limit ([#7138](https://github.com/flet-dev/flet/pull/7138)) by @FeodorFitsner.
 * Add `TextField.clear()` and `CupertinoTextField.clear()` to empty a field, including in a declarative app, where a field whose `value` is not bound to state can't be changed otherwise ([#5979](https://github.com/flet-dev/flet/issues/5979), [#7149](https://github.com/flet-dev/flet/pull/7149)) by @ndonkoHenri.
+* `flet clean --cache` deletes the files Flet downloads as it builds and runs apps (build cache, desktop clients), and `flet clean --sdks` the Flutter SDKs, JDKs and Android SDK Flet installed, with `--unused` to keep what the installed Flet version uses and `--dry-run` to list them with their sizes first. See [`flet clean`](https://flet.dev/docs/cli/flet-clean) ([#7167](https://github.com/flet-dev/flet/pull/7167)) by @ndonkoHenri.
 
 ### Improvements
 
@@ -43,6 +44,7 @@
   * `LineChart`: `LineChartData.gradient_area`.
   * Axes: `ChartAxis.label_alignment`.
   * Events: `ChartEventType` values for secondary-button (right-click) taps and long presses.
+* Flet's build cache (`~/.flet/cache`, or a `FLET_CACHE_DIR` that Flet creates) gets a `CACHEDIR.TAG`, so backup tools that honor it, such as `tar --exclude-caches`, `borg` and `restic`, skip it ([#7167](https://github.com/flet-dev/flet/pull/7167)) by @ndonkoHenri.
 * `CupertinoBottomSheet` places any content on a sheet when `height`, `padding` or `bgcolor` is set, such as a picker under a Cancel/Done toolbar; before, these properties applied only to a picker given directly as `content`. The sheet also stays above the on-screen keyboard and applies changes made while it is open ([#7153](https://github.com/flet-dev/flet/pull/7153)) by @ndonkoHenri.
 
 ### Deprecations
@@ -71,6 +73,7 @@
 * flet-charts: Fix `MatplotlibChart` and `MatplotlibChartWithToolbar` failing with "Frozen controls cannot be updated" in declarative apps: a chart keeps its zoom and pan when its component renders again, redraws a figure that has changed and switches to another `figure` ([#6155](https://github.com/flet-dev/flet/issues/6155), [#7161](https://github.com/flet-dev/flet/pull/7161)) by @FeodorFitsner.
 * Fix custom controls that set their own properties in `build()` failing with "Frozen controls cannot be updated" in declarative apps, and changes to a property such as `margin` of an isolated control not being applied when its component renders again ([#6155](https://github.com/flet-dev/flet/issues/6155), [#7161](https://github.com/flet-dev/flet/pull/7161)) by @FeodorFitsner.
 * Fix a component that returns a `TextField` or `CupertinoTextField` with `value=None` as its root control failing with "Frozen controls cannot be updated" when it re-renders after the user has typed, which stopped all further component updates ([#7149](https://github.com/flet-dev/flet/pull/7149)) by @FeodorFitsner.
+* Fix `flet clean` deleting a `build` directory that wasn't created by Flet; use `--force` to delete one anyway ([#6856](https://github.com/flet-dev/flet/issues/6856), [#7167](https://github.com/flet-dev/flet/pull/7167)) by @ndonkoHenri.
 * flet-color-pickers: `ColorPicker` and `SlidePicker` now update `color` in Python when the user picks a color, like the other pickers do. `ColorPicker` sent it under another name and `SlidePicker` didn't send it, so `color` kept its initial value ([#7163](https://github.com/flet-dev/flet/pull/7163)) by @joaoaracheski.
 * Fix `flet build` waiting forever, without showing a prompt, when a command it runs asks for input, and using a full CPU core while a command it streams keeps running after closing its output ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 * Fix the Windows console staying in the UTF-8 code page after `flet build` is interrupted ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.

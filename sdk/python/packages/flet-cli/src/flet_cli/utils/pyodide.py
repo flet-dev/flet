@@ -23,7 +23,7 @@ from pathlib import Path
 from rich.progress import Progress
 
 from flet_cli.utils.distros import download_with_progress
-from flet_cli.utils.template_cache import get_cache_root
+from flet_cli.utils.template_cache import ensure_cache_root
 
 _GITHUB_TARBALL_URL = "https://github.com/pyodide/pyodide/releases/download/{version}/pyodide-core-{version}.tar.bz2"
 _CDN_FILE_URL = "https://cdn.jsdelivr.net/pyodide/v{version}/full/{filename}"
@@ -38,7 +38,7 @@ _EXTRA_RUNTIME_PACKAGES = ("micropip", "packaging")
 
 
 def _flet_cache_root() -> Path:
-    return get_cache_root() / "pyodide"
+    return ensure_cache_root() / "pyodide"
 
 
 def _download(url: str, dest: Path, progress: Progress, description: str) -> None:

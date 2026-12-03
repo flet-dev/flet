@@ -62,6 +62,7 @@ from flet_cli.utils.android import (
     normalize_android_services,
 )
 from flet_cli.utils.app_excludes import find_default_excludes
+from flet_cli.utils.clean_targets import write_build_dir_marker
 from flet_cli.utils.cli import parse_cli_bool_value
 from flet_cli.utils.extension_settings import (
     ExtensionSettings,
@@ -1006,6 +1007,7 @@ class BaseBuildCommand(BaseFlutterCommand):
                 )
                 shutil.rmtree(self.build_dir, ignore_errors=True)
         self.build_dir.mkdir(parents=True, exist_ok=True)
+        write_build_dir_marker(self.build_dir)
         version_marker.write_text(self.python_release.short, encoding="utf-8")
 
     def validate_target_platform(self):
@@ -2842,7 +2844,7 @@ class BaseBuildCommand(BaseFlutterCommand):
 
         # Drop the matching Pyodide runtime into the Flutter project's web/
         # directory so it ships in `flutter build web` output. Cached
-        # per-version under ~/.flet/pyodide/<version>/ so subsequent builds
+        # per-version under <Flet cache>/pyodide/<version>/ so subsequent builds
         # are no-ops.
         #
         # Skipped in CDN mode: `patch_index.py` then points `flet.pyodideUrl`

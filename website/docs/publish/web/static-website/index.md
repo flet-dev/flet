@@ -52,7 +52,7 @@ full matrix and resolution rules. In short:
 <PythonVersionsWeb />
 
 The matching Pyodide runtime is downloaded into the build output and cached
-under `~/.flet/pyodide/<version>/` on first use. The older `0.27.5` bundle
+under `~/.flet/cache/pyodide/<version>/` on first use. The older `0.27.5` bundle
 that used to ship inside the build template has been removed in favour of
 this versioned per-build download.
 :::

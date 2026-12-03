@@ -153,7 +153,8 @@ listing the versions you can choose from.
 
 For web builds (`flet build web` / `flet publish`), the matching Pyodide
 runtime is downloaded into the build output and cached under
-`~/.flet/pyodide/<version>/` on first use, so subsequent builds reuse it. The
+`~/.flet/cache/pyodide/<version>/` on first use, so subsequent builds reuse it
+([`flet clean --cache`](../cli/flet-clean.md#--cache) deletes it). The
 older `0.27.5` bundle that used to ship inside the build template has been
 removed in favour of this per-build, versioned download.
 
