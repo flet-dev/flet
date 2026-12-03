@@ -1,4 +1,6 @@
+import os
 import sys
+from pathlib import Path
 
 import flet_code_editor  # noqa: F401
 import flet_spinkit  # noqa: F401
@@ -24,6 +26,12 @@ import flet_rive  # noqa: F401
 import flet_secure_storage  # noqa: F401
 import flet_video  # noqa: F401
 import flet_webview  # noqa: F401
+
+READY_MARKER = "FLET_BUILD_TEST_READY"
+"""
+Printed once the page is built; CI's launch check waits for it
+(`.github/scripts/check_app_launch.py`).
+"""
 
 
 def main(page: ft.Page):
@@ -73,6 +81,10 @@ def main(page: ft.Page):
             )
         )
     )
+
+    print(READY_MARKER, flush=True)
+    if ready_file := os.getenv("FLET_BUILD_TEST_READY_FILE"):
+        Path(ready_file).write_text(READY_MARKER)
 
 
 if __name__ == "__main__":
