@@ -3519,6 +3519,12 @@ class BaseBuildCommand(BaseFlutterCommand):
         are off, as in Flutter's app template: with AGP 9's defaults, plugins
         that use the old `LibraryExtension` DSL (android_file_picker) or apply
         the Kotlin Gradle Plugin themselves fail to configure.
+        `android.r8.strictFullModeForKeepRules` is off so that a plain
+        `-keep class A` rule still keeps `A`'s no-argument constructor, as it
+        did before AGP 9. Libraries whose consumer rules rely on that, such as
+        Room 2.2.5 (pulled in by WorkManager 2.7.0 through Google Mobile Ads),
+        would otherwise lose constructors they create by reflection, and the
+        release app would crash on launch.
 
         Returns:
             Property names mapped to their values.
@@ -3534,6 +3540,7 @@ class BaseBuildCommand(BaseFlutterCommand):
                 "android.useAndroidX": "true",
                 "android.newDsl": "false",
                 "android.builtInKotlin": "false",
+                "android.r8.strictFullModeForKeepRules": "false",
                 "kotlin.incremental": "false",
             },
             self.get_pyproject("tool.flet.android.gradle_properties") or {},
