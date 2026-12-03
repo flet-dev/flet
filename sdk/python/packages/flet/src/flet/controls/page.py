@@ -93,8 +93,8 @@ def _default_authorization_impl() -> "type[Authorization]":
     including Pyodide: it builds the authorize URL with stdlib and does
     token/user HTTP through the browser there (`httpx`/`oauthlib` are
     excluded on Emscripten). Returning the abstract `Authorization` base
-    on Pyodide crashed `login()` with ``Authorization() takes no
-    arguments``.
+    on Pyodide crashed `login()` with `Authorization() takes no
+    arguments`.
     """
     from flet.auth.authorization_service import AuthorizationService
 
@@ -1606,7 +1606,7 @@ class Page(BasePage):
                 Classes written against the pre-1.2 `Authorization` signatures
                 keep working.
             callback_scheme: Custom URI scheme for mobile WebAuth redirects
-                (e.g. ``com.example.myapp.auth``). Optional on Android/iOS:
+                (e.g. `com.example.myapp.auth`). Optional on Android/iOS:
                 when omitted, the scheme registered at build time is used;
                 when passed, it must match that registered scheme. Ignored
                 on web/desktop.
@@ -2024,7 +2024,7 @@ class Page(BasePage):
         Also marks the next interactive [`login`][flet.Page.login] so it cannot
         silently reuse an identity-provider browser SSO session: on Android/iOS
         the next authorize uses an ephemeral WebAuth session and
-        ``prompt=login``; on web it adds OIDC ``prompt=login`` / ``max_age=0``.
+        `prompt=login`; on web it adds OIDC `prompt=login` / `max_age=0`.
         Clear any tokens you persisted yourself (for example with
         SharedPreferences) before or after calling this.
 

@@ -35,11 +35,11 @@ logger = logging.getLogger("flet")
 
 class WebAuthError(RuntimeError):
     """
-    WebAuth failure with a stable, machine-readable ``code``.
+    WebAuth failure with a stable, machine-readable `code`.
 
-    Codes include ``cancelled``, ``timeout``, ``popup_blocked``,
-    ``no_browser``, ``invalid_url``, ``invalid_redirect_url``, and
-    ``concurrent_authenticate``. The human-readable detail is the
+    Codes include `cancelled`, `timeout`, `popup_blocked`,
+    `no_browser`, `invalid_url`, `invalid_redirect_url`, and
+    `concurrent_authenticate`. The human-readable detail is the
     exception message.
     """
 
@@ -103,13 +103,13 @@ class WebAuthSession:
         expect: Mapping[str, str] | None = None,
     ) -> str:
         """
-        Open ``url`` in the system sign-in UI and return the full callback URL.
+        Open `url` in the system sign-in UI and return the full callback URL.
 
         Args:
-            url: Authorization URL (built in Python with ``redirect_url``,
+            url: Authorization URL (built in Python with `redirect_url`,
                 state, and PKCE).
             ephemeral: Prefer an ephemeral browser session when supported
-                (iOS ``ASWebAuthenticationSession``;
+                (iOS `ASWebAuthenticationSession`;
                 Android Auth Tab ephemeral browsing). Ignored on web/desktop.
             timeout: Seconds to wait for the redirect before failing.
             expect: Optional query/fragment parameters the callback must
@@ -118,19 +118,19 @@ class WebAuthSession:
                 A non-matching callback is ignored and the wait continues
                 on web, on desktop, and on Android's redirect activity. The
                 iOS sheet and Android's Auth Tab end at the redirect they
-                reach, so there it raises ``invalid_callback``.
-                ``page.login`` always passes its OAuth ``state``.
+                reach, so there it raises `invalid_callback`.
+                `page.login` always passes its OAuth `state`.
 
         Returns:
             The full callback URL including query string
-            (e.g. ``com.example.app.auth://oauth_callback?code=...&state=...``,
-            ``https://app.example/web_auth_callback.html?code=...``, or
-            ``http://127.0.0.1:<port>/oauth_callback?code=...``).
+            (e.g. `com.example.app.auth://oauth_callback?code=...&state=...`,
+            `https://app.example/web_auth_callback.html?code=...`, or
+            `http://127.0.0.1:<port>/oauth_callback?code=...`).
 
         Raises:
             WebAuthError: If the session was already used, was cancelled
                 before use, or authentication failed / timed out. Its
-                ``code`` is stable for branching; the message is detail.
+                `code` is stable for branching; the message is detail.
             asyncio.CancelledError: If the awaiting task is cancelled
                 (the platform session is torn down first).
         """
@@ -202,9 +202,9 @@ class WebAuthSession:
     async def cancel(self) -> None:
         """Cancel an in-flight authenticate (best-effort).
 
-        Also releases a desktop loopback port when ``authenticate()`` was
-        never called, and makes a later ``authenticate()`` fail with
-        code ``cancelled``.
+        Also releases a desktop loopback port when `authenticate()` was
+        never called, and makes a later `authenticate()` fail with
+        code `cancelled`.
         """
         self._cancelled = True
         if self._loopback is not None:
@@ -282,8 +282,8 @@ class WebAuth(Service):
         """Ask the client for the callback scheme registered at build time.
 
         `flet build` writes the scheme into the app (Android manifest
-        meta-data / iOS ``FletWebAuthCallbackScheme`` Info.plist key) and the
-        native plugin answers ``get_callback_scheme``. Returns `None` when
+        meta-data / iOS `FletWebAuthCallbackScheme` Info.plist key) and the
+        native plugin answers `get_callback_scheme`. Returns `None` when
         the build registered no scheme, or when the client cannot answer
         (e.g. a client built before this contract existed) — the caller then
         falls back to an explicit `callback_scheme` or fails.
@@ -313,32 +313,32 @@ class WebAuth(Service):
 
         Args:
             callback_scheme: Custom URI scheme for mobile redirects
-                (e.g. ``com.example.myapp.auth``). On Android/iOS this is
+                (e.g. `com.example.myapp.auth`). On Android/iOS this is
                 optional when the build registered a scheme (the
-                `flet build` default is ``<bundle id>.auth``, sanitized);
+                `flet build` default is `<bundle id>.auth`, sanitized);
                 pass it only for builds that registered none. When passed
                 and the build did register a scheme, the two must match.
                 Ignored on web and desktop.
             loopback_port: TCP port for desktop loopback redirects
-                (``http://127.0.0.1:<port>/oauth_callback``). ``None``
-                (default) picks a free ephemeral port; an ``int`` pins
+                (`http://127.0.0.1:<port>/oauth_callback`). `None`
+                (default) picks a free ephemeral port; an `int` pins
                 that port (e.g. for Auth0). Ignored on mobile/web.
             web_redirect_url: Web-only explicit redirect URL override.
                 Must be on the app's own origin (checked in the browser,
-                failing immediately at ``start()``); any path is allowed
+                failing immediately at `start()`); any path is allowed
                 as long as the page there posts to the BroadcastChannel.
                 When omitted, the browser derives
-                ``<origin><base>/web_auth_callback.html``. Ignored off web.
+                `<origin><base>/web_auth_callback.html`. Ignored off web.
             loopback_complete_html: Optional HTML for the desktop loopback
                 completion page. Ignored off desktop.
 
         Returns:
-            A :class:`WebAuthSession` with ``redirect_url`` set.
+            A :class:`WebAuthSession` with `redirect_url` set.
 
         Raises:
-            ValueError: If ``callback_scheme`` is missing on mobile.
+            ValueError: If `callback_scheme` is missing on mobile.
             WebAuthError: If the browser rejects a cross-origin
-                ``web_redirect_url`` or returns no redirect URL.
+                `web_redirect_url` or returns no redirect URL.
             FletUnsupportedPlatformException: On unsupported platforms,
                 embedded web apps, or remote-Python desktop.
         """

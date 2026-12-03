@@ -20,7 +20,7 @@ __all__ = ["AuthorizationService"]
 
 
 def _generate_pkce_pair() -> tuple[str, str]:
-    """Return ``(code_verifier, S256 code_challenge)`` for one auth request."""
+    """Return `(code_verifier, S256 code_challenge)` for one auth request."""
     verifier = secrets.token_urlsafe(64)
     digest = hashlib.sha256(verifier.encode("ascii")).digest()
     challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
@@ -165,8 +165,8 @@ class AuthorizationService(Authorization):
                 keeps the provider's value.
             redirect_url: Effective redirect URI for this request (e.g. from
                 a :class:`~flet.WebAuth` session). When set, overrides
-                ``provider.redirect_url`` for authorize and later token exchange.
-            ensure_pkce: When ``True``, always generate a fresh S256 PKCE
+                `provider.redirect_url` for authorize and later token exchange.
+            ensure_pkce: When `True`, always generate a fresh S256 PKCE
                 pair for this request (even when the provider supplies its
                 own challenge/verifier). Does not mutate the shared provider.
 
@@ -245,7 +245,7 @@ class AuthorizationService(Authorization):
             code: Provider-issued authorization code returned to redirect URL.
             code_verifier: Optional PKCE verifier for this exchange. When set,
                 used instead of the verifier from the last
-                :meth:`get_authorization_data` / ``provider.code_verifier`` so a
+                :meth:`get_authorization_data` / `provider.code_verifier` so a
                 shared provider is not mutated across concurrent logins.
 
         Raises:

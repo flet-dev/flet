@@ -59,7 +59,7 @@ def callback_scheme_from_bundle_id(
     bundle_id: str | None,
 ) -> ResolvedWebAuthScheme:
     """
-    Default scheme: ``sanitize(<bundle id>).auth``.
+    Default scheme: `sanitize(<bundle id>).auth`.
 
     The bundle id passed here is the one already derived for the template's
     applicationId (CLI `--bundle-id`/`--org`, platform settings, org +
@@ -93,10 +93,10 @@ def resolve_web_auth_callback_scheme_info(
     Resolve WebAuth callback scheme.
 
     Precedence:
-    1. CLI ``--web-auth-callback-scheme``
-    2. ``tool.flet.<platform>.web_auth.callback_scheme``
-    3. ``tool.flet.web_auth.callback_scheme``
-    4. Default ``sanitize(<derived bundle id>).auth``
+    1. CLI `--web-auth-callback-scheme`
+    2. `tool.flet.<platform>.web_auth.callback_scheme`
+    3. `tool.flet.web_auth.callback_scheme`
+    4. Default `sanitize(<derived bundle id>).auth`
 
     Explicit values (1–3) are validated and raise `ValueError` when they are
     not valid RFC 3986 schemes; the default (4) is sanitized from the bundle

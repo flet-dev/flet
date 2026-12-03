@@ -10,7 +10,7 @@ class OIDCProvider(OAuthProvider):
     OAuth provider configured from OpenID Connect metadata.
 
     Use this when the IdP exposes an OIDC discovery document
-    (``/.well-known/openid-configuration``). For providers with known
+    (`/.well-known/openid-configuration`). For providers with known
     endpoints (Auth0, Google, GitHub, Azure), prefer the dedicated
     :class:`~flet.auth.providers` presets or a plain
     :class:`~flet.auth.OAuthProvider` with explicit URLs.
@@ -82,9 +82,9 @@ class OIDCProvider(OAuthProvider):
         """
         Build a provider from an OIDC issuer discovery document.
 
-        Fetches ``{issuer}/.well-known/openid-configuration`` and populates
+        Fetches `{issuer}/.well-known/openid-configuration` and populates
         authorization, token, and (when present) userinfo endpoints.
-        Does **not** set ``redirect_url`` — that comes from the client /
+        Does **not** set `redirect_url` — that comes from the client /
         :class:`~flet.WebAuth` session.
 
         Args:
@@ -92,16 +92,16 @@ class OIDCProvider(OAuthProvider):
                 building the discovery URL, but the document's `issuer` must
                 equal this value exactly (see `Raises`).
             client_id: OAuth client ID.
-            client_secret: Client secret; use ``""`` for public native clients.
+            client_secret: Client secret; use `""` for public native clients.
             scopes: Base OAuth scopes.
             user_scopes: Extra scopes when fetching the user profile.
             group_scopes: Extra scopes when fetching groups.
-            user_id_fn: Optional user id extractor for ``userinfo`` responses.
-                Defaults to the standard ``sub`` claim when the discovery
+            user_id_fn: Optional user id extractor for `userinfo` responses.
+                Defaults to the standard `sub` claim when the discovery
                 document exposes a userinfo endpoint.
             authorization_params: Extra authorize query parameters.
             code_challenge: Optional PKCE challenge.
-            code_challenge_method: Optional PKCE method (e.g. ``S256``).
+            code_challenge_method: Optional PKCE method (e.g. `S256`).
             code_verifier: Optional PKCE verifier.
 
         Returns:
@@ -139,8 +139,7 @@ class OIDCProvider(OAuthProvider):
         token_endpoint = doc.get("token_endpoint")
         if not authorization_endpoint:
             raise ValueError(
-                "OIDC discovery document missing required "
-                "'authorization_endpoint'."
+                "OIDC discovery document missing required 'authorization_endpoint'."
             )
         if not token_endpoint:
             raise ValueError(
@@ -162,11 +161,7 @@ class OIDCProvider(OAuthProvider):
             user_id_fn=(
                 user_id_fn
                 if user_id_fn is not None
-                else (
-                    (lambda u: u["sub"])
-                    if doc.get("userinfo_endpoint")
-                    else None
-                )
+                else ((lambda u: u["sub"]) if doc.get("userinfo_endpoint") else None)
             ),
             group_scopes=group_scopes,
             code_challenge=code_challenge,

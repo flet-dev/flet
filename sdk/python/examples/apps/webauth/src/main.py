@@ -2,12 +2,12 @@
 Auth0 OAuth (PKCE, no client secret) via page.login + core WebAuth.
 
 Create a Native application in Auth0. Register Allowed Callback URLs:
-  Android/iOS: ``com.flet.webauth.auth://oauth_callback``
-  Web: ``http://127.0.0.1:<port>/web_auth_callback.html``
-  Windows/Linux/macOS: ``http://127.0.0.1:8550/oauth_callback``
-    (override with ``WEBAUTH_LOOPBACK_PORT`` if needed)
+  Android/iOS: `com.flet.webauth.auth://oauth_callback`
+  Web: `http://127.0.0.1:<port>/web_auth_callback.html`
+  Windows/Linux/macOS: `http://127.0.0.1:8550/oauth_callback`
+    (override with `WEBAUTH_LOOPBACK_PORT` if needed)
 
-Copy ``.env.example`` → ``.env`` with AUTH0_DOMAIN / AUTH0_CLIENT_ID.
+Copy `.env.example` → `.env` with AUTH0_DOMAIN / AUTH0_CLIENT_ID.
 
 From the repo:
 
@@ -23,8 +23,9 @@ import os
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
-import flet as ft
 from dotenv import load_dotenv
+
+import flet as ft
 from flet.auth.providers import Auth0OAuthProvider
 from flet.auth.user import User
 
@@ -39,7 +40,9 @@ LOOPBACK_PORT = int(_LOOPBACK_PORT_RAW) if _LOOPBACK_PORT_RAW else 8550
 
 
 def build_provider() -> Auth0OAuthProvider:
-    domain = os.environ.get("AUTH0_DOMAIN", "").strip().removeprefix("https://").rstrip("/")
+    domain = (
+        os.environ.get("AUTH0_DOMAIN", "").strip().removeprefix("https://").rstrip("/")
+    )
     client_id = os.environ.get("AUTH0_CLIENT_ID", "").strip()
     if not domain or not client_id:
         raise RuntimeError(
@@ -60,7 +63,9 @@ def build_provider() -> Auth0OAuthProvider:
 
 
 def _initials(user: User) -> str:
-    name = (user.get("name") or user.get("nickname") or user.get("email") or "?").strip()
+    name = (
+        user.get("name") or user.get("nickname") or user.get("email") or "?"
+    ).strip()
     parts = [p for p in name.replace(".", " ").split() if p]
     if len(parts) >= 2:
         return (parts[0][0] + parts[1][0]).upper()
@@ -125,7 +130,9 @@ async def main(page: ft.Page) -> None:
 
     status = ft.Text("Sign in with Auth0", size=16)
     error = ft.Text("", color=ft.Colors.RED)
-    profile_slot = ft.Column(tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
+    profile_slot = ft.Column(
+        tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER
+    )
 
     is_mobile = page.platform in {
         ft.PagePlatform.ANDROID,

@@ -2,8 +2,8 @@
 Mobile Auth0 OAuth via page.login + core WebAuth (native/public client + PKCE).
 
 Create a Native application in Auth0. Register a callback URI that matches
-the WebAuth scheme from ``flet build`` (default ``<bundle id>.auth``).
-Example: ``dev.flet.auth0-mobile.auth://oauth_callback``. Leave client_secret
+the WebAuth scheme from `flet build` (default `<bundle id>.auth`).
+Example: `dev.flet.auth0-mobile.auth://oauth_callback`. Leave client_secret
 empty — do not embed a secret in a packaged Flet app.
 
 Requires:
@@ -15,7 +15,9 @@ import os
 import flet as ft
 from flet.auth.providers import Auth0OAuthProvider
 
-AUTH0_DOMAIN = os.getenv("AUTH0_DOMAIN", "").strip().removeprefix("https://").rstrip("/")
+AUTH0_DOMAIN = (
+    os.getenv("AUTH0_DOMAIN", "").strip().removeprefix("https://").rstrip("/")
+)
 AUTH0_CLIENT_ID = os.getenv("AUTH0_CLIENT_ID", "").strip()
 assert AUTH0_DOMAIN and AUTH0_CLIENT_ID, "set AUTH0_DOMAIN and AUTH0_CLIENT_ID"
 

@@ -1559,7 +1559,7 @@ iOS matches links on the scheme only, so on iOS any `myapp://` link opens the
 app, whatever its host.
 </details>
 
-### WebAuth callback scheme {#webauth-callback-scheme}
+### WebAuth callback scheme \{#webauth-callback-scheme}
 
 For native mobile OAuth (`page.login` + core [`WebAuth`](../services/webauth/index.md)),
 Flet registers a **WebAuth callback scheme** (separate from
