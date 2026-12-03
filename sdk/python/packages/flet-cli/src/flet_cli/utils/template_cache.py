@@ -33,16 +33,26 @@ _CACHEDIR_TAG_CONTENTS = (
 
 def is_link(path: Path) -> bool:
     """
-    Return whether `path` is a symbolic link, or a junction on Windows.
+    Return whether `path` is a symbolic link, or a junction on Windows, or is
+    reached through one below the home directory.
+
+    For a path in the home directory, such as `~/.flet/cache`, every directory
+    between the home directory and `path` is checked, so a linked `~/.flet`
+    counts too. The home directory itself may be a link.
 
     Args:
         path: Path to check.
     """
     if os.path.islink(path):
         return True
+    absolute = Path(os.path.abspath(path))
+    home = Path(os.path.abspath(Path.home()))
+    try:
+        unlinked = os.path.join(os.path.realpath(home), absolute.relative_to(home))
+    except ValueError:
+        unlinked = os.path.join(os.path.realpath(absolute.parent), absolute.name)
     real = os.path.realpath(path)
-    unlinked = os.path.join(os.path.realpath(os.path.dirname(path)), path.name)
-    return os.path.normcase(real) != os.path.normcase(unlinked)
+    return os.path.normcase(real) != os.path.normcase(os.path.normpath(unlinked))
 
 
 def ensure_cache_root() -> Path:
@@ -50,7 +60,7 @@ def ensure_cache_root() -> Path:
     Return the Flet cache root, created if it doesn't exist.
 
     The cache root gets a `CACHEDIR.TAG`. The default `~/.flet/cache` always
-    gets one, unless it is a link to another directory. A custom
+    gets one, unless it, or `~/.flet`, is a link to another directory. A custom
     `FLET_CACHE_DIR` gets one only when Flet creates it, since a directory that
     already exists may hold files that need a backup.
 
@@ -61,7 +71,8 @@ def ensure_cache_root() -> Path:
     created = not cache_root.exists()
     cache_root.mkdir(parents=True, exist_ok=True)
     default = cache_root == Path.home() / ".flet" / "cache"
-    if created or (default and not is_link(cache_root)):
+    tag = not is_link(cache_root) if default else created
+    if tag:
         try:
             # "x" never overwrites a tag, nor writes through a symlink.
             with open(cache_root / CACHEDIR_TAG, "x", encoding="utf-8") as f:

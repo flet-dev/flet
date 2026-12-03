@@ -20,6 +20,7 @@ from flet_cli.utils.clean_targets import (
     dir_size,
     format_size,
     remove_path,
+    write_build_dir_marker,
 )
 from flet_cli.utils.flutter import get_flutter_url
 from flet_cli.utils.jdk import get_jdk_dir
@@ -82,9 +83,20 @@ def _write(path: Path, data: str = "x") -> Path:
     return path
 
 
+HASH_STAMP = "0123456789abcdef" * 4
+"""A `HashStamp` file's contents: a SHA-256 digest in hex."""
+
+PUBSPEC = "name: my_app\ndependencies:\n  flet: 1.2.0\n  serious_python: 6.1.4\n"
+"""The `pubspec.yaml` of a Flutter project generated from Flet's build template."""
+
+
 def _flet_build_dir(app_dir: Path) -> Path:
     """Create a `build` dir as `flet build` leaves it."""
-    return _write(app_dir / "build" / ".python-version", "3.12").parent
+    build_dir = app_dir / "build"
+    build_dir.mkdir(parents=True)
+    write_build_dir_marker(build_dir)
+    _write(build_dir / ".python-version", "3.12")
+    return build_dir
 
 
 def _foreign_build_dir(app_dir: Path) -> Path:
@@ -138,15 +150,47 @@ class TestBuildDir:
     """`flet clean` without `--cache`/`--sdks` deletes only the app's `build` dir."""
 
     @pytest.mark.parametrize(
-        "fingerprint", [".python-version", ".hash/flutter", "flutter/pubspec.yaml"]
+        "fingerprint, content",
+        [
+            (".flet-build", ""),
+            ("flutter/pubspec.yaml", PUBSPEC),
+            (".hash/flutter", HASH_STAMP),
+        ],
+        ids=["marker", "legacy-pubspec", "legacy-hash-stamp"],
     )
-    def test_deletes_flet_build_dir(self, app, fingerprint):
-        """A `build` dir with any Flet fingerprint is deleted, the app dir kept."""
-        _write(app / "build" / fingerprint)
+    def test_deletes_flet_build_dir(self, app, fingerprint, content):
+        """A `build` dir with the marker, or of an older Flet, is deleted."""
+        _write(app / "build" / fingerprint, content)
 
         assert _clean(app) == 0
         assert not (app / "build").exists()
         assert app.is_dir()
+
+    def test_flet_build_writes_the_marker(self, app):
+        """The marker `flet build` writes is what `flet clean` recognizes."""
+        (app / "build").mkdir()
+        write_build_dir_marker(app / "build")
+
+        assert _clean(app) == 0
+        assert not (app / "build").exists()
+
+    @pytest.mark.parametrize(
+        "files",
+        [
+            {".python-version": "3.12", "main.py": ""},
+            {"flutter/pubspec.yaml": "name: other\ndependencies:\n  http: ^1.0.0\n"},
+            {".hash/flutter": "not a digest"},
+            {".hash/other": HASH_STAMP},
+        ],
+        ids=["python-version", "other-pubspec", "bad-stamp", "other-stamp"],
+    )
+    def test_refuses_build_dir_with_weak_fingerprint(self, app, files):
+        """Files common outside Flet don't make a `build` dir Flet's."""
+        for name, content in files.items():
+            _write(app / "build" / name, content)
+
+        assert _clean(app) == 1
+        assert all((app / "build" / name).exists() for name in files)
 
     def test_nothing_to_clean(self, app):
         """An app without a `build` dir is not an error."""
@@ -229,20 +273,93 @@ class TestCache:
         assert keep.exists()
         assert not (home / ".flet" / "cache").exists()
 
-    def test_custom_cache_dir_deletes_only_flet_subdirs(
+    def test_custom_cache_dir_deletes_only_flet_entries(
         self, app, tmp_path, monkeypatch
     ):
         """A custom `FLET_CACHE_DIR` keeps itself and everything Flet didn't write."""
         cache_dir = tmp_path / "shared"
-        _write(cache_dir / "pyodide" / "f")
-        _write(cache_dir / "python-build-standalone" / "f")
-        other = _write(cache_dir / "not-flet" / "data")
+        deleted = [
+            _write(cache_dir / "build-template" / "v1.2.0" / "t.zip"),
+            _write(cache_dir / "python-build" / "manifest-20261027.json"),
+            _write(cache_dir / "python-build" / "v3.14.10" / "f"),
+            _write(cache_dir / "python-build" / "v3.14.10-20261027" / "f"),
+            _write(cache_dir / "pyodide" / "314.0.7" / "f"),
+            _write(cache_dir / "dart-bridge" / "v1.11.0" / "f"),
+            _write(cache_dir / "python-build-standalone" / "20261026" / "f"),
+        ]
+        kept = [
+            _write(cache_dir / "not-flet" / "data"),
+            _write(cache_dir / "pyodide" / "notes.txt"),
+        ]
         monkeypatch.setenv("FLET_CACHE_DIR", str(cache_dir))
 
         assert _clean(app, "--cache", "--yes") == 0
-        assert not (cache_dir / "pyodide").exists()
-        assert not (cache_dir / "python-build-standalone").exists()
-        assert other.exists()
+        for path in deleted:
+            assert not path.exists(), path
+        for path in kept:
+            assert path.exists(), path
+
+    @pytest.mark.parametrize("unused", [False, True], ids=["all", "unused"])
+    def test_custom_cache_dir_keeps_unrelated_checkout(
+        self, app, tmp_path, monkeypatch, unused
+    ):
+        """A python-build checkout in a shared `FLET_CACHE_DIR` is left whole."""
+        cache_dir = tmp_path / "shared"
+        checkout = [
+            _write(cache_dir / "python-build" / ".git" / "HEAD"),
+            _write(cache_dir / "python-build" / "README.md"),
+            _write(cache_dir / "python-build" / "scripts" / "build.sh"),
+        ]
+        download = _write(cache_dir / "python-build" / "v3.14.7-20200101" / "f")
+        monkeypatch.setenv("FLET_CACHE_DIR", str(cache_dir))
+        monkeypatch.setattr("flet.version.flet_version", "1.2.0")
+        _write(
+            cache_dir / "python-build" / "manifest.json",
+            json.dumps(
+                {
+                    "release": "20990101",
+                    "dart_bridge_version": "1",
+                    "pythons": {},
+                }
+            ),
+        )
+        monkeypatch.setenv(
+            "FLET_PYTHON_BUILD_MANIFEST",
+            str(cache_dir / "python-build" / "manifest.json"),
+        )
+
+        args = ["--cache", "--unused"] if unused else ["--cache"]
+        assert _clean(app, *args, "--yes") == 0
+        for path in checkout:
+            assert path.exists(), path
+        assert not download.exists()
+
+    def test_keeps_cache_through_linked_flet_dir(self, app, home, tmp_path):
+        """With `~/.flet` linked elsewhere, nothing in it is deleted."""
+        shared = tmp_path / "shared"
+        kept = [
+            _write(shared / "cache" / "pyodide" / "314.0.7" / "f"),
+            _write(shared / "client" / "flet-desktop-full-1.0.0" / "flet"),
+            _write(shared / "bin" / "flet-0.80.2" / "flet"),
+        ]
+        _symlink(home / ".flet", shared)
+
+        assert _clean(app, "--cache", "--yes") == 0
+        for path in kept:
+            assert path.exists(), path
+
+    def test_unused_keeps_cache_through_linked_flet_dir(self, app, home, tmp_path):
+        """`--unused` doesn't list entries through a linked `~/.flet` either."""
+        shared = tmp_path / "shared"
+        kept = [
+            _write(shared / "cache" / "build-template" / "v0.1.0" / "f"),
+            _write(shared / "client" / "flet-desktop-full-0.1.0" / "flet"),
+        ]
+        _symlink(home / ".flet", shared)
+
+        assert _clean(app, "--cache", "--unused", "--yes") == 0
+        for path in kept:
+            assert path.exists(), path
 
     def test_leaves_sdks_alone(self, app, home):
         """`--cache` alone doesn't touch the SDKs."""
@@ -443,13 +560,21 @@ class TestUnused:
         for path in (current, jdk, android):
             assert path.exists(), path
 
-    def test_sdks_keeps_flutter_sdks_of_unknown_version(self, app, home, monkeypatch):
-        """Every Flutter SDK is kept when the Flutter version Flet uses is unknown."""
-        monkeypatch.setattr("flet.version.flutter_version", "")
+    @pytest.mark.parametrize("version", ["", "0"])
+    def test_sdks_keeps_flutter_sdks_of_unknown_version(
+        self, app, home, monkeypatch, version
+    ):
+        """Every Flutter SDK is kept when the Flutter version Flet uses is unknown.
+
+        `flet.version` reports an unknown version as `"0"`.
+        """
+        monkeypatch.setattr("flet.version.flutter_version", version)
         old = _flutter_sdk(home, OLD_FLUTTER_VERSION)
+        current = _flutter_sdk(home)
 
         assert _clean(app, "--sdks", "--unused", "--yes") == 0
         assert old.exists()
+        assert current.exists()
 
     def test_cache_keeps_the_downloads_this_flet_uses(self, app, home):
         """Cached downloads and clients of other versions go; the current ones stay."""
@@ -612,7 +737,7 @@ class TestSafety:
         _symlink(home / ".flet" / "redirect", tmp_path / "elsewhere" / "child")
         cache_dir = os.path.join(home / ".flet" / "redirect", "..", "cache")
         monkeypatch.setenv("FLET_CACHE_DIR", cache_dir)
-        written = _write(Path(cache_dir) / "pyodide" / "f")
+        written = _write(Path(cache_dir) / "pyodide" / "314.0.7" / "f")
         keep = _write(home / ".flet" / "cache" / "keep.txt")
 
         assert _clean(app, "--cache", "--yes") == 0
@@ -639,10 +764,10 @@ class TestSafety:
         _symlink(tmp_path / "links" / "cache", tmp_path / "shared" / "cache")
         cache_dir = os.path.join(tmp_path / "links" / "cache", "..")
         monkeypatch.setenv("FLET_CACHE_DIR", cache_dir)
-        written = _write(Path(cache_dir) / "pyodide" / "f")
+        written = _write(Path(cache_dir) / "pyodide" / "314.0.7" / "f")
         side = "links" if (tmp_path / "links" / "pyodide").exists() else "shared"
         other = "shared" if side == "links" else "links"
-        unrelated = _write(tmp_path / other / "pyodide" / "keep.txt")
+        unrelated = _write(tmp_path / other / "pyodide" / "314.0.7" / "f")
 
         assert _clean(app, "--cache", "--yes") == 0
         assert not written.exists()

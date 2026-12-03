@@ -30,18 +30,45 @@ CACHE_SUBDIRS = (
     "dart-bridge",
     "python-build-standalone",
 )
-"""Subdirectories of the build cache, removed one by one when the cache lives in a
-custom `FLET_CACHE_DIR`. `dart-bridge` and `python-build-standalone` are written by
-serious_python, which receives the cache dir through the same variable."""
+"""Subdirectories of the build cache, whose entries are removed one by one when the
+cache lives in a custom `FLET_CACHE_DIR`. `dart-bridge` and `python-build-standalone`
+are written by serious_python, which receives the cache dir through the same
+variable."""
 
-BUILD_DIR_FINGERPRINTS = (
-    Path(".python-version"),
-    Path(".hash"),
-    Path("flutter", "pubspec.yaml"),
+_CACHE_ENTRY_NAMES = {
+    "build-template": re.compile(r"v\d+\.\d+\.\d+[0-9A-Za-z.+-]*"),
+    "python-build": re.compile(
+        r"manifest-\d{8}\.json(?:\.tmp)?|v\d+\.\d+\.\d+[0-9A-Za-z.+]*(?:-\d{8})?"
+    ),
+    "pyodide": re.compile(r"\d+\.\d+\.\d+[0-9A-Za-z.+-]*"),
+    "dart-bridge": re.compile(r"v\d+\.\d+\.\d+[0-9A-Za-z.+-]*"),
+    "python-build-standalone": re.compile(r"\d{8}"),
+}
+"""Names of the entries Flet and serious_python write into each cache
+subdirectory: `v<Flet version>`, `manifest-<date>.json`, `v<Python version>`
+and `v<Python version>-<date>`, `<Pyodide version>`, `v<dart-bridge version>`
+and `<release date>`. In a custom `FLET_CACHE_DIR` only these are deleted, so
+an unrelated directory with the same name as a subdirectory, such as a
+python-build checkout, keeps its own files."""
+
+BUILD_DIR_MARKER = ".flet-build"
+"""File that `flet build` and `flet debug` write into the app's `build`
+directory, so `flet clean` knows Flet created it."""
+
+_BUILD_DIR_MARKER_CONTENTS = (
+    "This directory was created by `flet build` or `flet debug`.\n"
+    "`flet clean` deletes it.\n"
 )
-"""Files and directories written into an app's `build` directory by every `flet build`
-and `flet debug` (`.python-version`, `.hash`), or by older Flet versions
-(`flutter/pubspec.yaml`)."""
+
+_SERIOUS_PYTHON_DEPENDENCY = re.compile(r"^\s+serious_python\s*:", re.MULTILINE)
+"""The `serious_python` dependency in the `pubspec.yaml` of the Flutter project
+that Flet generates from its build template."""
+
+_HASH_STAMP = re.compile(r"[0-9a-f]{64}")
+"""Contents of a `HashStamp` file: a SHA-256 digest in hex."""
+
+LINK_REASON = "is a symbolic link, or inside one"
+"""Why a target that `is_link()` reports is kept."""
 
 _FLUTTER_DIR_NAME = re.compile(
     r"^(?P<version>\d+\.\d+\.\d+(?:[-+.][0-9A-Za-z.+-]+)?)(?P<temp>_temp)?$"
@@ -79,15 +106,49 @@ class CleanTarget:
     """Size in bytes, filled in by `dir_size()` before the summary is shown."""
 
 
+def write_build_dir_marker(build_dir: Path) -> None:
+    """
+    Mark `build_dir` as created by Flet, for `flet clean`.
+
+    Args:
+        build_dir: The app's `build` directory, which must exist.
+    """
+
+    (build_dir / BUILD_DIR_MARKER).write_text(
+        _BUILD_DIR_MARKER_CONTENTS, encoding="utf-8"
+    )
+
+
 def is_flet_build_dir(path: Path) -> bool:
     """
-    Return whether `path` looks like a `build` directory created by Flet.
+    Return whether `path` is a `build` directory created by Flet.
+
+    A directory is Flet's when it has the marker that `flet build` and
+    `flet debug` write. Builds of Flet versions without the marker are
+    recognized by the Flutter project generated from Flet's build template
+    (a `flutter/pubspec.yaml` that depends on `serious_python`), or by the
+    hash stamp of that step (`.hash/flutter`). A `.python-version` alone is
+    not enough, as many Python projects have one.
 
     Args:
         path: Directory to check.
     """
 
-    return any(path.joinpath(f).exists() for f in BUILD_DIR_FINGERPRINTS)
+    if (path / BUILD_DIR_MARKER).is_file():
+        return True
+    try:
+        pubspec = (path / "flutter" / "pubspec.yaml").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        if _SERIOUS_PYTHON_DEPENDENCY.search(pubspec):
+            return True
+    except OSError:
+        pass
+    try:
+        stamp = (path / ".hash" / "flutter").read_text(encoding="utf-8")
+        return _HASH_STAMP.fullmatch(stamp.strip()) is not None
+    except (OSError, UnicodeDecodeError):
+        return False
 
 
 def get_build_target(app_path: Path, force: bool) -> Optional[CleanTarget]:
@@ -108,7 +169,7 @@ def get_build_target(app_path: Path, force: bool) -> Optional[CleanTarget]:
         return None
     target = CleanTarget("Build directory", build_dir, "build")
     if is_link(build_dir):
-        target.keep_reason = "is a symbolic link"
+        target.keep_reason = LINK_REASON
     elif not force and not is_flet_build_dir(build_dir):
         target.keep_reason = "not created by `flet build` (use --force to delete it)"
     return target
@@ -133,7 +194,8 @@ def get_cache_targets(
 
     The default build cache (`~/.flet/cache`) is removed as a whole. A custom
     `FLET_CACHE_DIR` can be a directory shared with other data, so only the
-    subdirectories Flet writes into it are removed.
+    entries Flet writes into its subdirectories are removed, recognized by
+    their names (see `_CACHE_ENTRY_NAMES`).
 
     Args:
         flet_version: Version of the installed Flet; `None` when unknown.
@@ -154,9 +216,10 @@ def get_cache_targets(
         targets.append(CleanTarget("Build cache", cache_dir, "cache"))
     else:
         for name in CACHE_SUBDIRS:
-            targets.append(
-                CleanTarget(f"Build cache: {name}", cache_dir / name, "cache")
-            )
+            targets += [
+                CleanTarget(f"Build cache: {name}", entry, "cache")
+                for entry in _cache_entries(cache_dir / name, custom=True)
+            ]
 
     targets.append(CleanTarget("Desktop clients", get_client_dir(), "cache"))
     targets.append(_legacy_client_target())
@@ -173,19 +236,19 @@ def _get_unused_cache_targets(flet_version: Optional[str]) -> list[CleanTarget]:
 
     targets = []
     cache_dir = _cache_dir()
-    if _is_default_cache_dir(cache_dir) and is_link(cache_dir):
+    custom = not _is_default_cache_dir(cache_dir)
+    if not custom and is_link(cache_dir):
         # Entries are listed one by one, so never through a link to elsewhere.
         targets.append(
-            CleanTarget(
-                "Build cache", cache_dir, "cache", keep_reason="is a symbolic link"
-            )
+            CleanTarget("Build cache", cache_dir, "cache", keep_reason=LINK_REASON)
         )
         cache_dir = None
     used = _used_cache_entries(flet_version)
     manifest = os.environ.get(MANIFEST_PATH_ENV)
     for name in CACHE_SUBDIRS if cache_dir else ():
         subdir = cache_dir / name
-        if not subdir.is_dir() or is_link(subdir):
+        entries = _cache_entries(subdir, custom)
+        if not entries:
             continue
         if used[name] is None:
             targets.append(
@@ -198,8 +261,8 @@ def _get_unused_cache_targets(flet_version: Optional[str]) -> list[CleanTarget]:
             )
             continue
         targets += [
-            CleanTarget("Build cache", entry, "cache")
-            for entry in sorted(subdir.iterdir(), key=lambda p: p.name)
+            CleanTarget(f"Build cache: {name}", entry, "cache")
+            for entry in entries
             if entry.name not in used[name]
             # The manifest `FLET_PYTHON_BUILD_MANIFEST` names is read, not
             # downloaded again.
@@ -270,6 +333,30 @@ def _used_cache_entries(flet_version: Optional[str]) -> dict[str, Optional[set[s
     used["python-build-standalone"] = standalones
     used["dart-bridge"] = dart_bridges
     return used
+
+
+def _cache_entries(subdir: Path, custom: bool) -> list[Path]:
+    """
+    Return the entries of a build cache subdirectory, sorted by name.
+
+    Args:
+        subdir: A subdirectory of the build cache; nothing is listed when it
+            doesn't exist or is a link.
+        custom: The cache is a custom `FLET_CACHE_DIR`: list only the entries
+            whose names Flet writes.
+    """
+
+    if not subdir.is_dir() or is_link(subdir):
+        return []
+    pattern = _CACHE_ENTRY_NAMES[subdir.name]
+    return sorted(
+        (
+            entry
+            for entry in subdir.iterdir()
+            if not custom or pattern.fullmatch(entry.name)
+        ),
+        key=lambda p: p.name,
+    )
 
 
 def _legacy_client_target() -> CleanTarget:
@@ -398,7 +485,7 @@ def get_sdk_targets(
 
     for target in targets:
         if target.keep_reason is None and is_link(target.path):
-            target.keep_reason = "is a symbolic link"
+            target.keep_reason = LINK_REASON
     return targets
 
 
@@ -549,7 +636,7 @@ def _exists(target: CleanTarget) -> bool:
     """Return whether a target exists, keeping symbolic links as such."""
 
     if is_link(target.path):
-        target.keep_reason = "is a symbolic link"
+        target.keep_reason = LINK_REASON
         return True
     return target.path.exists()
 

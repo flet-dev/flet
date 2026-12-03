@@ -63,7 +63,7 @@ class Command(BaseCommand):
             action="store_true",
             default=False,
             help="Also delete the files Flet downloads as it builds and runs apps: "
-            "the build cache (`~/.flet/cache`, or the Flet subdirectories of "
+            "the build cache (`~/.flet/cache`, or the downloads Flet wrote into "
             "`FLET_CACHE_DIR` when it is set) and the desktop clients in "
             "`~/.flet/client`. They are downloaded again when needed",
         )
@@ -146,7 +146,7 @@ class Command(BaseCommand):
         if cache:
             targets += get_cache_targets(flet.version.flet_version or None, unused)
         if sdks:
-            targets += get_sdk_targets(flet.version.flutter_version or None, unused)
+            targets += get_sdk_targets(_flutter_version(), unused)
         for target in targets:
             if target.keep_reason is None:
                 check_protected(target, app_path)
@@ -315,6 +315,17 @@ class Command(BaseCommand):
                 f"{target.keep_reason}"
             )
         console.print()
+
+
+def _flutter_version() -> str | None:
+    """
+    Return the Flutter version the installed Flet uses, or `None` when unknown.
+
+    `flet.version` reports an unknown version as `"0"`.
+    """
+
+    version = flet.version.flutter_version
+    return version if version and version != "0" else None
 
 
 def _display_path(path: Path) -> str:

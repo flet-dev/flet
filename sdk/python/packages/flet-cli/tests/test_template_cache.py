@@ -52,6 +52,23 @@ class TestCacheDirTag:
 
         assert not (elsewhere / CACHEDIR_TAG).exists()
 
+    @pytest.mark.parametrize("existing", [False, True], ids=["created", "existing"])
+    def test_never_tags_through_a_linked_flet_dir(self, home, tmp_path, existing):
+        """With `~/.flet` linked elsewhere, the cache in it is not tagged."""
+        shared = tmp_path / "shared"
+        shared.mkdir()
+        if existing:
+            (shared / "cache").mkdir()
+        try:
+            (home / ".flet").symlink_to(shared, target_is_directory=True)
+        except OSError:
+            pytest.skip("symbolic links are not available")
+
+        ensure_cache_root()
+
+        assert (shared / "cache").is_dir()
+        assert not (shared / "cache" / CACHEDIR_TAG).exists()
+
     def test_tags_custom_cache_root_flet_creates(self, tmp_path, monkeypatch):
         """A custom `FLET_CACHE_DIR` that Flet creates is tagged."""
         root = tmp_path / "custom" / "cache"
