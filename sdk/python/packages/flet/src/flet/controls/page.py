@@ -103,8 +103,6 @@ def _default_authorization_impl() -> "type[Authorization]":
 
 logger = logging.getLogger("flet")
 
-# The pages a desktop browser shows once `page.login()` knows how the sign-in
-# went (WebAuthSession.finish()).
 _SIGNED_IN_PAGE_HTML = (
     "<!DOCTYPE html><html><head><meta charset='utf-8'>"
     "<meta name='viewport' content='width=device-width,initial-scale=1'>"
@@ -113,6 +111,9 @@ _SIGNED_IN_PAGE_HTML = (
     "margin-top:20vh'><h1 style='font-size:1.4em'>You're signed in</h1>"
     "<p>You can close this window and return to the app.</p></body></html>"
 )
+"""The page a desktop browser shows once :meth:`flet.Page.login` has signed the user
+in."""
+
 _SIGN_IN_FAILED_PAGE_HTML = (
     "<!DOCTYPE html><html><head><meta charset='utf-8'>"
     "<meta name='viewport' content='width=device-width,initial-scale=1'>"
@@ -121,6 +122,8 @@ _SIGN_IN_FAILED_PAGE_HTML = (
     "margin-top:20vh'><h1 style='font-size:1.4em'>Sign-in didn't finish</h1>"
     "<p>Return to the app to see why.</p></body></html>"
 )
+"""The page a desktop browser shows when :meth:`flet.Page.login` couldn't sign the
+user in."""
 
 
 AT = TypeVar("AT", bound="Authorization")
@@ -856,30 +859,39 @@ class Page(BasePage):
         self.__last_route = None
         self.__query: QueryString = QueryString(self)
         self.__authorization: Optional[Authorization] = None
-        # After logout(), the next interactive login must not silently reuse an
-        # IdP browser SSO cookie (Auth Tab / Custom Tabs share Chrome state).
         self.__reauth_after_logout: bool = False
-        # Login binding (plan 004 D/F): every interactive login() captures its
-        # own Authorization + generation; a completion may publish only while
-        # its generation is current. login()/logout() advance the generation,
-        # and a new login cancels the pending one's wait/session.
+        """Set by :meth:`flet.Page.logout`: the next interactive login must not
+        silently reuse the IdP's browser SSO cookie, which Auth Tab and Custom Tabs
+        share with Chrome."""
         self.__login_generation: int = 0
-        # The generation of the login waiting for a server callback, which
-        # arrives through `_authorize_callback()` rather than a task.
+        """The current login's generation. Every interactive :meth:`flet.Page.login`
+        captures its own :class:`flet.auth.Authorization` and generation, and its
+        completion publishes only while that generation is current.
+        :meth:`flet.Page.login` and :meth:`flet.Page.logout` advance it, and a new
+        login cancels the pending one's wait or session."""
         self.__server_login_generation: Optional[int] = None
+        """The generation of the login waiting for a server callback, which arrives
+        through `_authorize_callback()` rather than a task."""
         self.__login_task: Optional[asyncio.Task] = None
+        """The task waiting for the pending WebAuth login's callback."""
         self.__login_webauth_session: Optional[Any] = None
-        # Strong references to fire-and-forget tasks (session cancels,
-        # window-to-front): asyncio only weakly references tasks, so an
-        # untracked task can be garbage-collected mid-flight.
+        """The pending WebAuth login's session, cancelled by a newer login or a
+        logout."""
+        self.__login_popup: Optional[WebAuth] = None
+        """The WebAuth service opening a server-callback login's popup, whose
+        "Continue to sign in" prompt may still be waiting on the user."""
         self.__background_tasks: set[asyncio.Task] = set()
-        # App/window visibility, driven by `on_app_lifecycle_state_change`.
-        # Producer loops (e.g. `RawImage.render`) await `wait_until_visible`
-        # to park while the tab is backgrounded instead of streaming frames a
-        # suspended client can only pile up. Starts visible; the event is set
-        # while visible and cleared while hidden.
+        """Strong references to fire-and-forget tasks (session cancels,
+        window-to-front): asyncio only weakly references tasks, so an untracked task
+        can be garbage-collected mid-flight."""
         self.__app_visible = True
+        """Whether the app or its window is visible, driven by
+        :attr:`flet.Page.on_app_lifecycle_state_change`. Starts visible."""
         self.__app_visible_event = asyncio.Event()
+        """Set while the app is visible and cleared while it's hidden. Producer loops
+        (e.g. :meth:`flet.RawImage.render`) await :meth:`flet.Page.wait_until_visible`
+        to park while the tab is in the background, instead of streaming frames a
+        suspended client can only pile up."""
         self.__app_visible_event.set()
 
     def __track_background_task(self, coro) -> asyncio.Task:
@@ -1452,11 +1464,28 @@ class Page(BasePage):
             except RuntimeError:
                 return
             self.__track_background_task(self.__cancel_webauth_session(session))
+        popup, self.__login_popup = self.__login_popup, None
+        if popup is not None:
+            # Closes its prompt, if the user hasn't answered it yet.
+            self.__track_background_task(popup._cancel())
 
     @staticmethod
     async def __cancel_webauth_session(session: Any) -> None:
+        """Cancel a WebAuth session, ignoring any error."""
         with contextlib.suppress(Exception):
             await session.cancel()
+
+    @staticmethod
+    def _accepts_redirect_url(authorization: "Authorization") -> bool:
+        """Whether :meth:`flet.auth.Authorization.get_authorization_data` takes a
+        `redirect_url` argument."""
+        try:
+            params = inspect.signature(authorization.get_authorization_data).parameters
+        except (TypeError, ValueError):
+            return True
+        return "redirect_url" in params or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+        )
 
     @staticmethod
     def _get_authorization_data_compat(
@@ -1530,8 +1559,9 @@ class Page(BasePage):
     async def _trigger_event(
         self, event_name: str, event_data: Any, e: Optional[ControlEvent] = None
     ):
-        # A closing session must not leave a login wait (or its loopback
-        # port / native session) behind, nor publish a late on_login.
+        """Trigger the event, cancelling the pending login first when the session
+        closes: a closed session must not leave a login wait (or its loopback port
+        or native session) behind, nor publish a late :attr:`flet.Page.on_login`."""
         if event_name == "close":
             self.__cancel_pending_login()
         await super()._trigger_event(event_name, event_data, e=e)
@@ -1571,9 +1601,12 @@ class Page(BasePage):
 
         * **Served web app, `provider.redirect_url` set** — the *server
           callback*: that exact URL is sent as `redirect_uri` and the flow
-          completes through the app's `/oauth_callback` endpoint, as in
-          earlier releases. Passing `on_open_authorization_url`,
-          `complete_page_html`, or `redirect_to_page` also selects it.
+          completes through the app's `/oauth_callback` endpoint. Passing
+          `on_open_authorization_url`,
+          `complete_page_html`, or `redirect_to_page` also selects it, as
+          does an `authorization` class whose
+          :meth:`flet.auth.Authorization.get_authorization_data` takes no
+          `redirect_url` (its URL carries its own redirect).
         * **Served web app, no `provider.redirect_url`** — [`WebAuth`][flet.WebAuth]:
           popup + same-origin `/web_auth_callback.html` (BroadcastChannel).
         * **Pyodide** — always WebAuth; a set `provider.redirect_url` is
@@ -1629,10 +1662,12 @@ class Page(BasePage):
                 scope=...)`. Defaults to
                 [`AuthorizationService`][flet.auth.AuthorizationService].
                 Classes written against the pre-1.2 `Authorization` signatures
-                keep working on the server-callback path. The WebAuth paths
-                need `get_authorization_data()` to take a `redirect_url`
-                argument; without one, a warning is logged and the sign-in
-                can't come back.
+                keep working on the server-callback path, which served web
+                apps use for them. The WebAuth paths need
+                :meth:`flet.auth.Authorization.get_authorization_data` to take a
+                `redirect_url` argument;
+                without one, a warning is logged and the sign-in can't come
+                back.
             callback_scheme: Custom URI scheme for mobile WebAuth redirects
                 (e.g. `com.example.myapp.auth`). Optional on Android/iOS:
                 when omitted, the scheme registered at build time is used;
@@ -1720,9 +1755,14 @@ class Page(BasePage):
 
         # Path selection: page.login picks the path; WebAuth never reads
         # provider.redirect_url (see plan 004 Resolved decisions).
+        # An `Authorization` written before WebAuth builds its authorization
+        # URL with its own redirect, which only the server callback receives.
+        builds_own_redirect = not self._accepts_redirect_url(auth)
         use_server_callback = False
         if self.web and not pyodide:
-            use_server_callback = bool(selects_server_callback or provider.redirect_url)
+            use_server_callback = bool(
+                selects_server_callback or provider.redirect_url or builds_own_redirect
+            )
         elif (
             not self.web
             and self._is_webauth_login_platform()
@@ -1735,7 +1775,9 @@ class Page(BasePage):
             use_server_callback = True
 
         if use_server_callback:
-            if not provider.redirect_url:
+            if not provider.redirect_url and (
+                redirect_to_page or not builds_own_redirect
+            ):
                 raise ValueError(
                     "provider.redirect_url is required for the "
                     "server-callback login path selected by "
@@ -1777,7 +1819,8 @@ class Page(BasePage):
                 # sign in" prompt, as on the WebAuth path. In the background:
                 # login() returns once the page is asked to open.
                 web_auth = WebAuth()
-                self.__track_background_task(
+                self.__login_popup = web_auth
+                self.__login_task = asyncio.create_task(
                     self.__open_server_login_popup(
                         web_auth, authorization_url, auth, generation
                     )
@@ -1808,6 +1851,7 @@ class Page(BasePage):
         return auth
 
     def _is_mobile_login_platform(self) -> bool:
+        """Whether the page runs on Android or iOS."""
         platform = self.platform
         if isinstance(platform, PagePlatform):
             return platform in {PagePlatform.ANDROID, PagePlatform.IOS}
@@ -1819,17 +1863,22 @@ class Page(BasePage):
         """Opens a server-callback login's popup; reports a blocked or
         cancelled one to `on_login`, since nothing else will come back."""
         try:
-            result = await web_auth._open_popup(url)
-        except Exception as ex:  # noqa: BLE001
-            result = {"error": "authorize_failed", "error_description": str(ex)}
-        error = result.get("error") if isinstance(result, dict) else None
-        if error:
-            await self._emit_login_event(
-                error=str(error),
-                error_description=result.get("error_description"),
-                authorization=auth,
-                generation=generation,
-            )
+            try:
+                result = await web_auth._open_popup(url)
+            except Exception as ex:  # noqa: BLE001
+                result = {"error": "authorize_failed", "error_description": str(ex)}
+            error = result.get("error") if isinstance(result, dict) else None
+            if error:
+                await self._emit_login_event(
+                    error=str(error),
+                    error_description=result.get("error_description"),
+                    authorization=auth,
+                    generation=generation,
+                )
+        finally:
+            if generation == self.__login_generation:
+                self.__login_task = None
+                self.__login_popup = None
 
     async def __start_webauth_login(
         self,
@@ -2003,6 +2052,7 @@ class Page(BasePage):
             params = {**parse_qs(parsed.fragment), **parse_qs(parsed.query)}
 
             def _first(name: str) -> Optional[str]:
+                """The first value of the callback parameter `name`, if any."""
                 values = params.get(name)
                 return values[0] if values else None
 
@@ -2038,11 +2088,6 @@ class Page(BasePage):
                     generation=generation,
                 )
                 return False
-
-            if not self.web and not self._is_mobile_login_platform():
-                # Bring the app window forward now that the browser flow is
-                # done (best-effort; the user may already have switched).
-                self.__track_background_task(self.window.to_front())
 
             e = await self._emit_login_event(
                 error=None,
@@ -2141,6 +2186,19 @@ class Page(BasePage):
             # rather than failing the login that is actually pending.
             logger.warning("OAuth callback state does not match the pending login.")
             return
+        # Read before any await: a newer login started meanwhile must not
+        # lend this callback its generation.
+        generation = self.__server_login_generation
+
+        error = data.get("error")
+        error_description = data.get("error_description")
+        code = data.get("code")
+        if not error and not code:
+            error = "missing_authorization_code"
+            error_description = (
+                error_description
+                or "Authorization completed without an authorization code."
+            )
 
         if not self.web:
             if self.platform in ["ios", "android"] or self.platform in {
@@ -2153,14 +2211,14 @@ class Page(BasePage):
                 # activate desktop window
                 await self.window.to_front()
         await self._emit_login_event(
-            error=data.get("error"),
-            error_description=data.get("error_description"),
-            code=data.get("code"),
+            error=error,
+            error_description=error_description,
+            code=code,
             authorization=auth,
             # Its login's generation: a logout or a newer login while the
             # token is being exchanged discards this completion, and leaves
             # the re-authentication flag that logout set.
-            generation=self.__server_login_generation,
+            generation=generation,
         )
 
     def logout(self) -> None:

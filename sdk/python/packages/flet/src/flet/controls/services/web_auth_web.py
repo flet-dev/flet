@@ -2,9 +2,10 @@ from collections.abc import Mapping
 from typing import Optional
 from urllib.parse import parse_qs, urlparse
 
-# Static BroadcastChannel page (no server OAuth state). Served from the web
-# client assets for both FastAPI-hosted and flet build web apps.
 WEB_AUTH_CALLBACK_PATH = "/web_auth_callback.html"
+"""The static page the web sign-in comes back to, which passes the callback to the
+app over a BroadcastChannel. The web client's assets serve it, in apps served by
+Flet and in `flet build web` apps alike."""
 
 
 def _page_path(path: str) -> str:
@@ -16,6 +17,7 @@ def _page_path(path: str) -> str:
 
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
+"""The port a URL without one uses, by scheme."""
 
 
 def _effective_port(url) -> Optional[int]:
@@ -50,8 +52,8 @@ def matches_callback_url(
         ):
             return False
         if expect:
-            query = parse_qs(callback.query)
-            fragment = parse_qs(callback.fragment)
+            query = parse_qs(callback.query, keep_blank_values=True)
+            fragment = parse_qs(callback.fragment, keep_blank_values=True)
             for key, value in expect.items():
                 values = query.get(key, fragment.get(key))
                 if not values or values[0] != value:

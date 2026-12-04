@@ -150,9 +150,15 @@ class OIDCProvider(OAuthProvider):
         # trailing-slash difference is a mismatch, not a formatting detail.
         discovered_issuer = doc.get("issuer")
         if discovered_issuer != issuer:
+            hint = (
+                f" Pass issuer={discovered_issuer!r}."
+                if isinstance(discovered_issuer, str)
+                and discovered_issuer.rstrip("/") == base
+                else ""
+            )
             raise ValueError(
                 "OIDC discovery issuer mismatch: requested "
-                f"{issuer!r}, document declares {discovered_issuer!r}."
+                f"{issuer!r}, document declares {discovered_issuer!r}.{hint}"
             )
 
         authorization_endpoint = doc.get("authorization_endpoint")
