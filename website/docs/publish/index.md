@@ -1583,10 +1583,14 @@ Register `<scheme>://oauth_callback` with your IdP.
 
 #### Resolution order
 
-1. `--web-auth-callback-scheme` on `flet build` / `flet debug`
+1. `--web-auth-callback-scheme` or `--no-web-auth-callback-scheme` on `flet build` /
+   `flet debug`
 2. `[tool.flet.<PLATFORM>.web_auth].callback_scheme` (`android` or `ios`)
 3. `[tool.flet.web_auth].callback_scheme`
 4. Default `<bundle id>.auth`
+
+`false` at 2 or 3 registers no scheme, and `true` asks for the default, so a
+platform's `true` overrides a shared `false`.
 
 #### Optional override
 
@@ -1599,6 +1603,20 @@ Then register the IdP callback URI
 (e.g. `com.example.myapp.auth://oauth_callback`). `callback_scheme=...` in
 code is only for builds that registered no scheme, and must match the
 registered scheme when one exists.
+
+#### Turning it off
+
+An app that doesn't sign in can register no scheme. Its Android build then has no
+WebAuth redirect activity, and its iOS build no `FletWebAuthCallbackScheme` key:
+
+```toml
+[tool.flet.web_auth]
+callback_scheme = false
+```
+
+or `flet build apk --no-web-auth-callback-scheme`. Such an app can still sign in by
+passing `callback_scheme=...` in code, but on Android only through an Auth Tab: a
+browser without Auth Tab support can't bring the sign-in back.
 
 Auth0 Native + PKCE walkthrough:
 [WebAuth — Auth0 native](../services/webauth/index.md#auth0-native-pkce-on-android--ios).

@@ -5,14 +5,22 @@ from __future__ import annotations
 import re
 from typing import Callable, NamedTuple
 
-# RFC 3986 scheme: ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )
 _SCHEME_SAFE = re.compile(r"[^a-z0-9+.-]+")
+"""The characters an RFC 3986 scheme can't contain, once lowercased."""
+
 _SCHEME_VALID = re.compile(r"^[a-z][a-z0-9+.-]*$")
+"""An RFC 3986 scheme, lowercased: `ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`."""
 
 
 class ResolvedWebAuthScheme(NamedTuple):
+    """A WebAuth callback scheme and where it came from."""
+
     scheme: str | None
+    """The scheme, or `None` when the build has none."""
+
     source: str
+    """Where the scheme came from: a CLI option, a `pyproject.toml` key or the
+    bundle id, for build messages."""
 
 
 def sanitize_callback_scheme(name: str) -> str | None:
@@ -42,6 +50,12 @@ def validate_callback_scheme(scheme: str | None) -> str | None:
 
 
 def _explicit_scheme(raw: str | None, source: str) -> ResolvedWebAuthScheme:
+    """
+    Validate a scheme the user configured.
+
+    Raises:
+        ValueError: If `raw` isn't a valid RFC 3986 scheme.
+    """
     scheme = validate_callback_scheme(raw)
     if scheme is None:
         raise ValueError(
@@ -84,7 +98,7 @@ def callback_scheme_from_bundle_id(
 
 def resolve_web_auth_callback_scheme_info(
     *,
-    cli_scheme: str | None,
+    cli_scheme: str | bool | None,
     get_pyproject: Callable[..., str | None],
     config_platform: str | None = None,
     bundle_id: str | None = None,
@@ -101,31 +115,41 @@ def resolve_web_auth_callback_scheme_info(
     Explicit values (1–3) are validated and raise `ValueError` when they are
     not valid RFC 3986 schemes; the default (4) is sanitized from the bundle
     id the build derived for applicationId.
+
+    `False` (`--no-web-auth-callback-scheme`, or `callback_scheme = false`) at
+    any of 1–3 gives no scheme, so the build registers none: the Android app
+    then has no WebAuth redirect activity. `true` in `pyproject.toml` asks for
+    the default (4), so a platform's `true` overrides a shared `false`.
     """
+    if cli_scheme is False:
+        return ResolvedWebAuthScheme(None, "CLI --no-web-auth-callback-scheme")
     if cli_scheme:
         return _explicit_scheme(cli_scheme, "CLI --web-auth-callback-scheme")
 
+    keys = ["tool.flet.web_auth.callback_scheme"]
     if config_platform:
-        key = f"tool.flet.{config_platform}.web_auth.callback_scheme"
+        keys.insert(0, f"tool.flet.{config_platform}.web_auth.callback_scheme")
+    for key in keys:
         value = get_pyproject(key)
+        if value is False:
+            return ResolvedWebAuthScheme(None, key)
+        if value is True:
+            break
         if value:
             return _explicit_scheme(value, key)
-
-    key = "tool.flet.web_auth.callback_scheme"
-    value = get_pyproject(key)
-    if value:
-        return _explicit_scheme(value, key)
 
     return callback_scheme_from_bundle_id(bundle_id)
 
 
 def resolve_web_auth_callback_scheme(
     *,
-    cli_scheme: str | None,
+    cli_scheme: str | bool | None,
     get_pyproject: Callable[..., str | None],
     config_platform: str | None = None,
     bundle_id: str | None = None,
 ) -> str | None:
+    """The scheme :func:`resolve_web_auth_callback_scheme_info` resolves, without
+    its source."""
     return resolve_web_auth_callback_scheme_info(
         cli_scheme=cli_scheme,
         get_pyproject=get_pyproject,

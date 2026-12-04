@@ -816,6 +816,15 @@ class BaseBuildCommand(BaseFlutterCommand):
             "`<scheme>://oauth_callback` with the identity provider.",
         )
         parser.add_argument(
+            "--no-web-auth-callback-scheme",
+            dest="no_web_auth_callback_scheme",
+            action="store_true",
+            default=None,
+            help="Register no WebAuth callback scheme, for apps that don't sign in: "
+            "Android builds then have no WebAuth redirect activity. "
+            "Config: tool.flet.web_auth.callback_scheme = false.",
+        )
+        parser.add_argument(
             "--android-signing-key-store",
             dest="android_signing_key_store",
             help="path to an upload keystore `.jks` file for Android apps "
@@ -1267,13 +1276,12 @@ class BaseBuildCommand(BaseFlutterCommand):
         # are both rendered from this value.
         web_auth_resolved = self._resolve_web_auth_scheme_info(bundle_id=bundle_id)
         web_auth_callback_scheme = web_auth_resolved.scheme
-        if web_auth_callback_scheme:
-            console.log(
-                f"WebAuth callback scheme: {web_auth_callback_scheme} "
-                f"(from {web_auth_resolved.source})",
-                style=verbose1_style,
-                markup=False,
-            )
+        console.log(
+            f"WebAuth callback scheme: {web_auth_callback_scheme or 'none'} "
+            f"(from {web_auth_resolved.source})",
+            style=verbose1_style,
+            markup=False,
+        )
         project_description = (
             self.options.description
             or self.get_pyproject("project.description")
@@ -1974,7 +1982,11 @@ class BaseBuildCommand(BaseFlutterCommand):
 
         try:
             resolved = resolve_web_auth_callback_scheme_info(
-                cli_scheme=getattr(self.options, "web_auth_callback_scheme", None),
+                cli_scheme=(
+                    False
+                    if getattr(self.options, "no_web_auth_callback_scheme", None)
+                    else getattr(self.options, "web_auth_callback_scheme", None)
+                ),
                 get_pyproject=self.get_pyproject,
                 config_platform=self.config_platform,
                 bundle_id=bundle_id,

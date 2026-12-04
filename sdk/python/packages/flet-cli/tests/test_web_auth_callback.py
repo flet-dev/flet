@@ -115,9 +115,7 @@ def test_validate_callback_scheme():
 def _render_template(rel_path: str, web_auth_scheme) -> str:
     from jinja2 import Environment, StrictUndefined
 
-    template = (
-        Path(__file__).resolve().parents[3] / "templates/build" / rel_path
-    )
+    template = Path(__file__).resolve().parents[3] / "templates/build" / rel_path
     env = Environment(undefined=StrictUndefined)
     env.globals["get_pyproject"] = {}.get
     return env.from_string(template.read_text(encoding="utf-8")).render(
@@ -219,3 +217,82 @@ def test_plugin_manifest_has_no_webauth_activity_or_placeholder():
     text = manifest.read_text(encoding="utf-8")
     assert "WebAuthRedirectActivity" not in text
     assert "${webAuthCallbackScheme}" not in text
+
+
+class TestTurningTheSchemeOff:
+    """`callback_scheme = false` and `--no-web-auth-callback-scheme`."""
+
+    @staticmethod
+    def _resolve(values=None, *, cli_scheme=None, config_platform="android"):
+        """Resolves the scheme for `values` as the `pyproject.toml` settings."""
+        values = values or {}
+        return resolve_web_auth_callback_scheme_info(
+            cli_scheme=cli_scheme,
+            get_pyproject=lambda key: values.get(key),
+            config_platform=config_platform,
+            bundle_id="com.example.app",
+        )
+
+    def test_shared_false_gives_no_scheme(self):
+        """`[tool.flet.web_auth] callback_scheme = false` turns off the default."""
+        resolved = self._resolve({"tool.flet.web_auth.callback_scheme": False})
+        assert resolved.scheme is None
+        assert resolved.source == "tool.flet.web_auth.callback_scheme"
+
+    def test_platform_false_overrides_a_shared_scheme(self):
+        """A platform's `false` wins over a shared scheme."""
+        resolved = self._resolve(
+            {
+                "tool.flet.android.web_auth.callback_scheme": False,
+                "tool.flet.web_auth.callback_scheme": "shared-scheme",
+            }
+        )
+        assert resolved.scheme is None
+
+    def test_platform_true_overrides_a_shared_false(self):
+        """A platform's `true` brings back the default over a shared `false`."""
+        resolved = self._resolve(
+            {
+                "tool.flet.android.web_auth.callback_scheme": True,
+                "tool.flet.web_auth.callback_scheme": False,
+            }
+        )
+        assert resolved.scheme == "com.example.app.auth"
+
+    def test_another_platforms_false_does_not_apply(self):
+        """`false` under `[tool.flet.ios.web_auth]` leaves an Android build alone."""
+        resolved = self._resolve({"tool.flet.ios.web_auth.callback_scheme": False})
+        assert resolved.scheme == "com.example.app.auth"
+
+    def test_cli_flag_overrides_a_configured_scheme(self):
+        """`--no-web-auth-callback-scheme` wins over `pyproject.toml`."""
+        resolved = self._resolve(
+            {"tool.flet.web_auth.callback_scheme": "shared-scheme"}, cli_scheme=False
+        )
+        assert resolved.scheme is None
+        assert "--no-web-auth-callback-scheme" in resolved.source
+
+    def test_cli_scheme_overrides_a_configured_false(self):
+        """`--web-auth-callback-scheme` wins over `callback_scheme = false`."""
+        resolved = self._resolve(
+            {"tool.flet.web_auth.callback_scheme": False}, cli_scheme="cli-scheme"
+        )
+        assert resolved.scheme == "cli-scheme"
+
+    def test_build_passes_the_cli_flag(self):
+        """`flet build --no-web-auth-callback-scheme` resolves to no scheme."""
+        from types import SimpleNamespace
+
+        from flet_cli.commands.build_base import BaseBuildCommand
+
+        fake_self = SimpleNamespace(
+            options=SimpleNamespace(
+                no_web_auth_callback_scheme=True, web_auth_callback_scheme=None
+            ),
+            get_pyproject=lambda key: None,
+            config_platform="android",
+        )
+        resolved = BaseBuildCommand._resolve_web_auth_scheme_info(
+            fake_self, bundle_id="com.example.app"
+        )
+        assert resolved.scheme is None

@@ -452,7 +452,8 @@ class WebAuth(Service):
                 "callback_scheme is required on Android/iOS for WebAuth. "
                 "Pass the scheme registered for this app "
                 "(default: <bundle id>.auth), or build the app with "
-                "`flet build` so the scheme is registered at build time."
+                "`flet build` so the scheme is registered at build time "
+                "(a build with `callback_scheme = false` registers none)."
             )
         # Custom-scheme host mirrors the desktop loopback /oauth_callback path.
         redirect_url = f"{scheme}://{OAUTH_CALLBACK_PATH.lstrip('/')}"
