@@ -153,7 +153,8 @@ listing the versions you can choose from.
 
 For web builds (`flet build web` / `flet publish`), the matching Pyodide
 runtime is downloaded into the build output and cached under
-`~/.flet/pyodide/<version>/` on first use, so subsequent builds reuse it. The
+`~/.flet/cache/pyodide/<version>/` on first use, so subsequent builds reuse it
+([`flet clean --cache`](../cli/flet-clean.md#--cache) deletes it). The
 older `0.27.5` bundle that used to ship inside the build template has been
 removed in favour of this per-build, versioned download.
 
@@ -1558,6 +1559,49 @@ the example above will be translated accordingly into this:
 iOS matches links on the scheme only, so on iOS any `myapp://` link opens the
 app, whatever its host.
 </details>
+
+### WebAuth callback scheme \{#webauth-callback-scheme}
+
+For native mobile OAuth (`page.login` + core [`WebAuth`](../services/webauth/index.md)),
+Flet registers a **WebAuth callback scheme** (separate from
+[Deep linking](#deep-linking)).
+
+**Default:** `<bundle id>.auth` derived from the same bundle id as the app's
+applicationId (`--bundle-id` / `tool.flet.<platform>.bundle_id` /
+`tool.flet.bundle_id`, or `--org` / `tool.flet.org` + project name), sanitized
+into a valid URI scheme (e.g. `com.example.my_app` → `com.example.my-app.auth`).
+An explicitly configured scheme that is not a valid URI scheme is rejected at
+build time.
+
+`flet build` / `flet debug` logs the chosen scheme and its source, e.g.
+`WebAuth callback scheme: com.example.myapp.auth (from bundle id (…))`.
+
+The scheme is written into the packaged app (Android manifest meta-data, iOS
+`FletWebAuthCallbackScheme` Info.plist key) and read back at runtime — a
+packaged app does not pass it to `page.login(...)` or `WebAuth().start()`.
+Register `<scheme>://oauth_callback` with your IdP.
+
+#### Resolution order
+
+1. `--web-auth-callback-scheme` on `flet build` / `flet debug`
+2. `[tool.flet.<PLATFORM>.web_auth].callback_scheme` (`android` or `ios`)
+3. `[tool.flet.web_auth].callback_scheme`
+4. Default `<bundle id>.auth`
+
+#### Optional override
+
+```toml
+[tool.flet.web_auth]
+callback_scheme = "com.example.myapp.auth"
+```
+
+Then register the IdP callback URI
+(e.g. `com.example.myapp.auth://oauth_callback`). `callback_scheme=...` in
+code is only for builds that registered no scheme, and must match the
+registered scheme when one exists.
+
+Auth0 Native + PKCE walkthrough:
+[WebAuth — Auth0 native](../services/webauth/index.md#auth0-native-pkce-on-android--ios).
 
 ### Target Architecture
 

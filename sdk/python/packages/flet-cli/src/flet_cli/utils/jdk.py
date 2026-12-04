@@ -18,6 +18,17 @@ JDK_BUILD = "2"
 JDK_DIR_NAME = f"{JDK_RELEASE}+{JDK_BUILD}"
 
 
+def get_jdk_dir() -> Path:
+    """
+    Return the directory where Flet installs its JDK.
+
+    Returns:
+        `~/java/<release>+<build>`, whether or not it exists.
+    """
+
+    return Path.home() / "java" / JDK_DIR_NAME
+
+
 def get_java_home():
     """
     Return the `JAVA_HOME` environment variable value, if set.
@@ -132,7 +143,7 @@ def install_jdk(log, progress: Optional[Progress] = None):
         f"{JDK_RELEASE}_{JDK_BUILD}.{ext}"
     )
 
-    install_dir = Path.home() / "java" / JDK_DIR_NAME
+    install_dir = get_jdk_dir()
 
     # Step 4: Check if JDK is already installed
     if not install_dir.exists():

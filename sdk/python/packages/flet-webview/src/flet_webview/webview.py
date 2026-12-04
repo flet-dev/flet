@@ -109,11 +109,7 @@ class WebView(ft.LayoutControl):
     `str` and contains the URL.
 
     Note:
-        - On web this also fires when the browser refused to show the page.
-        - On web with the
-          [`canvaskit` renderer](https://flet.dev/docs/publish/web/static-website/#web-renderer),
-          while :attr:`on_scroll` is set, this does not fire for a page from
-          another origin or for a `POST` response.
+        On web this also fires when the browser refused to show the page.
     """
 
     on_web_resource_error: Optional[ft.ControlEventHandler["WebView"]] = None
@@ -141,11 +137,7 @@ class WebView(ft.LayoutControl):
     `int` and contains the progress value.
 
     Note:
-        - On Windows and web the progress is only ever `0` or `100`.
-        - On web with the
-          [`canvaskit` renderer](https://flet.dev/docs/publish/web/static-website/#web-renderer),
-          while :attr:`on_scroll` is set, a page from another origin reports
-          only `0`, and :attr:`on_page_ended` does not fire for it.
+        On Windows and web the progress is only ever `0` or `100`.
     """
 
     on_url_change: Optional[ft.ControlEventHandler["WebView"]] = None
@@ -168,12 +160,6 @@ class WebView(ft.LayoutControl):
         - Not supported on macOS.
         - On web it fires only for same-origin pages and HTML loaded with
           :meth:`load_html`.
-        - On web with the
-          [`canvaskit` renderer](https://flet.dev/docs/publish/web/static-website/#web-renderer),
-          setting this handler keeps :attr:`on_page_ended` from firing for pages
-          from another origin and for `POST` responses. `canvaskit` is the
-          default for static web apps, and the renderer `auto` picks in browsers
-          not based on Chromium.
         - On Android :attr:`~flet_webview.WebViewScrollEvent.x` and
           :attr:`~flet_webview.WebViewScrollEvent.y` are physical pixels: the
           page's `window.scrollX` and `window.scrollY` multiplied by
@@ -402,9 +388,6 @@ class WebView(ft.LayoutControl):
               by the app itself, so the browser's cross-origin (CORS) rules apply
               to it. Where the WebView is sandboxed (see the notes on
               [`WebView`][flet_webview.WebView]), it raises an error instead.
-            - On Windows a :attr:`~flet_webview.RequestMethod.POST` request fails
-              and fires :attr:`on_web_resource_error`, because it is sent without
-              a body.
         """
         await self._invoke_method(
             "load_request", arguments={"url": url, "method": method}

@@ -20,8 +20,13 @@ def run(
     """
     Execute a subprocess command with optional streamed logging.
 
+    Without `input`, the command's standard input is empty (`DEVNULL`), so a
+    command that asks for input fails instead of waiting for an answer that can
+    never come.
+
     On Windows, the console output code page is temporarily switched to UTF-8
-    while the command runs, then restored.
+    while the command runs, then restored, also when the command fails or is
+    interrupted.
 
     Args:
         args: Command and arguments passed to the subprocess.
@@ -50,63 +55,59 @@ def run(
         previousCp = windll.kernel32.GetConsoleOutputCP()
         windll.kernel32.SetConsoleOutputCP(65001)
 
-    cmd_env = None
-    if env is not None:
-        cmd_env = os.environ.copy()
-        for k, v in env.items():
-            cmd_env[k] = v
+    try:
+        cmd_env = None
+        if env is not None:
+            cmd_env = os.environ.copy()
+            for k, v in env.items():
+                cmd_env[k] = v
 
-    if capture_output:
-        process = subprocess.run(
-            args,
-            cwd=cwd,
-            input=input,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            env=cmd_env,
-            errors="replace",
-        )
-    else:
-        process = subprocess.Popen(
-            args,
-            cwd=cwd,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            env=cmd_env,
-            errors="replace",
-        )
+        if capture_output:
+            process = subprocess.run(
+                args,
+                cwd=cwd,
+                input=input,
+                # `input` brings its own stdin pipe, and `run` refuses both.
+                stdin=subprocess.DEVNULL if input is None else None,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=cmd_env,
+                errors="replace",
+            )
+        else:
+            process = subprocess.Popen(
+                args,
+                cwd=cwd,
+                stdin=subprocess.DEVNULL if input is None else subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                env=cmd_env,
+                errors="replace",
+            )
 
-        if input is not None:
-            # The process may exit or close its standard input before reading it all
-            with contextlib.suppress(OSError):
-                process.stdin.write(input)
-                process.stdin.close()
+            if input is not None:
+                # The process may exit or close its standard input before reading it all
+                with contextlib.suppress(OSError):
+                    process.stdin.write(input)
+                    process.stdin.close()
 
-        try:
-            while True:
-                stdout_line = process.stdout.readline()
+            try:
+                # Reads until the command closes its output. A command that closes
+                # it and keeps running is then waited for without polling.
+                for stdout_line in process.stdout:
+                    if log:
+                        log(stdout_line.rstrip())
+                process.stdout.close()
+                process.wait()
+            except KeyboardInterrupt:
+                process.terminate()
+                raise
 
-                # Log or print lines if a log function is provided
-                if stdout_line and log:
-                    log(stdout_line.rstrip())
-
-                # Break when the process ends and buffers are empty
-                if not stdout_line and process.poll() is not None:
-                    break
-        except KeyboardInterrupt:
-            process.terminate()
-            raise
-
-        # Wait for the process to finish
-        process.stdout.close()
-        process.wait()
-
-    if is_windows():
-        # Restore the previous output console code page.
-        windll.kernel32.SetConsoleOutputCP(previousCp)
-
-    return process
+        return process
+    finally:
+        if is_windows():
+            # Restore the previous output console code page.
+            windll.kernel32.SetConsoleOutputCP(previousCp)

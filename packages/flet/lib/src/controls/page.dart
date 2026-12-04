@@ -99,6 +99,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     super.initState();
 
     WidgetsBinding.instance.addObserver(this);
+    widget.control.backend.pageNavigatorKey = _navigatorKey;
     _updateMultiViews();
 
     _routeParser = RouteParser();
@@ -230,6 +231,9 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
   @override
   void dispose() {
     debugPrint("Page.dispose: ${widget.control.id}");
+    if (identical(widget.control.backend.pageNavigatorKey, _navigatorKey)) {
+      widget.control.backend.pageNavigatorKey = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     _routeState.removeListener(_routeChanged);
     _appLifecycleListener.dispose();
@@ -302,8 +306,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         _embeddedWindow?.dispose();
         _embeddedWindow = EmbeddedWindowService(
           control: pageWindow,
-          onAction: (name, args) =>
-              _embeddedScope?.onWindowAction(name, args),
+          onAction: (name, args) => _embeddedScope?.onWindowAction(name, args),
         );
       } else if (pageWindow == null && _embeddedWindow != null) {
         _embeddedWindow?.dispose();
@@ -654,8 +657,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     // the window it draws - or nowhere. `null` makes WidgetsApp skip its
     // `Title` widget on the web, which would otherwise overwrite the host
     // page's browser tab title.
-    String? windowTitle =
-        _isEmbedded ? null : control.getString("title", "")!;
+    String? windowTitle = _isEmbedded ? null : control.getString("title", "")!;
 
     var newLightTheme = control.getTheme("theme", context, Brightness.light);
     var newDarkTheme = control.getString("dark_theme") == null

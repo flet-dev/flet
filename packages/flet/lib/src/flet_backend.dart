@@ -117,6 +117,11 @@ class FletBackend extends ChangeNotifier {
   final Tester? tester;
   final Map<String, GlobalKey> globalKeys = {};
 
+  /// The page's own navigator, set by the page while it is mounted. Services
+  /// use it to show something over the app that isn't a control, such as
+  /// WebAuth's prompt when the browser blocked its sign-in window.
+  GlobalKey<NavigatorState>? pageNavigatorKey;
+
   final WeakValueMap<int, Control> controlsIndex = WeakValueMap<int, Control>();
   final int? _reconnectIntervalMs;
   final int? _reconnectTimeoutMs;
@@ -384,8 +389,8 @@ class FletBackend extends ChangeNotifier {
     }
     final waiter = _IdleWaiter(idleMs);
     _idleWaiter = waiter;
-    waiter.timeoutTimer = Timer(
-        Duration(milliseconds: timeoutMs), () => _completeIdle(waiter, "timeout"));
+    waiter.timeoutTimer = Timer(Duration(milliseconds: timeoutMs),
+        () => _completeIdle(waiter, "timeout"));
     if (!isLoading && error.isNotEmpty) {
       _completeIdle(waiter, "error", error);
     } else if (!requireUpdate) {
@@ -608,13 +613,11 @@ class FletBackend extends ChangeNotifier {
         // `embedded` lets the app's own code know it is running as a guest
         // inside another Flet app, so it can skip things the host owns -
         // window management above all. The framework keys off it too.
-        page.update(
-            {
-              "route": newRoute,
-              "platform": platform,
-              "embedded": controlId != null
-            },
-            shouldNotify: false);
+        page.update({
+          "route": newRoute,
+          "platform": platform,
+          "embedded": controlId != null
+        }, shouldNotify: false);
 
         // connect to the server
         connect();
