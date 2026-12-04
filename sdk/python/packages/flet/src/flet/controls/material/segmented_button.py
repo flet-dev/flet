@@ -27,6 +27,8 @@ class Segment(Control):
     value: str
     """
     Used to identify this segment.
+
+    :attr:`flet.SegmentedButton.selected` holds the values of the selected segments.
     """
 
     icon: Optional[IconDataOrControl] = None
@@ -78,12 +80,15 @@ class SegmentedButton(LayoutControl):
     The segments of this button.
 
     Raises:
-        ValueError: If it does not contain at least one visible `Segment`.
+        ValueError: If it does not contain at least one visible
+            :class:`~flet.Segment`.
     """
 
     style: Optional[ButtonStyle] = None
     """
     Customizes this button's appearance.
+
+    See :class:`~flet.ButtonStyle`.
     """
 
     allow_empty_selection: bool = False
@@ -91,11 +96,11 @@ class SegmentedButton(LayoutControl):
     A boolean value that indicates if having no selected segments is allowed.
 
     If `True`, then it is acceptable for none of the segments to be selected and also
-    that `selected` can be empty.
+    that :attr:`selected` can be empty.
 
     If `False` (the default), there must be at least one segment selected. If the user
-    taps on the only selected segment it will not be deselected, and `on_change` will
-    not be called.
+    taps on the only selected segment it will not be deselected, and :attr:`on_change`
+    will not be called.
 
     Raises:
         ValueError: If :attr:`selected` is empty while
@@ -107,8 +112,8 @@ class SegmentedButton(LayoutControl):
     A boolean value that indicates if multiple segments can be selected at one time.
 
     If `True`, more than one segment can be selected. When selecting a segment, the
-    other `selected` segments will stay selected. Selecting an already selected segment
-    will unselect it.
+    other :attr:`selected` segments will stay selected. Selecting an already selected
+    segment will unselect it.
 
     If `False` (the default), only one segment may be selected at a time. When a segment
     is selected, any previously selected segment will be unselected.
@@ -122,8 +127,9 @@ class SegmentedButton(LayoutControl):
         field(default_factory=set)
     )
     """
-    The `Segment.value`s of the selected segments. It is updated when the user
-    (un)selects a segment.
+    The :attr:`~flet.Segment.value` of each selected segment.
+
+    It is updated when the user (un)selects a segment from the UI.
 
     Raises:
         ValueError: If :attr:`selected` violates the constraints defined by
@@ -133,37 +139,37 @@ class SegmentedButton(LayoutControl):
 
     selected_icon: Optional[IconDataOrControl] = None
     """
-    An `Icon` control that is used to indicate a segment is selected.
+    An :class:`~flet.Icon` control that is used to indicate a segment is selected.
 
-    If `show_selected_icon` is `True` then for `selected` segments this icon will be
-    shown before the `Segment.label`, replacing the `Segment.icon` if it is specified.
+    If :attr:`show_selected_icon` is `True` then for :attr:`selected` segments this
+    icon will be shown before the :attr:`flet.Segment.label`, replacing the
+    :attr:`flet.Segment.icon` if it is specified.
 
-    Defaults to an `Icon` with the `CHECK` icon.
+    Defaults to an :class:`~flet.Icon` with :attr:`flet.Icons.CHECK`.
     """
 
     show_selected_icon: bool = True
     """
-    A boolean value that indicates if the `selected_icon` is displayed on the \
-    `selected` segments.
+    A boolean value that indicates if the :attr:`selected_icon` is displayed on the
+    :attr:`selected` segments.
 
-    If `True`, the `selected_icon` will be displayed at the start of the `selected`
-    segments.
+    If `True`, the :attr:`selected_icon` will be displayed at the start of the
+    :attr:`selected` segments.
 
-    If `False`, then the `selected_icon` is not used and will not be displayed on
-    `selected` segments.
+    If `False`, then the :attr:`selected_icon` is not used and will not be displayed
+    on :attr:`selected` segments.
     """
 
     direction: Optional[Axis] = None
     """
-    The orientation of the button's `segments`.
+    The orientation of the button's :attr:`segments`.
 
-    Defaults
-    to `Axis.HORIZONTAL`.
+    Defaults to :attr:`flet.Axis.HORIZONTAL`.
     """
 
     padding: Optional[PaddingValue] = None
     """
-    Defines the button's size and padding. If specified, the button expands to fill \
+    Defines the button's size and padding. If specified, the button expands to fill
     its parent's space with this padding.
 
     When `None`, the button adopts its intrinsic content size.
@@ -176,7 +182,8 @@ class SegmentedButton(LayoutControl):
     Called when the selection changes.
 
     The :attr:`flet.Event.data` property of the event handler argument
-    contains a list of strings identifying the selected segments.
+    contains a list of the :attr:`flet.Segment.value` of each selected segment, and
+    :attr:`selected` holds them as a set.
     """
 
     __validation_rules__: ValidationRules = (
