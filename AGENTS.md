@@ -75,7 +75,8 @@ cd sdk/python && uv run --no-dev --group test pytest packages/*/tests
 ```
 
 Pass the `packages/*/tests` paths. A bare `uv run pytest` also collects integration tests and
-templates. `task test` runs only `packages/flet/tests`.
+templates. In `sdk/python`, `task test` runs only `packages/flet/tests`; from the repo root, it runs
+the same scope as CI.
 
 Dart tests of `packages/flet`, as CI runs them:
 

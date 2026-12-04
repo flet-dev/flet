@@ -40,16 +40,19 @@ git clone https://github.com/flet-dev/flet
 
 A `Taskfile.yml` at the repo root wraps the commands used below (and in CI) for
 day-to-day development on **Linux** (including WSL2), **macOS**, and
-**Windows**. Run `task` / `task --list` (or `task list`) to list all targets:
+**Windows**. Install [Task](https://taskfile.dev/installation/) first
+(`brew install go-task` on macOS, `choco install go-task` or
+`scoop install task` on Windows; the installation page lists the Linux
+options), then run `task` / `task --list` (or `task list`) to list all targets:
 
 ```bash
 task setup               # any OS: uv sync + fvm install + flutter pub get
-task setup-linux         # Linux/WSL2 only: apt packages for the Linux client
+task setup-linux         # Linux/WSL2 only: apt packages for the Linux client (after uv sync)
 task setup-macos         # macOS only: check Xcode / CocoaPods
 task setup-windows       # Windows only: check git, uv, fvm, MSVC
 task doctor              # check uv, Flutter and connected devices
 task test-unit           # Python unit tests (task test-integration for integration tests)
-task lint                # Ruff check (task format to format)
+task lint                # pre-commit hooks on staged files (task lint -- <files> for others)
 task client-build        # build the Flutter client for this host OS
 task client-build-web    # build the web client
 task client-run          # run the local Flutter client (DEVICE defaults to host OS)
@@ -65,8 +68,10 @@ task dev-client                           # terminal 2: local Flutter client
 ```
 
 The root Taskfile is a thin wrapper: every task runs the same `uv`,
-`fvm flutter`, `pytest` or `yarn` command documented in this guide. Python-only
-tasks also remain in `sdk/python/Taskfile.yml`.
+`fvm flutter`, `pytest`, `pre-commit` or `yarn` command used in this guide
+and in CI. Python-only tasks also remain in `sdk/python/Taskfile.yml`, where
+`task test` runs only the `flet` package's tests; from the repo root it runs
+every package's tests, as CI does.
 
 ## Python SDK
 
@@ -396,7 +401,8 @@ uv run --group test pytest packages/*/tests
 
 This section outlines how to prepare a fresh Linux (Ubuntu/Debian) environment
 for Flet development, including on WSL2. It mirrors the macOS section above.
-On Debian/Ubuntu, steps 1 and 6 are also available as `task setup-linux` (see
+On Debian/Ubuntu, once uv is installed and `uv sync` has run (step 5),
+`task setup-linux` installs the packages of steps 1 and 6 in one go (see
 [Taskfile for common tasks](#taskfile-for-common-tasks)).
 
 ### Prerequisites
@@ -405,6 +411,7 @@ On Debian/Ubuntu, steps 1 and 6 are also available as `task setup-linux` (see
 * **git**: https://git-scm.com/downloads
 * **Flutter**: https://docs.flutter.dev/get-started/install/linux
 * **FVM** - Flutter Version Manager: https://fvm.app/documentation/getting-started/installation
+* **Task** (optional, for the `task` shortcuts): https://taskfile.dev/installation/
 * **Visual Studio Code**: https://code.visualstudio.com/
 
 ### 1. Install system packages
@@ -416,12 +423,11 @@ failure). Install them before installing Flutter:
 ```bash
 sudo apt-get update
 sudo apt-get install -y curl git unzip xz-utils zip libglu1-mesa
-sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev g++
 ```
 
-> On newer Ubuntu releases the C++ standard library package may be named
-> after a newer GCC (for example `libstdc++-14-dev`); installing your
-> distribution's default `libstdc++-*-dev` is fine.
+`g++` brings the C++ standard library headers of your distribution's default
+GCC, which `clang` needs.
 
 ### 2. Clone the repository
 
@@ -492,13 +498,12 @@ CMake Error at .../FindPkgConfig.cmake (message):
 Unable to generate build files
 ```
 
-Do not copy a package list from an issue or doc: the canonical list is
-`linux_dependencies` in `sdk/python/packages/flet-cli/src/flet_cli/utils/linux_deps.py`,
-the same list CI installs (`.github/workflows/ci.yml`), and the CLI reports
-it, so it cannot go stale. `jq` is not installed on a fresh Ubuntu system,
-so parse the JSON with `python3`. Resolve the list first and check that it is
-nonempty — if `uv` is missing or the CLI fails, an empty substitution would
-let `apt-get` succeed while installing nothing:
+The packages are listed in `linux_dependencies`
+(`sdk/python/packages/flet-cli/src/flet_cli/utils/linux_deps.py`), the list
+CI installs. The command below asks the Flet CLI for it, so it stays current.
+It reads the JSON with `python3`, since `jq` isn't installed on a fresh
+Ubuntu system, and stops when the list comes back empty (for example, when
+uv is missing) instead of letting `apt-get` succeed while installing nothing:
 
 ```bash
 deps=$(uv run --project sdk/python/packages/flet-cli flet --version --json \
@@ -589,10 +594,8 @@ are installed, day-to-day commands can be run with `task` from **CMD** or
   Windows desktop client:
   https://visualstudio.microsoft.com/downloads/
 * **FVM** - Flutter Version Manager: https://fvm.app/documentation/getting-started/installation
-* **Task** — so `task` works from CMD and PowerShell:
+* **Task** — so `task` works from CMD and PowerShell (installed in step 7):
   https://taskfile.dev/installation/
-  * Chocolatey: `choco install go-task`
-  * Scoop: `scoop install task`
 * **Node.js 24** (optional, for the docs website): https://nodejs.org/
 * **Visual Studio Code**: https://code.visualstudio.com/
 
@@ -677,8 +680,6 @@ uv sync
 cd ..\..
 ```
 
-Or from the repo root after Task is installed: `task setup-python`.
-
 ### 7. Install Task
 
 So that `task` works the same from CMD and PowerShell:
@@ -717,23 +718,25 @@ Flutter uses — `cl.exe` need not be on `PATH` in a normal terminal).
 ### 9. Set environment variables
 
 Open **System Properties → Environment Variables** and add user variables
-(replace `{path-to-flet}` with your clone, e.g. `C:\src\flet`):
+(replace `{path-to-flet}` with your clone, e.g. `C:\src\flet`, and `x64` with
+`arm64` on ARM machines):
 
 | Variable | Value |
 |---|---|
 | `FLET_VIEW_PATH` | `{path-to-flet}\client\build\windows\x64\runner\Release` |
 | `FLET_WEB_PATH` | `{path-to-flet}\client\build\web` |
 
-Or in PowerShell for the current user (persist across sessions):
+Or in PowerShell for the current user (persist across sessions), here for a
+clone in `C:\src\flet`:
 
 ```powershell
 [Environment]::SetEnvironmentVariable(
   "FLET_VIEW_PATH",
-  "$env:USERPROFILE\src\flet\client\build\windows\x64\runner\Release",
+  "C:\src\flet\client\build\windows\x64\runner\Release",
   "User")
 [Environment]::SetEnvironmentVariable(
   "FLET_WEB_PATH",
-  "$env:USERPROFILE\src\flet\client\build\web",
+  "C:\src\flet\client\build\web",
   "User")
 ```
 

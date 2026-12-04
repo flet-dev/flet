@@ -78,22 +78,29 @@ tasks:
           echo "sdk/python/packages/flet-cli/src/flet_cli/utils/linux_deps.py."
           exit 1
         fi
-      - sudo apt-get update
-      - |
-        sudo apt-get install -y --no-install-recommends \
-          curl git unzip xz-utils zip libglu1-mesa \
-          clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+        # The native library list comes from the flet CLI, so uv must be set
+        # up before anything is installed.
+        if ! command -v uv >/dev/null 2>&1; then
+          echo "uv not found. Install it and run task setup-python first."
+          echo "See CONTRIBUTING.md → New Linux environment for Flet developer."
+          exit 1
+        fi
       # Native libraries for Flet plugins — same list CI installs, via
       # `flet --version --json` (no jq required). Fail if discovery is empty.
+      # g++ brings the default libstdc++ headers, which clang needs.
       - |
         deps=$(uv run --project {{.FLET_CLI_PROJECT}} flet --version --json \
           | {{.PYTHON}} -c "import json,sys; print(' '.join(json.load(sys.stdin)['linux_dependencies']))")
         if [ -z "$deps" ]; then
           echo "Failed to resolve linux_dependencies from flet --version --json."
-          echo "Install uv and run task setup-python first, then retry setup-linux."
+          echo "Run task setup-python first, then retry setup-linux."
           exit 1
         fi
-        sudo apt-get install -y --no-install-recommends $deps
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          curl git unzip xz-utils zip libglu1-mesa \
+          clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev g++ \
+          $deps
 
   setup-macos:
     desc: "[macOS] Check Xcode / CocoaPods prerequisites"
@@ -103,9 +110,11 @@ tasks:
           echo "setup-macos is for macOS only (detected: {{OS}}). Use setup-linux or setup-windows."
           exit 1
         fi
-        if ! command -v xcodebuild >/dev/null 2>&1; then
-          echo "Xcode not found. Install from the Mac App Store, then run:"
-          echo "  xcode-select --install"
+        # /usr/bin/xcodebuild also exists with only the Command Line Tools,
+        # where it fails: run it to check that Xcode itself is selected.
+        if ! xcodebuild -version >/dev/null 2>&1; then
+          echo "Xcode not found or not selected. Install it from the Mac App Store, then run:"
+          echo "  sudo xcode-select --switch /Applications/Xcode.app"
           exit 1
         fi
         if ! xcode-select -p >/dev/null 2>&1; then
@@ -135,29 +144,23 @@ tasks:
             missing=1
           fi
         done
-        # Flutter discovers VS via vswhere; cl.exe is often absent from a normal
-        # terminal PATH even when the C++ workload is installed.
-        vswhere=""
-        for candidate in \
-          "/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" \
-          "/c/Program Files/Microsoft Visual Studio/Installer/vswhere.exe"; do
-          if [ -x "$candidate" ]; then
-            vswhere="$candidate"
-            break
-          fi
-        done
-        if [ -n "$vswhere" ]; then
-          if ! "$vswhere" -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>/dev/null | grep -q .; then
+        # Flutter finds Visual Studio with vswhere, which the Visual Studio
+        # Installer always puts at this path; cl.exe is usually not on PATH in
+        # a normal terminal. Task runs this script in its own shell, not Git
+        # Bash, so the path is a Windows one, checked with -f (not -x), and
+        # the output is tested directly (grep may not be on PATH).
+        vswhere="C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+        if [ -f "$vswhere" ]; then
+          vs=$("$vswhere" -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
+          if [ -z "$vs" ]; then
             echo "Visual Studio with \"Desktop development with C++\" not found (via vswhere)."
             echo "Install the C++ workload — see CONTRIBUTING.md → New Windows environment."
             missing=1
           fi
-        elif command -v cl >/dev/null 2>&1; then
-          : # MSVC on PATH (e.g. Developer PowerShell) — OK
         else
-          echo "Could not find vswhere or cl.exe — Visual Studio C++ tools may be missing."
-          echo "(Advisory only if flutter doctor already reports VS OK.) Install the C++"
-          echo "workload, or open an \"x64 Native Tools\" / Developer PowerShell."
+          echo "Visual Studio not found (no vswhere.exe). Install Visual Studio or the Build"
+          echo "Tools with \"Desktop development with C++\" — see CONTRIBUTING.md → New Windows environment."
+          missing=1
         fi
         if [ "$missing" -ne 0 ]; then exit 1; fi
         echo "Windows prerequisites look OK (git, uv, fvm, Visual Studio C++)."
@@ -224,18 +227,15 @@ tasks:
         fi
 
   lint:
-    desc: Lint Python code with Ruff
-    dir: "{{.PYTHON_DIR}}"
+    desc: "Lint and format staged files with the pre-commit hooks (or files after --)"
+    aliases: [format]
     cmds:
-      # --no-fix: workspace sets fix=true; exclude Jinja Cookiecutter templates.
-      - uv run ruff check --no-fix --exclude templates .
-
-  format:
-    desc: Format Python code with Ruff
-    dir: "{{.PYTHON_DIR}}"
-    cmds:
-      - uv run ruff format --exclude templates .
-      - uv run ruff check --fix --exclude templates .
+      # The hooks are the formatting rules (Ruff, ruff-format, sort-all,
+      # whitespace, typos). They run on the files of a change only: the
+      # existing code isn't free of lint errors, so a whole-tree run fails and
+      # rewrites files the change doesn't touch. Paths are relative to the
+      # repo root, e.g. `task lint -- sdk/python/packages/flet/src/flet/app.py`.
+      - uv run --project {{.PYTHON_DIR}} pre-commit run --config {{.PYTHON_DIR}}/.pre-commit-config.yaml {{if .CLI_ARGS}}--files {{.CLI_ARGS}}{{end}}
 
   pre-commit:
     desc: Install pre-commit hooks
@@ -243,13 +243,6 @@ tasks:
     dir: "{{.PYTHON_DIR}}"
     cmds:
       - uv run pre-commit install
-
-  pre-commit-run:
-    desc: Run pre-commit hooks on all files
-    aliases: [run-pc]
-    dir: "{{.PYTHON_DIR}}"
-    cmds:
-      - uv run pre-commit run --all-files
 
   # ---------------------------------------------------------------------------
   # Flutter client
