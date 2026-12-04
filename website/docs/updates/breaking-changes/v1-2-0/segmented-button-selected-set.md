@@ -29,7 +29,37 @@ again, as it was before 1.0.
 
 ## Migration guide
 
-Pass a set:
+Read the selection without an index.
+
+Before:
+
+```python
+def handle_change(e: ft.Event[ft.SegmentedButton]):
+    value = e.control.selected[0]
+```
+
+After:
+
+```python
+def handle_change(e: ft.Event[ft.SegmentedButton]):
+    value = next(iter(e.control.selected), None)
+```
+
+With single selection, the set holds at most one value, so this takes that value,
+or `None` when [`allow_empty_selection`][flet.SegmentedButton.allow_empty_selection]
+lets the user clear the selection. With
+[`allow_multiple_selection`][flet.SegmentedButton.allow_multiple_selection], a set
+has no order: use `sorted(e.control.selected)` when you need one.
+
+Check for a segment with `in`, which works on both lists and sets:
+
+```python
+if "week" in button.selected:
+    ...
+```
+
+A list still works when you create the button or assign `selected`, but a set
+matches the property's type:
 
 ```python
 ft.SegmentedButton(
@@ -39,20 +69,6 @@ ft.SegmentedButton(
         ft.Segment(value="week", label="Week"),
     ],
 )
-```
-
-Read the selection without an index. For a single selection:
-
-```python
-def handle_change(e: ft.Event[ft.SegmentedButton]):
-    value = next(iter(e.control.selected))
-```
-
-Check for a segment with `in`, which works on both lists and sets:
-
-```python
-if "week" in button.selected:
-    ...
 ```
 
 ## Timeline
