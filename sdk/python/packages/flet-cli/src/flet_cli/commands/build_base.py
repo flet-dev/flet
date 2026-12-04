@@ -90,6 +90,12 @@ from flet_cli.utils.python_versions import (
     UnsupportedPythonVersionError,
     resolve_python_version,
 )
+from flet_cli.utils.rive_native import (
+    RIVE_NATIVE_WASM_HOST,
+    RiveEngineError,
+    ensure_rive_native,
+    rive_native_wasm_version,
+)
 from flet_cli.utils.web_fonts import defer_web_fonts
 
 DEFAULT_TEMPLATE_URL = (
@@ -603,7 +609,8 @@ class BaseBuildCommand(BaseFlutterCommand):
             dest="no_cdn",
             action="store_true",
             default=False,
-            help="Disable loading of CanvasKit, Pyodide and fonts from CDN "
+            help="Disable loading of CanvasKit, Pyodide and fonts from CDN. "
+            "The Rive engine is always bundled with apps that use Rive "
             "[env: FLET_WEB_NO_CDN=]",
         )
         parser.add_argument(
@@ -4132,6 +4139,7 @@ class BaseBuildCommand(BaseFlutterCommand):
             if self.target_platform == "web":
                 self.prune_cdn_assets()
                 self.defer_web_fonts()
+                self.bundle_rive_engine()
                 if self.assets_path.exists():
                     # copy `assets` directory contents to the output directory
                     copy_tree(str(self.assets_path), str(self.out_dir))
@@ -4139,6 +4147,29 @@ class BaseBuildCommand(BaseFlutterCommand):
                 self.rename_android_build_outputs()
 
             console.log(f"Copied build {self.emojis['checkmark']}")
+
+    def bundle_rive_engine(self):
+        """
+        Copy the Rive engine into the build output when the app uses Rive.
+
+        The web client is compiled to load the engine from
+        `RIVE_NATIVE_WASM_HOST` on the app's own server, in CDN mode too
+        (see `flet_cli.utils.rive_native`).
+        """
+        version = rive_native_wasm_version(self.flutter_dir)
+        if version is None:
+            return
+
+        try:
+            ensure_rive_native(version, self.out_dir / RIVE_NATIVE_WASM_HOST)
+        except RiveEngineError as e:
+            self.cleanup(1, str(e))
+
+        if self.verbose > 0:
+            console.log(
+                f"Rive engine {version} copied to {RIVE_NATIVE_WASM_HOST}",
+                style=verbose1_style,
+            )
 
     def defer_web_fonts(self):
         """

@@ -255,6 +255,9 @@ FLET_WEB_RENDERER="skwasm"
 By default, Pyodide, CanvasKit, and fonts are loaded from CDNs to keep the output
 small. Disable CDN loading for offline or air-gapped deployments.
 
+The Rive engine that `Rive` controls need is not affected by this setting: an app
+that uses `flet-rive` always loads it from its own server.
+
 #### Resolution order
 
 CDN loading is disabled in the following order of precedence:
