@@ -5,6 +5,7 @@ Thank you for your interest in contributing to Flet!
 ## Contents
 
 - [Clone repo](#clone-repo)
+- [Taskfile for common tasks](#taskfile-for-common-tasks)
 - [Python SDK](#python-sdk)
   - [Install uv](#install-uv)
   - [Open worker directory](#open-worker-directory)
@@ -26,13 +27,46 @@ Thank you for your interest in contributing to Flet!
   - [Hotfixes](#hotfixes)
   - [Release preparation steps](#release-preparation-steps)
 - [New macOS environment for Flet developer](#new-macos-environment-for-flet-developer)
-- [Linux environment for Flet developer](#linux-environment-for-flet-developer)
+- [New Linux environment for Flet developer](#new-linux-environment-for-flet-developer)
+- [New Windows environment for Flet developer](#new-windows-environment-for-flet-developer)
 
 ## Clone repo
 
 ```
 git clone https://github.com/flet-dev/flet
 ```
+
+## Taskfile for common tasks
+
+A `Taskfile.yml` at the repo root wraps the commands used below (and in CI) for
+day-to-day development on **Linux** (including WSL2), **macOS**, and
+**Windows**. Run `task` / `task --list` (or `task list`) to list all targets:
+
+```bash
+task setup               # any OS: uv sync + fvm install + flutter pub get
+task setup-linux         # Linux/WSL2 only: apt packages for the Linux client
+task setup-macos         # macOS only: check Xcode / CocoaPods
+task setup-windows       # Windows only: check git, uv, fvm, MSVC
+task doctor              # check uv, Flutter and connected devices
+task test-unit           # Python unit tests (task test-integration for integration tests)
+task lint                # Ruff check (task format to format)
+task client-build        # build the Flutter client for this host OS
+task client-build-web    # build the web client
+task client-run          # run the local Flutter client (DEVICE defaults to host OS)
+task docs-serve          # documentation website with hot reload (task docs-build to build)
+```
+
+Debugging an app against local sources still takes two terminals, as
+described in [Running the Flutter client](#running-the-flutter-client):
+
+```bash
+task dev-python APP=playground/hello.py   # terminal 1: Python app on port 8550
+task dev-client                           # terminal 2: local Flutter client
+```
+
+The root Taskfile is a thin wrapper: every task runs the same `uv`,
+`fvm flutter`, `pytest` or `yarn` command documented in this guide. Python-only
+tasks also remain in `sdk/python/Taskfile.yml`.
 
 ## Python SDK
 
@@ -143,7 +177,7 @@ export FLET_WEB_PATH="$HOME/{path-to-flet}/flet/client/build/web"
   - as "Variable name", enter `FLET_VIEW_PATH`, and as "Value", `{path-to-flet}\flet\client\build\windows\x64\runner\Release`
   - as "Variable name", enter `FLET_WEB_PATH`, and as "Value", `{path-to-flet}\flet\client\build\web`
 
-- On Linux (in `~/.bash_profile` or any other profile script)*:
+- On Linux (in `~/.bashrc` or any other profile script)*:
 ```
 # Flet
 export FLET_VIEW_PATH="$HOME/{path-to-flet}/flet/client/build/linux/{arch}/release/bundle"
@@ -172,6 +206,16 @@ First, run `printenv | grep FLET` (or `gci env:* | findstr FLET` on Windows) in 
     fvm flutter build macos
     ```
     When the build is complete, you should see the Flet bundle in the `FLET_VIEW_PATH`. (Running it will open a blank window.)
+-  To build the Flutter client for Linux, run:
+    ```
+    fvm flutter build linux
+    ```
+    When the build is complete, you should see the Flet bundle in the `FLET_VIEW_PATH`. This requires the system packages listed in [New Linux environment for Flet developer](#new-linux-environment-for-flet-developer) — without them the build fails during CMake configuration (for example, `gstreamer-1.0` not found, reported by a plugin such as `audioplayers_linux`).
+-  To build the Flutter client for Windows, run:
+    ```
+    fvm flutter build windows
+    ```
+    When the build is complete, you should see the Flet bundle in the `FLET_VIEW_PATH`. This requires Visual Studio with the "Desktop development with C++" workload — see [New Windows environment for Flet developer](#new-windows-environment-for-flet-developer).
 -  To build the Flutter client for Web, run the below command:
     ```
     fvm flutter build web --wasm
@@ -345,7 +389,10 @@ uv run pytest
 
 ## New Linux environment for Flet developer
 
-This section outlines how to prepare a fresh Linux (Ubuntu/Debian) environment for Flet development.
+This section outlines how to prepare a fresh Linux (Ubuntu/Debian) environment
+for Flet development, including on WSL2. It mirrors the macOS section above.
+On Debian/Ubuntu, steps 1 and 6 are also available as `task setup-linux` (see
+[Taskfile for common tasks](#taskfile-for-common-tasks)).
 
 ### Prerequisites
 
@@ -355,9 +402,11 @@ This section outlines how to prepare a fresh Linux (Ubuntu/Debian) environment f
 * **FVM** - Flutter Version Manager: https://fvm.app/documentation/getting-started/installation
 * **Visual Studio Code**: https://code.visualstudio.com/
 
-### Install system packages
+### 1. Install system packages
 
-Tools needed to download Flutter and build the Linux desktop client:
+Flutter's own Linux prerequisites and the Linux desktop toolchain are needed
+before Flutter can build anything (`cmake` missing is the usual first
+failure). Install them before installing Flutter:
 
 ```bash
 sudo apt-get update
@@ -365,63 +414,104 @@ sudo apt-get install -y curl git unzip xz-utils zip libglu1-mesa
 sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
 ```
 
-### Clone the repository
+> On newer Ubuntu releases the C++ standard library package may be named
+> after a newer GCC (for example `libstdc++-14-dev`); installing your
+> distribution's default `libstdc++-*-dev` is fine.
+
+### 2. Clone the repository
 
 ```bash
 git clone https://github.com/flet-dev/flet.git
 cd flet
 ```
 
-### Install Flutter
+> **WSL2:** clone into the Linux filesystem (for example `~/flet`), not under
+> `/mnt/c/...`. Files on `/mnt/c` are much slower for Flutter/Gradle builds,
+> and a Windows Flutter installation shows up there as Windows (`.exe`)
+> binaries that cannot build a Linux client. After setup, `which flutter`
+> must not print a `/mnt/c/...` path.
 
-Follow the [official guide](https://docs.flutter.dev/get-started/install/linux) to install Flutter, then add it to `PATH` in `~/.bashrc`:
+### 3. Install Flutter
+
+Follow the [official guide](https://docs.flutter.dev/get-started/install/linux)
+to install Flutter, then add it to `PATH` in `~/.bashrc`:
 
 ```bash
 export PATH="$HOME/flutter/bin:$PATH"
 ```
 
-### Install FVM
+Reload with `source ~/.bashrc`. This Flutter is only the bootstrap used to
+install FVM in the next step; Flet itself builds with the pinned version.
+
+### 4. Install FVM
+
+The commands in this guide are run as `fvm flutter ...`, but FVM itself is
+not part of Flutter. Install it with Dart, then make sure its bin directory
+is on `PATH`:
 
 ```bash
 dart pub global activate fvm
+export PATH="$PATH:$HOME/.pub-cache/bin"   # add this to ~/.bashrc too
 ```
 
-Add the pub cache to `PATH` in `~/.bashrc`:
-
-```bash
-export PATH="$PATH:$HOME/.pub-cache/bin"
-```
-
-Then, from the repository root, install the Flutter version pinned in `.fvmrc` and verify it:
+Then, from the repository root, install the Flutter version pinned in
+`.fvmrc` (currently 3.47.9) and verify it:
 
 ```bash
 fvm install
 fvm flutter doctor
 ```
 
-### Install uv
+### 5. Install uv and set up the Python SDK
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-### Set up Python SDK
-
-```bash
 cd sdk/python
 uv sync
+cd ../..
 ```
 
-### Set up Flutter client
+### 6. Install native libraries for Flet's packages
+
+Building the Linux client also links against native libraries used by
+Flet's plugins — GStreamer, libmpv, libsecret, libasound, libunwind and the
+`lld`/`llvm` toolchain. Flutter's own Linux setup does not install these,
+and without them `fvm flutter build linux` fails at CMake configure time,
+blaming a plugin rather than a missing system package:
+
+```
+CMake Error at .../FindPkgConfig.cmake (message):
+  The following required packages were not found:
+   - gstreamer-1.0
+  flutter/ephemeral/.plugin_symlinks/audioplayers_linux/linux/CMakeLists.txt (pkg_check_modules)
+Unable to generate build files
+```
+
+Do not copy a package list from an issue or doc: the canonical list is
+`linux_dependencies` in `sdk/python/packages/flet-cli/src/flet_cli/utils/linux_deps.py`,
+the same list CI installs (`.github/workflows/ci.yml`), and the CLI reports
+it, so it cannot go stale. `jq` is not installed on a fresh Ubuntu system,
+so parse the JSON with `python3`:
+
+```bash
+sudo apt-get install -y --no-install-recommends $(uv run --project sdk/python/packages/flet-cli flet --version --json \
+  | python3 -c "import json,sys; print(' '.join(json.load(sys.stdin)['linux_dependencies']))")
+```
+
+### 7. Set up the Flutter client
+
+From the repository root:
 
 ```bash
 cd client
 fvm flutter pub get
+cd ..
 ```
 
-### Set environment variables
+### 8. Set environment variables
 
-Add the following to your shell profile (e.g., `~/.bashrc`), replacing `x64` with `arm64` on ARM machines:
+Add the following to your shell profile (e.g., `~/.bashrc`), replacing
+`$HOME/flet` with your clone path and `x64` with `arm64` on ARM machines:
 
 ```bash
 export FLET_VIEW_PATH="$HOME/flet/client/build/linux/x64/release/bundle"
@@ -430,7 +520,7 @@ export FLET_WEB_PATH="$HOME/flet/client/build/web"
 
 Then reload: `source ~/.bashrc`
 
-### Build Flutter client
+### 9. Build the Flutter client
 
 ```bash
 cd client
@@ -438,11 +528,19 @@ fvm flutter build linux
 fvm flutter build web --wasm
 ```
 
-When the build is complete, you should see the Flet bundle in the `FLET_VIEW_PATH`.
+When the build is complete, you should see the Flet bundle in the `FLET_VIEW_PATH` (running it will open a blank window).
 
-### Verify installation
+### 10. Verify installation
 
-Create a `hello.py` file with the updated example and run it with `uv run python hello.py`. You should see a window with "Hello, world!".
+Create a `hello.py` file (see [Check the installation](#check-the-installation))
+and run it with `uv run python hello.py`. You should see a window with
+"Hello, world!".
+
+> **WSL2:** the desktop window is shown through WSLg, which needs Windows 11
+> or a recent Windows 10 build, and `DISPLAY`/`WAYLAND_DISPLAY` are already
+> set by WSLg — do not hard-code `DISPLAY=:0` overrides from old WSL GUI
+> guides. If no window appears, run `fvm flutter doctor` and check that
+> `which flutter`/`which dart` point into the Linux filesystem (step 2).
 
 ### Running tests
 
@@ -451,7 +549,227 @@ cd sdk/python
 uv run pytest
 ```
 
+(`task test-unit` from the repo root runs the same suite, and
+`task test-integration` runs the integration tests described in the
+[integration tests README](sdk/python/packages/flet/integration_tests/README.md).
+Those need a display — WSLg on WSL2, or `xvfb-run` on a headless machine,
+as CI does.)
+
 ### Additional notes
 
-* On WSL2, the desktop window is shown through WSLg, which needs Windows 11 or a recent Windows 10 build.
+* For Android development, set up an Android emulator or connect a physical device.
+* Refer to the official Flutter documentation for any platform-specific setup.
+
+## New Windows environment for Flet developer
+
+This section outlines how to prepare a fresh Windows environment for Flet
+development. It mirrors the macOS and Linux sections. After the tools below
+are installed, day-to-day commands can be run with `task` from **CMD** or
+**PowerShell** (see [Taskfile for common tasks](#taskfile-for-common-tasks)).
+
+### Prerequisites
+
+* **Git for Windows**: https://git-scm.com/downloads
+* **uv**: https://docs.astral.sh/uv/getting-started/installation/
+* **Flutter**: https://docs.flutter.dev/get-started/install/windows
+* **Visual Studio 2022** (or Build Tools) with the
+  **"Desktop development with C++"** workload — required to build the
+  Windows desktop client:
+  https://visualstudio.microsoft.com/downloads/
+* **FVM** - Flutter Version Manager: https://fvm.app/documentation/getting-started/installation
+* **Task** — so `task` works from CMD and PowerShell:
+  https://taskfile.dev/installation/
+  * Chocolatey: `choco install task`
+  * Scoop: `scoop install task`
+* **Node.js 24** (optional, for the docs website): https://nodejs.org/
+* **Visual Studio Code**: https://code.visualstudio.com/
+
+### 1. Enable long paths (recommended)
+
+Flutter and nested `node_modules` trees can hit Windows' 260-character path
+limit. In an elevated PowerShell:
+
+```powershell
+New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" `
+  -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
+```
+
+Or turn on **Developer Mode** in Windows Settings → Privacy & security →
+For developers.
+
+### 2. Clone the repository
+
+In CMD or PowerShell:
+
+```bat
+git clone https://github.com/flet-dev/flet.git
+cd flet
+```
+
+Prefer a short path such as `C:\src\flet` to keep path lengths down.
+
+### 3. Install Flutter
+
+Follow the
+[official Windows guide](https://docs.flutter.dev/get-started/install/windows)
+to install Flutter and add it to `PATH`. This Flutter is only the bootstrap
+used to install FVM next; Flet itself builds with the pinned version.
+
+Confirm Visual Studio / the C++ workload is visible:
+
+```bat
+flutter doctor
+```
+
+`flutter doctor` should not report missing Visual Studio components before
+you continue.
+
+### 4. Install FVM
+
+```bat
+dart pub global activate fvm
+```
+
+Add the pub cache bin directory to your user `PATH`:
+
+* `%LOCALAPPDATA%\Pub\Cache\bin`
+
+Then open a **new** CMD or PowerShell window and, from the repository root,
+install the Flutter version pinned in `.fvmrc` (currently 3.47.9):
+
+```bat
+fvm install
+fvm flutter doctor
+```
+
+### 5. Install uv and set up the Python SDK
+
+PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+Add `%USERPROFILE%\.local\bin` (and, if prompted,
+`%USERPROFILE%\AppData\Roaming\Python\Scripts`) to `PATH`, then:
+
+```bat
+cd sdk\python
+uv sync
+cd ..\..
+```
+
+Or from the repo root after Task is installed: `task setup-python`.
+
+### 6. Install Task
+
+So that `task` works the same from CMD and PowerShell:
+
+```bat
+choco install task
+```
+
+or:
+
+```bat
+scoop install task
+```
+
+See also the [Task installation guide](https://taskfile.dev/installation/).
+Verify in both shells:
+
+```bat
+task --list
+```
+
+### 7. Set up the Flutter client
+
+```bat
+cd client
+fvm flutter pub get
+cd ..
+```
+
+Or: `task setup` (runs `uv sync`, `fvm install`, and `flutter pub get`).
+
+Optional check: `task setup-windows` verifies git, uv, fvm and that the MSVC
+compiler (`cl.exe`) is on `PATH` (open an "x64 Native Tools" or Visual Studio
+Developer PowerShell if `cl` is missing).
+
+### 8. Set environment variables
+
+Open **System Properties → Environment Variables** and add user variables
+(replace `{path-to-flet}` with your clone, e.g. `C:\src\flet`):
+
+| Variable | Value |
+|---|---|
+| `FLET_VIEW_PATH` | `{path-to-flet}\client\build\windows\x64\runner\Release` |
+| `FLET_WEB_PATH` | `{path-to-flet}\client\build\web` |
+
+Or in PowerShell for the current user (persist across sessions):
+
+```powershell
+[Environment]::SetEnvironmentVariable(
+  "FLET_VIEW_PATH",
+  "$env:USERPROFILE\src\flet\client\build\windows\x64\runner\Release",
+  "User")
+[Environment]::SetEnvironmentVariable(
+  "FLET_WEB_PATH",
+  "$env:USERPROFILE\src\flet\client\build\web",
+  "User")
+```
+
+Open a new terminal after changing user environment variables.
+
+### 9. Build the Flutter client
+
+```bat
+cd client
+fvm flutter build windows
+fvm flutter build web --wasm
+```
+
+Or from the repo root:
+
+```bat
+task client-build-windows
+task client-build-web
+```
+
+When the build is complete, you should see the Flet bundle in the
+`FLET_VIEW_PATH` (running it will open a blank window).
+
+### 10. Verify installation
+
+Create a `hello.py` file (see [Check the installation](#check-the-installation))
+and run it with `uv run python hello.py`. You should see a window with
+"Hello, world!".
+
+### Running tests
+
+```bat
+cd sdk\python
+uv run pytest
+```
+
+Or from the repo root: `task test-unit`. Integration tests:
+`task test-integration` — see the
+[integration tests README](sdk/python/packages/flet/integration_tests/README.md).
+
+### Debugging with the local Flutter client
+
+Two terminals (CMD or PowerShell):
+
+```bat
+task dev-python APP=playground/hello.py
+task dev-client
+```
+
+### Additional notes
+
+* Prefer developing on native Windows or in WSL2 — not both sharing one
+  Flutter SDK. A Windows Flutter under `/mnt/c/...` cannot build a Linux
+  client inside WSL2 (see the Linux section).
+* For Android development, install Android Studio and set up an emulator or
+  device.
 * Refer to the official Flutter documentation for any platform-specific setup.
