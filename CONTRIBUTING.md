@@ -125,14 +125,19 @@ You should see a new native OS window opened with "Hello, world!" in it.
 
 ### Running tests
 
-Pytest should be run with `uv run`:
+Python unit tests, same scope as CI (under a minute):
 
 ```
-uv run pytest
+uv run --group test pytest packages/*/tests
 ```
+
+Pass the `packages/*/tests` paths. A bare `uv run pytest` also collects
+integration tests and Cookiecutter templates.
 
 For details on running and updating integration tests (including golden images),
 see [integration tests README](sdk/python/packages/flet/integration_tests/README.md).
+Run each integration-test directory in a separate pytest process (file names
+repeat across directories); `task test-integration` does that for you.
 
 ### Code formatting
 
@@ -378,7 +383,7 @@ Create a `hello.py` file with the updated example and run it with `uv run python
 
 ```bash
 cd sdk/python
-uv run pytest
+uv run --group test pytest packages/*/tests
 ```
 
 ### Additional notes
@@ -455,7 +460,7 @@ export PATH="$PATH:$HOME/.pub-cache/bin"   # add this to ~/.bashrc too
 ```
 
 Then, from the repository root, install the Flutter version pinned in
-`.fvmrc` (currently 3.47.9) and verify it:
+`.fvmrc` and verify it:
 
 ```bash
 fvm install
@@ -491,11 +496,18 @@ Do not copy a package list from an issue or doc: the canonical list is
 `linux_dependencies` in `sdk/python/packages/flet-cli/src/flet_cli/utils/linux_deps.py`,
 the same list CI installs (`.github/workflows/ci.yml`), and the CLI reports
 it, so it cannot go stale. `jq` is not installed on a fresh Ubuntu system,
-so parse the JSON with `python3`:
+so parse the JSON with `python3`. Resolve the list first and check that it is
+nonempty — if `uv` is missing or the CLI fails, an empty substitution would
+let `apt-get` succeed while installing nothing:
 
 ```bash
-sudo apt-get install -y --no-install-recommends $(uv run --project sdk/python/packages/flet-cli flet --version --json \
+deps=$(uv run --project sdk/python/packages/flet-cli flet --version --json \
   | python3 -c "import json,sys; print(' '.join(json.load(sys.stdin)['linux_dependencies']))")
+if [ -z "$deps" ]; then
+  echo "Failed to resolve linux_dependencies; install uv and run uv sync in sdk/python first."
+  exit 1
+fi
+sudo apt-get install -y --no-install-recommends $deps
 ```
 
 ### 7. Set up the Flutter client
@@ -546,14 +558,14 @@ and run it with `uv run python hello.py`. You should see a window with
 
 ```bash
 cd sdk/python
-uv run pytest
+uv run --group test pytest packages/*/tests
 ```
 
 (`task test-unit` from the repo root runs the same suite, and
-`task test-integration` runs the integration tests described in the
+`task test-integration` runs each integration-test directory in a separate
+pytest process, as CI does — see the
 [integration tests README](sdk/python/packages/flet/integration_tests/README.md).
-Those need a display — WSLg on WSL2, or `xvfb-run` on a headless machine,
-as CI does.)
+Those need a display — WSLg on WSL2, or `xvfb-run` on a headless machine.)
 
 ### Additional notes
 
@@ -579,12 +591,19 @@ are installed, day-to-day commands can be run with `task` from **CMD** or
 * **FVM** - Flutter Version Manager: https://fvm.app/documentation/getting-started/installation
 * **Task** — so `task` works from CMD and PowerShell:
   https://taskfile.dev/installation/
-  * Chocolatey: `choco install task`
+  * Chocolatey: `choco install go-task`
   * Scoop: `scoop install task`
 * **Node.js 24** (optional, for the docs website): https://nodejs.org/
 * **Visual Studio Code**: https://code.visualstudio.com/
 
-### 1. Enable long paths (recommended)
+### 1. Enable Developer Mode (required for Flutter plugin symlinks)
+
+Building the Windows client with plugins needs symlink support. Without it,
+Flutter fails with “Building with plugins requires symlink support”. Turn on
+**Developer Mode** in Windows Settings → Privacy & security → For developers
+(this allows unprivileged creation of the plugin symlinks Flutter needs).
+
+### 2. Enable long paths (recommended)
 
 Flutter and nested `node_modules` trees can hit Windows' 260-character path
 limit. In an elevated PowerShell:
@@ -594,10 +613,9 @@ New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" `
   -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
 ```
 
-Or turn on **Developer Mode** in Windows Settings → Privacy & security →
-For developers.
+This is separate from Developer Mode and does not replace it.
 
-### 2. Clone the repository
+### 3. Clone the repository
 
 In CMD or PowerShell:
 
@@ -608,7 +626,7 @@ cd flet
 
 Prefer a short path such as `C:\src\flet` to keep path lengths down.
 
-### 3. Install Flutter
+### 4. Install Flutter
 
 Follow the
 [official Windows guide](https://docs.flutter.dev/get-started/install/windows)
@@ -624,7 +642,7 @@ flutter doctor
 `flutter doctor` should not report missing Visual Studio components before
 you continue.
 
-### 4. Install FVM
+### 5. Install FVM
 
 ```bat
 dart pub global activate fvm
@@ -635,14 +653,14 @@ Add the pub cache bin directory to your user `PATH`:
 * `%LOCALAPPDATA%\Pub\Cache\bin`
 
 Then open a **new** CMD or PowerShell window and, from the repository root,
-install the Flutter version pinned in `.fvmrc` (currently 3.47.9):
+install the Flutter version pinned in `.fvmrc`:
 
 ```bat
 fvm install
 fvm flutter doctor
 ```
 
-### 5. Install uv and set up the Python SDK
+### 6. Install uv and set up the Python SDK
 
 PowerShell:
 
@@ -661,12 +679,12 @@ cd ..\..
 
 Or from the repo root after Task is installed: `task setup-python`.
 
-### 6. Install Task
+### 7. Install Task
 
 So that `task` works the same from CMD and PowerShell:
 
 ```bat
-choco install task
+choco install go-task
 ```
 
 or:
@@ -682,7 +700,7 @@ Verify in both shells:
 task --list
 ```
 
-### 7. Set up the Flutter client
+### 8. Set up the Flutter client
 
 ```bat
 cd client
@@ -692,11 +710,11 @@ cd ..
 
 Or: `task setup` (runs `uv sync`, `fvm install`, and `flutter pub get`).
 
-Optional check: `task setup-windows` verifies git, uv, fvm and that the MSVC
-compiler (`cl.exe`) is on `PATH` (open an "x64 Native Tools" or Visual Studio
-Developer PowerShell if `cl` is missing).
+Optional check: `task setup-windows` verifies git, uv, fvm and that Visual
+Studio with the C++ tools is installed (via `vswhere`, the same discovery
+Flutter uses — `cl.exe` need not be on `PATH` in a normal terminal).
 
-### 8. Set environment variables
+### 9. Set environment variables
 
 Open **System Properties → Environment Variables** and add user variables
 (replace `{path-to-flet}` with your clone, e.g. `C:\src\flet`):
@@ -721,7 +739,7 @@ Or in PowerShell for the current user (persist across sessions):
 
 Open a new terminal after changing user environment variables.
 
-### 9. Build the Flutter client
+### 10. Build the Flutter client
 
 ```bat
 cd client
@@ -739,7 +757,7 @@ task client-build-web
 When the build is complete, you should see the Flet bundle in the
 `FLET_VIEW_PATH` (running it will open a blank window).
 
-### 10. Verify installation
+### 11. Verify installation
 
 Create a `hello.py` file (see [Check the installation](#check-the-installation))
 and run it with `uv run python hello.py`. You should see a window with
@@ -749,11 +767,12 @@ and run it with `uv run python hello.py`. You should see a window with
 
 ```bat
 cd sdk\python
-uv run pytest
+uv run --group test pytest packages/*/tests
 ```
 
 Or from the repo root: `task test-unit`. Integration tests:
-`task test-integration` — see the
+`task test-integration` (one pytest process per directory, as CI does) — see
+the
 [integration tests README](sdk/python/packages/flet/integration_tests/README.md).
 
 ### Debugging with the local Flutter client

@@ -22,7 +22,6 @@ vars:
   FLET_CLI_PROJECT: sdk/python/packages/flet-cli
   # Flutter desktop device for this host (overridable: task client-run DEVICE=chrome)
   DEVICE: '{{if eq OS "windows"}}windows{{else if eq OS "darwin"}}macos{{else}}linux{{end}}'
-  PORT: "8550"
   PYTEST_ARGS: ""
   PYTHON: '{{if eq OS "windows"}}python{{else}}python3{{end}}'
 
@@ -85,11 +84,16 @@ tasks:
           curl git unzip xz-utils zip libglu1-mesa \
           clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
       # Native libraries for Flet plugins — same list CI installs, via
-      # `flet --version --json` (no jq required).
+      # `flet --version --json` (no jq required). Fail if discovery is empty.
       - |
-        sudo apt-get install -y --no-install-recommends \
-          $(uv run --project {{.FLET_CLI_PROJECT}} flet --version --json \
-            | {{.PYTHON}} -c "import json,sys; print(' '.join(json.load(sys.stdin)['linux_dependencies']))")
+        deps=$(uv run --project {{.FLET_CLI_PROJECT}} flet --version --json \
+          | {{.PYTHON}} -c "import json,sys; print(' '.join(json.load(sys.stdin)['linux_dependencies']))")
+        if [ -z "$deps" ]; then
+          echo "Failed to resolve linux_dependencies from flet --version --json."
+          echo "Install uv and run task setup-python first, then retry setup-linux."
+          exit 1
+        fi
+        sudo apt-get install -y --no-install-recommends $deps
 
   setup-macos:
     desc: "[macOS] Check Xcode / CocoaPods prerequisites"
@@ -131,13 +135,32 @@ tasks:
             missing=1
           fi
         done
-        if ! command -v cl >/dev/null 2>&1; then
-          echo "Visual Studio C++ tools (cl.exe) not on PATH."
-          echo "Install \"Desktop development with C++\" and open x64 Native Tools or Developer PowerShell."
-          missing=1
+        # Flutter discovers VS via vswhere; cl.exe is often absent from a normal
+        # terminal PATH even when the C++ workload is installed.
+        vswhere=""
+        for candidate in \
+          "/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" \
+          "/c/Program Files/Microsoft Visual Studio/Installer/vswhere.exe"; do
+          if [ -x "$candidate" ]; then
+            vswhere="$candidate"
+            break
+          fi
+        done
+        if [ -n "$vswhere" ]; then
+          if ! "$vswhere" -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>/dev/null | grep -q .; then
+            echo "Visual Studio with \"Desktop development with C++\" not found (via vswhere)."
+            echo "Install the C++ workload — see CONTRIBUTING.md → New Windows environment."
+            missing=1
+          fi
+        elif command -v cl >/dev/null 2>&1; then
+          : # MSVC on PATH (e.g. Developer PowerShell) — OK
+        else
+          echo "Could not find vswhere or cl.exe — Visual Studio C++ tools may be missing."
+          echo "(Advisory only if flutter doctor already reports VS OK.) Install the C++"
+          echo "workload, or open an \"x64 Native Tools\" / Developer PowerShell."
         fi
         if [ "$missing" -ne 0 ]; then exit 1; fi
-        echo "Windows prerequisites look OK (git, uv, fvm, MSVC)."
+        echo "Windows prerequisites look OK (git, uv, fvm, Visual Studio C++)."
         echo "Next: task setup && task client-build-windows"
         echo "See CONTRIBUTING.md → New Windows environment for Flet developer."
 
@@ -164,27 +187,55 @@ tasks:
     aliases: [test-unit, unit-tests, utest]
     dir: "{{.PYTHON_DIR}}"
     cmds:
-      - uv run --group test pytest packages/flet/tests {{.PYTEST_ARGS}}
+      # Same scope as CI (.github/workflows/ci.yml). A bare pytest also
+      # collects integration tests and Cookiecutter templates.
+      - uv run --group test pytest packages/*/tests {{.PYTEST_ARGS}}
 
   test-integration:
     desc: Run integration tests (long; needs a display on Linux/WSL)
     aliases: [integration-tests, itest]
     dir: "{{.PYTHON_DIR}}"
     cmds:
-      - uv run --group test pytest -s -o log_cli=true -o log_cli_level=DEBUG packages/flet/integration_tests {{.PYTEST_ARGS}}
+      # Test file names repeat across directories, so each directory gets its
+      # own pytest process (same as .github/workflows/macos-integration-tests.yml).
+      - |
+        failed=0
+        for dir in \
+          controls/core \
+          controls/cupertino \
+          controls/material \
+          controls/services \
+          controls/theme \
+          examples/controls/core \
+          examples/controls/cupertino \
+          examples/controls/material \
+          apps \
+          examples/apps \
+          extensions \
+          examples/extensions \
+          examples/cookbook; do
+          echo "=== packages/flet/integration_tests/$dir ==="
+          uv run --group test pytest -s -o log_cli=true -o log_cli_level=DEBUG \
+            "packages/flet/integration_tests/$dir" {{.PYTEST_ARGS}} || failed=1
+        done
+        if [ "$failed" -ne 0 ]; then
+          echo "One or more integration test directories failed."
+          exit 1
+        fi
 
   lint:
     desc: Lint Python code with Ruff
     dir: "{{.PYTHON_DIR}}"
     cmds:
-      - uv run ruff check .
+      # --no-fix: workspace sets fix=true; exclude Jinja Cookiecutter templates.
+      - uv run ruff check --no-fix --exclude templates .
 
   format:
     desc: Format Python code with Ruff
     dir: "{{.PYTHON_DIR}}"
     cmds:
-      - uv run ruff format .
-      - uv run ruff check --fix .
+      - uv run ruff format --exclude templates .
+      - uv run ruff check --fix --exclude templates .
 
   pre-commit:
     desc: Install pre-commit hooks
@@ -257,16 +308,17 @@ tasks:
   # Two terminals (see CONTRIBUTING.md → Running the Flutter client):
   #   1. task dev-python APP=playground/hello.py
   #   2. task dev-client
-  # Debug client defaults to http://localhost:8550.
+  # Debug client hardcodes http://localhost:8550 (client/lib/main.dart).
+  # Do not override PORT — the two-terminal workflow would not connect.
   # While the client runs: r = hot reload, R = hot restart, q = quit.
 
   dev-python:
-    desc: "Run a Flet app from sdk/python (APP=..., PORT=8550)"
+    desc: "Run a Flet app from sdk/python (APP=...; server port fixed at 8550)"
     dir: "{{.PYTHON_DIR}}"
     requires:
       vars: [APP]
     cmds:
-      - uv run flet run -w -p {{.PORT}} {{.APP}}
+      - uv run flet run -w -p 8550 {{.APP}}
 
   dev-client:
     desc: Run local Flutter client against the app on port 8550
