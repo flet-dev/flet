@@ -40,6 +40,12 @@ Flet authentication features:
   supplies the redirect). On a served web app, setting `provider.redirect_url`
   instead selects the server-callback path below, exactly as before. In Pyodide
   apps WebAuth is always used and a set `redirect_url` is ignored (with a warning).
+* In Pyodide apps, the token and user-info requests run in the browser. The
+  provider must allow cross-origin requests (CORS) from the app's origin, and
+  a `client_secret` would be visible to anyone using the app: use a public
+  client with PKCE and no secret (for Auth0, a **Single Page Application**).
+  Providers whose token endpoint doesn't allow CORS, such as GitHub, can't be
+  used from a Pyodide app.
 * Call `await page.login(provider)` — Flet opens a popup via [`WebAuth`](../services/webauth/index.md).
   `page.login` returns as soon as the sign-in page opens; the result arrives
   via `page.on_login`.
