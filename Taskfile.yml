@@ -1,0 +1,309 @@
+# Flet developer Taskfile — common day-to-day tasks from the repo root.
+# Docs: https://taskfile.dev/installation/
+#
+# Thin wrappers over the commands in CONTRIBUTING.md (uv, fvm flutter, pytest,
+# yarn). Run `task` / `task --list` (or `task list`) to see targets.
+#
+# Supported hosts: Linux (incl. WSL2), macOS, Windows (CMD and PowerShell).
+#
+# Platform-specific setup (run once on a fresh machine):
+#   task setup-linux  /  task setup-macos  /  task setup-windows
+# Cross-platform:
+#   task setup         # uv sync + fvm install + flutter pub get
+#
+# Python-only tasks also live in sdk/python/Taskfile.yml.
+
+version: "3"
+
+vars:
+  PYTHON_DIR: sdk/python
+  CLIENT_DIR: client
+  WEBSITE_DIR: website
+  FLET_CLI_PROJECT: sdk/python/packages/flet-cli
+  # Flutter desktop device for this host (overridable: task client-run DEVICE=chrome)
+  DEVICE: '{{if eq OS "windows"}}windows{{else if eq OS "darwin"}}macos{{else}}linux{{end}}'
+  PORT: "8550"
+  PYTEST_ARGS: ""
+  PYTHON: '{{if eq OS "windows"}}python{{else}}python3{{end}}'
+
+tasks:
+  default:
+    silent: true
+    cmds:
+      - task --list
+
+  list:
+    desc: List all available tasks
+    aliases: [ls, help, tasks]
+    cmds:
+      - task --list
+
+  # ---------------------------------------------------------------------------
+  # Setup
+  # ---------------------------------------------------------------------------
+
+  setup:
+    desc: Set up Python SDK and Flutter client
+    cmds:
+      - task: setup-python
+      - task: setup-flutter
+
+  setup-python:
+    desc: Install Python dependencies (uv sync in sdk/python)
+    dir: "{{.PYTHON_DIR}}"
+    cmds:
+      - uv sync
+
+  setup-flutter:
+    desc: Install pinned Flutter with FVM and fetch client packages
+    cmds:
+      - |
+        if ! command -v fvm >/dev/null 2>&1; then
+          echo "fvm not found. Install it first — see CONTRIBUTING.md (macOS/Linux/Windows setup sections)."
+          exit 1
+        fi
+      - fvm install
+      - task: client-pub-get
+
+  setup-linux:
+    desc: "[Linux/WSL2] Install system packages for the Linux client"
+    cmds:
+      - |
+        if [ "{{OS}}" != "linux" ]; then
+          echo "setup-linux is for Linux/WSL2 only (detected: {{OS}}). Use setup-macos or setup-windows."
+          exit 1
+        fi
+        if ! command -v apt-get >/dev/null 2>&1; then
+          echo "apt-get not found: this task is for Debian/Ubuntu (incl. WSL2)."
+          echo "On other distros install the equivalents of the packages in"
+          echo "sdk/python/packages/flet-cli/src/flet_cli/utils/linux_deps.py."
+          exit 1
+        fi
+      - sudo apt-get update
+      - |
+        sudo apt-get install -y --no-install-recommends \
+          curl git unzip xz-utils zip libglu1-mesa \
+          clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+      # Native libraries for Flet plugins — same list CI installs, via
+      # `flet --version --json` (no jq required).
+      - |
+        sudo apt-get install -y --no-install-recommends \
+          $(uv run --project {{.FLET_CLI_PROJECT}} flet --version --json \
+            | {{.PYTHON}} -c "import json,sys; print(' '.join(json.load(sys.stdin)['linux_dependencies']))")
+
+  setup-macos:
+    desc: "[macOS] Check Xcode / CocoaPods prerequisites"
+    cmds:
+      - |
+        if [ "{{OS}}" != "darwin" ]; then
+          echo "setup-macos is for macOS only (detected: {{OS}}). Use setup-linux or setup-windows."
+          exit 1
+        fi
+        if ! command -v xcodebuild >/dev/null 2>&1; then
+          echo "Xcode not found. Install from the Mac App Store, then run:"
+          echo "  xcode-select --install"
+          exit 1
+        fi
+        if ! xcode-select -p >/dev/null 2>&1; then
+          echo "Xcode command line tools missing. Run: xcode-select --install"
+          exit 1
+        fi
+        if ! command -v pod >/dev/null 2>&1; then
+          echo "CocoaPods not found. Install with: sudo gem install cocoapods"
+          exit 1
+        fi
+        echo "macOS prerequisites look OK (Xcode + CocoaPods)."
+        echo "Next: task setup && task client-build-macos"
+        echo "See CONTRIBUTING.md → New macOS environment for Flet developer."
+
+  setup-windows:
+    desc: "[Windows] Check Visual Studio / Task / PATH for Windows client"
+    cmds:
+      - |
+        if [ "{{OS}}" != "windows" ]; then
+          echo "setup-windows is for Windows only (detected: {{OS}}). Use setup-linux or setup-macos."
+          exit 1
+        fi
+        missing=0
+        for cmd in git uv fvm; do
+          if ! command -v "$cmd" >/dev/null 2>&1; then
+            echo "$cmd not found. See CONTRIBUTING.md → New Windows environment for Flet developer."
+            missing=1
+          fi
+        done
+        if ! command -v cl >/dev/null 2>&1; then
+          echo "Visual Studio C++ tools (cl.exe) not on PATH."
+          echo "Install \"Desktop development with C++\" and open x64 Native Tools or Developer PowerShell."
+          missing=1
+        fi
+        if [ "$missing" -ne 0 ]; then exit 1; fi
+        echo "Windows prerequisites look OK (git, uv, fvm, MSVC)."
+        echo "Next: task setup && task client-build-windows"
+        echo "See CONTRIBUTING.md → New Windows environment for Flet developer."
+
+  linux-deps:
+    desc: Print the canonical Linux apt dependency list (no sudo)
+    cmds:
+      - |
+        uv run --project {{.FLET_CLI_PROJECT}} flet --version --json \
+          | {{.PYTHON}} -c "import json,sys; print(' '.join(json.load(sys.stdin)['linux_dependencies']))"
+
+  doctor:
+    desc: Check the development environment (uv, Flutter, devices)
+    cmds:
+      - uv --version
+      - fvm flutter doctor
+      - fvm flutter devices
+
+  # ---------------------------------------------------------------------------
+  # Python SDK
+  # ---------------------------------------------------------------------------
+
+  test:
+    desc: Run Python unit tests (alias of test-unit)
+    aliases: [test-unit, unit-tests, utest]
+    dir: "{{.PYTHON_DIR}}"
+    cmds:
+      - uv run --group test pytest packages/flet/tests {{.PYTEST_ARGS}}
+
+  test-integration:
+    desc: Run integration tests (long; needs a display on Linux/WSL)
+    aliases: [integration-tests, itest]
+    dir: "{{.PYTHON_DIR}}"
+    cmds:
+      - uv run --group test pytest -s -o log_cli=true -o log_cli_level=DEBUG packages/flet/integration_tests {{.PYTEST_ARGS}}
+
+  lint:
+    desc: Lint Python code with Ruff
+    dir: "{{.PYTHON_DIR}}"
+    cmds:
+      - uv run ruff check .
+
+  format:
+    desc: Format Python code with Ruff
+    dir: "{{.PYTHON_DIR}}"
+    cmds:
+      - uv run ruff format .
+      - uv run ruff check --fix .
+
+  pre-commit:
+    desc: Install pre-commit hooks
+    aliases: [pc]
+    dir: "{{.PYTHON_DIR}}"
+    cmds:
+      - uv run pre-commit install
+
+  pre-commit-run:
+    desc: Run pre-commit hooks on all files
+    aliases: [run-pc]
+    dir: "{{.PYTHON_DIR}}"
+    cmds:
+      - uv run pre-commit run --all-files
+
+  # ---------------------------------------------------------------------------
+  # Flutter client
+  # ---------------------------------------------------------------------------
+
+  client-pub-get:
+    desc: Fetch Flutter client packages
+    dir: "{{.CLIENT_DIR}}"
+    cmds:
+      - fvm flutter pub get
+
+  client-build:
+    desc: Build the Flutter client for the host desktop OS
+    cmds:
+      - task: "client-build-{{.DEVICE}}"
+
+  client-build-linux:
+    desc: Build the Flutter client for Linux
+    dir: "{{.CLIENT_DIR}}"
+    cmds:
+      - fvm flutter build linux
+
+  client-build-macos:
+    desc: Build the Flutter client for macOS
+    dir: "{{.CLIENT_DIR}}"
+    cmds:
+      - fvm flutter build macos
+
+  client-build-windows:
+    desc: Build the Flutter client for Windows
+    dir: "{{.CLIENT_DIR}}"
+    cmds:
+      - fvm flutter build windows
+
+  client-build-web:
+    desc: Build the Flutter client for web (Wasm)
+    dir: "{{.CLIENT_DIR}}"
+    cmds:
+      - fvm flutter build web --wasm
+
+  client-run:
+    desc: "Run the Flutter client (DEVICE defaults to host desktop)"
+    dir: "{{.CLIENT_DIR}}"
+    cmds:
+      - fvm flutter run -d {{.DEVICE}}
+
+  client-clean:
+    desc: Clean Flutter client build artifacts
+    dir: "{{.CLIENT_DIR}}"
+    cmds:
+      - fvm flutter clean
+
+  # ---------------------------------------------------------------------------
+  # Debugging / running an app against local sources
+  # ---------------------------------------------------------------------------
+  # Two terminals (see CONTRIBUTING.md → Running the Flutter client):
+  #   1. task dev-python APP=playground/hello.py
+  #   2. task dev-client
+  # Debug client defaults to http://localhost:8550.
+  # While the client runs: r = hot reload, R = hot restart, q = quit.
+
+  dev-python:
+    desc: "Run a Flet app from sdk/python (APP=..., PORT=8550)"
+    dir: "{{.PYTHON_DIR}}"
+    requires:
+      vars: [APP]
+    cmds:
+      - uv run flet run -w -p {{.PORT}} {{.APP}}
+
+  dev-client:
+    desc: Run local Flutter client against the app on port 8550
+    cmds:
+      - task: client-run
+
+  # ---------------------------------------------------------------------------
+  # Documentation website
+  # ---------------------------------------------------------------------------
+
+  docs-install:
+    desc: Install documentation website dependencies (Node 24)
+    dir: "{{.WEBSITE_DIR}}"
+    env:
+      YARN_ENABLE_TELEMETRY: "0"
+    cmds:
+      - yarn install --immutable
+
+  docs-serve:
+    desc: Serve documentation website with hot reload
+    aliases: [docs]
+    dir: "{{.WEBSITE_DIR}}"
+    env:
+      YARN_ENABLE_TELEMETRY: "0"
+    cmds:
+      - yarn start
+
+  docs-build:
+    desc: Build documentation website (fails on broken links)
+    dir: "{{.WEBSITE_DIR}}"
+    env:
+      YARN_ENABLE_TELEMETRY: "0"
+    cmds:
+      - yarn build
+
+  docs-generate:
+    desc: Regenerate API docs/sidebars only (no Docusaurus build)
+    dir: "{{.WEBSITE_DIR}}"
+    cmds:
+      - yarn crocodocs:generate
