@@ -213,3 +213,20 @@ async def test_discover_uses_the_browser_fetch_in_pyodide(monkeypatch):
         )
     assert fetched == ["https://example.auth0.com/.well-known/openid-configuration"]
     assert provider.token_endpoint == DISCOVERY_DOC["token_endpoint"]
+
+
+@pytest.mark.asyncio
+async def test_discover_issuer_with_only_a_trailing_slash_names_the_one_to_pass():
+    """An issuer that differs only by a trailing slash names the issuer to pass."""
+    doc = dict(DISCOVERY_DOC, issuer="https://example.auth0.com/")
+    with patch("httpx.AsyncClient") as client_cls:
+        client = AsyncMock()
+        client.__aenter__.return_value = client
+        client.__aexit__.return_value = None
+        client.get = AsyncMock(return_value=_mock_response(doc))
+        client_cls.return_value = client
+
+        with pytest.raises(
+            ValueError, match=r"Pass issuer='https://example.auth0.com/'"
+        ):
+            await OIDCProvider.discover("https://example.auth0.com", client_id="cid")

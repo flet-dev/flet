@@ -10,6 +10,7 @@ path must build the authorize URL with stdlib and do HTTP via pyfetch.
 from __future__ import annotations
 
 import sys
+import time
 import types
 from urllib.parse import parse_qs, urlparse
 
@@ -135,3 +136,12 @@ async def test_pyodide_request_token_and_user_via_pyfetch(monkeypatch):
     assert service.user is not None
     assert service.user.id == "auth0|123"
     assert service.user.get("email") == "t@e.com"
+
+
+def test_a_form_encoded_token_response_parses_like_json():
+    """A form-encoded token response gives the same token as a JSON one."""
+    token = auth_service._parse_token_payload(
+        "access_token=a&token_type=bearer&expires_in=60"
+    )
+    assert token["access_token"] == "a"
+    assert token["expires_at"] > time.time()
