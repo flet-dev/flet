@@ -807,6 +807,15 @@ class BaseBuildCommand(BaseFlutterCommand):
             "for `http` and `https` schemes. Requires --deep-linking-scheme",
         )
         parser.add_argument(
+            "--web-auth-callback-scheme",
+            dest="web_auth_callback_scheme",
+            help="WebAuth OAuth callback URI scheme for Android/iOS "
+            "(e.g. `com.example.myapp.auth`). Defaults to `<bundle id>.auth`. "
+            "Config: tool.flet.web_auth.callback_scheme. "
+            "The app reads it at run time; register "
+            "`<scheme>://oauth_callback` with the identity provider.",
+        )
+        parser.add_argument(
             "--android-signing-key-store",
             dest="android_signing_key_store",
             help="path to an upload keystore `.jks` file for Android apps "
@@ -1242,6 +1251,29 @@ class BaseBuildCommand(BaseFlutterCommand):
             )
 
         assert self.flutter_dir
+        # The one bundle-id derivation: applicationId, file names and the
+        # WebAuth default scheme all come from this value (CLI
+        # --bundle-id/--org, platform setting, or org + project slug).
+        org_name = (
+            self.options.org_name or self.get_platform_setting("org") or "com.flet"
+        )
+        bundle_id = (
+            self.options.bundle_id
+            or self.get_platform_setting("bundle_id")
+            or f"{org_name}.{project_name_slug}"
+        )
+
+        # Resolved once, here: the Android manifest and the iOS Info.plist
+        # are both rendered from this value.
+        web_auth_resolved = self._resolve_web_auth_scheme_info(bundle_id=bundle_id)
+        web_auth_callback_scheme = web_auth_resolved.scheme
+        if web_auth_callback_scheme:
+            console.log(
+                f"WebAuth callback scheme: {web_auth_callback_scheme} "
+                f"(from {web_auth_resolved.source})",
+                style=verbose1_style,
+                markup=False,
+            )
         project_description = (
             self.options.description
             or self.get_pyproject("project.description")
@@ -1264,9 +1296,6 @@ class BaseBuildCommand(BaseFlutterCommand):
         # Resolved before the context, because the PWA background falls
         # through to it.
         splash = self._resolve_splash()
-        org_name = (
-            self.options.org_name or self.get_platform_setting("org") or "com.flet"
-        )
 
         self.template_data = {
             "out_dir": self.flutter_dir.name,
@@ -1345,9 +1374,7 @@ class BaseBuildCommand(BaseFlutterCommand):
             "org_name": org_name,
             # The template derives nothing from these: the build names files
             # after the bundle ID too, such as the app's Linux icons.
-            "bundle_id": self.options.bundle_id
-            or self.get_platform_setting("bundle_id")
-            or f"{org_name}.{project_name_slug}",
+            "bundle_id": bundle_id,
             "company_name": (
                 self.options.company_name or self.get_pyproject("tool.flet.company")
             ),
@@ -1369,7 +1396,9 @@ class BaseBuildCommand(BaseFlutterCommand):
                     if self.package_platform == "Android"
                     else []
                 ),
-                "info_plist": self.get_info_plist(impeller),
+                "info_plist": self.get_info_plist(
+                    impeller, web_auth_callback_scheme=web_auth_callback_scheme
+                ),
                 "macos_entitlements": self.get_macos_entitlements(),
                 "ios_entitlements": self.get_ios_entitlements(),
                 "ios_export_options": ios_signing["export_options"],
@@ -1389,6 +1418,9 @@ class BaseBuildCommand(BaseFlutterCommand):
                 "android_receivers": self.get_android_receivers(),
                 "android_services": self.get_android_services(),
                 "deep_linking": deep_linking,
+                "web_auth": {
+                    "callback_scheme": web_auth_callback_scheme,
+                },
                 "android_signing": bool(
                     self.options.android_signing_key_store
                     or self.get_pyproject("tool.flet.android.signing.key_store")
@@ -1933,6 +1965,23 @@ class BaseBuildCommand(BaseFlutterCommand):
                 )
 
         self.save_yaml(self.pubspec_path, pubspec)
+
+    def _resolve_web_auth_scheme_info(self, *, bundle_id=None):
+        """Resolve the WebAuth scheme, failing the build on invalid config."""
+        from flet_cli.utils.web_auth_callback import (
+            resolve_web_auth_callback_scheme_info,
+        )
+
+        try:
+            resolved = resolve_web_auth_callback_scheme_info(
+                cli_scheme=getattr(self.options, "web_auth_callback_scheme", None),
+                get_pyproject=self.get_pyproject,
+                config_platform=self.config_platform,
+                bundle_id=bundle_id,
+            )
+        except ValueError as e:
+            self.cleanup(1, str(e))
+        return resolved
 
     def customize_icons(self):
         """
@@ -2995,7 +3044,9 @@ class BaseBuildCommand(BaseFlutterCommand):
             f"Copyright © {datetime.date.today().year} {company}" if company else None
         )
 
-    def get_info_plist(self, impeller: bool) -> dict:
+    def get_info_plist(
+        self, impeller: bool, web_auth_callback_scheme: Optional[str] = None
+    ) -> dict:
         """
         Resolve the entries added to the iOS or macOS app's `Info.plist`.
 
@@ -3016,6 +3067,14 @@ class BaseBuildCommand(BaseFlutterCommand):
             if self.package_platform == "Darwin" and not impeller
             else {}
         )
+
+        # WebAuth build-time callback scheme (iOS only): a custom key the
+        # native plugin reads via Bundle.main — deliberately NOT a
+        # CFBundleURLTypes entry, so the scheme does not become
+        # system-claimable. User [tool.flet.ios.info] / --info-plist values
+        # below may still override it.
+        if self.config_platform == "ios" and web_auth_callback_scheme:
+            info_plist["FletWebAuthCallbackScheme"] = web_auth_callback_scheme
 
         # merge values from "--permissions" arg:
         for p in self.resolve_permissions():

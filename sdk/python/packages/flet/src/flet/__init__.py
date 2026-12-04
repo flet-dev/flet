@@ -640,6 +640,7 @@ if TYPE_CHECKING:
         UserAccelerometerReadingEvent,
     )
     from flet.controls.services.wakelock import Wakelock
+    from flet.controls.services.web_auth import WebAuth, WebAuthError, WebAuthSession
     from flet.controls.template_route import TemplateRoute
     from flet.controls.text_style import (
         StrutStyle,
@@ -1273,6 +1274,9 @@ __all__ = [
     "ViewsPopUntilEvent",
     "VisualDensity",
     "Wakelock",
+    "WebAuth",
+    "WebAuthError",
+    "WebAuthSession",
     "WebBrowserName",
     "WebDeviceInfo",
     "WebRenderer",
@@ -1827,6 +1831,9 @@ _LAZY = {
     "UrlTarget": "flet.controls.types",
     "UserAccelerometer": "flet.controls.services.user_accelerometer",
     "UserAccelerometerReadingEvent": "flet.controls.services.user_accelerometer",
+    "WebAuth": "flet.controls.services.web_auth",
+    "WebAuthError": "flet.controls.services.web_auth",
+    "WebAuthSession": "flet.controls.services.web_auth",
     "Value": "flet.controls.base_control",
     "ValueKey": "flet.controls.keys",
     "VerticalAlignment": "flet.controls.types",

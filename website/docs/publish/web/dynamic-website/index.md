@@ -277,7 +277,8 @@ with [environment variables](../../../reference/environment-variables.md).
   - `/ws` (WS) - WebSocket handler for the Flet app. It calls `main()` when a new
   WebSocket connection is established and a new app session is created.
 - `/upload` (PUT) - file uploads handler.
-- `/oauth_callback` (GET) - OAuth flow callback handler.
+- `/oauth_callback` (GET) - Server-side OAuth callback handler (`page.login` with `provider.redirect_url` set, or with `complete_page_html` / `redirect_to_page` / a custom opener).
+- `/web_auth_callback.html` (GET) - Static WebAuth callback page (BroadcastChannel; no server OAuth state).
 - `/` (GET) - Flet app static files with SPA catch-all handler.
 
 ### Hosting multiple Flet apps under the same domain

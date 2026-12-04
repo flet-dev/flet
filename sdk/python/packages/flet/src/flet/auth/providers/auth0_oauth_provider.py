@@ -24,7 +24,7 @@ class Auth0OAuthProvider(OAuthProvider):
         domain: str,
         client_id: str,
         client_secret: str,
-        redirect_url: str,
+        redirect_url: Optional[str] = None,
         audience: Optional[str] = None,
     ) -> None:
         """
@@ -35,7 +35,10 @@ class Auth0OAuthProvider(OAuthProvider):
                 `example.us.auth0.com`.
             client_id: Auth0 application client ID.
             client_secret: Auth0 application client secret.
-            redirect_url: Redirect/callback URL registered in Auth0.
+            redirect_url: Redirect/callback URL registered in Auth0. Optional:
+                omit it to let `WebAuth` supply the session redirect URL
+                (desktop sign-in then needs an explicit fixed `loopback_port`
+                registered in Auth0 — see `Page.login`).
             audience: Auth0 API identifier used to request an access
                 token targeted for a specific API resource server.
         """

@@ -36,8 +36,10 @@ Map<dynamic, dynamic> getViewInitialData(int viewId) {
   return {};
 }
 
-void openPopupBrowserWindow(
-    String url, String windowName, int minWidth, int minHeight) {}
+bool openPopupBrowserWindow(
+    String url, String windowName, int minWidth, int minHeight) {
+  return false;
+}
 
 bool isGestureGatedDialogBlocked() {
   return false;
