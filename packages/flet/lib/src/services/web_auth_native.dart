@@ -2,6 +2,9 @@ import 'package:flutter/services.dart';
 
 const _channel = MethodChannel('dev.flet/web_auth');
 
+/// Whether [callbackUrl] is the redirect to [redirectUrl]: the same scheme,
+/// host, port and path, and every [expect] entry present with exactly that
+/// value (query string first, then fragment).
 bool _matchesCallback(
     String callbackUrl, String redirectUrl, Map<dynamic, dynamic>? expect) {
   final callback = Uri.tryParse(callbackUrl);
@@ -33,6 +36,9 @@ bool _matchesCallback(
   return true;
 }
 
+/// Runs a sign-in in the native session (Auth Tab or Custom Tab on Android,
+/// `ASWebAuthenticationSession` on iOS) and returns its `callback_url`, or an
+/// `error` and `error_description`.
 Future<Map<String, dynamic>> authenticateOnNative({
   required dynamic args,
 }) async {
@@ -108,6 +114,7 @@ Future<Map<String, dynamic>> resolveMobileCallbackScheme() async {
   }
 }
 
+/// Cancels the pending native sign-in, if any; ignores errors.
 Future<void> cancelOnNative() async {
   try {
     await _channel.invokeMethod("cancel");

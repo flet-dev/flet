@@ -16,6 +16,8 @@ class WebAuthService extends FletService {
     control.addInvokeMethodListener(_invokeMethod);
   }
 
+  /// Runs the WebAuth method [name] that Python called. In an embedded app,
+  /// every method fails with `unsupported_platform`, and `cancel` does nothing.
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
     // Method name only: args can carry an authorization URL with
     // sensitive query parameters (e.g. login_hint).
@@ -87,6 +89,8 @@ class WebAuthService extends FletService {
     }
   }
 
+  /// Runs a sign-in with the platform's mechanism: the popup on the web, the
+  /// native session on Android and iOS.
   Future<Map<String, dynamic>> _authenticate(dynamic args) {
     if (kIsWeb) {
       final timeout = args["timeout"];
