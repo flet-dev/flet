@@ -22,8 +22,7 @@ skill before you start such a task.
 | `create-flet-example-projects`          | turn example scripts into example projects under `sdk/python/examples`             |
 | `test-flet-apps-dev`                    | run and debug an app against the local Python packages and Flutter client          |
 | `imperative-to-declarative-flet`        | convert an app to the declarative style (`ft.component`, hooks)                    |
-| `run-unit-tests`                        | run the `flet` package's unit tests (the command below runs all packages)          |
-| `run-integration-tests`                 | run integration tests                                                              |
+| `run-tests`                             | pick and run the tests a change needs: Python unit, Dart and integration tests     |
 | `prepare-flet-release`                  | bump versions and write release notes (maintainers only, when asked)               |
 
 `website/.agents/skills/flet-release-announcement` holds the release blog post skill.
@@ -70,35 +69,19 @@ global `flutter`.
 
 ## Tests
 
-Python unit tests, as CI runs them (under a minute):
+From the repo root (the `run-tests` skill says which tests a change needs, and how to read and
+report their results):
 
 ```bash
-cd sdk/python && uv run --no-dev --group test pytest packages/*/tests
-```
-
-From `sdk/python`, `uv run pytest` without paths runs the same tests (`testpaths` in
-`pyproject.toml`), and so does `task test` from the repo root or `sdk/python`. Paths after `--`
-(`task test -- packages/flet/tests/test_colors.py`) run only those tests.
-
-Dart tests of `packages/flet`, as CI runs them:
-
-```bash
-cd packages/flet && fvm flutter test
-```
-
-```bash
-cd packages/flet && fvm flutter test --platform chrome test/transport/web_socket_endpoint_web_test.dart
+task test                                         # Python unit tests, as CI runs them (under a minute)
+task test -- packages/flet/tests/test_colors.py   # only these, relative to sdk/python
+task test-dart                                    # Dart tests of packages/flet, as CI runs them
+task test-integration -- controls/material        # integration tests of one directory
 ```
 
 Integration tests start the Flutter client, so they need a desktop session and take minutes. Test
-file names repeat across directories, so run one directory (or file) at a time, as CI does:
-
-```bash
-cd sdk/python && uv run pytest -s -o log_cli=true -o log_cli_level=INFO packages/flet/integration_tests/controls/material
-```
-
-`sdk/python/packages/flet/integration_tests/README.md` explains golden images (`FLET_TEST_GOLDEN`), a
-prebuilt test app (`FLET_TEST_APP_BINARY`) and mobile devices. Don't run the whole suite unless asked.
+file names repeat across directories, so run one directory (or file) at a time, as CI does, and
+don't run the whole suite unless asked.
 
 ## Formatting and linting
 

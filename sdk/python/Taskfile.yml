@@ -83,7 +83,8 @@ tasks:
       packages/flet/integration_tests), only those.
 
       Pass pytest options in PYTEST_ADDOPTS, and FLET_TEST_GOLDEN=1 to update
-      the golden screenshots (see packages/flet/integration_tests/README.md).
+      the golden screenshots (see
+      https://flet.dev/docs/contributing/testing#integration-tests).
 
       Usage:
         task test-integration -- controls/material

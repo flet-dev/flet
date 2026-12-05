@@ -86,10 +86,39 @@ FLET_TEST_GOLDEN=failed task test-integration -- controls/material/test_button.p
 CI runs the integration tests on macOS, and compares them with the macOS goldens. If you don't have a
 Mac, open your pull request and say so: a maintainer can update the macOS goldens.
 
-The
-[integration tests README](https://github.com/flet-dev/flet/blob/main/sdk/python/packages/flet/integration_tests/README.md)
-has the other settings, such as running on an iOS simulator or an Android emulator, and a prebuilt
-test app that starts in seconds instead of minutes.
+### A test app built once
+
+Each test file runs `flutter test`, which builds the test app before it starts: that's most of the
+time the tests take. On macOS, build the test app once and point
+[`FLET_TEST_APP_BINARY`](../reference/environment-variables.md#flet_test_app_binary) at it. Each
+start then takes a few seconds:
+
+```bash
+cd client
+fvm flutter build macos --debug -t integration_test/app_test.dart
+export FLET_TEST_APP_BINARY=$PWD/build/macos/Build/Products/Debug/Flet.app/Contents/MacOS/Flet
+cd ..
+task test-integration -- controls/material
+```
+
+Build it again after you change Dart code, or unset the variable to go back to `flutter test`.
+
+### On a simulator or an emulator
+
+Set [`FLET_TEST_PLATFORM`](../reference/environment-variables.md#flet_test_platform) and
+[`FLET_TEST_DEVICE`](../reference/environment-variables.md#flet_test_device), with a device ID from
+`fvm flutter devices`:
+
+```bash
+FLET_TEST_PLATFORM=ios FLET_TEST_DEVICE=<simulator-id> task test-integration -- controls/material
+FLET_TEST_PLATFORM=android FLET_TEST_DEVICE=emulator-5554 task test-integration -- controls/material
+```
+
+Goldens are kept per platform, so the first run on a new platform needs `FLET_TEST_GOLDEN=1`. Tests
+that load assets may need
+[`FLET_TEST_USE_HTTP=true`](../reference/environment-variables.md#flet_test_use_http). The
+[environment variables](../reference/environment-variables.md#flet_test_app_binary) reference lists
+every `FLET_TEST_*` setting.
 
 ### Writing an integration test
 
