@@ -16,13 +16,10 @@ tasks:
     desc: "Install all Python dependencies and the pre-commit hooks."
     cmds:
       - uv sync --group all
-      - task: pre-commit
+      - task: pre-commit-install
 
-  pre-commit:
-    desc: "Install pre-commit hooks."
-    aliases:
-      - pc
-      - sync-pc
+  pre-commit-install:
+    desc: "Install the pre-commit hooks, which then run on every commit."
     cmds:
       - uv run pre-commit install
 
@@ -30,8 +27,6 @@ tasks:
     desc: "Run the pre-commit hooks on staged files, or on the files given after --."
     aliases:
       - format
-      - pre-commit-run
-      - run-pc
     # The hooks are the formatting rules (Ruff, ruff-format, sort-all,
     # whitespace, typos). They run on the files of a change only: the existing
     # code isn't free of lint errors, so a run on every file fails and rewrites
@@ -43,8 +38,6 @@ tasks:
 
   pre-commit-update:
     desc: "Upgrade versions of repos in .pre-commit-config.yaml to their latest."
-    aliases:
-      - update-pc
     cmds:
       - uv run pre-commit autoupdate
 
