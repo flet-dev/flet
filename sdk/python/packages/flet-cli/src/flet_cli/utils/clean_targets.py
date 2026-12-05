@@ -29,11 +29,12 @@ CACHE_SUBDIRS = (
     "pyodide",
     "dart-bridge",
     "python-build-standalone",
+    "rive_native",
 )
 """Subdirectories of the build cache, whose entries are removed one by one when the
 cache lives in a custom `FLET_CACHE_DIR`. `dart-bridge` and `python-build-standalone`
 are written by serious_python, which receives the cache dir through the same
-variable."""
+variable. `rive_native` holds the Rive engine that `flet build web` downloads."""
 
 _CACHE_ENTRY_NAMES = {
     "build-template": re.compile(r"v\d+\.\d+\.\d+[0-9A-Za-z.+-]*"),
@@ -43,13 +44,14 @@ _CACHE_ENTRY_NAMES = {
     "pyodide": re.compile(r"\d+\.\d+\.\d+[0-9A-Za-z.+-]*"),
     "dart-bridge": re.compile(r"v\d+\.\d+\.\d+[0-9A-Za-z.+-]*"),
     "python-build-standalone": re.compile(r"\d{8}"),
+    "rive_native": re.compile(r"\d+\.\d+\.\d+[0-9A-Za-z.+-]*"),
 }
 """Names of the entries Flet and serious_python write into each cache
 subdirectory: `v<Flet version>`, `manifest-<date>.json`, `v<Python version>`
-and `v<Python version>-<date>`, `<Pyodide version>`, `v<dart-bridge version>`
-and `<release date>`. In a custom `FLET_CACHE_DIR` only these are deleted, so
-an unrelated directory with the same name as a subdirectory, such as a
-python-build checkout, keeps its own files."""
+and `v<Python version>-<date>`, `<Pyodide version>`, `v<dart-bridge version>`,
+`<release date>` and `<Rive engine version>`. In a custom `FLET_CACHE_DIR`
+only these are deleted, so an unrelated directory with the same name as a
+subdirectory, such as a python-build checkout, keeps its own files."""
 
 BUILD_DIR_MARKER = ".flet-build"
 """File that `flet build` and `flet debug` write into the app's `build`

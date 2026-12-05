@@ -31,6 +31,7 @@ from flet_cli.utils.macos_sign import (
     sign_app,
     verify_app_store_app,
 )
+from flet_cli.utils.rive_native import RIVE_NATIVE_WASM_HOST
 
 
 class Command(BaseBuildCommand):
@@ -176,6 +177,9 @@ class Command(BaseBuildCommand):
 
         if self.target_platform == "apk" and self.template_data["split_per_abi"]:
             args.append("--split-per-abi")
+
+        if self.target_platform == "web":
+            args.append(f"--dart-define=RIVE_NATIVE_WASM_HOST={RIVE_NATIVE_WASM_HOST}")
 
         if (
             self.target_platform in ("apk", "aab")

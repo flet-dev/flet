@@ -286,10 +286,12 @@ class TestCache:
             _write(cache_dir / "pyodide" / "314.0.7" / "f"),
             _write(cache_dir / "dart-bridge" / "v1.11.0" / "f"),
             _write(cache_dir / "python-build-standalone" / "20261026" / "f"),
+            _write(cache_dir / "rive_native" / "44.0.0" / "f"),
         ]
         kept = [
             _write(cache_dir / "not-flet" / "data"),
             _write(cache_dir / "pyodide" / "notes.txt"),
+            _write(cache_dir / "rive_native" / "notes.txt"),
         ]
         monkeypatch.setenv("FLET_CACHE_DIR", str(cache_dir))
 
@@ -589,6 +591,8 @@ class TestUnused:
             cache / "pyodide" / "314.0.7",
             cache / "python-build-standalone" / "20261026",
             cache / "dart-bridge" / "v1.11.0",
+            # The Rive engine version comes from each app, so it's unknown here.
+            cache / "rive_native" / "44.0.0",
             clients / "flet-desktop-full-1.2.0",
             clients / "flet-desktop-full-1.2.0-0a1b2c3d",
             clients / "flet-desktop-light-ubuntu-1.2.0",

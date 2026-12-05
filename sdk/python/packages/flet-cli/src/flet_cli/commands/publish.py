@@ -156,7 +156,8 @@ class Command(BaseCommand):
             action="store_true",
             default=False,
             help="Disable loading of CanvasKit, Pyodide, and fonts from CDNs. "
-            "Use this for full offline deployments or air-gapped environments "
+            "Use this for full offline deployments or air-gapped environments. "
+            "The Rive engine is always served by the app "
             "[env: FLET_WEB_NO_CDN=]",
         )
 
