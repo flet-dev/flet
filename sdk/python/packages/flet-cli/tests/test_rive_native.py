@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from flet_cli.utils import rive_native
+from flet_cli.utils.template_cache import DOWNLOAD_TIMEOUT_SECONDS
 
 VERSION = "44.0.0"
 METADATA_URL = f"https://registry.npmjs.org/@rive-app/flutter-native-wasm/{VERSION}"
@@ -185,3 +186,19 @@ class TestEnsureRiveEngine:
         for name in ENGINE_FILES:
             assert (dest / name).read_text() == f"contents of {name}"
             assert (tmp_path / "other" / "rive_native" / name).is_file()
+
+
+class TestFetch:
+    def test_downloads_time_out(self, monkeypatch):
+        # A registry or proxy that accepts the connection and then stops
+        # responding must not leave the build waiting forever.
+        timeouts = []
+
+        def urlopen(url, timeout=None):
+            timeouts.append(timeout)
+            return io.BytesIO(b"{}")
+
+        monkeypatch.setattr(rive_native.urllib.request, "urlopen", urlopen)
+
+        assert rive_native._fetch(METADATA_URL) == b"{}"
+        assert timeouts == [DOWNLOAD_TIMEOUT_SECONDS]

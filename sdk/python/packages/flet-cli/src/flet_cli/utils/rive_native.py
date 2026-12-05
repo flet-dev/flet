@@ -23,7 +23,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
-from flet_cli.utils.template_cache import get_cache_root
+from flet_cli.utils.template_cache import DOWNLOAD_TIMEOUT_SECONDS, get_cache_root
 
 RIVE_NATIVE_WASM_HOST = "rive_native/"
 """
@@ -84,7 +84,7 @@ def _verify(data: bytes, integrity: str, url: str) -> None:
 
 
 def _fetch(url: str) -> bytes:
-    with urllib.request.urlopen(url) as response:
+    with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:
         return response.read()
 
 
