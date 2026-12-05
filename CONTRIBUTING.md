@@ -65,6 +65,7 @@ Debugging an app against local sources still takes two terminals, as
 described in [Running the Flutter client](#running-the-flutter-client):
 
 ```bash
+task new-app -- hello                 # once: creates sdk/python/playground/hello.py
 task dev-app -- playground/hello.py   # terminal 1: Python app on port 8550
 task dev-client                       # terminal 2: local Flutter client
 ```
@@ -244,6 +245,7 @@ First, run `printenv | grep FLET` (or `gci env:* | findstr FLET` on Windows) in 
 Now open another instance of VS Code at `flet-dev/flet/sdk/python` directory.
 
 Create a new folder preferably named `playground` (it has been added to the gitignore) in which you will test your additions.
+`task new-app -- <name>` creates it with a small app in `playground/<name>.py`.
 
 Try running the below command, where `<your-main.py>` is the file to test your additions:
 
@@ -792,6 +794,7 @@ the
 Two terminals (CMD or PowerShell):
 
 ```bat
+task new-app -- hello
 task dev-app -- playground/hello.py
 task dev-client
 ```
