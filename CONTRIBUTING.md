@@ -44,20 +44,20 @@ day-to-day development on **Linux** (including WSL2), **macOS**, and
 (`brew install go-task` on macOS, `choco install go-task` or
 `scoop install task` on Windows; the
 [installation page](https://taskfile.dev/installation/) lists the Linux
-options), then run `task` / `task --list` (or `task list`) at the repo root
-to list all tasks:
+options), then run `task` at the repo root to list all tasks, and
+`task --summary <task>` to see how to use one:
 
 ```bash
 task setup               # any OS: uv sync, pre-commit hooks, fvm install, flutter pub get
 task setup-linux         # Linux/WSL2 only: apt packages for the Linux client (after task sync)
-task setup-macos         # macOS only: check Xcode / CocoaPods
-task setup-windows       # Windows only: check git, uv, fvm, MSVC
+task check-macos         # macOS only: check Xcode / CocoaPods
+task check-windows       # Windows only: check git, uv, fvm, MSVC
 task doctor              # check uv, Flutter and connected devices
 task test                # Python unit tests (task test-integration for integration tests)
 task lint                # pre-commit hooks on staged files (task lint -- <files> for others)
 task client:build        # build the Flutter client for this host OS
 task client:build-web    # build the web client
-task client:run          # run the local Flutter client (DEVICE defaults to host OS)
+task client:run          # run the local Flutter client (task client:run -- chrome for another device)
 task docs:serve          # documentation website with hot reload (task docs:build to build)
 ```
 
@@ -151,7 +151,9 @@ their paths: `task test -- packages/flet/tests/test_colors.py`.
 For details on running and updating integration tests (including golden images),
 see [integration tests README](sdk/python/packages/flet/integration_tests/README.md).
 Run each integration-test directory in a separate pytest process (file names
-repeat across directories); `task test-integration` does that for you.
+repeat across directories); `task test-integration` does that for you, for
+every directory CI runs or for the ones you pass, as in
+`task test-integration -- controls/material`.
 
 ### Code formatting
 
@@ -339,6 +341,8 @@ This section outlines how to prepare a fresh macOS environment for Flet developm
 * **FVM** - Flutter Version Manager: https://fvm.app/documentation/getting-started/installation
 * **CocoaPods**: `sudo gem install cocoapods`
 * **Visual Studio Code**: https://code.visualstudio.com/
+
+`task check-macos` checks that Xcode and CocoaPods are set up.
 
 ### Clone the repository
 
@@ -722,7 +726,7 @@ cd ..
 Or: `task setup` (runs `uv sync`, installs the pre-commit hooks, then runs
 `fvm install` and `flutter pub get`).
 
-Optional check: `task setup-windows` verifies git, uv, fvm and that Visual
+Optional check: `task check-windows` verifies git, uv, fvm and that Visual
 Studio with the C++ tools is installed (via `vswhere`, the same discovery
 Flutter uses — `cl.exe` need not be on `PATH` in a normal terminal).
 

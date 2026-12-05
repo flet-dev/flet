@@ -1,121 +1,173 @@
 # Python SDK tasks. Run them here, or from the repo root, whose Taskfile
-# includes this one without a prefix (for example `task test`).
-# Docs: https://taskfile.dev/installation/
+# includes them with no prefix (task test). `task --summary <task>` shows how
+# to use one.
 
 version: "3"
 
 tasks:
+  default:
+    silent: true
+    cmds:
+      - task --list
+
   list:
-    desc: "Lists all available tasks."
-    aliases:
-      - ls
+    aliases: [ls]
+    desc: List every task
+    silent: true
     cmds:
       - task --list
 
   sync:
-    desc: "Install all Python dependencies and the pre-commit hooks."
+    desc: Install the Python packages and the pre-commit hooks
+    summary: |
+      Install every package of the uv workspace with all dependency groups
+      (`uv sync --group all`), then the pre-commit hooks.
     cmds:
       - uv sync --group all
       - task: pre-commit-install
 
   pre-commit-install:
-    desc: "Install the pre-commit hooks, which then run on every commit."
-    aliases:
-      - pc-install
+    aliases: [pc-install]
+    desc: Install the pre-commit hooks into git
+    summary: |
+      Install the hooks of .pre-commit-config.yaml into git, so that they check
+      the staged files on every commit. `task sync` does it too.
     cmds:
       - uv run pre-commit install
 
+  pre-commit-update:
+    aliases: [pc-update]
+    desc: Update the hook versions in .pre-commit-config.yaml
+    cmds:
+      - uv run pre-commit autoupdate
+
   lint:
-    desc: "Run the pre-commit hooks on staged files, or on the files given after --."
-    aliases:
-      - format
-    # The hooks are the formatting rules (Ruff, ruff-format, sort-all,
-    # whitespace, typos). They run on the files of a change only: the existing
-    # code isn't free of lint errors, so a run on every file fails and rewrites
-    # files the change doesn't touch. File paths are relative to the directory
-    # `task` is run from.
+    aliases: [format]
+    desc: Run the pre-commit hooks on staged files or the given files
+    summary: |
+      Run the pre-commit hooks (Ruff, ruff-format, sort-all, whitespace and
+      typos) on the staged files, or on the files after --. The hooks fix what
+      they can, so check the changes they make.
+
+      File paths are relative to the directory task runs in. The existing code
+      isn't free of lint errors, so lint only the files you change.
+
+      Usage:
+        task lint
+        task lint -- sdk/python/packages/flet/src/flet/controls/page.py
     dir: "{{.USER_WORKING_DIR}}"
     cmds:
       - uv run --project "{{.TASKFILE_DIR}}" pre-commit run --config "{{.TASKFILE_DIR}}/.pre-commit-config.yaml" {{if .CLI_ARGS}}--files {{.CLI_ARGS}}{{end}}
 
-  pre-commit-update:
-    desc: "Upgrade versions of repos in .pre-commit-config.yaml to their latest."
-    aliases:
-      - pc-update
-    cmds:
-      - uv run pre-commit autoupdate
-
   test:
-    desc: "Run the unit tests of every package, as CI does, or the paths and options after --."
+    desc: Run the unit tests
+    summary: |
+      Run pytest on the unit tests of every package, as CI does. Paths and
+      options after -- go to pytest; paths replace the default ones (the
+      `testpaths` of pyproject.toml).
+
+      Usage:
+        task test
+        task test -- packages/flet/tests/test_colors.py
+        task test -- -x -k theme
     cmds:
-      # Without paths, pytest runs the `testpaths` of pyproject.toml (the
-      # unit tests); paths after -- replace them.
       - uv run --group test pytest {{.CLI_ARGS}}
 
   test-integration:
-    desc: "Run the integration tests, one directory at a time as CI does (long; needs a display)."
-    aliases:
-      - itest
+    aliases: [itest]
+    desc: Run the integration tests in the Flutter client
+    summary: |
+      Run the integration tests, which start the Flutter client: they need a
+      display and take a long time. Without arguments, it runs every directory
+      CI runs, each in its own pytest process; with paths after -- (relative to
+      packages/flet/integration_tests), only those.
+
+      Pass pytest options in PYTEST_ADDOPTS, and FLET_TEST_GOLDEN=1 to update
+      the golden screenshots (see packages/flet/integration_tests/README.md).
+
+      Usage:
+        task test-integration -- controls/material
+        task test-integration -- controls/material/test_button.py
+        PYTEST_ADDOPTS="-x" task test-integration
+    silent: true
     cmds:
-      # Test file names repeat across directories, so each directory gets its
-      # own pytest process (see .github/workflows/macos-integration-tests.yml).
+      # Test file names repeat across directories, so each directory runs in
+      # its own pytest process. The list is the one of
+      # .github/workflows/macos-integration-tests.yml.
       - |
+        paths="{{.CLI_ARGS}}"
+        if [ -z "$paths" ]; then
+          paths="controls/core controls/cupertino controls/material
+            controls/services controls/theme examples/controls/core
+            examples/controls/cupertino examples/controls/material apps
+            examples/apps extensions examples/extensions examples/cookbook"
+        fi
         failed=0
-        for dir in \
-          controls/core \
-          controls/cupertino \
-          controls/material \
-          controls/services \
-          controls/theme \
-          examples/controls/core \
-          examples/controls/cupertino \
-          examples/controls/material \
-          apps \
-          examples/apps \
-          extensions \
-          examples/extensions \
-          examples/cookbook; do
-          echo "=== packages/flet/integration_tests/$dir ==="
-          uv run --group test pytest -s -o log_cli=true -o log_cli_level=INFO \
-            "packages/flet/integration_tests/$dir" {{.CLI_ARGS}} || failed=1
+        for path in $paths; do
+          path="packages/flet/integration_tests/${path#packages/flet/integration_tests/}"
+          echo "=== $path ==="
+          uv run --group test pytest -s -o log_cli=true -o log_cli_level=INFO "$path" || failed=1
         done
         if [ "$failed" -ne 0 ]; then
-          echo "One or more integration test directories failed."
+          echo "Some integration tests failed: see the output of each path above."
           exit 1
         fi
 
   docstr-coverage:
-    desc: "Report docstring coverage of every SDK package, or of the packages after -- (task docstr-coverage -- flet)."
+    desc: Report the docstring coverage of the packages
+    summary: |
+      Report the docstring coverage of every package, or of the packages named
+      after --, as CI does. It also writes each package's coverage badge to
+      website/static/docs/assets/badges/docs-coverage/ (gitignored), where the
+      docs site shows it.
+
+      Usage:
+        task docstr-coverage
+        task docstr-coverage -- flet flet-charts
+    silent: true
     cmds:
-      # Each run also rewrites the package's badge in the website's static
-      # files, as CI does.
       - |
-        status=0
         pkgs="{{.CLI_ARGS}}"
         if [ -z "$pkgs" ]; then
           for pkg in packages/*; do
             if [ -f "$pkg/pyproject.toml" ] && [ -d "$pkg/src" ]; then
-              pkgs="$pkgs $(basename "$pkg")"
+              pkgs="$pkgs ${pkg#packages/}"
             fi
           done
         fi
-        for pkg_name in $pkgs; do
-          if [ ! -d "packages/$pkg_name/src" ]; then
-            echo "No package at packages/$pkg_name."
+        status=0
+        for pkg in $pkgs; do
+          if [ ! -d "packages/$pkg/src" ]; then
+            echo "No package at packages/$pkg."
             status=1
             continue
           fi
-          echo "====== packages/$pkg_name ======"
-          uv run --group docs-coverage docstr-coverage -C .docstr.yaml "packages/$pkg_name/src" --badge="../../website/static/docs/assets/badges/docs-coverage/${pkg_name}.svg" || status=$?
+          echo "====== packages/$pkg ======"
+          uv run --group docs-coverage docstr-coverage -C .docstr.yaml "packages/$pkg/src" \
+            --badge="../../website/static/docs/assets/badges/docs-coverage/$pkg.svg" || status=1
           echo
         done
         exit $status
 
   free-port:
-    desc: "Stop the process listening on PORT, 8550 by default (Unix). Useful when you get an 'Address already in use' error."
+    desc: Stop the process listening on a port (8550 by default)
+    summary: |
+      Stop the process listening on PORT, 8550 by default: for example an app
+      that kept running and makes the next one fail with "Address already in
+      use". Asks first. Needs lsof, so it works on Linux and macOS only.
+
+      Usage:
+        task free-port
+        task free-port PORT=8551
     vars:
       PORT: '{{.PORT | default "8550"}}'
-    prompt: "This will kill the process listening on port {{.PORT}}. Do you want to continue?"
+    preconditions:
+      - sh: command -v lsof
+        msg: |-
+          lsof not found. On Windows, find the process with
+          `netstat -ano | findstr :{{.PORT}}` and stop it with `taskkill /PID <pid> /F`.
+    prompt: Stop the process listening on port {{.PORT}}?
+    silent: true
     cmds:
       - |
         pids=$(lsof -ti tcp:{{.PORT}} -sTCP:LISTEN || true)
