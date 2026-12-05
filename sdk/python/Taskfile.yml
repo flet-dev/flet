@@ -16,16 +16,9 @@ tasks:
 
   sync:
     desc: "Install all Python dependencies and the pre-commit hooks."
-    aliases:
-      - setup
     cmds:
       - uv sync --group all
       - task: pre-commit
-
-  venv:
-    desc: "Initialize virtual environment."
-    cmds:
-      - uv venv
 
   pre-commit:
     desc: "Install pre-commit hooks."
@@ -59,22 +52,15 @@ tasks:
 
   test:
     desc: "Run the unit tests of every package, as CI does, or the paths and options after --."
-    aliases:
-      - unit-tests
-      - unit-test
-      - utest
-      - test-unit
     cmds:
       # Without paths, pytest runs the `testpaths` of pyproject.toml (the
       # unit tests); paths after -- replace them.
       - uv run --group test pytest {{.CLI_ARGS}}
 
-  integration-tests:
+  test-integration:
     desc: "Run the integration tests, one directory at a time as CI does (long; needs a display)."
     aliases:
       - itest
-      - integration-test
-      - test-integration
     cmds:
       # Test file names repeat across directories, so each directory gets its
       # own pytest process (see .github/workflows/macos-integration-tests.yml).
@@ -103,36 +89,43 @@ tasks:
           exit 1
         fi
 
-  docs-coverage:
-    desc: "Run docstring coverage report for all SDK Python packages."
+  docstr-coverage:
+    desc: "Report docstring coverage of every SDK package, or of the packages after -- (task docstr-coverage -- flet)."
     cmds:
+      # Each run also rewrites the package's badge in the website's static
+      # files, as CI does.
       - |
         status=0
-        for pkg in packages/*; do
-          if [ -f "$pkg/pyproject.toml" ] && [ -d "$pkg/src" ]; then
-            pkg_name=$(basename "$pkg")
-            echo "====== $pkg ======"
-            uv run --group docs-coverage docstr-coverage -C .docstr.yaml "$pkg/src" --badge="../../website/static/docs/assets/badges/docs-coverage/${pkg_name}.svg" || status=$?
-            echo
+        pkgs="{{.CLI_ARGS}}"
+        if [ -z "$pkgs" ]; then
+          for pkg in packages/*; do
+            if [ -f "$pkg/pyproject.toml" ] && [ -d "$pkg/src" ]; then
+              pkgs="$pkgs $(basename "$pkg")"
+            fi
+          done
+        fi
+        for pkg_name in $pkgs; do
+          if [ ! -d "packages/$pkg_name/src" ]; then
+            echo "No package at packages/$pkg_name."
+            status=1
+            continue
           fi
+          echo "====== packages/$pkg_name ======"
+          uv run --group docs-coverage docstr-coverage -C .docstr.yaml "packages/$pkg_name/src" --badge="../../website/static/docs/assets/badges/docs-coverage/${pkg_name}.svg" || status=$?
+          echo
         done
         exit $status
 
-  docs-coverage-flet:
-    desc: "Run docstring coverage report for 'flet' package only."
-    cmds:
-      - uv run --group docs-coverage docstr-coverage -C .docstr.yaml packages/flet/src --badge="../../website/static/docs/assets/badges/docs-coverage/flet.svg"
-
-  free-port-8550:
-    desc: "Stop the process listening on port 8550 (Unix). Useful when you get an 'Address already in use' error."
-    prompt: "This will kill the process listening on port 8550. Do you want to continue?"
-    aliases:
-      - free-8550
+  free-port:
+    desc: "Stop the process listening on PORT, 8550 by default (Unix). Useful when you get an 'Address already in use' error."
+    vars:
+      PORT: '{{.PORT | default "8550"}}'
+    prompt: "This will kill the process listening on port {{.PORT}}. Do you want to continue?"
     cmds:
       - |
-        pids=$(lsof -ti tcp:8550 -sTCP:LISTEN || true)
+        pids=$(lsof -ti tcp:{{.PORT}} -sTCP:LISTEN || true)
         if [ -n "$pids" ]; then
           kill -9 $pids
         else
-          echo "Nothing is listening on port 8550."
+          echo "Nothing is listening on port {{.PORT}}."
         fi

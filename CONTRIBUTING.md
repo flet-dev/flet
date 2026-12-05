@@ -53,7 +53,7 @@ task setup-linux         # Linux/WSL2 only: apt packages for the Linux client (a
 task setup-macos         # macOS only: check Xcode / CocoaPods
 task setup-windows       # Windows only: check git, uv, fvm, MSVC
 task doctor              # check uv, Flutter and connected devices
-task test                # Python unit tests (task integration-tests for integration tests)
+task test                # Python unit tests (task test-integration for integration tests)
 task lint                # pre-commit hooks on staged files (task lint -- <files> for others)
 task client:build        # build the Flutter client for this host OS
 task client:build-web    # build the web client
@@ -150,7 +150,7 @@ their paths: `task test -- packages/flet/tests/test_colors.py`.
 For details on running and updating integration tests (including golden images),
 see [integration tests README](sdk/python/packages/flet/integration_tests/README.md).
 Run each integration-test directory in a separate pytest process (file names
-repeat across directories); `task integration-tests` does that for you.
+repeat across directories); `task test-integration` does that for you.
 
 ### Code formatting
 
@@ -575,7 +575,7 @@ uv run --group test pytest packages/*/tests
 ```
 
 (`task test` runs the same suite, and
-`task integration-tests` runs each integration-test directory in a separate
+`task test-integration` runs each integration-test directory in a separate
 pytest process, as CI does — see the
 [integration tests README](sdk/python/packages/flet/integration_tests/README.md).
 Those need a display — WSLg on WSL2, or `xvfb-run` on a headless machine.)
@@ -783,7 +783,7 @@ uv run --group test pytest packages/*/tests
 ```
 
 Or: `task test`. Integration tests:
-`task integration-tests` (one pytest process per directory, as CI does) — see
+`task test-integration` (one pytest process per directory, as CI does) — see
 the
 [integration tests README](sdk/python/packages/flet/integration_tests/README.md).
 
