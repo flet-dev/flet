@@ -39,6 +39,7 @@ from typing import Any, Optional
 
 from flet.controls.keys import Key
 from flet.controls.value_types import frozen_error
+from flet.utils.sets import same_items, sorted_set_items
 
 logger = logging.getLogger("flet_object_patch")
 logger.setLevel(logging.INFO)
@@ -1213,6 +1214,9 @@ class DiffBuilder:
                     # snapshot from __prev_*, then update the snapshot.
                     # They are popped from __prev_* so the loops below do not
                     # re-process them.
+                    if isinstance(raw, (set, frozenset)):
+                        self._compare_set_field(path, field_name, raw, prev_lists)
+                        continue
                     if isinstance(raw, list):
                         old = prev_lists.pop(field_name, [])
                         self._compare_values(dst, path, field_name, old, raw, frozen)
@@ -1285,6 +1289,9 @@ class DiffBuilder:
             for field_name, old in list(prev_lists.items()):
                 processed_structural_fields.add(field_name)
                 new = getattr(dst, field_name)
+                if isinstance(new, (set, frozenset)):
+                    self._compare_set_field(path, field_name, new, prev_lists)
+                    continue
                 if not isinstance(new, list):
                     del prev_lists[field_name]
                 self._compare_values(dst, path, field_name, old, new, frozen)
@@ -1336,7 +1343,10 @@ class DiffBuilder:
                     ):
                         continue
                     new = getattr(dst, field_name)
-                    if isinstance(new, list) and len(new) > 0:
+                    if isinstance(new, (set, frozenset)):
+                        # Even an empty set: the client has no value for it.
+                        self._compare_set_field(path, field_name, new, prev_lists)
+                    elif isinstance(new, list) and len(new) > 0:
                         self._compare_values(dst, path, field_name, None, new, frozen)
                         self._update_list_snapshot(prev_lists, field_name, new)
                     elif isinstance(new, dict) and len(new) > 0:
@@ -1409,6 +1419,33 @@ class DiffBuilder:
                         self._compare_values(dst, path, field.name, old, new, frozen)
             self._dataclass_removed(src)
             self._dataclass_added(dst, parent, frozen)
+
+    def _compare_set_field(
+        self,
+        path: list[Any],
+        field_name: str,
+        value: Any,
+        prev_lists: dict[Any, list[Any]],
+    ) -> None:
+        """
+        Replaces a set field on the client when its items changed.
+
+        A set is sent as a whole, as a sorted list. Its snapshot in `prev_lists` is
+        the list the client holds, which may be in another order after the client
+        changed it, so the items are compared rather than the order. A missing
+        snapshot means the client has no value, so even an empty set is sent.
+
+        Args:
+            path: Path of the object that owns the field.
+            field_name: Name of the field.
+            value: The field's set or frozenset.
+            prev_lists: The owner's list snapshots, updated in place.
+        """
+        old = prev_lists.get(field_name)
+        new = sorted_set_items(value)
+        if old is None or not same_items(old, new):
+            self._item_replaced(path, field_name, new)
+            prev_lists[field_name] = new
 
     def _compare_values(
         self,

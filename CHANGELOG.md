@@ -11,6 +11,7 @@
 * `WebView.scroll_to()` and `WebView.scroll_by()` raise `FletUnsupportedPlatformException` on macOS, which doesn't support them ([#6530](https://github.com/flet-dev/flet/issues/6530), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 * `CupertinoBottomSheet` no longer gives a `CupertinoPicker`, `CupertinoDatePicker` or `CupertinoTimerPicker` content a default height of 220 and a background: like any other content, a picker is placed on a sheet only when `height`, `padding` or `bgcolor` is set. To keep the previous size, set `height=220`; `height`, `padding` and `bgcolor` set around other content, such as a `CupertinoActionSheet`, now apply too. See the [CupertinoBottomSheet: a picker needs a height](/docs/updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height) guide ([#7153](https://github.com/flet-dev/flet/pull/7153)) by @ndonkoHenri.
 * Mobile WebAuth callback schemes are resolved at build time and must be valid URI schemes. Bundle IDs containing `_` are sanitized (`com.example.my_app` becomes `com.example.my-app.auth`), so register the resulting `<scheme>://oauth_callback` URI with your identity provider; invalid explicitly configured schemes are rejected during build ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
+* `SegmentedButton.selected` is a `set[str]`: after the user changes the selection it holds a set, so reading it by index fails. A list still works when creating the button. See the [SegmentedButton: selected property is a set](/docs/updates/breaking-changes/v1-2-0/segmented-button-selected-set) guide ([#7185](https://github.com/flet-dev/flet/pull/7185)) by @ndonkoHenri.
 
 ### New features
 
@@ -54,7 +55,7 @@
 * `page.logout()` makes the next `page.login()` require interactive re-authentication (`prompt=login` and `max_age=0` on the authorize request on every platform, plus an ephemeral WebAuth session on Android and iOS) without mutating a shared `OAuthProvider` ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
 * On the web, when the browser blocks the sign-in popup (Safari does, once a click has been to Python and back), WebAuth shows a "Continue to sign in" dialog whose button opens it from a fresh tap, instead of failing with `popup_blocked`. `page.login()`'s server-callback path opens its popup the same way, and reports a cancelled or still-blocked one to `on_login` ([#7179](https://github.com/flet-dev/flet/pull/7179)) by @FeodorFitsner.
 * Desktop WebAuth uses a free ephemeral loopback port by default (`loopback_port` pins one), accepts only callbacks matching the redirect URL and expected parameters, and supports cancellation and stable `ft.WebAuthError.code` values. The browser tab a desktop sign-in returns to shows how it went: `WebAuthSession.finish(html=...)` or `finish(url=...)` answers it after the code exchange, and `page.login()` shows "You're signed in", `complete_page_html`, or "Sign-in didn't finish" ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
-
+* Control properties can hold a `set` or `frozenset`, sent to the client as a sorted list; a value the client sends back for a field typed as a set becomes a set ([#7185](https://github.com/flet-dev/flet/pull/7185)) by @ndonkoHenri.
 
 ### Deprecations
 

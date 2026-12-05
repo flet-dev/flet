@@ -94,8 +94,8 @@ def convert_value(
 ) -> Any:
     """
     Converts a value to its appropriate type based on the field_type.
-    Handles nested dataclasses, enums, lists, dicts, optionals and unions,
-    written with `Union`/`Optional` or with `|`.
+    Handles nested dataclasses, enums, lists, sets, dicts, optionals and unions,
+    written with `Union`/`Optional` or with `|`. A set arrives as a list.
 
     Args:
         field_type: The type to convert the value to.
@@ -130,12 +130,12 @@ def convert_value(
         if nullable and isinstance(value, (list, dict)):
             # The payload shape can identify a union member. For example, a
             # dict in Offset | str | None carries the fields of an Offset.
-            wire_type = list if isinstance(value, list) else dict
+            wire_types = (list, set, frozenset) if isinstance(value, list) else (dict,)
             candidates = [
                 arg
                 for arg in args
-                if (get_origin(arg) or arg) is wire_type
-                or (wire_type is dict and dataclasses.is_dataclass(arg))
+                if (get_origin(arg) or arg) in wire_types
+                or (dict in wire_types and dataclasses.is_dataclass(arg))
             ]
             if len(candidates) == 1:
                 return convert_value(candidates[0], value, build_nested=build_nested)
@@ -159,6 +159,14 @@ def convert_value(
         return [
             convert_value(item_type, item, build_nested=build_nested) for item in value
         ]
+
+    # Set[T] / FrozenSet[T], sent as a list
+    if origin in (set, frozenset) and isinstance(value, (list, set, frozenset)):
+        if not args:
+            return origin(value)
+        return origin(
+            convert_value(args[0], item, build_nested=build_nested) for item in value
+        )
 
     # Dict[K, V]
     if origin is dict and isinstance(value, dict):
