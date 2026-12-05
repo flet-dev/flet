@@ -1,5 +1,5 @@
 ---
-title: "Built-in Extensions"
+title: "Built-in extensions"
 ---
 
 Flet controls based on 3rd-party Flutter packages are published on PyPI as separate packages. Their source lives in the [`sdk/python/packages`](https://github.com/flet-dev/flet/tree/main/sdk/python/packages) folder of the Flet repository:
@@ -18,6 +18,7 @@ Flet controls based on 3rd-party Flutter packages are published on PyPI as separ
 * [flet-lottie](https://pypi.org/project/flet-lottie/)
 * [flet-local-auth](https://pypi.org/project/flet-local-auth/)
 * [flet-map](https://pypi.org/project/flet-map/)
+* [flet-notifications](https://pypi.org/project/flet-notifications/)
 * [flet-permission-handler](https://pypi.org/project/flet-permission-handler/)
 * [flet-rive](https://pypi.org/project/flet-rive/)
 * [flet-secure-storage](https://pypi.org/project/flet-secure-storage/)
@@ -28,9 +29,12 @@ Flet controls based on 3rd-party Flutter packages are published on PyPI as separ
 
 To use a built-in Flet extension in your project, add it to the `dependencies` section of your `pyproject.toml` file, for example:
 
-```
+```toml title="pyproject.toml"
 dependencies = [
   "flet-audio",
   "flet>=1.0.0",
 ]
 ```
+
+The prebuilt client of `flet run` includes them all. Their source is also a reference for
+[writing your own](user-extensions.md): each one wraps a Flutter package in the same way.

@@ -1330,7 +1330,7 @@ colors like `blue`).
 To take full control of the boot screen — including custom layouts and
 animations — provide your own Flutter widget from a Flet extension and reference
 it by `name`. See
-[Boot screen](../extend/user-extensions.md#boot-screen) in the extension authoring
+[Boot screen](../extend/boot-screens.md) in the extension authoring
 guide for how to implement one.
 
 <Tabs groupId="pyproject-toml">

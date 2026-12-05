@@ -8,7 +8,7 @@
 #   sdk/python/Taskfile.yml  Python SDK tasks, with no prefix (task test)
 #   client/Taskfile.yml      Flutter client tasks (task client:build)
 #   website/Taskfile.yml     documentation website tasks (task docs:serve)
-# This file adds the machine setup and the debugging workflow.
+# This file adds the machine setup and the debug client (task dev-client).
 #
 # Works on Linux (including WSL2), macOS and Windows (CMD or PowerShell). Task
 # runs every script in its own shell, so the scripts use only POSIX shell
@@ -75,19 +75,23 @@ tasks:
     preconditions:
       - sh: command -v fvm
         msg: |-
-          FVM not found. Install it first: see the setup section for your OS in
-          CONTRIBUTING.md.
+          FVM not found. Install it first: see
+          https://flet.dev/docs/contributing/development-setup
     cmds:
       - fvm install
+      # FVM 4 rewrites .fvmrc without its final newline. Restore the file when
+      # that's its only change, so that git doesn't list it as modified.
+      - git diff --quiet -w -- .fvmrc && git checkout -- .fvmrc || true
       - task: client:pub-get
 
   setup-linux:
     desc: "[Linux] Install the system packages to build the client"
     summary: |
-      Install, with sudo and apt-get, Flutter's Linux prerequisites and the
+      Install, with sudo and apt-get, Flutter's Linux prerequisites, the
       packages to build Flet's Linux apps and client (the list of
-      `task linux-deps`). For Debian, Ubuntu and WSL2; on other distributions,
-      install the equivalent packages.
+      `task linux-deps`) and WebKitGTK, for the client's WebView. For Debian 12,
+      Ubuntu 22.04 and later, and WSL2; on other distributions, install the
+      equivalent packages.
 
       Run `task sync` first: the package list comes from the flet CLI.
     preconditions:
@@ -99,8 +103,8 @@ tasks:
           packages listed in this task and printed by `task linux-deps`.
       - sh: command -v uv
         msg: |-
-          uv not found. Install it and run `task sync` first: see "New Linux
-          environment" in CONTRIBUTING.md.
+          uv not found. Install it and run `task sync` first: see
+          https://flet.dev/docs/contributing/development-setup
     cmds:
       - |
         deps=$(uv run --project {{.FLET_CLI_PROJECT}} flet --version --json \
@@ -111,11 +115,14 @@ tasks:
           exit 1
         fi
         sudo apt-get update
-        # g++ brings the libstdc++ headers that clang needs.
+        # g++ brings the libstdc++ headers that clang needs. The client in
+        # client/ includes flet_webview, which links WebKitGTK; apps built with
+        # `flet build` need it only when they use flet-webview, so it isn't
+        # part of the CLI's list.
         sudo apt-get install -y --no-install-recommends \
           curl git unzip xz-utils zip libglu1-mesa \
           clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev g++ \
-          $deps
+          libwebkit2gtk-4.1-dev $deps
 
   check-macos:
     desc: "[macOS] Check that Xcode and CocoaPods are installed"
@@ -147,7 +154,8 @@ tasks:
     summary: |
       Check the prerequisites of the Windows client: git, uv and FVM on PATH,
       and Visual Studio or its Build Tools with the "Desktop development with
-      C++" workload. Installs nothing.
+      C++" workload and the C++ ATL component. Fails on ARM64, where the
+      desktop client doesn't build. Installs nothing.
     silent: true
     preconditions:
       - sh: '[ "{{OS}}" = windows ]'
@@ -165,17 +173,24 @@ tasks:
         # Installer puts at this path. Task's shell takes Windows paths and
         # reports .exe files as not executable, hence -f instead of -x.
         vswhere="C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+        # The C++ workload's recommended components don't include ATL, which
+        # flutter_local_notifications_windows needs.
         if [ -f "$vswhere" ]; then
-          vs=$("$vswhere" -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
+          vs=$("$vswhere" -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.VisualStudio.Component.VC.ATL -property installationPath)
         else
           vs=""
         fi
         if [ -z "$vs" ]; then
-          echo "Visual Studio with \"Desktop development with C++\" not found."
+          echo "Visual Studio with \"Desktop development with C++\" and \"C++ ATL\" not found."
+          missing=1
+        fi
+        # Rive and media_kit link x64-only libraries on Windows.
+        if [ "{{ARCH}}" = arm64 ]; then
+          echo "The desktop client doesn't build on Windows on ARM64. Use WSL2 and the Linux steps."
           missing=1
         fi
         if [ "$missing" -ne 0 ]; then
-          echo "See \"New Windows environment\" in CONTRIBUTING.md."
+          echo "See https://flet.dev/docs/contributing/development-setup"
           exit 1
         fi
         echo "git, uv, FVM and Visual Studio C++ are installed."
@@ -202,71 +217,32 @@ tasks:
       - fvm flutter devices
 
   # ---------------------------------------------------------------------------
+  # Tests (the Python tests are in sdk/python/Taskfile.yml)
+  # ---------------------------------------------------------------------------
+
+  test-dart:
+    desc: Run the Dart tests of packages/flet
+    summary: |
+      Run `fvm flutter test` in packages/flet, as CI does: every test except
+      the ones marked @TestOn("browser"), which run in Chrome. Paths and
+      options after -- go to `flutter test`.
+
+      Usage:
+        task test-dart
+        task test-dart -- test/widgets/badge_test.dart
+        task test-dart -- --platform chrome test/transport/web_socket_endpoint_web_test.dart
+    dir: packages/flet
+    cmds:
+      - fvm flutter test {{.CLI_ARGS}}
+
+  # ---------------------------------------------------------------------------
   # Debugging an app against the local Python packages and Flutter client
   # ---------------------------------------------------------------------------
   # Two terminals:
-  #   1. task dev-app -- playground/hello.py   (after: task new-app -- hello)
+  #   1. task dev-app -- hello   (after: task new-app -- hello)
   #   2. task dev-client
-
-  new-app:
-    desc: Create a test app in sdk/python/playground
-    summary: |
-      Create sdk/python/playground/<name>.py with a minimal "Hello, Flet!" app.
-      The playground folder is gitignored, and an existing file is kept.
-
-      Usage:
-        task new-app -- hello
-    dir: sdk/python
-    silent: true
-    preconditions:
-      - sh: '[ -n "{{.CLI_ARGS}}" ]'
-        msg: |-
-          Pass the app's name after --:
-            task new-app -- hello
-    cmds:
-      - |
-        name="{{.CLI_ARGS}}"
-        path="playground/${name%.py}.py"
-        if [ -e "$path" ]; then
-          echo "sdk/python/$path already exists."
-        else
-          mkdir -p playground
-          cat > "$path" <<'PY'
-        import flet as ft
-
-
-        def main(page: ft.Page):
-            page.add(ft.Text("Hello, Flet!"))
-
-
-        ft.run(main)
-        PY
-          echo "Created sdk/python/$path."
-        fi
-        echo "Run it with: task dev-app -- $path"
-
-  dev-app:
-    desc: Serve an app on port 8550 for the debug client
-    summary: |
-      Run an app with `flet run --web --port 8550`, from sdk/python, and reload
-      it when its files change. The debug client of `task dev-client` connects
-      to this port; a browser can open http://localhost:8550 too.
-
-      Everything after -- goes to `flet run`: the app's path, relative to
-      sdk/python, and any of its options.
-
-      Usage:
-        task dev-app -- playground/hello.py
-        task dev-app -- playground/hello.py --verbose
-    dir: sdk/python
-    preconditions:
-      - sh: '[ -n "{{.CLI_ARGS}}" ]'
-        msg: |-
-          Pass the app's path, relative to sdk/python, after --:
-            task dev-app -- playground/hello.py
-          `task new-app -- hello` creates that app.
-    cmds:
-      - uv run flet run --web --port 8550 {{.CLI_ARGS}}
+  # new-app and dev-app are in sdk/python/Taskfile.yml, so that they run from
+  # sdk/python too.
 
   dev-client:
     desc: Run the debug client against the app on port 8550
@@ -276,7 +252,8 @@ tasks:
       `task dev-app`, so start that one first.
 
       Changes to Dart code reach the running client with a hot reload: press
-      r in this terminal (R restarts the client, q quits).
+      r in this terminal (R restarts the client, q quits, h lists the other
+      keys).
 
       Usage:
         task dev-client

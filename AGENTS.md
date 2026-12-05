@@ -1,6 +1,8 @@
 # AGENTS.md
 
 Instructions for AI coding agents working in this repository. Paths are relative to the repo root.
+The contributor guide for people is in `website/docs/contributing/` (flet.dev/docs/contributing), and
+the release process in `RELEASING.md`.
 
 ## Skills
 
