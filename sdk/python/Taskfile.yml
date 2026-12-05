@@ -9,8 +9,6 @@ tasks:
     desc: "Lists all available tasks."
     aliases:
       - ls
-      - help
-      - tasks
     cmds:
       - task --list
 

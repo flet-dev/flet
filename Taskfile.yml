@@ -39,7 +39,7 @@ tasks:
 
   list:
     desc: List all available tasks
-    aliases: [ls, help, tasks]
+    aliases: [ls]
     cmds:
       - task --list
 
