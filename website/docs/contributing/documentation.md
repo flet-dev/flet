@@ -11,6 +11,11 @@ The documentation has two parts:
 - **Every other page**, such as this one, is a Markdown file in `website/docs`. The sidebar is
   `website/sidebars.yml`.
 
+This page covers what most changes need. The
+[`docs-conventions`](https://github.com/flet-dev/flet/blob/main/.agents/skills/docs-conventions/SKILL.md)
+skill has every convention: cross-references, admonitions in docstrings, front matter, images and
+code examples.
+
 Every page has an "Edit this page" link at the bottom, for small fixes straight on GitHub.
 
 ## Tools
@@ -100,9 +105,3 @@ The code examples on control pages are apps in `sdk/python/examples`, and their 
 golden screenshots of the integration tests in
 `sdk/python/packages/flet/integration_tests/examples`. So an example is tested, and its screenshot
 stays current, by running its test. See [Testing](testing.md#integration-tests).
-
-## More detail
-
-The [`docs-conventions`](https://github.com/flet-dev/flet/blob/main/.agents/skills/docs-conventions/SKILL.md)
-skill covers every convention: cross-references, admonitions in docstrings, front matter, images and
-code examples.
