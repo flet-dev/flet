@@ -1,0 +1,61 @@
+# Documentation website tasks. Run them here, or from the repo root as
+# `task docs:<task>` (task docs:serve). `task --summary <task>` shows how to
+# use one. They need Node.js 24 and Yarn.
+
+version: "3"
+
+env:
+  YARN_ENABLE_TELEMETRY: "0"
+
+tasks:
+  default:
+    silent: true
+    cmds:
+      - task --list
+
+  install:
+    desc: Install the website's dependencies
+    cmds:
+      - yarn install --immutable
+
+  serve:
+    aliases: [start]
+    desc: Serve the website locally, with live reload
+    summary: |
+      Generate the API pages from the Python docstrings, then start the
+      Docusaurus dev server at http://localhost:3000. Pages reload when a doc
+      or a docstring changes.
+    cmds:
+      - task: install
+      - yarn start
+
+  serve-fast:
+    desc: Serve the website locally, skipping the slow steps
+    summary: |
+      Like `task docs:serve`, with FLET_DOCS_FAST=1: the API pages skip the
+      Ruff formatting of signatures and the online lists (the PyPI package
+      index and, when offline, the Python versions table). Quicker for writing
+      docs; check the result with `task docs:serve` or `task docs:build`.
+    env:
+      FLET_DOCS_FAST: "1"
+    cmds:
+      - task: install
+      - yarn start
+
+  build:
+    desc: Build the website and check its links
+    summary: |
+      Generate the API pages, build the website into website/build and check
+      its links, images and cross-references, as CI does. Broken links fail the
+      build.
+    cmds:
+      - task: install
+      - yarn build
+
+  generate:
+    desc: Regenerate the API pages and sidebars
+    summary: |
+      Regenerate the API pages and sidebars from the Python docstrings,
+      without building or serving the website.
+    cmds:
+      - yarn crocodocs:generate
