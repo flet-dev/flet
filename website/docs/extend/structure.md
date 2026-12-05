@@ -5,30 +5,39 @@ title: "Extension structure"
 An extension project, as [`flet create --template extension --project-name flet-card-swiper`](../cli/flet-create.md) creates
 it for the [tutorial](user-extensions.md):
 
-```
+```tree
 flet-card-swiper/
-├── pyproject.toml                    the Python package: name, dependencies, package data
+├── pyproject.toml                    # the Python package (1)!
 ├── README.md
-├── mkdocs.yml                        documentation site (optional)
+├── mkdocs.yml                        # documentation site (2)!
 ├── docs/
 ├── examples/
-│   └── flet_card_swiper_example/     an app that uses the extension
+│   └── flet_card_swiper_example/     # an app that uses the extension
 │       ├── pyproject.toml
 │       └── src/main.py
 └── src/
-    ├── flet_card_swiper/             Python package
+    ├── flet_card_swiper/             # Python package
     │   ├── __init__.py
-    │   └── flet_card_swiper.py       the CardSwiper control
+    │   └── flet_card_swiper.py       # the CardSwiper control
     └── flutter/
-        └── flet_card_swiper/         Flutter package
+        └── flet_card_swiper/         # Flutter package
             ├── pubspec.yaml
-            ├── flet-extension.toml
+            ├── flet-extension.toml   # build settings (3)!
             └── lib/
-                ├── flet_card_swiper.dart        exports the Extension class
+                ├── flet_card_swiper.dart        # exports the Extension class
                 └── src/
-                    ├── extension.dart           maps control types to widgets
-                    └── flet_card_swiper.dart    the CardSwiperControl widget
+                    ├── extension.dart           # maps control types to widgets (4)!
+                    └── flet_card_swiper.dart    # the CardSwiperControl widget
 ```
+
+1. The name, the dependencies, and the package data that puts the Flutter package in the
+   wheel. See [How the package ships](#how-the-package-ships).
+2. A starter site, with `docs/`, that MkDocs builds from the docstrings of the controls. See
+   [Documentation](publishing.md#documentation).
+3. Settings that apps need to build with the package, such as Gradle options. The template's
+   file only has comments. See [Build settings](build-settings.md).
+4. Creates the widget of each control type, and returns `null` for the others. See
+   [The Flutter package](#the-flutter-package).
 
 ## Names that must match
 

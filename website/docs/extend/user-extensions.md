@@ -34,7 +34,7 @@ cd flet-card-swiper
 
 The project holds two packages that work together, and an app to try them:
 
-```
+```tree
 flet-card-swiper/
 ├── src/
 │   ├── flet_card_swiper/          # the Python package: the control's class

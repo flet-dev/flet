@@ -205,6 +205,40 @@ Code written in a page follows the same style as the examples:
   `Flet` prefix.
 - Format the Python code as ruff does, with 88-character lines.
 
+## File trees
+
+Write a file tree as `tree` prints it, in a `tree` code block. The `remark-file-tree` plugin
+renders it with icons and connector lines, and the Markdown stays readable on GitHub:
+
+````markdown
+```tree
+my_app/
+├── pyproject.toml
+└── src/
+    └── main.py      # the app
+```
+````
+
+- Indent each level by 4 characters: `├── `, `└── `, `│   ` or spaces.
+- End folder names with `/`. An entry with entries under it is a folder too.
+- Text after ` # ` is a note, shown next to the entry, or under it in a narrow column. Backticks
+  in a note render as inline code.
+- `title="..."` after `tree` adds a caption.
+- A note may end with `(N)!`, or be only that, for a longer note: the entry gets the marker of
+  annotated code blocks, which opens item N of the numbered list after the tree. Use it for notes
+  with links or more than a few words, and keep short notes inline:
+
+  ````markdown
+  ```tree
+  my_app/
+  ├── pyproject.toml   # the app's settings (1)!
+  └── src/
+      └── main.py      # the app
+  ```
+
+  1. The name, the dependencies and the build settings. See [Publish](../publish/index.md).
+  ````
+
 ## Inline HTML
 
 Use `<kbd>...</kbd>` in Python docstrings for keyboard keys, for example

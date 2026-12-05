@@ -28,7 +28,7 @@ Put your tests in a `tests/` directory at the **root of your app** — a sibling
 `src/`, not inside it (`src/` is what gets packaged into the on-device app; your
 test code stays on the host and drives the app):
 
-```
+```tree
 my_app/
 ├── pyproject.toml
 ├── src/

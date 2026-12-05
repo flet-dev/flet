@@ -1669,7 +1669,7 @@ too. Flet therefore lists every copied resource in a generated keep file,
 
 Add a notification icon, a picture, and a sound:
 
-```
+```tree
 my_app/
 ├── pyproject.toml
 ├── android_res/
