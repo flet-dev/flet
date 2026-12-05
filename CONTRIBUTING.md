@@ -143,8 +143,9 @@ Python unit tests, same scope as CI (under a minute):
 uv run --group test pytest packages/*/tests
 ```
 
-Pass the `packages/*/tests` paths. A bare `uv run pytest` also collects
-integration tests and Cookiecutter templates.
+`uv run --group test pytest` without paths runs the same tests (`testpaths`
+in `pyproject.toml`), and so does `task test`. To run some tests only, pass
+their paths: `task test -- packages/flet/tests/test_colors.py`.
 
 For details on running and updating integration tests (including golden images),
 see [integration tests README](sdk/python/packages/flet/integration_tests/README.md).

@@ -58,16 +58,16 @@ tasks:
       - uv run pre-commit autoupdate
 
   test:
-    desc: "Run the unit tests of every package, as CI does (pytest options after --)."
+    desc: "Run the unit tests of every package, as CI does, or the paths and options after --."
     aliases:
       - unit-tests
       - unit-test
       - utest
       - test-unit
     cmds:
-      # Pass the test directories: a bare pytest also collects the integration
-      # tests and the Cookiecutter templates.
-      - uv run --group test pytest packages/*/tests {{.CLI_ARGS}}
+      # Without paths, pytest runs the `testpaths` of pyproject.toml (the
+      # unit tests); paths after -- replace them.
+      - uv run --group test pytest {{.CLI_ARGS}}
 
   integration-tests:
     desc: "Run the integration tests, one directory at a time as CI does (long; needs a display)."

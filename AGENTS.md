@@ -74,8 +74,9 @@ Python unit tests, as CI runs them (under a minute):
 cd sdk/python && uv run --no-dev --group test pytest packages/*/tests
 ```
 
-Pass the `packages/*/tests` paths. A bare `uv run pytest` also collects integration tests and
-templates. `task test`, from the repo root or `sdk/python`, runs the same scope as CI.
+From `sdk/python`, `uv run pytest` without paths runs the same tests (`testpaths` in
+`pyproject.toml`), and so does `task test` from the repo root or `sdk/python`. Paths after `--`
+(`task test -- packages/flet/tests/test_colors.py`) run only those tests.
 
 Dart tests of `packages/flet`, as CI runs them:
 
