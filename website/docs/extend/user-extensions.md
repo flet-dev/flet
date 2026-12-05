@@ -9,7 +9,7 @@ This tutorial wraps [flutter_card_swiper](https://pub.dev/packages/flutter_card_
 cards that the user swipes away, as a Flet control. With it, you build "Where to next?", a travel
 picker: swipe a destination right to keep it, or left to skip it.
 
-<figure className="doc-screenshot-figure"><img alt="The finished travel picker" className="doc-screenshot" src="/docs/assets/extensions/tutorial/travel-picker.gif" width="360" /></figure>
+<figure className="doc-screenshot-figure"><img alt="The finished travel picker, in the example app's window" className="doc-screenshot" src="/docs/assets/extensions/tutorial/travel-picker.gif" width="420" /></figure>
 
 On the way, the control gets each part most extensions need:
 
@@ -90,7 +90,7 @@ with your latest Python and Dart code.
 
 The first build takes several minutes. A window opens with the control's text:
 
-<figure className="doc-screenshot-figure"><img alt="The template's control" className="doc-screenshot" src="/docs/assets/extensions/tutorial/template.png" width="360" /></figure>
+<figure className="doc-screenshot-figure"><img alt="The example app's window, showing the template's control" className="doc-screenshot" src="/docs/assets/extensions/tutorial/template.png" width="400" /></figure>
 
 `uv run` installs the example's dependencies first, including your extension, which uv installs
 from `../..` in editable mode.
@@ -266,7 +266,7 @@ uv run flet run
 
 Drag the top card away with the mouse, in any direction. The cards come back after the last one.
 
-<figure className="doc-screenshot-figure"><img alt="The cards" className="doc-screenshot" src="/docs/assets/extensions/tutorial/cards.png" width="360" /></figure>
+<figure className="doc-screenshot-figure"><img alt="The example app's window, showing the destination cards" className="doc-screenshot" src="/docs/assets/extensions/tutorial/cards.png" width="400" /></figure>
 
 ## Add properties
 
