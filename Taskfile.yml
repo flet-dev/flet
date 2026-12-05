@@ -185,18 +185,24 @@ tasks:
   # Debugging an app against local sources
   # ---------------------------------------------------------------------------
   # Two terminals (see CONTRIBUTING.md → Running the Flutter client):
-  #   1. task dev-python APP=playground/hello.py
+  #   1. task dev-app -- playground/hello.py
   #   2. task dev-client
   # The debug client connects to http://localhost:8550 (client/lib/main.dart), so the server port is fixed.
   # While the client runs: r = hot reload, R = hot restart, q = quit.
 
-  dev-python:
-    desc: "Run a Flet app from sdk/python as a web server on port 8550 (APP=...)"
+  dev-app:
+    desc: "Run a Flet app as a web server on port 8550 (task dev-app -- <path from sdk/python> [flet run options])"
     dir: sdk/python
-    requires:
-      vars: [APP]
     cmds:
-      - uv run flet run -w -p 8550 {{.APP}}
+      # Everything after -- goes to `flet run`: the app's path, relative to
+      # sdk/python, and any other options.
+      - |
+        if [ -z "{{.CLI_ARGS}}" ]; then
+          echo "Pass the app's path, relative to sdk/python, after --:"
+          echo "  task dev-app -- playground/hello.py"
+          exit 1
+        fi
+      - uv run flet run --web --port 8550 {{.CLI_ARGS}}
 
   dev-client:
     desc: Run the local Flutter client against the app on port 8550

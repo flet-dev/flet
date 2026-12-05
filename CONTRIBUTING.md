@@ -65,8 +65,8 @@ Debugging an app against local sources still takes two terminals, as
 described in [Running the Flutter client](#running-the-flutter-client):
 
 ```bash
-task dev-python APP=playground/hello.py   # terminal 1: Python app on port 8550
-task dev-client                           # terminal 2: local Flutter client
+task dev-app -- playground/hello.py   # terminal 1: Python app on port 8550
+task dev-client                       # terminal 2: local Flutter client
 ```
 
 Every task runs the same `uv`, `fvm flutter`, `pytest`, `pre-commit` or
@@ -792,7 +792,7 @@ the
 Two terminals (CMD or PowerShell):
 
 ```bat
-task dev-python APP=playground/hello.py
+task dev-app -- playground/hello.py
 task dev-client
 ```
 
