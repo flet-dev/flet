@@ -17,6 +17,8 @@ _DEFAULT_COMPLETE_HTML = """
 </body>
 </html>
 """
+"""The page the browser shows after the server-callback sign-in, unless the app
+gives its own."""
 
 
 class FletOAuth:

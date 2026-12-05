@@ -1562,43 +1562,59 @@ app, whatever its host.
 
 ### WebAuth callback scheme \{#webauth-callback-scheme}
 
-For native mobile OAuth (`page.login` + core [`WebAuth`](../services/webauth/index.md)),
-Flet registers a **WebAuth callback scheme** (separate from
-[Deep linking](#deep-linking)).
+An app that signs in on Android or iOS (`page.login` or core
+[`WebAuth`](../services/webauth/index.md)) needs a **WebAuth callback scheme**,
+separate from [Deep linking](#deep-linking). Apps opt in:
 
-**Default:** `<bundle id>.auth` derived from the same bundle id as the app's
+```toml
+[tool.flet.web_auth]
+callback_scheme = true
+```
+
+`true` registers `<bundle id>.auth`, from the same bundle id as the app's
 applicationId (`--bundle-id` / `tool.flet.<platform>.bundle_id` /
 `tool.flet.bundle_id`, or `--org` / `tool.flet.org` + project name), sanitized
 into a valid URI scheme (e.g. `com.example.my_app` → `com.example.my-app.auth`).
-An explicitly configured scheme that is not a valid URI scheme is rejected at
-build time.
-
-`flet build` / `flet debug` logs the chosen scheme and its source, e.g.
-`WebAuth callback scheme: com.example.myapp.auth (from bundle id (…))`.
-
-The scheme is written into the packaged app (Android manifest meta-data, iOS
-`FletWebAuthCallbackScheme` Info.plist key) and read back at runtime — a
-packaged app does not pass it to `page.login(...)` or `WebAuth().start()`.
-Register `<scheme>://oauth_callback` with your IdP.
-
-#### Resolution order
-
-1. `--web-auth-callback-scheme` on `flet build` / `flet debug`
-2. `[tool.flet.<PLATFORM>.web_auth].callback_scheme` (`android` or `ios`)
-3. `[tool.flet.web_auth].callback_scheme`
-4. Default `<bundle id>.auth`
-
-#### Optional override
+A string registers that scheme instead:
 
 ```toml
 [tool.flet.web_auth]
 callback_scheme = "com.example.myapp.auth"
 ```
 
-Then register the IdP callback URI
-(e.g. `com.example.myapp.auth://oauth_callback`). `callback_scheme=...` in
-code is only for builds that registered no scheme, and must match the
-registered scheme when one exists.
+A scheme that isn't a valid URI scheme is rejected at build time.
+
+Register `<scheme>://oauth_callback` with your IdP. `flet build` / `flet debug`
+logs the scheme and where it came from, e.g. `WebAuth callback scheme:
+com.example.myapp.auth (from tool.flet.web_auth.callback_scheme = true, bundle id (…))`.
+The scheme is written into the packaged app (Android manifest meta-data, iOS
+`FletWebAuthCallbackScheme` Info.plist key) and read back at runtime, so the app
+doesn't pass it to `page.login(...)` or `WebAuth().start()`.
+
+An app that doesn't opt in registers no scheme: its Android build has no WebAuth
+redirect activity, and its iOS build no `FletWebAuthCallbackScheme` key. On Android
+and iOS, `page.login()` and `WebAuth().start()` then raise `ValueError`, unless
+`callback_scheme=...` is passed in code. Such an app signs in on Android only
+through an Auth Tab: a browser without Auth Tab support can't bring the sign-in
+back.
+
+#### Resolution order
+
+The first of these that is set wins:
+
+1. `--web-auth-callback-scheme [SCHEME]` or `--no-web-auth-callback-scheme` on
+   `flet build` / `flet debug`
+2. `[tool.flet.<PLATFORM>.web_auth].callback_scheme` (`android` or `ios`)
+3. `[tool.flet.web_auth].callback_scheme`
+
+`--web-auth-callback-scheme` without a scheme registers `<bundle id>.auth`, like
+`true`. `false` and `--no-web-auth-callback-scheme` register none: for example,
+`[tool.flet.ios.web_auth] callback_scheme = false` leaves iOS out of a shared
+opt-in, and `--no-web-auth-callback-scheme` leaves one build out.
+
+When you pass `--web-auth-callback-scheme` without a scheme, put the app's path
+before it (`flet build apk my_app --web-auth-callback-scheme`): a path right after
+it would be read as the scheme.
 
 Auth0 Native + PKCE walkthrough:
 [WebAuth — Auth0 native](../services/webauth/index.md#auth0-native-pkce-on-android--ios).

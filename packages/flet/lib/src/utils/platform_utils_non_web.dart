@@ -36,6 +36,7 @@ Map<dynamic, dynamic> getViewInitialData(int viewId) {
   return {};
 }
 
+/// Off the web there are no popups: always `false`.
 bool openPopupBrowserWindow(
     String url, String windowName, int minWidth, int minHeight) {
   return false;

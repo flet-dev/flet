@@ -7,7 +7,7 @@ import secrets
 import time
 from collections.abc import Mapping
 from typing import Any, Optional
-from urllib.parse import urlencode
+from urllib.parse import parse_qsl, urlencode
 
 from flet.auth.authorization import Authorization
 from flet.auth.oauth_provider import OAuthProvider
@@ -57,8 +57,11 @@ async def _pyfetch_text(
 
 
 def _parse_token_payload(text: str) -> dict[str, Any]:
-    """Parse an OAuth token-endpoint JSON body (stdlib `oauthlib` stand-in)."""
-    payload = json.loads(text)
+    """Parse a token response, JSON or form-encoded (stdlib `oauthlib` stand-in)."""
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        payload = dict(parse_qsl(text))
     if not isinstance(payload, dict):
         raise ValueError(f"Invalid token response: {text}")
     if payload.get("error"):

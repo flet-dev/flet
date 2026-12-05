@@ -12,6 +12,14 @@ const _callbackFileName = 'web_auth_callback.html';
 
 Completer<Map<String, dynamic>>? _activeCompleter;
 
+/// The server-callback popup waiting on its "Continue to sign in" prompt.
+Completer<Map<String, dynamic>>? _activePopupCompleter;
+
+const _cancelled = {
+  'error': 'cancelled',
+  'error_description': 'WebAuth cancelled.',
+};
+
 /// A page's path as hosts with "clean URLs" may serve it: without a trailing
 /// slash or `.html`. Such a host sends `/web_auth_callback.html?…` on to
 /// `/web_auth_callback?…`, and the callback page then posts that URL.
@@ -185,7 +193,8 @@ Future<Map<String, dynamic>> authenticateOnWeb({
 /// Open [url] in the sign-in popup and return once it is open, without
 /// waiting for a callback: `page.login()`'s server-callback path, where the
 /// server receives the redirect. A blocked popup gets the same prompt as in
-/// [authenticateOnWeb].
+/// [authenticateOnWeb]. A newer call, or [cancelWebAuth], ends a prompt
+/// still waiting with `cancelled`.
 Future<Map<String, dynamic>> openPopupOnWeb({
   required String url,
   BuildContext? Function()? promptContext,
@@ -196,6 +205,7 @@ Future<Map<String, dynamic>> openPopupOnWeb({
       'error_description': 'Sign-in URL cannot be opened on web: $url',
     };
   }
+  _completeIfPending(_activePopupCompleter, _cancelled);
   if (openPopupBrowserWindow(url, 'flet_oauth_signin', 1200, 800)) {
     return {'opened': true};
   }
@@ -204,12 +214,24 @@ Future<Map<String, dynamic>> openPopupOnWeb({
     return _popupBlocked;
   }
   final completer = Completer<Map<String, dynamic>>();
+  _activePopupCompleter = completer;
   final close = _promptToOpen(context, url, completer,
-      onOpened: () => completer.complete({'opened': true}));
+      onOpened: () => _completeIfPending(completer, {'opened': true}));
   try {
     return await completer.future;
   } finally {
     close();
+    if (identical(_activePopupCompleter, completer)) {
+      _activePopupCompleter = null;
+    }
+  }
+}
+
+/// Completes [completer] with [result], unless it is null or already done.
+void _completeIfPending(
+    Completer<Map<String, dynamic>>? completer, Map<String, dynamic> result) {
+  if (completer != null && !completer.isCompleted) {
+    completer.complete(result);
   }
 }
 
@@ -276,12 +298,9 @@ void Function() _promptToOpen(
   return close;
 }
 
+/// Ends the pending sign-in and any popup prompt still waiting, both with
+/// `cancelled`.
 Future<void> cancelWebAuth() async {
-  final completer = _activeCompleter;
-  if (completer != null && !completer.isCompleted) {
-    completer.complete({
-      'error': 'cancelled',
-      'error_description': 'WebAuth cancelled.',
-    });
-  }
+  _completeIfPending(_activeCompleter, _cancelled);
+  _completeIfPending(_activePopupCompleter, _cancelled);
 }

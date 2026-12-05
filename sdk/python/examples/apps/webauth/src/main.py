@@ -3,7 +3,7 @@ Auth0 OAuth (PKCE, no client secret) via page.login + core WebAuth.
 
 Create a Native application in Auth0. Register Allowed Callback URLs:
   Android/iOS: `com.flet.webauth.auth://oauth_callback`
-  Web: `http://127.0.0.1:<port>/web_auth_callback.html`
+  Web: `<app URL>/web_auth_callback.html` (the app shows the exact URL)
   Windows/Linux/macOS: `http://127.0.0.1:8550/oauth_callback`
     (override with `WEBAUTH_LOOPBACK_PORT` if needed)
 
@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from urllib.parse import urlparse, urlunparse
 
 from dotenv import load_dotenv
 
@@ -149,12 +148,12 @@ async def main(page: ft.Page) -> None:
         "android",
         "ios",
     }
-    if page.web and page.url:
-        parsed = urlparse(page.url)
-        scheme = {"ws": "http", "wss": "https"}.get(parsed.scheme, parsed.scheme)
-        redirect_hint = urlunparse(
-            (scheme, parsed.netloc, "/web_auth_callback.html", "", "", "")
-        )
+    if page.web:
+        # The redirect URL the browser resolves for this app (its scheme,
+        # host and base path), which page.login() uses.
+        session = await ft.WebAuth().start()
+        redirect_hint = session.redirect_url
+        await session.cancel()
     elif is_mobile:
         redirect_hint = f"{CALLBACK_SCHEME}://oauth_callback"
     else:

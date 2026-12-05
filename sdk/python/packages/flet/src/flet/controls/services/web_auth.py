@@ -32,6 +32,7 @@ __all__ = [
 ]
 
 logger = logging.getLogger("flet")
+"""The `flet` logger."""
 
 
 class WebAuthError(RuntimeError):
@@ -45,6 +46,8 @@ class WebAuthError(RuntimeError):
     """
 
     def __init__(self, code: str, message: str | None = None) -> None:
+        """Create the error from its `code`, with `message` as its detail (the
+        code itself when not given)."""
         self.code = code
         super().__init__(message or code)
 
@@ -54,6 +57,12 @@ async def _open_loopback_url(url: str) -> None:
     await open_loopback_url(url)
 
 
+_background_tasks: set[asyncio.Task] = set()
+"""Strong references to fire-and-forget tasks until they end."""
+
+_CLIENT_REPLY_TIMEOUT_SECONDS = 5.0
+"""How long a cancel, or bringing the window to the front, waits for the client."""
+
 _DESKTOP_PLATFORMS = {
     PagePlatform.WINDOWS,
     PagePlatform.LINUX,
@@ -62,6 +71,8 @@ _DESKTOP_PLATFORMS = {
     "linux",
     "macos",
 }
+"""The platforms that sign in through a loopback listener when Python runs on the
+same machine as the client."""
 
 
 @dataclass
@@ -82,13 +93,15 @@ class WebAuthSession:
     _loopback: LoopbackCapture | None = field(default=None, repr=False)
     _done: bool = field(default=False, repr=False)
     _cancelled: bool = field(default=False, repr=False)
-    # Whether this session's authenticate() is waiting on the client. The
-    # client's cancel isn't per session, so only that session may send it.
     _waiting: bool = field(default=False, repr=False)
-    # Opens the browser on desktop instead of UrlLauncher; receives the
-    # authorization URL and may return an awaitable. Set by `Page.login` to
-    # honor `on_open_authorization_url`.
+    """Whether this session's :meth:`flet.WebAuthSession.authenticate` is waiting on
+    the client. The
+    client's cancel isn't per session, so only that session may send it."""
+
     _loopback_opener: Callable[[str], Any] | None = field(default=None, repr=False)
+    """Opens the browser on desktop instead of :class:`flet.UrlLauncher`; receives the
+    authorization URL and may return an awaitable. Set by :meth:`flet.Page.login` to
+    honor its `on_open_authorization_url`."""
 
     async def authenticate(
         self,
@@ -195,6 +208,7 @@ class WebAuthSession:
         )
 
     async def _cancel_quietly(self) -> None:
+        """Cancel this session, ignoring any error: for cleanup paths."""
         with contextlib.suppress(Exception):
             await self.cancel()
 
@@ -258,15 +272,25 @@ class WebAuth(Service):
     """
 
     def _is_desktop_loopback_platform(self) -> bool:
+        """Whether this page signs in through a loopback listener.
+
+        Loopback binds and opens a browser on the machine running Python, so it
+        is only correct on a desktop platform whose client is local to Python: a
+        desktop client connected to remote Python doesn't use it.
+        """
         if self.page.web or self.page.platform not in _DESKTOP_PLATFORMS:
             return False
-        # Loopback binds and opens a browser on the machine running Python,
-        # so it is only correct when the client transport is local to it
-        # (desktop client with remote Python must not use it).
         connection = getattr(self.page.session, "connection", None)
         return bool(getattr(connection, "local_data_transport", False))
 
     def _ensure_supported(self) -> None:
+        """Check that this page can sign in with WebAuth.
+
+        Raises:
+            FletUnsupportedPlatformException: If the page runs on desktop with
+                Python on another machine, or on a platform WebAuth doesn't
+                support.
+        """
         if self.page.web:
             return
         if self.page.platform in {
@@ -348,11 +372,12 @@ class WebAuth(Service):
         Args:
             callback_scheme: Custom URI scheme for mobile redirects
                 (e.g. `com.example.myapp.auth`). On Android/iOS this is
-                optional when the build registered a scheme (the
-                `flet build` default is `<bundle id>.auth`, sanitized);
-                pass it only for builds that registered none. When passed
-                and the build did register a scheme, the two must match.
-                Ignored on web and desktop.
+                optional when the build registered a scheme (`flet build`
+                does when the app opts in with `callback_scheme` under
+                `[tool.flet.web_auth]` in `pyproject.toml`); pass it only for
+                apps that registered none. When passed and the build did
+                register a scheme, the two must match. Ignored on web and
+                desktop.
             loopback_port: TCP port for desktop loopback redirects
                 (`http://127.0.0.1:<port>/oauth_callback`). `None`
                 (default) picks a free ephemeral port; an `int` pins
@@ -425,10 +450,13 @@ class WebAuth(Service):
         scheme = scheme or build_scheme or ""
         if not scheme:
             raise ValueError(
-                "callback_scheme is required on Android/iOS for WebAuth. "
-                "Pass the scheme registered for this app "
-                "(default: <bundle id>.auth), or build the app with "
-                "`flet build` so the scheme is registered at build time."
+                "WebAuth on Android and iOS needs a callback scheme, and this "
+                "app was built without one. Add `callback_scheme = true` under "
+                "`[tool.flet.web_auth]` in pyproject.toml (or build with "
+                "`--web-auth-callback-scheme`), rebuild the app, and register "
+                "`<bundle id>.auth://oauth_callback` with the identity "
+                "provider. An app not built with `flet build` passes "
+                "callback_scheme here instead."
             )
         # Custom-scheme host mirrors the desktop loopback /oauth_callback path.
         redirect_url = f"{scheme}://{OAUTH_CALLBACK_PATH.lstrip('/')}"
@@ -448,6 +476,8 @@ class WebAuth(Service):
         timeout: float,
         expect: Mapping[str, str] | None = None,
     ) -> dict:
+        """Ask the client to run the sign-in and wait for its result: a dict with
+        `callback_url`, or `error` and `error_description`."""
         self._ensure_supported()
         raw = await self._invoke_method(
             "authenticate",
@@ -474,14 +504,32 @@ class WebAuth(Service):
         expect: Mapping[str, str] | None = None,
         open_browser=None,
     ) -> dict:
+        """Run a desktop sign-in on `loopback`, bringing the app window to the
+        front once the browser comes back. Returns the same dict as
+        `_authenticate()`."""
         self._ensure_supported()
-        return await authenticate_loopback(
+        result = await authenticate_loopback(
             url=url,
             loopback=loopback,
             timeout=timeout,
             open_browser=open_browser or _open_loopback_url,
             expect=expect,
         )
+        if result.get("callback_url"):
+            # The sign-in ended in the user's browser: bring the app back in
+            # front of it, without holding up the result.
+            task = asyncio.create_task(self._window_to_front())
+            _background_tasks.add(task)
+            task.add_done_callback(_background_tasks.discard)
+        return result
+
+    async def _window_to_front(self) -> None:
+        """Bring the app window in front of the browser, ignoring any error or a
+        client that doesn't answer: the user may have switched already."""
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(
+                self.page.window.to_front(), _CLIENT_REPLY_TIMEOUT_SECONDS
+            )
 
     async def _open_popup(self, url: str) -> dict:
         """
@@ -502,5 +550,13 @@ class WebAuth(Service):
         return raw if isinstance(raw, dict) else {"opened": bool(raw)}
 
     async def _cancel(self) -> None:
+        """Ask the client to cancel the pending sign-in.
+
+        Waits for the client's answer for a bounded time and ignores any error: a
+        client that is gone can't answer, and the timeout or cancellation that
+        sent this must still reach its caller.
+        """
         with contextlib.suppress(Exception):
-            await self._invoke_method("cancel", {})
+            await asyncio.wait_for(
+                self._invoke_method("cancel", {}), _CLIENT_REPLY_TIMEOUT_SECONDS
+            )

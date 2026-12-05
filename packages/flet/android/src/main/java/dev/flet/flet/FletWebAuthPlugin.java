@@ -58,10 +58,10 @@ public class FletWebAuthPlugin
   @Nullable private ActivityResultLauncher<Intent> authTabLauncher;
   @Nullable private PendingAuth pending;
   /**
-   * Results still owed by tabs whose login was cancelled while they stayed
-   * open (a timeout, say). Auth Tab results carry no request ID, so the next
-   * ones to arrive are those tabs': they are dropped rather than completing,
-   * or cancelling, a newer login.
+   * Results still owed by tabs whose login was cancelled (a timeout, say):
+   * such a tab reports once it has closed. Auth Tab results carry no request
+   * ID, so the next ones to arrive are those tabs': they are dropped rather
+   * than completing, or cancelling, a newer login.
    */
   private int staleResults;
 
@@ -141,6 +141,11 @@ public class FletWebAuthPlugin
     teardownActivity(true);
   }
 
+  /**
+   * Forget the activity and its Auth Tab launcher, and with them every result
+   * still owed; with {@code cancelPending}, fail the pending login as
+   * {@code cancelled}.
+   */
   private void teardownActivity(boolean cancelPending) {
     activityBinding = null;
     activity = null;
@@ -163,9 +168,10 @@ public class FletWebAuthPlugin
     }
     if ("cancel".equals(call.method)) {
       if (pending != null) {
-        // Its tab stays open, and will report when it closes.
+        // Its tab reports when it closes.
         staleResults++;
         finishPending(errorMap("cancelled", "WebAuth cancelled."));
+        closeSignInTab();
       }
       result.success(null);
       return;
@@ -214,6 +220,12 @@ public class FletWebAuthPlugin
         builder.setEphemeralBrowsingEnabled(true);
       }
       AuthTabIntent authTabIntent = builder.build();
+      if (staleResults > 0) {
+        // A cancelled login's tab is still open: Android blocks closing it
+        // while the app is in the background. Over it, this sign-in's result
+        // would wait until the user closed it too.
+        closeSignInTab();
+      }
       // No browser package is pinned: Auth Tab is used when available and
       // the intent otherwise falls back to a Custom Tab in the user's
       // default browser.
@@ -269,6 +281,29 @@ public class FletWebAuthPlugin
     return map;
   }
 
+  /**
+   * Close the sign-in tab of a login that ended without it (cancelled, or
+   * timed out). The tab sits above the app's activity in the app's task:
+   * bringing that activity back to the top finishes it, so the user returns
+   * to the app, and the next sign-in's tab does not open over a stale one.
+   */
+  private void closeSignInTab() {
+    if (activity == null) {
+      return;
+    }
+    Intent intent = new Intent(activity, activity.getClass());
+    intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    try {
+      activity.startActivity(intent);
+    } catch (Exception e) {
+      Log.w(TAG, "Could not close the sign-in tab", e);
+    }
+  }
+
+  /**
+   * Complete the pending login with an Auth Tab's result, or drop the result
+   * when it belongs to a cancelled login's tab.
+   */
   private void onAuthTabResult(AuthTabIntent.AuthResult authResult) {
     int code = authResult.resultCode;
     Uri resultUri = authResult.resultUri;
@@ -308,6 +343,11 @@ public class FletWebAuthPlugin
     finishPending(errorMap("authenticate_failed", "Auth Tab failed with result code " + code + "."));
   }
 
+  /**
+   * The non-empty string argument {@code key}.
+   *
+   * @throws IllegalArgumentException if it is missing, empty or not a string.
+   */
   private static String requireString(Map<String, Object> args, String key) {
     Object value = args.get(key);
     if (!(value instanceof String) || ((String) value).isEmpty()) {
@@ -316,6 +356,7 @@ public class FletWebAuthPlugin
     return (String) value;
   }
 
+  /** Complete the pending login, if any, with {@code payload}. */
   private void finishPending(Map<String, Object> payload) {
     PendingAuth current = pending;
     pending = null;
@@ -324,6 +365,7 @@ public class FletWebAuthPlugin
     }
   }
 
+  /** A failed login's result: its error code and description. */
   private static Map<String, Object> errorMap(String error, String description) {
     Map<String, Object> map = new HashMap<>();
     map.put("error", error);
@@ -345,6 +387,7 @@ public class FletWebAuthPlugin
     return map;
   }
 
+  /** The login waiting for its redirect, and the Dart call to answer. */
   private static final class PendingAuth {
     final Result result;
     final String scheme;
@@ -389,10 +432,12 @@ public class FletWebAuthPlugin
       return true;
     }
 
+    /** Whether {@code a} and {@code b} are equal, ignoring case; null is empty. */
     private static boolean sameIgnoringCase(@Nullable String a, @Nullable String b) {
       return orEmpty(a).equalsIgnoreCase(orEmpty(b));
     }
 
+    /** {@code value}, or an empty string for null. */
     private static String orEmpty(@Nullable String value) {
       return value == null ? "" : value;
     }

@@ -9,8 +9,9 @@ from urllib.parse import urlparse
 
 from flet.controls.services.web_auth_web import matches_callback_url
 
-# Shared callback segment: path on http(s)/loopback, host on mobile custom schemes.
 OAUTH_CALLBACK_PATH = "/oauth_callback"
+"""The callback segment: the path on http(s) and loopback, the host on mobile custom
+schemes."""
 
 _LOOPBACK_COMPLETE_HTML = (
     "<!DOCTYPE html><html><head><meta charset='utf-8'>"
@@ -18,18 +19,20 @@ _LOOPBACK_COMPLETE_HTML = (
     "<p>You can close this window and return to the app.</p>"
     "</body></html>"
 )
+"""The neutral page the browser shows when the app doesn't say how the sign-in
+went."""
 
-# How long a single loopback connection may take to send its request line
-# before it is dropped, so speculative/idle browser connections cannot
-# stall completion (issue 7).
 _REQUEST_READ_TIMEOUT_SECONDS = 5.0
+"""How long a loopback connection may take to send its request line before it is
+dropped, so speculative or idle browser connections can't stall the sign-in."""
 
-# How long the browser's callback request waits for `finish()` before it is
-# answered with the neutral page: long enough for a token exchange.
 _FINISH_TIMEOUT_SECONDS = 30.0
+"""How long the browser's callback request waits for `finish()` before it is
+answered with the neutral page: long enough for a token exchange."""
 
 
 def _page_response(html: str) -> bytes:
+    """An HTTP response that shows `html` and closes the connection."""
     body = html.encode("utf-8")
     return (
         b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
@@ -40,6 +43,7 @@ def _page_response(html: str) -> bytes:
 
 
 def _redirect_response(url: str) -> bytes:
+    """An HTTP response that redirects the browser to `url`."""
     return (
         b"HTTP/1.1 302 Found\r\n"
         + f"Location: {url}\r\n".encode()
@@ -85,9 +89,14 @@ class LoopbackCapture:
     _result: asyncio.Future[str] = field(default=None, repr=False)  # type: ignore[assignment]
     _closed: bool = field(default=False, repr=False)
     _expect: dict[str, str] | None = field(default=None, repr=False)
+    _armed: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
+    """Set once `authenticate()` has installed `_expect`: a request that arrives
+    earlier waits for it, so it is matched against that filter."""
+
     _writers: set[asyncio.StreamWriter] = field(default_factory=set, repr=False)
-    # The browser's callback request, held open until `finish()` answers it.
     _held: asyncio.StreamWriter | None = field(default=None, repr=False)
+    """The browser's callback request, held open until `finish()` answers it."""
+
     _answer: asyncio.Future[bytes] | None = field(default=None, repr=False)
 
     @classmethod
@@ -97,6 +106,16 @@ class LoopbackCapture:
         port: int | None = None,
         path: str = OAUTH_CALLBACK_PATH,
     ) -> LoopbackCapture:
+        """Start a listener on `127.0.0.1` and return it, with its `redirect_url`.
+
+        Args:
+            port: The port to listen on; a free one when not given.
+            path: The callback path the listener accepts.
+
+        Raises:
+            RuntimeError: If the listener fails to bind.
+            OSError: If `port` is taken.
+        """
         capture = cls(port=0 if port is None else int(port), path=path)
         loop = asyncio.get_running_loop()
         capture._result = loop.create_future()
@@ -120,6 +139,9 @@ class LoopbackCapture:
         reader: asyncio.StreamReader,
         writer: asyncio.StreamWriter,
     ) -> None:
+        """Serve one browser connection: hold this sign-in's callback until
+        `finish()` answers it, answer a reload of it with the neutral page, and
+        refuse other requests with a 404."""
         self._writers.add(writer)
         try:
             try:
@@ -138,13 +160,19 @@ class LoopbackCapture:
             except (asyncio.TimeoutError, ConnectionError):
                 pass
 
+            if not self._armed.is_set():
+                with contextlib.suppress(asyncio.TimeoutError):
+                    await asyncio.wait_for(
+                        self._armed.wait(), _REQUEST_READ_TIMEOUT_SECONDS
+                    )
+
             callback_url: str | None = None
             try:
                 line = request_line.decode("latin-1").strip()
                 method, target, *_ = line.split(" ")
                 if method.upper() == "GET":
                     parsed = urlparse(target)
-                    if parsed.path == self.path:
+                    if self._armed.is_set() and parsed.path == self.path:
                         candidate = (
                             f"http://{self.host}:{self.port}"
                             f"{parsed.path}"
@@ -197,6 +225,12 @@ class LoopbackCapture:
                 writer.close()
 
     async def wait(self, timeout: float) -> str:
+        """Wait for the sign-in's callback and return its URL, then stop listening.
+
+        Raises:
+            RuntimeError: If no callback arrives within `timeout` seconds.
+            LoopbackCancelledError: If the capture is cancelled.
+        """
         assert self._result is not None
         try:
             return await asyncio.wait_for(self._result, timeout=timeout)
@@ -218,8 +252,8 @@ class LoopbackCapture:
             self._answer.set_result(response)
 
     async def cancel(self) -> None:
-        # A browser already back and waiting is answered now, not after the
-        # finish timeout.
+        """Fail the pending `wait()` and stop listening. A browser already back
+        and waiting gets the neutral page now, not after the finish timeout."""
         if self._answer is not None and not self._answer.done():
             self._answer.set_result(finish_response())
         if self._result and not self._result.done():
@@ -232,6 +266,8 @@ class LoopbackCapture:
         await self.close()
 
     async def close(self) -> None:
+        """Stop listening and close the open connections, except the held callback
+        request, which waits for `finish()` or its own timeout."""
         if self._closed:
             return
         self._closed = True
@@ -241,9 +277,9 @@ class LoopbackCapture:
             server.close()
         # Shut any still-open connections (e.g. idle speculative browser
         # sockets) instead of waiting for them: since Python 3.12
-        # Server.wait_closed() waits for every connection to finish,
-        # which is exactly the hang in issue 7. The held callback request
-        # isn't among them: it waits for finish(), or its own timeout.
+        # Server.wait_closed() waits for every connection to finish. The held
+        # callback request isn't among them: it waits for finish(), or its own
+        # timeout.
         for writer in list(self._writers):
             with contextlib.suppress(Exception):
                 writer.close()
@@ -270,8 +306,23 @@ async def authenticate_loopback(
     open_browser=open_loopback_url,
     expect: Mapping[str, str] | None = None,
 ) -> dict:
+    """
+    Open `url` in the browser and wait for its callback on `loopback`.
+
+    Args:
+        url: The authorization URL to open.
+        loopback: The listener the callback comes back to.
+        timeout: How many seconds to wait for the callback.
+        open_browser: Opens `url`; may return an awaitable.
+        expect: Query parameters the callback must carry, such as `state`.
+
+    Returns:
+        `{"callback_url": ...}`, or `{"error": ..., "error_description": ...}`
+            with `cancelled`, `timeout` or `authenticate_failed` as the error.
+    """
     try:
         loopback._expect = dict(expect) if expect else None
+        loopback._armed.set()
         opened = open_browser(url)
         if inspect.isawaitable(opened):
             await opened

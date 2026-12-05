@@ -813,14 +813,27 @@ class BaseBuildCommand(BaseFlutterCommand):
             help="Deep linking URL host for iOS and Android builds; optional except "
             "for `http` and `https` schemes. Requires --deep-linking-scheme",
         )
-        parser.add_argument(
+        web_auth_scheme = parser.add_mutually_exclusive_group()
+        web_auth_scheme.add_argument(
             "--web-auth-callback-scheme",
             dest="web_auth_callback_scheme",
-            help="WebAuth OAuth callback URI scheme for Android/iOS "
-            "(e.g. `com.example.myapp.auth`). Defaults to `<bundle id>.auth`. "
-            "Config: tool.flet.web_auth.callback_scheme. "
-            "The app reads it at run time; register "
+            nargs="?",
+            const=True,
+            metavar="SCHEME",
+            help="Register a WebAuth callback scheme, which sign-in with "
+            "`page.login()` or `WebAuth` needs on Android and iOS: SCHEME "
+            "(e.g. `com.example.myapp.auth`), or `<bundle id>.auth` without "
+            "one. Builds register none unless they opt in with this option or "
+            "tool.flet.web_auth.callback_scheme. Register "
             "`<scheme>://oauth_callback` with the identity provider.",
+        )
+        web_auth_scheme.add_argument(
+            "--no-web-auth-callback-scheme",
+            dest="no_web_auth_callback_scheme",
+            action="store_true",
+            default=None,
+            help="Register no WebAuth callback scheme, even when "
+            "tool.flet.web_auth.callback_scheme opts in.",
         )
         parser.add_argument(
             "--android-signing-key-store",
@@ -1274,13 +1287,12 @@ class BaseBuildCommand(BaseFlutterCommand):
         # are both rendered from this value.
         web_auth_resolved = self._resolve_web_auth_scheme_info(bundle_id=bundle_id)
         web_auth_callback_scheme = web_auth_resolved.scheme
-        if web_auth_callback_scheme:
-            console.log(
-                f"WebAuth callback scheme: {web_auth_callback_scheme} "
-                f"(from {web_auth_resolved.source})",
-                style=verbose1_style,
-                markup=False,
-            )
+        console.log(
+            f"WebAuth callback scheme: {web_auth_callback_scheme or 'none'} "
+            f"(from {web_auth_resolved.source})",
+            style=verbose1_style,
+            markup=False,
+        )
         project_description = (
             self.options.description
             or self.get_pyproject("project.description")
@@ -1981,7 +1993,11 @@ class BaseBuildCommand(BaseFlutterCommand):
 
         try:
             resolved = resolve_web_auth_callback_scheme_info(
-                cli_scheme=getattr(self.options, "web_auth_callback_scheme", None),
+                cli_scheme=(
+                    False
+                    if getattr(self.options, "no_web_auth_callback_scheme", None)
+                    else getattr(self.options, "web_auth_callback_scheme", None)
+                ),
                 get_pyproject=self.get_pyproject,
                 config_platform=self.config_platform,
                 bundle_id=bundle_id,
