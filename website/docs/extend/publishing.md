@@ -22,7 +22,7 @@ An extension is a Python package, so you publish it like any other, usually to
   ]
   ```
 
-  ```yaml title="src/flutter/flet_spinkit/pubspec.yaml"
+  ```yaml title="src/flutter/flet_card_swiper/pubspec.yaml"
   dependencies:
     flet: ^1.2.0
   ```
@@ -49,7 +49,7 @@ Then try the wheel in an app that installs it from the file instead of the exten
 
 ```toml title="pyproject.toml"
 dependencies = [
-  "flet-spinkit @ file:///absolute/path/to/flet-spinkit/dist/flet_spinkit-0.1.0-py3-none-any.whl",
+  "flet-card-swiper @ file:///absolute/path/to/flet-card-swiper/dist/flet_card_swiper-0.1.0-py3-none-any.whl",
 ]
 ```
 
@@ -69,7 +69,7 @@ Apps then add the extension to their dependencies:
 
 ```toml title="pyproject.toml"
 dependencies = [
-  "flet-spinkit",
+  "flet-card-swiper",
   "flet>=1.2.0",
 ]
 ```
@@ -90,3 +90,21 @@ Write docstrings for every control, property, event and method, as Flet's own co
 include an example app that shows the main features. Flet's
 [built-in extensions](built-in-extensions.md) are documented on this site from their docstrings,
 and their source shows what that looks like.
+
+## Help people find it
+
+- **List it in [Awesome Flet](https://github.com/flet-dev/awesome-flet)**, the community's list of
+  Flet projects. Open a pull request that adds it under *Community Extensions*, as its
+  [contributing guide](https://github.com/flet-dev/awesome-flet/blob/main/CONTRIBUTING.md)
+  describes: one sentence that says what it does and names the Flutter package it wraps.
+
+  ```markdown
+  - [flet-card-swiper](https://github.com/<your-account>/flet-card-swiper) - Stack of cards that the user swipes away. Wraps [`flutter_card_swiper`](https://pub.dev/packages/flutter_card_swiper).
+  ```
+
+- **Add topics to its GitHub repository**, such as `flet`, `flet-extension` and `python`, with the
+  gear icon next to *About* on the repository's page. GitHub lists repositories by topic, as on
+  [github.com/topics/flet](https://github.com/topics/flet).
+- **Keep its PyPI keywords.** The template's `pyproject.toml` sets
+  `keywords = ["flet", "flet-extension"]`, which PyPI's search uses. Add the words people would
+  search for, such as `swipe` or `cards`.

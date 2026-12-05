@@ -29,7 +29,7 @@ uv run flet run playground/hello.py          # desktop window
 uv run flet run --web playground/hello.py    # browser
 ```
 
-`flet run` restarts the app when you save its script (`--recursive` watches its whole folder). It
+[`flet run`](../cli/flet-run.md) restarts the app when you save its script (`--recursive` watches its whole folder). It
 doesn't watch Flet's own code: after changing a file in `sdk/python/packages`, stop the app and run
 it again. To run an app without the restarts, as a user would: `uv run python playground/hello.py`.
 

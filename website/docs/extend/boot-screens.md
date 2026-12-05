@@ -9,9 +9,9 @@ end-user/configuration side). This lets you fully brand the launch experience,
 including custom layouts and animations, instead of using the built-in `flet`
 screen.
 
-## The `createBootScreen` hook
+## The [`createBootScreen`](https://pub.dev/documentation/flet/latest/flet/FletExtension/createBootScreen.html) hook
 
-Override `createBootScreen` on your `FletExtension` (in `src/extension.dart`). A
+Override `createBootScreen` on your [`FletExtension`](https://pub.dev/documentation/flet/latest/flet/FletExtension-class.html) (in `src/extension.dart`). A
 single extension can serve multiple named screens:
 
 ```dart
@@ -41,13 +41,13 @@ The hook receives:
 - **`options`** — the `[tool.flet.boot_screen.<name>]` table from `pyproject.toml`
   as a `Map<String, dynamic>`. Put whatever options your screen needs there.
 - **`status`** — a `ValueListenable<BootStatus>` that reports the current boot
-  state. Watch it with a `ValueListenableBuilder` to update the UI live.
+  state. Watch it with a [`ValueListenableBuilder`](https://api.flutter.dev/flutter/widgets/ValueListenableBuilder-class.html) to update the UI live.
 
-`BootStatus` carries:
+[`BootStatus`](https://pub.dev/documentation/flet/latest/flet/BootStatus-class.html) carries:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `stage` | `BootStage` | `BootStage.preparing` (unpacking the app bundle — Android only) or `BootStage.startingUp` (Python runtime + app starting). |
+| `stage` | [`BootStage`](https://pub.dev/documentation/flet/latest/flet/BootStage.html) | `BootStage.preparing` (unpacking the app bundle — Android only) or `BootStage.startingUp` (Python runtime + app starting). |
 | `error` | `String?` | Non-null when startup failed; the message is ready for display. |
 
 ## Example widget

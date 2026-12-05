@@ -7,7 +7,7 @@ design system's theme or its localizations. A widget placed around a single
 control is enough for the control itself, but not for the dialogs and popups
 the package opens: they are shown on the app's navigator, above every control.
 
-Override `wrapApp` on your `FletExtension` to wrap the app's content. It is
+Override [`wrapApp`](https://pub.dev/documentation/flet/latest/flet/FletExtension/wrapApp.html) on your [`FletExtension`](https://pub.dev/documentation/flet/latest/flet/FletExtension-class.html) to wrap the app's content. It is
 called with a context below the app's Material theme and localizations, and its
 result goes above the navigator, so everything the app shows can find the
 widgets it adds:

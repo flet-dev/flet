@@ -152,7 +152,7 @@ git fetch upstream  # (2)!
 
 1. Clone the whole history, without `--depth`: a source checkout reads its version from the latest
    release tag in it.
-2. A fork has no tags, and this brings Flet's. `flet build` gives the version they set to the apps
+2. A fork has no tags, and this brings Flet's. [`flet build`](../cli/flet-build.md) gives the version they set to the apps
    it builds.
 
 On Windows, a short path such as `C:\src\flet` keeps you clear of the path length limit.

@@ -14,26 +14,26 @@ For sub-KB widget state, you don't need this — the regular property protocol i
 
 ## How it works
 
-Allocation lives on the **Dart side**: the widget calls `FletBackend.of(context).openDataChannel()` in `initState`, then **fires a control event named `data_channel_open`** carrying `{channel_name, channel_id}`. The Python side declares an `on_data_channel_open` handler, retrieves the matching channel via `Control.get_data_channel(channel_id)`, and starts sending/receiving bytes.
+Allocation lives on the **Dart side**: the widget calls [`FletBackend.of(context).openDataChannel()`](https://pub.dev/documentation/flet/latest/flet/FletBackend/openDataChannel.html) in `initState`, then **fires a control event named `data_channel_open`** carrying `{channel_name, channel_id}`. The Python side declares an `on_data_channel_open` handler, retrieves the matching channel via [`Control.get_data_channel(channel_id)`][flet.BaseControl.get_data_channel], and starts sending/receiving bytes.
 
-Transport is chosen per deployment mode automatically — dedicated `PythonBridge` per channel in embedded native (`flet build` for desktop/mobile), raw-byte frames muxed over `postMessage` with Transferable ArrayBuffer in Pyodide, muxed over the protocol socket in `flet run` dev mode, muxed over WebSocket with a Python server. **Widget code is identical across all modes.**
+Transport is chosen per deployment mode automatically — dedicated `PythonBridge` per channel in embedded native ([`flet build`](../cli/flet-build.md) for desktop/mobile), raw-byte frames muxed over `postMessage` with Transferable ArrayBuffer in Pyodide, muxed over the protocol socket in [`flet run`](../cli/flet-run.md) dev mode, muxed over WebSocket with a Python server. **Widget code is identical across all modes.**
 
 ## Python-side API
 
 ```python
-from typing import Callable, Optional
+from typing import Callable
 
 import flet as ft
 
 
 @ft.control("MyImageChart")
 class MyImageChart(ft.LayoutControl):
-    on_data_channel_open: Optional[ft.EventHandler[ft.DataChannelOpenEvent]] = None
+    on_data_channel_open: ft.EventHandler[ft.DataChannelOpenEvent] | None = None
 
     def init(self) -> None:
         # `init` is the @ft.control post-construct hook (runs before `did_mount`).
         # Wire up the channel-capture handler here.
-        self._frames: Optional[ft.DataChannel] = None
+        self._frames: ft.DataChannel | None = None
         if self.on_data_channel_open is None:
             self.on_data_channel_open = self._capture_channel
 
@@ -62,13 +62,13 @@ class MyImageChart(ft.LayoutControl):
         ...
 ```
 
-`ft.DataChannel` is an abstract class — instances come back from `Control.get_data_channel(channel_id)`. Its surface:
+[`ft.DataChannel`][flet.DataChannel] is an abstract class — instances come back from `Control.get_data_channel(channel_id)`. Its surface:
 
 - `send(payload: bytes)` — Python → Dart, fire-and-forget
 - `on_bytes(callback: Callable[[bytes], None] | None)` — register a handler for bytes pushed from Dart; pass `None` to clear
-- `close()` — release the channel (idempotent). It isn't closed automatically when the control unmounts, so close it in the control's `will_unmount()`
+- `close()` — release the channel (idempotent). It isn't closed automatically when the control unmounts, so close it in the control's [`will_unmount()`][flet.BaseControl.will_unmount]
 
-The `ft.DataChannelOpenEvent` fields are `channel_name: str` and `channel_id: int`. The field is `channel_name`, not `name`, because `name` is reserved on the base `Event` class for the event's own name (`"data_channel_open"`).
+The [`ft.DataChannelOpenEvent`][flet.DataChannelOpenEvent] fields are `channel_name: str` and `channel_id: int`. The field is `channel_name`, not `name`, because `name` is reserved on the base [`Event`][flet.Event] class for the event's own name (`"data_channel_open"`).
 
 ## Dart-side API
 

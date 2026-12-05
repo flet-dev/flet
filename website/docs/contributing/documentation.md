@@ -7,7 +7,7 @@ The documentation has two parts:
 
 - **The API reference** (controls, services, types and their members) is generated from the
   docstrings in the Python source by [CrocoDocs](https://github.com/flet-dev/flet/tree/main/tools/crocodocs).
-  To change what `Divider.thickness` says, edit the docstring of `thickness` in `divider.py`.
+  To change what [`Divider.thickness`][flet.Divider.thickness] says, edit the docstring of `thickness` in `divider.py`.
 - **Every other page**, such as this one, is a Markdown file in `website/docs`. The sidebar is
   `website/sidebars.yml`.
 

@@ -11,14 +11,14 @@ Flutter client, the docs website and the tools that tie them together.
 |------|----------|
 | `sdk/python/` | the [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/) of the Python packages. Run every Python command here. |
 | `sdk/python/packages/flet/` | the `flet` package: controls, services, the testing utilities |
-| `sdk/python/packages/flet-cli/` | the `flet` command line: `run`, `build`, `publish`, `test` and others |
+| `sdk/python/packages/flet-cli/` | the [`flet` command line](../cli/index.md): `run`, `build`, `publish`, `test` and others |
 | `sdk/python/packages/flet-desktop/`, `flet-web/` | the launcher of the desktop client, and the web server |
 | `sdk/python/packages/flet-<name>/` | extensions, such as `flet-video` and `flet-charts`. The Dart side of each is in its `src/flutter/flet_<name>/`. |
 | `sdk/python/packages/flet/integration_tests/` | tests that run apps in the real client, and their golden screenshots |
 | `sdk/python/examples/` | example apps, which the docs show |
-| `sdk/python/templates/` | the templates of `flet create` and `flet build` |
+| `sdk/python/templates/` | the templates of [`flet create`](../cli/flet-create.md) and [`flet build`](../cli/flet-build.md) |
 | `sdk/python/playground/` | your own test apps. git ignores this folder. |
-| `packages/flet/` | the Dart package that renders Flet controls, published on pub.dev as `flet` |
+| `packages/flet/` | the Dart package that renders Flet controls, published on pub.dev as [`flet`](https://pub.dev/packages/flet) |
 | `client/` | the Flutter app of the desktop and web client, built on `packages/flet` |
 | `website/` | this website, built with [Docusaurus](https://docusaurus.io) |
 | `tools/crocodocs/` | the generator of the website's API pages, from the Python docstrings |
@@ -90,7 +90,7 @@ the control's `on_change` handler.
 - **A bug in how a control looks or behaves on screen:** usually Dart, in `packages/flet/lib/src/controls/`.
 - **A new property:** Python and Dart, plus its docstring, which becomes its documentation.
 - **A bug in the app's logic, events or updates:** Python, in `sdk/python/packages/flet/src/flet/`.
-- **`flet build`, `flet run` and the other commands:** `sdk/python/packages/flet-cli/`, and the build
+- **`flet build`, [`flet run`](../cli/flet-run.md) and the other commands:** `sdk/python/packages/flet-cli/`, and the build
   template in `sdk/python/templates/` for `flet build`.
 - **An extension:** its package in `sdk/python/packages/flet-<name>/`, both its Python and its Dart.
 - **Documentation of an API:** the docstring in the Python source. Other pages: `website/docs/`.

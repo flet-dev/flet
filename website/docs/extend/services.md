@@ -46,22 +46,22 @@ An app creates the service and uses it; it isn't added to the page:
 async def main(page: ft.Page):
     flashlight = Flashlight()
 
-    async def toggle(e):
+    async def handle_light_click(e):
         await flashlight.on()
 
-    page.add(ft.Button("Light", on_click=toggle))
+    page.add(ft.Button("Light", on_click=handle_light_click))
 ```
 
 Creating it registers it with the current page, so it works as soon as it's created. Keep a
 reference to it, such as a variable of `main`: the page removes the services that the app no
 longer references.
 
-A service that needs properties or handlers from its start sets them in `init()`, which runs before
+A service that needs properties or handlers from its start sets them in [`init()`](https://pub.dev/documentation/flet/latest/flet/FletService/init.html), which runs before
 the registration.
 
 ## Dart
 
-The Dart side is a `FletService`, which `createService` of the extension returns for the
+The Dart side is a [`FletService`](https://pub.dev/documentation/flet/latest/flet/FletService-class.html), which [`createService`](https://pub.dev/documentation/flet/latest/flet/FletExtension/createService.html) of the extension returns for the
 service's type:
 
 ```dart title="lib/src/extension.dart"
@@ -83,8 +83,8 @@ A `FletService` has three methods to override:
 | Method | Called |
 |--------|--------|
 | `init()` | Once, when the app registers the service. Add the method listener and start listening to the platform here. |
-| `update()` | After each change to the service's properties. |
-| `dispose()` | When the service is removed. Remove listeners and release what `init()` acquired. |
+| [`update()`](https://pub.dev/documentation/flet/latest/flet/FletService/update.html) | After each change to the service's properties. |
+| [`dispose()`](https://pub.dev/documentation/flet/latest/flet/FletService/dispose.html) | When the service is removed. Remove listeners and release what `init()` acquired. |
 
 ```dart title="lib/src/flashlight.dart"
 import 'package:flet/flet.dart';
@@ -121,13 +121,13 @@ class FlashlightService extends FletService {
 ```
 
 Call `super.init()` and `super.dispose()` in your overrides. A service reads its properties with
-the same getters as a widget, such as `control.getBool("enabled", false)`, and sends events with
-`control.triggerEvent()`: see [Controls and properties](controls.md) and
+the same getters as a widget, such as [`control.getBool("enabled", false)`](https://pub.dev/documentation/flet/latest/flet/LiteralParsers/getBool.html), and sends events with
+[`control.triggerEvent()`](https://pub.dev/documentation/flet/latest/flet/Control/triggerEvent.html): see [Controls and properties](controls.md) and
 [Events and methods](events-and-methods.md).
 
 ## Platform support
 
 A service often wraps a Flutter plugin that works on some platforms only. Check the platform in the
 listener, and throw an exception with a clear message on the others: Python gets it as a
-`RuntimeError`. `isMobilePlatform()`, `isDesktopPlatform()` and `isWebPlatform()` from
+`RuntimeError`. [`isMobilePlatform()`](https://pub.dev/documentation/flet/latest/flet/isMobilePlatform.html), [`isDesktopPlatform()`](https://pub.dev/documentation/flet/latest/flet/isDesktopPlatform.html) and [`isWebPlatform()`](https://pub.dev/documentation/flet/latest/flet/isWebPlatform.html) from
 `package:flet` tell where the app runs.

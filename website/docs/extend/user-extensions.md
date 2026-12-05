@@ -5,30 +5,49 @@ title: "Create an extension"
 import TabItem from '@theme/TabItem';
 import Tabs from '@theme/Tabs';
 
-This tutorial creates an extension from Flet's template, runs its example app, and then wraps the
-[flutter_spinkit](https://pub.dev/packages/flutter_spinkit) package to show an animated spinner with
-a color and a size that Python sets.
+This tutorial wraps [flutter_card_swiper](https://pub.dev/packages/flutter_card_swiper), a stack of
+cards that the user swipes away, as a Flet control. With it, you build "Where to next?", a travel
+picker: swipe a destination right to keep it, or left to skip it.
+
+<figure className="doc-screenshot-figure"><img alt="The finished travel picker" className="doc-screenshot" src="/docs/assets/extensions/tutorial/travel-picker.gif" width="360" /></figure>
+
+On the way, the control gets each part most extensions need:
+
+- [the Flutter package](#wrap-flutter_card_swiper), with the cards as child controls;
+- [properties](#add-properties) that Python sets;
+- [an event](#send-swipes-to-python) that tells Python which card was swiped, and where;
+- [methods](#swipe-from-python) that Python calls to swipe and undo.
 
 You need the `flet` command (see [Installation](../getting-started/installation.md)) and
-[uv](https://docs.astral.sh/uv/), which the template's example app uses. Building the app installs
+[uv](https://docs.astral.sh/uv/), which the extension's example app uses. Building the app installs
 Flutter if it's missing, and needs the build tools of your OS: see the
 [prerequisites of `flet build`](../publish/index.md#prerequisites).
 
-:::note
-Flet already has a [`flet-spinkit`](../controls/spinkit/index.md) extension, whose Flutter package
-has the same name as this tutorial's. Don't use both in one app.
-:::
-
 ## Create the project
 
+Create it from the extension template with [`flet create`](../cli/flet-create.md):
+
 ```bash
-flet create --template extension --project-name flet-spinkit flet-spinkit
-cd flet-spinkit
+flet create --template extension --project-name flet-card-swiper flet-card-swiper
+cd flet-card-swiper
 ```
 
-The project has a `FletSpinkit` control, which shows its `value` property in a Flutter `Text`
-widget, and an example app in `examples/flet_spinkit_example` that uses it. [Extension
-structure](structure.md) describes each file.
+The project holds two packages that work together, and an app to try them:
+
+```
+flet-card-swiper/
+├── src/
+│   ├── flet_card_swiper/          # the Python package: the control's class
+│   │   └── flet_card_swiper.py
+│   └── flutter/flet_card_swiper/  # the Flutter package: the widget that renders it
+│       ├── pubspec.yaml
+│       └── lib/src/flet_card_swiper.dart
+└── examples/flet_card_swiper_example/
+    └── src/main.py                # an app that uses the control
+```
+
+The template's `CardSwiper` control shows its `value` property in a Flutter `Text` widget.
+[Extension structure](structure.md) describes every file.
 
 ## Run the example app
 
@@ -36,7 +55,7 @@ The example app depends on the extension through a relative path, so it always u
 copy. Run it from its folder:
 
 ```bash
-cd examples/flet_spinkit_example
+cd examples/flet_card_swiper_example
 ```
 
 <Tabs groupId="extension-run">
@@ -49,13 +68,14 @@ uv run flet build macos   # or: windows, linux
 uv run flet run
 ```
 
-`flet run` finds the client in `build/<platform>` of the folder you run it from, and restarts the
+[`flet run`](../cli/flet-run.md) finds the client in `build/<platform>` of the folder you run it from, and restarts the
 app when you save its Python files.
 
 </TabItem>
 <TabItem value="debug" label="flet debug">
 
-Build the app and run it in one step, on your desktop or on a device:
+[`flet debug`](../cli/flet-debug.md) builds the app and runs it in one step, on your desktop or on a
+device:
 
 ```bash
 uv run flet debug macos   # or: windows, linux, web
@@ -70,194 +90,161 @@ with your latest Python and Dart code.
 
 The first build takes several minutes. A window opens with the control's text:
 
-<img src="/assets/extensions/example.png" className="screenshot-30" />
+<figure className="doc-screenshot-figure"><img alt="The template's control" className="doc-screenshot" src="/docs/assets/extensions/tutorial/template.png" width="360" /></figure>
 
 `uv run` installs the example's dependencies first, including your extension, which uv installs
 from `../..` in editable mode.
 
 ### Change Python files
 
-Python changes need no new build. Edit `src/main.py`, for example to change the colors and the
-text:
-
-```python title="src/main.py"
-import flet as ft
-
-from flet_spinkit import FletSpinkit
-
-
-def main(page: ft.Page):
-    page.vertical_alignment = ft.MainAxisAlignment.CENTER
-    page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
-
-    page.add(
-        ft.Container(
-            height=150,
-            width=300,
-            alignment=ft.Alignment.CENTER,
-            bgcolor=ft.Colors.PINK_200,
-            content=FletSpinkit(
-                tooltip="My new PINK FletSpinkit Control tooltip",
-                value="My new PINK FletSpinkit Flet Control",
-            ),
-        ),
-    )
-
-
-ft.run(main)
-```
-
-Save it: `flet run` restarts the app.
-
-<img src="/assets/extensions/example-pink.png" className="screenshot-20" />
-
-`flet run` and [`flet pack`](../publish/using-pyinstaller.md) without a build use the prebuilt
-Flet client, which only includes the [built-in extensions](built-in-extensions.md): your controls
-show as unknown controls there. Ship apps that use your extension with
-[`flet build`](../cli/flet-build.md).
+Python changes, to the app or to the extension's Python package, need no new build: save the file,
+and `flet run` restarts the app.
 
 ### Change Dart files
 
-Changes to the Flutter package need a new build: run `uv run flet build macos` again (or
-`flet debug`).
+Changes to the Flutter package need a new build: run `uv run flet build macos` again, or
+[`flet debug`](../cli/flet-debug.md). After you add a Dart dependency, run [`uv run flet clean`](../cli/flet-clean.md)
+before the build, so that it's picked up.
 
-## Wrap a Flutter package
+### Use the built client
 
-Now replace the `Text` widget with a spinner from `flutter_spinkit`.
+`flet run` without a build, and [`flet pack`](../publish/using-pyinstaller.md), use the prebuilt
+Flet client, which only includes the [built-in extensions](built-in-extensions.md): your control
+shows as an unknown control there. Ship apps that use your extension with
+[`flet build`](../cli/flet-build.md).
 
-**1. Add the dependency.** In `src/flutter/flet_spinkit/pubspec.yaml`, add `flutter_spinkit` under
-`dependencies`:
+## Wrap flutter_card_swiper
 
-```yaml title="src/flutter/flet_spinkit/pubspec.yaml"
+**1. Add the dependency.** In `src/flutter/flet_card_swiper/pubspec.yaml`, add
+`flutter_card_swiper` under `dependencies`:
+
+```yaml title="src/flutter/flet_card_swiper/pubspec.yaml"
 dependencies:
-  flet: ^1.0.0
+  flet: ^1.1.4
   material_ui: ^1.6.0
   flutter:
     sdk: flutter
 
-  flutter_spinkit: ^5.2.2
+  flutter_card_swiper: ^7.2.0
 ```
 
 Keep the versions of `flet` and `material_ui` that the template wrote. With Flutter on your `PATH`,
-`flutter pub add flutter_spinkit` in that folder does the same.
+`flutter pub add flutter_card_swiper` in that folder does the same.
 
-**2. Use the widget.** Replace `src/flutter/flet_spinkit/lib/src/flet_spinkit.dart` with:
+**2. Declare the cards in Python.** The cards are Flet controls that the app builds, so the
+control holds them in a list. Replace `src/flet_card_swiper/flet_card_swiper.py` with:
 
-```dart title="src/flutter/flet_spinkit/lib/src/flet_spinkit.dart"
+```python title="src/flet_card_swiper/flet_card_swiper.py"
+from dataclasses import field
+
+import flet as ft
+
+
+@ft.control("CardSwiper")
+class CardSwiper(ft.LayoutControl):
+    """
+    A stack of cards that the user swipes away, one at a time.
+    """
+
+    cards: list[ft.Control] = field(default_factory=list)
+    """
+    The cards, from the top of the stack down.
+    """
+```
+
+[`@ft.control`][flet.control] gives the control its type name, `"CardSwiper"`, which the Flutter
+package maps to its widget. [`ft.LayoutControl`][flet.LayoutControl] gives the control the
+properties every visual control has, such as [`width`][flet.LayoutControl.width],
+[`height`][flet.LayoutControl.height], [`opacity`][flet.Control.opacity] and
+[`tooltip`][flet.Control.tooltip].
+
+**3. Build the widget in Dart.** Replace `src/flutter/flet_card_swiper/lib/src/flet_card_swiper.dart`
+with:
+
+```dart title="src/flutter/flet_card_swiper/lib/src/flet_card_swiper.dart"
 import 'package:flet/flet.dart';
-import 'package:flutter_spinkit/flutter_spinkit.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_card_swiper/flutter_card_swiper.dart';
 
-class FletSpinkitControl extends StatelessWidget {
+class CardSwiperControl extends StatelessWidget {
   final Control control;
 
-  const FletSpinkitControl({super.key, required this.control});
+  const CardSwiperControl({super.key, required this.control});
 
   @override
   Widget build(BuildContext context) {
-    Widget spinner = SpinKitRotatingCircle(color: Colors.red, size: 100.0);
+    final cards = control.buildWidgets("cards");
+    if (cards.isEmpty) {
+      return LayoutControl(control: control, child: const SizedBox());
+    }
 
-    return LayoutControl(control: control, child: spinner);
+    Widget swiper = CardSwiper(
+      cardsCount: cards.length,
+      numberOfCardsDisplayed: cards.length < 2 ? cards.length : 2,
+      cardBuilder: (context, index, horizontalPercent, verticalPercent) =>
+          cards[index],
+    );
+
+    return LayoutControl(control: control, child: swiper);
   }
 }
 ```
 
-[`LayoutControl`](controls.md#layout-controls) applies the properties every visual control has,
-such as `width`, `opacity`, `tooltip` and the position in a `Stack`.
+- [`control`](https://pub.dev/documentation/flet/latest/flet/Control-class.html) holds the Python control's properties, by their Python names.
+- [`buildWidgets("cards")`](https://pub.dev/documentation/flet/latest/flet/WidgetFromControl/buildWidgets.html) turns the controls in `cards` into Flutter widgets, so they render, and
+  update, like anywhere else in Flet. [Child controls](controls.md#child-controls) has the other
+  helpers, such as [`buildWidget`](https://pub.dev/documentation/flet/latest/flet/WidgetFromControl/buildWidget.html) for a single control.
+- [`LayoutControl`](controls.md#layout-controls) applies the properties of `ft.LayoutControl`.
 
-:::note
-Flet's Dart code takes Material and Cupertino from the
-[`material_ui`](https://pub.dev/packages/material_ui) and
-[`cupertino_ui`](https://pub.dev/packages/cupertino_ui) packages, not from
-`package:flutter/material.dart` and `package:flutter/cupertino.dart`, and so should your
-extension. See
-[Material and Cupertino now come from material_ui and cupertino_ui](../updates/breaking-changes/v1-1-0/material-ui-cupertino-ui.md).
-:::
+The [`CardSwiper`](https://pub.dev/documentation/flutter_card_swiper/latest/flutter_card_swiper/CardSwiper-class.html) widget shows at most as many cards at once as the stack holds, hence the check on
+[`numberOfCardsDisplayed`](https://pub.dev/documentation/flutter_card_swiper/latest/flutter_card_swiper/CardSwiper/numberOfCardsDisplayed.html).
 
-**3. Rebuild.** In `examples/flet_spinkit_example`, delete the previous build with
-[`flet clean`](../cli/flet-clean.md), so that the new dependency is picked up, and build again:
+**4. Use it in the app.** Replace `examples/flet_card_swiper_example/src/main.py` with an app that
+makes a card for each destination:
 
-```bash
-uv run flet clean
-uv run flet build macos
-uv run flet run
-```
-
-<img src="/assets/extensions/spinkit1.gif" className="screenshot-30" />
-
-## Add properties
-
-The spinner's color and size are fixed in Dart. Make them properties that Python sets.
-
-**1. Declare them in Python.** In `src/flet_spinkit/flet_spinkit.py`, replace the `value` field
-with `color` and `size`:
-
-```python title="src/flet_spinkit/flet_spinkit.py"
-from typing import Optional
-
+```python title="examples/flet_card_swiper_example/src/main.py"
 import flet as ft
 
+from flet_card_swiper import CardSwiper
 
-@ft.control("FletSpinkit")
-class FletSpinkit(ft.LayoutControl):
-    """
-    A rotating circle spinner.
-    """
+DESTINATIONS = [
+    ("Paris", "France", ft.Icons.LOCATION_CITY, ft.Colors.PINK_300),
+    ("Kyoto", "Japan", ft.Icons.TEMPLE_BUDDHIST, ft.Colors.RED_300),
+    ("Reykjavík", "Iceland", ft.Icons.LANDSCAPE, ft.Colors.BLUE_300),
+    ("Bali", "Indonesia", ft.Icons.BEACH_ACCESS, ft.Colors.TEAL_300),
+    ("Zermatt", "Switzerland", ft.Icons.DOWNHILL_SKIING, ft.Colors.INDIGO_300),
+    ("Cape Town", "South Africa", ft.Icons.SAILING, ft.Colors.AMBER_400),
+]
 
-    color: Optional[ft.ColorValue] = None
-    """
-    The color of the circle.
-    """
 
-    size: ft.Number = 100.0
-    """
-    The size of the spinner, in virtual pixels.
-    """
-```
-
-**2. Read them in Dart.** The Dart widget reads each property by its Python name:
-
-```dart title="src/flutter/flet_spinkit/lib/src/flet_spinkit.dart"
-  @override
-  Widget build(BuildContext context) {
-    Widget spinner = SpinKitRotatingCircle(
-      color: control.getColor("color", context) ?? Colors.red,
-      size: control.getDouble("size", 100.0)!,
-    );
-
-    return LayoutControl(control: control, child: spinner);
-  }
-```
-
-A property that keeps its Python default isn't sent to Flutter, so the Dart code gives `size` the
-same default, `100.0`. [Controls and properties](controls.md) lists the getters for each type.
-
-**3. Use them in the app.** Properties of `LayoutControl`, such as `opacity`, `tooltip`, `top` and
-`left`, work without any code of yours:
-
-```python title="src/main.py"
-import flet as ft
-
-from flet_spinkit import FletSpinkit
+def destination_card(city: str, country: str, icon: ft.IconData, color: str):
+    return ft.Container(
+        bgcolor=color,
+        border_radius=24,
+        content=ft.Column(
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Icon(icon, size=96, color=ft.Colors.WHITE),
+                ft.Text(
+                    city, size=32, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE
+                ),
+                ft.Text(country, size=18, color=ft.Colors.WHITE),
+            ],
+        ),
+    )
 
 
 def main(page: ft.Page):
-    page.vertical_alignment = ft.MainAxisAlignment.CENTER
+    page.title = "Where to next?"
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
+    page.vertical_alignment = ft.MainAxisAlignment.CENTER
 
     page.add(
-        ft.Stack(
-            controls=[
-                ft.Container(height=200, width=200, bgcolor=ft.Colors.BLUE_100),
-                FletSpinkit(
-                    color=ft.Colors.YELLOW,
-                    size=150,
-                    opacity=0.5,
-                    tooltip="Spinkit tooltip",
-                    top=0,
-                    left=0,
-                ),
-            ]
+        CardSwiper(
+            cards=[destination_card(*d) for d in DESTINATIONS],
+            width=320,
+            height=420,
         )
     )
 
@@ -265,14 +252,411 @@ def main(page: ft.Page):
 ft.run(main)
 ```
 
-Rebuild, since the Dart code changed, and run:
+The `CardSwiper` widget takes all the space it's given, so give the control a `width` and a
+`height`.
 
-<img src="/assets/extensions/spinkit3.gif" className="screenshot-20" />
+**5. Rebuild.** In `examples/flet_card_swiper_example`, delete the previous build, so that the new
+dependency is picked up, and build again:
+
+```bash
+uv run flet clean
+uv run flet build macos
+uv run flet run
+```
+
+Drag the top card away with the mouse, in any direction. The cards come back after the last one.
+
+<figure className="doc-screenshot-figure"><img alt="The cards" className="doc-screenshot" src="/docs/assets/extensions/tutorial/cards.png" width="360" /></figure>
+
+## Add properties
+
+The number of cards on show is fixed in Dart, and the stack starts over after the last card. Make
+both properties that Python sets.
+
+**1. Declare them in Python**, in the class:
+
+```python title="src/flet_card_swiper/flet_card_swiper.py"
+    visible_cards: int = 2
+    """
+    How many cards of the stack are visible at once.
+    """
+
+    loop: bool = True
+    """
+    Whether the first card comes back after the last one is swiped away.
+    """
+```
+
+**2. Read them in Dart.** The widget reads each property by its Python name, with a getter for its
+type, here [`getInt`](https://pub.dev/documentation/flet/latest/flet/LiteralParsers/getInt.html) and [`getBool`](https://pub.dev/documentation/flet/latest/flet/LiteralParsers/getBool.html):
+
+```dart title="src/flutter/flet_card_swiper/lib/src/flet_card_swiper.dart"
+    Widget swiper = CardSwiper(
+      cardsCount: cards.length,
+      numberOfCardsDisplayed:
+          control.getInt("visible_cards", 2)!.clamp(1, cards.length),
+      isLoop: control.getBool("loop", true)!,
+      cardBuilder: (context, index, horizontalPercent, verticalPercent) =>
+          cards[index],
+    );
+```
+
+A property that keeps its Python default isn't sent to Flutter, so each getter gets the same
+default as the Python field: `2` and `true`. [Controls and properties](controls.md) lists the getters
+for each type.
+
+**3. Use them.** A trip has an end, so turn the loop off in the app:
+
+```python title="examples/flet_card_swiper_example/src/main.py"
+        CardSwiper(
+            cards=[destination_card(*d) for d in DESTINATIONS],
+            loop=False,
+            width=320,
+            height=420,
+        )
+```
+
+Rebuild, since the Dart code changed, and run. The stack now empties after the last card.
+
+## Send swipes to Python
+
+The app can't tell yet which destinations you kept. Add an `on_swipe` event that says which card
+was swiped, and in which direction.
+
+**1. Declare the event in Python.** Its data has two fields, so it gets a class of its own, a subclass of
+[`ft.Event`][flet.Event], and the direction gets an enum. Add them above the control, and the handler in the control:
+
+```python title="src/flet_card_swiper/flet_card_swiper.py"
+from dataclasses import dataclass, field
+from enum import Enum
+
+import flet as ft
+
+
+class SwipeDirection(Enum):
+    """
+    A direction to swipe a card in.
+    """
+
+    LEFT = "left"
+    RIGHT = "right"
+    TOP = "top"
+    BOTTOM = "bottom"
+
+
+@dataclass
+class SwipeEvent(ft.Event["CardSwiper"]):
+    """
+    The event of :attr:`CardSwiper.on_swipe`.
+    """
+
+    index: int
+    """
+    The index, in :attr:`CardSwiper.cards`, of the card swiped away.
+    """
+
+    direction: SwipeDirection
+    """
+    The direction the card was swiped in.
+    """
+
+
+@ft.control("CardSwiper")
+class CardSwiper(ft.LayoutControl):
+    ...
+
+    on_swipe: ft.EventHandler[SwipeEvent] | None = None
+    """
+    Called when a card is swiped away.
+    """
+```
+
+Export the new names from the package, so that apps can import them, in
+`src/flet_card_swiper/__init__.py`:
+
+```python title="src/flet_card_swiper/__init__.py"
+from flet_card_swiper.flet_card_swiper import (
+    CardSwiper,
+    SwipeDirection,
+    SwipeEvent,
+)
+
+__all__ = ["CardSwiper", "SwipeDirection", "SwipeEvent"]
+```
+
+**2. Trigger it in Dart.** The `CardSwiper` widget calls [`onSwipe`](https://pub.dev/documentation/flutter_card_swiper/latest/flutter_card_swiper/CardSwiper/onSwipe.html) for each card swiped away. Send the event
+from there with [`triggerEvent`](https://pub.dev/documentation/flet/latest/flet/Control/triggerEvent.html), and a map whose keys are the fields of
+`SwipeEvent`:
+
+```dart title="src/flutter/flet_card_swiper/lib/src/flet_card_swiper.dart"
+      onSwipe: (previousIndex, currentIndex, direction) {
+        control.triggerEvent(
+          "swipe",
+          {"index": previousIndex, "direction": direction.name},
+        );
+        return true;
+      },
+```
+
+The event's name is the field's, without `on_`. Flet turns the map into a `SwipeEvent`, and
+`"right"` into `SwipeDirection.RIGHT`. Returning `true` lets the swipe happen.
+
+**3. Handle it in the app.** Keep the cities swiped right, and show them below the cards:
+
+```python title="examples/flet_card_swiper_example/src/main.py"
+from flet_card_swiper import CardSwiper, SwipeDirection, SwipeEvent
+
+...
+
+def main(page: ft.Page):
+    page.title = "Where to next?"
+    page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
+    page.vertical_alignment = ft.MainAxisAlignment.CENTER
+
+    trip: list[str] = []
+    status = ft.Text("Swipe right to keep a destination, left to skip it.")
+
+    def handle_swipe(e: SwipeEvent):
+        if e.direction == SwipeDirection.RIGHT:
+            trip.append(DESTINATIONS[e.index][0])
+        status.value = f"Kept: {', '.join(trip) or 'none yet'}"
+
+    page.add(
+        CardSwiper(
+            cards=[destination_card(*d) for d in DESTINATIONS],
+            loop=False,
+            width=320,
+            height=420,
+            on_swipe=handle_swipe,
+        ),
+        status,
+    )
+```
+
+Flet updates the page after each event handler, so the new text shows without a call to
+[`page.update()`][flet.Page.update]. Rebuild and run, then swipe a few cards right.
+
+## Swipe from Python
+
+Some users prefer buttons to gestures. Give the control `swipe()` and `undo()` methods, and the app
+three buttons.
+
+**1. Declare the methods in Python**, in the control. Each one asks the widget to run a method of
+the same name:
+
+```python title="src/flet_card_swiper/flet_card_swiper.py"
+    async def swipe(self, direction: SwipeDirection = SwipeDirection.RIGHT):
+        """
+        Swipes the top card away, as if the user did.
+
+        Args:
+            direction: The direction to swipe the card in.
+        """
+        await self._invoke_method("swipe", {"direction": direction})
+
+    async def undo(self):
+        """
+        Brings back the last card swiped away.
+        """
+        await self._invoke_method("undo")
+```
+
+**2. Run them in Dart.** The `CardSwiper` widget swipes and undoes through a [`CardSwiperController`](https://pub.dev/documentation/flutter_card_swiper/latest/flutter_card_swiper/CardSwiperController-class.html), which the
+widget has to keep between builds. So the widget becomes a [`StatefulWidget`](https://api.flutter.dev/flutter/widgets/StatefulWidget-class.html): its [`State`](https://api.flutter.dev/flutter/widgets/State-class.html) creates
+the controller, and listens to method calls with
+[`addInvokeMethodListener`](https://pub.dev/documentation/flet/latest/flet/Control/addInvokeMethodListener.html) while it's on the page. Replace the Dart file with:
+
+```dart title="src/flutter/flet_card_swiper/lib/src/flet_card_swiper.dart"
+import 'package:flet/flet.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_card_swiper/flutter_card_swiper.dart';
+
+const _directions = {
+  "left": CardSwiperDirection.left,
+  "right": CardSwiperDirection.right,
+  "top": CardSwiperDirection.top,
+  "bottom": CardSwiperDirection.bottom,
+};
+
+class CardSwiperControl extends StatefulWidget {
+  final Control control;
+
+  const CardSwiperControl({super.key, required this.control});
+
+  @override
+  State<CardSwiperControl> createState() => _CardSwiperControlState();
+}
+
+class _CardSwiperControlState extends State<CardSwiperControl> {
+  final _controller = CardSwiperController();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.control.addInvokeMethodListener(_invokeMethod);
+  }
+
+  @override
+  void dispose() {
+    widget.control.removeInvokeMethodListener(_invokeMethod);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<dynamic> _invokeMethod(String name, dynamic args) async {
+    switch (name) {
+      case "swipe":
+        _controller.swipe(_directions[args["direction"]]!);
+      case "undo":
+        _controller.undo();
+      default:
+        throw Exception("Unknown CardSwiper method: $name");
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = widget.control.buildWidgets("cards");
+    if (cards.isEmpty) {
+      return LayoutControl(control: widget.control, child: const SizedBox());
+    }
+
+    Widget swiper = CardSwiper(
+      controller: _controller,
+      cardsCount: cards.length,
+      numberOfCardsDisplayed:
+          widget.control.getInt("visible_cards", 2)!.clamp(1, cards.length),
+      isLoop: widget.control.getBool("loop", true)!,
+      cardBuilder: (context, index, horizontalPercent, verticalPercent) =>
+          cards[index],
+      onSwipe: (previousIndex, currentIndex, direction) {
+        widget.control.triggerEvent(
+          "swipe",
+          {"index": previousIndex, "direction": direction.name},
+        );
+        return true;
+      },
+    );
+
+    return LayoutControl(control: widget.control, child: swiper);
+  }
+}
+```
+
+`args` is the map that Python passed, with the enum as its value, `"right"`. A swipe from Python
+calls `onSwipe` too, so the app's handler sees every swipe, whatever made it.
+
+**3. Add the buttons.** The methods are `async`, so the handlers that call them are too. Undo also
+takes the city back out of the trip, so the app remembers the order of the swipes. The finished
+app:
+
+```python title="examples/flet_card_swiper_example/src/main.py"
+import flet as ft
+
+from flet_card_swiper import CardSwiper, SwipeDirection, SwipeEvent
+
+DESTINATIONS = [
+    ("Paris", "France", ft.Icons.LOCATION_CITY, ft.Colors.PINK_300),
+    ("Kyoto", "Japan", ft.Icons.TEMPLE_BUDDHIST, ft.Colors.RED_300),
+    ("Reykjavík", "Iceland", ft.Icons.LANDSCAPE, ft.Colors.BLUE_300),
+    ("Bali", "Indonesia", ft.Icons.BEACH_ACCESS, ft.Colors.TEAL_300),
+    ("Zermatt", "Switzerland", ft.Icons.DOWNHILL_SKIING, ft.Colors.INDIGO_300),
+    ("Cape Town", "South Africa", ft.Icons.SAILING, ft.Colors.AMBER_400),
+]
+
+
+def destination_card(city: str, country: str, icon: ft.IconData, color: str):
+    return ft.Container(
+        bgcolor=color,
+        border_radius=24,
+        content=ft.Column(
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Icon(icon, size=96, color=ft.Colors.WHITE),
+                ft.Text(
+                    city, size=32, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE
+                ),
+                ft.Text(country, size=18, color=ft.Colors.WHITE),
+            ],
+        ),
+    )
+
+
+def main(page: ft.Page):
+    page.title = "Where to next?"
+    page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
+    page.vertical_alignment = ft.MainAxisAlignment.CENTER
+
+    trip: list[str] = []
+    swiped: list[str] = []
+    status = ft.Text("Swipe right to keep a destination, left to skip it.")
+
+    def show_trip():
+        if len(swiped) == len(DESTINATIONS):
+            status.value = f"Your trip: {', '.join(trip) or 'nowhere yet'}"
+        else:
+            status.value = f"Kept: {', '.join(trip) or 'none yet'}"
+
+    def handle_swipe(e: SwipeEvent):
+        city = DESTINATIONS[e.index][0]
+        swiped.append(city)
+        if e.direction == SwipeDirection.RIGHT:
+            trip.append(city)
+        show_trip()
+
+    swiper = CardSwiper(
+        cards=[destination_card(*d) for d in DESTINATIONS],
+        loop=False,
+        width=320,
+        height=420,
+        on_swipe=handle_swipe,
+    )
+
+    async def handle_skip():
+        await swiper.swipe(SwipeDirection.LEFT)
+
+    async def handle_keep():
+        await swiper.swipe(SwipeDirection.RIGHT)
+
+    async def handle_undo():
+        if swiped:
+            await swiper.undo()
+            city = swiped.pop()
+            if city in trip:
+                trip.remove(city)
+            show_trip()
+
+    page.add(
+        swiper,
+        ft.Row(
+            alignment=ft.MainAxisAlignment.CENTER,
+            controls=[
+                ft.IconButton(
+                    ft.Icons.CLOSE, icon_color=ft.Colors.RED, on_click=handle_skip
+                ),
+                ft.IconButton(ft.Icons.UNDO, on_click=handle_undo),
+                ft.IconButton(
+                    ft.Icons.FAVORITE, icon_color=ft.Colors.GREEN, on_click=handle_keep
+                ),
+            ],
+        ),
+        status,
+    )
+
+
+ft.run(main)
+```
+
+Rebuild and run. Swipe with the mouse or the buttons, change your mind with undo, and see your trip
+when the stack is empty.
 
 ## Next steps
 
 - [Extension structure](structure.md): what each file does, and the names that must match between
   Python, Dart and the package.
-- [Events and methods](events-and-methods.md): send events and values from the widget to Python, and
-  call Dart methods from Python.
-- [Publish an extension](publishing.md), so that other apps can install it.
+- [Controls and properties](controls.md), and [Events and methods](events-and-methods.md): the
+  other property types, values that the user changes in the widget, and methods that return
+  results.
+- [Publish an extension](publishing.md), so that other apps can install it, and help people find
+  it.

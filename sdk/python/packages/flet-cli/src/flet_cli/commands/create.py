@@ -182,7 +182,10 @@ class Command(BaseCommand):
             "The app has been created.\n", style=Style(color="green", bold=True)
         )
 
-        self._print_next_steps(out_dir, output_directory, with_tests=True)
+        if options.template == "extension":
+            self._print_extension_next_steps(out_dir, project_name, platform_name)
+        else:
+            self._print_next_steps(out_dir, output_directory, with_tests=True)
 
     def _create_from_example(self, options: argparse.Namespace) -> None:
         """
@@ -270,6 +273,40 @@ class Command(BaseCommand):
             "The app has been created.\n", style=Style(color="green", bold=True)
         )
         self._print_next_steps(out_dir, output_directory, with_tests=False)
+
+    def _print_extension_next_steps(
+        self, out_dir: Path, project_name: str, platform_name: str
+    ) -> None:
+        """
+        Print the commands that build and run the example app of a new extension.
+
+        An extension has no app of its own: its example app, in
+        `examples/<package>_example`, builds a client that includes the
+        extension and runs with it.
+
+        Args:
+            out_dir: Resolved directory of the new extension.
+            project_name: Name of the extension's Python distribution.
+            platform_name: Name of the current OS, as `platform.system()` gives it
+                in lower case.
+        """
+
+        example_dir = out_dir / "examples" / f"{project_name.replace('-', '_')}_example"
+        build_platform = {"darwin": "macos", "windows": "windows"}.get(
+            platform_name, "linux"
+        )
+
+        console.print(f"cd {escape(quote_for_shell(os.path.relpath(example_dir)))}\n")
+        console.print(
+            "[cyan]Build a client that includes the extension, "
+            "then run the example app:[/cyan]\n"
+        )
+        console.print(f"uv run flet build {build_platform}")
+        console.print("uv run flet run\n")
+        console.print(
+            "Rebuild after changing the extension's Dart code. See "
+            "https://flet.dev/docs/extend/user-extensions\n"
+        )
 
     def _print_next_steps(
         self, out_dir: Path, output_directory: str, with_tests: bool

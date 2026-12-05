@@ -36,5 +36,5 @@ dependencies = [
 ]
 ```
 
-The prebuilt client of `flet run` includes them all. Their source is also a reference for
+The prebuilt client of [`flet run`](../cli/flet-run.md) includes them all. Their source is also a reference for
 [writing your own](user-extensions.md): each one wraps a Flutter package in the same way.

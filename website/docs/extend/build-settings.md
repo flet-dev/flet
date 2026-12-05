@@ -23,8 +23,8 @@ flutter:
   plugin:
     platforms:
       android:
-        package: dev.flet.flet_spinkit
-        pluginClass: FletSpinkitPlugin
+        package: com.example.flet_card_swiper
+        pluginClass: CardSwiperPlugin
 ```
 
 The plugin also needs an `android/` project with that plugin class. See the
@@ -75,7 +75,7 @@ file of the Flutter package.
 
 ```toml title="pyproject.toml"
 [tool.setuptools.package-data]
-"flutter.flet_spinkit" = [
+"flutter.flet_card_swiper" = [
     "lib/**",
     "pubspec.yaml",
     "flet-extension.toml",
