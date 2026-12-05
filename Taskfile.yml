@@ -1,29 +1,35 @@
-# Flet developer Taskfile — common day-to-day tasks from the repo root.
+# Flet developer Taskfile: common day-to-day tasks from the repo root.
 # Docs: https://taskfile.dev/installation/
 #
-# Thin wrappers over the commands in CONTRIBUTING.md (uv, fvm flutter, pytest,
-# yarn). Run `task` / `task --list` (or `task list`) to see targets.
+# Each part of the repo has its own Taskfile, included here:
+#   sdk/python/Taskfile.yml  Python SDK tasks, without a prefix (task test)
+#   client/Taskfile.yml      Flutter client tasks (task client:build)
+#   website/Taskfile.yml     documentation website tasks (task docs:serve)
+# This file adds the machine setup checks and the two-terminal debugging
+# workflow. Run `task` (or `task --list`) to see every task.
 #
 # Supported hosts: Linux (incl. WSL2), macOS, Windows (CMD and PowerShell).
-#
-# Platform-specific setup (run once on a fresh machine):
-#   task setup-linux  /  task setup-macos  /  task setup-windows
-# Cross-platform:
-#   task setup         # uv sync + fvm install + flutter pub get
-#
-# Python-only tasks also live in sdk/python/Taskfile.yml.
 
 version: "3"
 
 vars:
-  PYTHON_DIR: sdk/python
-  CLIENT_DIR: client
-  WEBSITE_DIR: website
   FLET_CLI_PROJECT: sdk/python/packages/flet-cli
-  # Flutter desktop device for this host (overridable: task client-run DEVICE=chrome)
-  DEVICE: '{{if eq OS "windows"}}windows{{else if eq OS "darwin"}}macos{{else}}linux{{end}}'
-  PYTEST_ARGS: ""
   PYTHON: '{{if eq OS "windows"}}python{{else}}python3{{end}}'
+
+includes:
+  py:
+    taskfile: ./sdk/python
+    dir: ./sdk/python
+    flatten: true
+    # The root has its own `list`, and two tasks with one name can't be
+    # flattened together.
+    excludes: [list]
+  client:
+    taskfile: ./client
+    dir: ./client
+  docs:
+    taskfile: ./website
+    dir: ./website
 
 tasks:
   default:
@@ -42,19 +48,13 @@ tasks:
   # ---------------------------------------------------------------------------
 
   setup:
-    desc: Set up Python SDK and Flutter client
+    desc: Set up the Python SDK and the Flutter client
     cmds:
-      - task: setup-python
+      - task: sync
       - task: setup-flutter
 
-  setup-python:
-    desc: Install Python dependencies (uv sync in sdk/python)
-    dir: "{{.PYTHON_DIR}}"
-    cmds:
-      - uv sync
-
   setup-flutter:
-    desc: Install pinned Flutter with FVM and fetch client packages
+    desc: Install the pinned Flutter with FVM and fetch the client's packages
     cmds:
       - |
         if ! command -v fvm >/dev/null 2>&1; then
@@ -62,7 +62,7 @@ tasks:
           exit 1
         fi
       - fvm install
-      - task: client-pub-get
+      - task: client:pub-get
 
   setup-linux:
     desc: "[Linux/WSL2] Install system packages for the Linux client"
@@ -81,7 +81,7 @@ tasks:
         # The native library list comes from the flet CLI, so uv must be set
         # up before anything is installed.
         if ! command -v uv >/dev/null 2>&1; then
-          echo "uv not found. Install it and run task setup-python first."
+          echo "uv not found. Install it and run task sync first."
           echo "See CONTRIBUTING.md → New Linux environment for Flet developer."
           exit 1
         fi
@@ -93,7 +93,7 @@ tasks:
           | {{.PYTHON}} -c "import json,sys; print(' '.join(json.load(sys.stdin)['linux_dependencies']))")
         if [ -z "$deps" ]; then
           echo "Failed to resolve linux_dependencies from flet --version --json."
-          echo "Run task setup-python first, then retry setup-linux."
+          echo "Run task sync first, then retry setup-linux."
           exit 1
         fi
         sudo apt-get update
@@ -126,7 +126,7 @@ tasks:
           exit 1
         fi
         echo "macOS prerequisites look OK (Xcode + CocoaPods)."
-        echo "Next: task setup && task client-build-macos"
+        echo "Next: task setup && task client:build-macos"
         echo "See CONTRIBUTING.md → New macOS environment for Flet developer."
 
   setup-windows:
@@ -164,7 +164,7 @@ tasks:
         fi
         if [ "$missing" -ne 0 ]; then exit 1; fi
         echo "Windows prerequisites look OK (git, uv, fvm, Visual Studio C++)."
-        echo "Next: task setup && task client-build-windows"
+        echo "Next: task setup && task client:build-windows"
         echo "See CONTRIBUTING.md → New Windows environment for Flet developer."
 
   linux-deps:
@@ -182,173 +182,23 @@ tasks:
       - fvm flutter devices
 
   # ---------------------------------------------------------------------------
-  # Python SDK
-  # ---------------------------------------------------------------------------
-
-  test:
-    desc: Run Python unit tests (alias of test-unit)
-    aliases: [test-unit, unit-tests, utest]
-    dir: "{{.PYTHON_DIR}}"
-    cmds:
-      # Same scope as CI (.github/workflows/ci.yml). A bare pytest also
-      # collects integration tests and Cookiecutter templates.
-      - uv run --group test pytest packages/*/tests {{.PYTEST_ARGS}}
-
-  test-integration:
-    desc: Run integration tests (long; needs a display on Linux/WSL)
-    aliases: [integration-tests, itest]
-    dir: "{{.PYTHON_DIR}}"
-    cmds:
-      # Test file names repeat across directories, so each directory gets its
-      # own pytest process (same as .github/workflows/macos-integration-tests.yml).
-      - |
-        failed=0
-        for dir in \
-          controls/core \
-          controls/cupertino \
-          controls/material \
-          controls/services \
-          controls/theme \
-          examples/controls/core \
-          examples/controls/cupertino \
-          examples/controls/material \
-          apps \
-          examples/apps \
-          extensions \
-          examples/extensions \
-          examples/cookbook; do
-          echo "=== packages/flet/integration_tests/$dir ==="
-          uv run --group test pytest -s -o log_cli=true -o log_cli_level=DEBUG \
-            "packages/flet/integration_tests/$dir" {{.PYTEST_ARGS}} || failed=1
-        done
-        if [ "$failed" -ne 0 ]; then
-          echo "One or more integration test directories failed."
-          exit 1
-        fi
-
-  lint:
-    desc: "Lint and format staged files with the pre-commit hooks (or files after --)"
-    aliases: [format]
-    cmds:
-      # The hooks are the formatting rules (Ruff, ruff-format, sort-all,
-      # whitespace, typos). They run on the files of a change only: the
-      # existing code isn't free of lint errors, so a whole-tree run fails and
-      # rewrites files the change doesn't touch. Paths are relative to the
-      # repo root, e.g. `task lint -- sdk/python/packages/flet/src/flet/app.py`.
-      - uv run --project {{.PYTHON_DIR}} pre-commit run --config {{.PYTHON_DIR}}/.pre-commit-config.yaml {{if .CLI_ARGS}}--files {{.CLI_ARGS}}{{end}}
-
-  pre-commit:
-    desc: Install pre-commit hooks
-    aliases: [pc]
-    dir: "{{.PYTHON_DIR}}"
-    cmds:
-      - uv run pre-commit install
-
-  # ---------------------------------------------------------------------------
-  # Flutter client
-  # ---------------------------------------------------------------------------
-
-  client-pub-get:
-    desc: Fetch Flutter client packages
-    dir: "{{.CLIENT_DIR}}"
-    cmds:
-      - fvm flutter pub get
-
-  client-build:
-    desc: Build the Flutter client for the host desktop OS
-    cmds:
-      - task: "client-build-{{.DEVICE}}"
-
-  client-build-linux:
-    desc: Build the Flutter client for Linux
-    dir: "{{.CLIENT_DIR}}"
-    cmds:
-      - fvm flutter build linux
-
-  client-build-macos:
-    desc: Build the Flutter client for macOS
-    dir: "{{.CLIENT_DIR}}"
-    cmds:
-      - fvm flutter build macos
-
-  client-build-windows:
-    desc: Build the Flutter client for Windows
-    dir: "{{.CLIENT_DIR}}"
-    cmds:
-      - fvm flutter build windows
-
-  client-build-web:
-    desc: Build the Flutter client for web (Wasm)
-    dir: "{{.CLIENT_DIR}}"
-    cmds:
-      - fvm flutter build web --wasm
-
-  client-run:
-    desc: "Run the Flutter client (DEVICE defaults to host desktop)"
-    dir: "{{.CLIENT_DIR}}"
-    cmds:
-      - fvm flutter run -d {{.DEVICE}}
-
-  client-clean:
-    desc: Clean Flutter client build artifacts
-    dir: "{{.CLIENT_DIR}}"
-    cmds:
-      - fvm flutter clean
-
-  # ---------------------------------------------------------------------------
-  # Debugging / running an app against local sources
+  # Debugging an app against local sources
   # ---------------------------------------------------------------------------
   # Two terminals (see CONTRIBUTING.md → Running the Flutter client):
   #   1. task dev-python APP=playground/hello.py
   #   2. task dev-client
-  # Debug client hardcodes http://localhost:8550 (client/lib/main.dart).
-  # Do not override PORT — the two-terminal workflow would not connect.
+  # The debug client connects to http://localhost:8550 (client/lib/main.dart), so the server port is fixed.
   # While the client runs: r = hot reload, R = hot restart, q = quit.
 
   dev-python:
-    desc: "Run a Flet app from sdk/python (APP=...; server port fixed at 8550)"
-    dir: "{{.PYTHON_DIR}}"
+    desc: "Run a Flet app from sdk/python as a web server on port 8550 (APP=...)"
+    dir: sdk/python
     requires:
       vars: [APP]
     cmds:
       - uv run flet run -w -p 8550 {{.APP}}
 
   dev-client:
-    desc: Run local Flutter client against the app on port 8550
+    desc: Run the local Flutter client against the app on port 8550
     cmds:
-      - task: client-run
-
-  # ---------------------------------------------------------------------------
-  # Documentation website
-  # ---------------------------------------------------------------------------
-
-  docs-install:
-    desc: Install documentation website dependencies (Node 24)
-    dir: "{{.WEBSITE_DIR}}"
-    env:
-      YARN_ENABLE_TELEMETRY: "0"
-    cmds:
-      - yarn install --immutable
-
-  docs-serve:
-    desc: Serve documentation website with hot reload
-    aliases: [docs]
-    dir: "{{.WEBSITE_DIR}}"
-    env:
-      YARN_ENABLE_TELEMETRY: "0"
-    cmds:
-      - yarn start
-
-  docs-build:
-    desc: Build documentation website (fails on broken links)
-    dir: "{{.WEBSITE_DIR}}"
-    env:
-      YARN_ENABLE_TELEMETRY: "0"
-    cmds:
-      - yarn build
-
-  docs-generate:
-    desc: Regenerate API docs/sidebars only (no Docusaurus build)
-    dir: "{{.WEBSITE_DIR}}"
-    cmds:
-      - yarn crocodocs:generate
+      - task: client:run

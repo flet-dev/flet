@@ -1,7 +1,9 @@
+# Python SDK tasks. Run them here, or from the repo root, whose Taskfile
+# includes this one without a prefix (for example `task test`).
 # Docs: https://taskfile.dev/installation/
 
-version: '3'
-# includes:
+version: "3"
+
 tasks:
   list:
     desc: "Lists all available tasks."
@@ -12,10 +14,10 @@ tasks:
     cmds:
       - task --list
 
-  setup:
-    desc: "Setup/Sync environment by installing all Python dependencies and pre-commit hooks."
+  sync:
+    desc: "Install all Python dependencies and the pre-commit hooks."
     aliases:
-      - sync
+      - setup
     cmds:
       - uv sync --group all
       - task: pre-commit
@@ -33,12 +35,20 @@ tasks:
     cmds:
       - uv run pre-commit install
 
-  pre-commit-run:
-    desc: "Run pre-commit hooks on all files of the repo."
+  lint:
+    desc: "Run the pre-commit hooks on staged files, or on the files given after --."
     aliases:
+      - format
+      - pre-commit-run
       - run-pc
+    # The hooks are the formatting rules (Ruff, ruff-format, sort-all,
+    # whitespace, typos). They run on the files of a change only: the existing
+    # code isn't free of lint errors, so a run on every file fails and rewrites
+    # files the change doesn't touch. File paths are relative to the directory
+    # `task` is run from.
+    dir: "{{.USER_WORKING_DIR}}"
     cmds:
-      - uv run pre-commit run --all-files
+      - uv run --project "{{.TASKFILE_DIR}}" pre-commit run --config "{{.TASKFILE_DIR}}/.pre-commit-config.yaml" {{if .CLI_ARGS}}--files {{.CLI_ARGS}}{{end}}
 
   pre-commit-update:
     desc: "Upgrade versions of repos in .pre-commit-config.yaml to their latest."
@@ -47,43 +57,51 @@ tasks:
     cmds:
       - uv run pre-commit autoupdate
 
-  unit-tests:
-    desc: "Run all unit tests."
+  test:
+    desc: "Run the unit tests of every package, as CI does (pytest options after --)."
     aliases:
-      - test
-      - utest
+      - unit-tests
       - unit-test
+      - utest
+      - test-unit
     cmds:
-      - uv run --group test pytest packages/flet/tests
+      # Pass the test directories: a bare pytest also collects the integration
+      # tests and the Cookiecutter templates.
+      - uv run --group test pytest packages/*/tests {{.CLI_ARGS}}
 
   integration-tests:
-    desc: "Run all integration tests. (can take a long while)"
+    desc: "Run the integration tests, one directory at a time as CI does (long; needs a display)."
     aliases:
       - itest
       - integration-test
+      - test-integration
     cmds:
-      - uv run --group test pytest -s -o log_cli=true -o log_cli_level=DEBUG packages/flet/integration_tests
-
-  serve-docs:
-    desc: "Start Docusaurus dev server for the documentation website with hot reload."
-    aliases:
-      - docs
-    env:
-      YARN_ENABLE_TELEMETRY: "0"
-    cmds:
-      - cd ../../website && yarn install --immutable
-      - cd ../../website && yarn start
-
-  serve-docs-fast:
-    desc: "Same as serve-docs, but skips Ruff signature formatting (FLET_DOCS_FAST=1) for faster iteration."
-    aliases:
-      - docs-fast
-    env:
-      FLET_DOCS_FAST: "1"
-      YARN_ENABLE_TELEMETRY: "0"
-    cmds:
-      - cd ../../website && yarn install --immutable
-      - cd ../../website && yarn start
+      # Test file names repeat across directories, so each directory gets its
+      # own pytest process (see .github/workflows/macos-integration-tests.yml).
+      - |
+        failed=0
+        for dir in \
+          controls/core \
+          controls/cupertino \
+          controls/material \
+          controls/services \
+          controls/theme \
+          examples/controls/core \
+          examples/controls/cupertino \
+          examples/controls/material \
+          apps \
+          examples/apps \
+          extensions \
+          examples/extensions \
+          examples/cookbook; do
+          echo "=== packages/flet/integration_tests/$dir ==="
+          uv run --group test pytest -s -o log_cli=true -o log_cli_level=INFO \
+            "packages/flet/integration_tests/$dir" {{.CLI_ARGS}} || failed=1
+        done
+        if [ "$failed" -ne 0 ]; then
+          echo "One or more integration test directories failed."
+          exit 1
+        fi
 
   docs-coverage:
     desc: "Run docstring coverage report for all SDK Python packages."
@@ -106,9 +124,15 @@ tasks:
       - uv run --group docs-coverage docstr-coverage -C .docstr.yaml packages/flet/src --badge="../../website/static/docs/assets/badges/docs-coverage/flet.svg"
 
   free-port-8550:
-    desc: "Frees Unix port 8550 by killing any process using it. Useful when you receive 'Address already in use' error."
-    prompt: "This will kill any process using port 8550. Do you want to continue?"
+    desc: "Stop the process listening on port 8550 (Unix). Useful when you get an 'Address already in use' error."
+    prompt: "This will kill the process listening on port 8550. Do you want to continue?"
     aliases:
       - free-8550
     cmds:
-      - kill -9 $(lsof -ti :8550)
+      - |
+        pids=$(lsof -ti tcp:8550 -sTCP:LISTEN || true)
+        if [ -n "$pids" ]; then
+          kill -9 $pids
+        else
+          echo "Nothing is listening on port 8550."
+        fi

@@ -1,0 +1,52 @@
+# Flutter client tasks. Run them here, or from the repo root as
+# `task client:<name>` (for example `task client:build`).
+# Docs: https://taskfile.dev/installation/
+
+version: "3"
+
+vars:
+  # The Flutter desktop device of this host; override it, as in
+  # `task client:run DEVICE=chrome`.
+  DEVICE: '{{if eq OS "windows"}}windows{{else if eq OS "darwin"}}macos{{else}}linux{{end}}'
+
+tasks:
+  pub-get:
+    desc: "Fetch the client's Flutter packages."
+    cmds:
+      - fvm flutter pub get
+
+  build:
+    desc: "Build the client for this host's desktop OS."
+    cmds:
+      - task: "build-{{.DEVICE}}"
+
+  build-linux:
+    desc: "Build the client for Linux."
+    cmds:
+      - fvm flutter build linux
+
+  build-macos:
+    desc: "Build the client for macOS."
+    cmds:
+      - fvm flutter build macos
+
+  build-windows:
+    desc: "Build the client for Windows."
+    cmds:
+      - fvm flutter build windows
+
+  build-web:
+    desc: "Build the client for the web (Wasm)."
+    cmds:
+      - fvm flutter build web --wasm
+
+  run:
+    desc: "Run the client in debug mode on DEVICE (this host's desktop by default)."
+    cmds:
+      # A debug client connects to http://localhost:8550 (client/lib/main.dart).
+      - fvm flutter run -d {{.DEVICE}}
+
+  clean:
+    desc: "Delete the client's build output."
+    cmds:
+      - fvm flutter clean

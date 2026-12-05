@@ -1,0 +1,41 @@
+# Documentation website tasks. Run them here, or from the repo root as
+# `task docs:<name>` (for example `task docs:serve`).
+# Docs: https://taskfile.dev/installation/
+
+version: "3"
+
+env:
+  YARN_ENABLE_TELEMETRY: "0"
+
+tasks:
+  install:
+    desc: "Install the website's dependencies (Node 24)."
+    cmds:
+      - yarn install --immutable
+
+  serve:
+    desc: "Start the Docusaurus dev server with hot reload."
+    aliases:
+      - start
+    cmds:
+      - task: install
+      - yarn start
+
+  serve-fast:
+    desc: "Same as serve, but skips Ruff signature formatting (FLET_DOCS_FAST=1) for faster iteration."
+    env:
+      FLET_DOCS_FAST: "1"
+    cmds:
+      - task: install
+      - yarn start
+
+  build:
+    desc: "Build the website (fails on broken links)."
+    cmds:
+      - task: install
+      - yarn build
+
+  generate:
+    desc: "Regenerate the API docs and sidebars only, without a Docusaurus build."
+    cmds:
+      - yarn crocodocs:generate

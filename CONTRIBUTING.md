@@ -38,25 +38,27 @@ git clone https://github.com/flet-dev/flet
 
 ## Taskfile for common tasks
 
-A `Taskfile.yml` at the repo root wraps the commands used below (and in CI) for
+[Task](https://taskfile.dev) runs the commands used below (and in CI) for
 day-to-day development on **Linux** (including WSL2), **macOS**, and
-**Windows**. Install [Task](https://taskfile.dev/installation/) first
+**Windows**. Install Task 3.45 or later
 (`brew install go-task` on macOS, `choco install go-task` or
-`scoop install task` on Windows; the installation page lists the Linux
-options), then run `task` / `task --list` (or `task list`) to list all targets:
+`scoop install task` on Windows; the
+[installation page](https://taskfile.dev/installation/) lists the Linux
+options), then run `task` / `task --list` (or `task list`) at the repo root
+to list all tasks:
 
 ```bash
-task setup               # any OS: uv sync + fvm install + flutter pub get
-task setup-linux         # Linux/WSL2 only: apt packages for the Linux client (after uv sync)
+task setup               # any OS: uv sync, pre-commit hooks, fvm install, flutter pub get
+task setup-linux         # Linux/WSL2 only: apt packages for the Linux client (after task sync)
 task setup-macos         # macOS only: check Xcode / CocoaPods
 task setup-windows       # Windows only: check git, uv, fvm, MSVC
 task doctor              # check uv, Flutter and connected devices
-task test-unit           # Python unit tests (task test-integration for integration tests)
+task test                # Python unit tests (task integration-tests for integration tests)
 task lint                # pre-commit hooks on staged files (task lint -- <files> for others)
-task client-build        # build the Flutter client for this host OS
-task client-build-web    # build the web client
-task client-run          # run the local Flutter client (DEVICE defaults to host OS)
-task docs-serve          # documentation website with hot reload (task docs-build to build)
+task client:build        # build the Flutter client for this host OS
+task client:build-web    # build the web client
+task client:run          # run the local Flutter client (DEVICE defaults to host OS)
+task docs:serve          # documentation website with hot reload (task docs:build to build)
 ```
 
 Debugging an app against local sources still takes two terminals, as
@@ -67,11 +69,16 @@ task dev-python APP=playground/hello.py   # terminal 1: Python app on port 8550
 task dev-client                           # terminal 2: local Flutter client
 ```
 
-The root Taskfile is a thin wrapper: every task runs the same `uv`,
-`fvm flutter`, `pytest`, `pre-commit` or `yarn` command used in this guide
-and in CI. Python-only tasks also remain in `sdk/python/Taskfile.yml`, where
-`task test` runs only the `flet` package's tests; from the repo root it runs
-every package's tests, as CI does.
+Every task runs the same `uv`, `fvm flutter`, `pytest`, `pre-commit` or
+`yarn` command used in this guide and in CI. Each part of the repo has its
+own Taskfile, and the root `Taskfile.yml` includes them:
+
+* `sdk/python/Taskfile.yml`: Python SDK tasks, with no prefix (`task test`).
+* `client/Taskfile.yml`: Flutter client tasks, prefixed with `client:`.
+* `website/Taskfile.yml`: documentation website tasks, prefixed with `docs:`.
+
+Inside one of these directories, its tasks run without the prefix, for
+example `task build` in `client`.
 
 ## Python SDK
 
@@ -142,7 +149,7 @@ integration tests and Cookiecutter templates.
 For details on running and updating integration tests (including golden images),
 see [integration tests README](sdk/python/packages/flet/integration_tests/README.md).
 Run each integration-test directory in a separate pytest process (file names
-repeat across directories); `task test-integration` does that for you.
+repeat across directories); `task integration-tests` does that for you.
 
 ### Code formatting
 
@@ -566,8 +573,8 @@ cd sdk/python
 uv run --group test pytest packages/*/tests
 ```
 
-(`task test-unit` from the repo root runs the same suite, and
-`task test-integration` runs each integration-test directory in a separate
+(`task test` runs the same suite, and
+`task integration-tests` runs each integration-test directory in a separate
 pytest process, as CI does — see the
 [integration tests README](sdk/python/packages/flet/integration_tests/README.md).
 Those need a display — WSLg on WSL2, or `xvfb-run` on a headless machine.)
@@ -709,7 +716,8 @@ fvm flutter pub get
 cd ..
 ```
 
-Or: `task setup` (runs `uv sync`, `fvm install`, and `flutter pub get`).
+Or: `task setup` (runs `uv sync`, installs the pre-commit hooks, then runs
+`fvm install` and `flutter pub get`).
 
 Optional check: `task setup-windows` verifies git, uv, fvm and that Visual
 Studio with the C++ tools is installed (via `vswhere`, the same discovery
@@ -753,8 +761,8 @@ fvm flutter build web --wasm
 Or from the repo root:
 
 ```bat
-task client-build-windows
-task client-build-web
+task client:build-windows
+task client:build-web
 ```
 
 When the build is complete, you should see the Flet bundle in the
@@ -773,8 +781,8 @@ cd sdk\python
 uv run --group test pytest packages/*/tests
 ```
 
-Or from the repo root: `task test-unit`. Integration tests:
-`task test-integration` (one pytest process per directory, as CI does) — see
+Or: `task test`. Integration tests:
+`task integration-tests` (one pytest process per directory, as CI does) — see
 the
 [integration tests README](sdk/python/packages/flet/integration_tests/README.md).
 
