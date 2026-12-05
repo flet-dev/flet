@@ -20,6 +20,8 @@ tasks:
 
   pre-commit-install:
     desc: "Install the pre-commit hooks, which then run on every commit."
+    aliases:
+      - pc-install
     cmds:
       - uv run pre-commit install
 
@@ -38,6 +40,8 @@ tasks:
 
   pre-commit-update:
     desc: "Upgrade versions of repos in .pre-commit-config.yaml to their latest."
+    aliases:
+      - pc-update
     cmds:
       - uv run pre-commit autoupdate
 
