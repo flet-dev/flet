@@ -65,12 +65,14 @@ Flet authentication features:
 ### Android / iOS (WebAuth)
 
 * Pack the app with `flet build apk` / `ipa`.
-* Callback scheme defaults to `<bundle id>.auth` (sanitized, e.g.
-  `com.example.my_app` → `com.example.my-app.auth`). Check the
-  `WebAuth callback scheme: …` line in `flet build` output. Override with
-  `[tool.flet.web_auth] callback_scheme` or `--web-auth-callback-scheme`.
-  Register `<scheme>://oauth_callback` with the IdP. The packaged app reads
-  the registered scheme automatically — do not pass it in code.
+* Opt in to a callback scheme with `callback_scheme = true` under
+  `[tool.flet.web_auth]` in `pyproject.toml`, which registers `<bundle id>.auth`
+  (sanitized, e.g. `com.example.my_app` → `com.example.my-app.auth`), or set a
+  scheme of your own there or with `--web-auth-callback-scheme`. Check the
+  `WebAuth callback scheme: …` line in `flet build` output, and register
+  `<scheme>://oauth_callback` with the IdP. The packaged app reads the
+  registered scheme automatically — do not pass it in code. Without the
+  opt-in, `page.login()` raises `ValueError` on Android and iOS.
 * For Auth0, create a **Native** (public) app and use PKCE with empty
   `client_secret`. Register callback URIs on the Auth0 **URLs** tab —
   see [WebAuth — Auth0 native](../services/webauth/index.md#auth0-native-pkce-on-android--ios).

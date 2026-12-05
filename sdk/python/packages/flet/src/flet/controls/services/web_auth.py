@@ -372,11 +372,12 @@ class WebAuth(Service):
         Args:
             callback_scheme: Custom URI scheme for mobile redirects
                 (e.g. `com.example.myapp.auth`). On Android/iOS this is
-                optional when the build registered a scheme (the
-                `flet build` default is `<bundle id>.auth`, sanitized);
-                pass it only for builds that registered none. When passed
-                and the build did register a scheme, the two must match.
-                Ignored on web and desktop.
+                optional when the build registered a scheme (`flet build`
+                does when the app opts in with `callback_scheme` under
+                `[tool.flet.web_auth]` in `pyproject.toml`); pass it only for
+                apps that registered none. When passed and the build did
+                register a scheme, the two must match. Ignored on web and
+                desktop.
             loopback_port: TCP port for desktop loopback redirects
                 (`http://127.0.0.1:<port>/oauth_callback`). `None`
                 (default) picks a free ephemeral port; an `int` pins
@@ -449,11 +450,13 @@ class WebAuth(Service):
         scheme = scheme or build_scheme or ""
         if not scheme:
             raise ValueError(
-                "callback_scheme is required on Android/iOS for WebAuth. "
-                "Pass the scheme registered for this app "
-                "(default: <bundle id>.auth), or build the app with "
-                "`flet build` so the scheme is registered at build time "
-                "(a build with `callback_scheme = false` registers none)."
+                "WebAuth on Android and iOS needs a callback scheme, and this "
+                "app was built without one. Add `callback_scheme = true` under "
+                "`[tool.flet.web_auth]` in pyproject.toml (or build with "
+                "`--web-auth-callback-scheme`), rebuild the app, and register "
+                "`<bundle id>.auth://oauth_callback` with the identity "
+                "provider. An app not built with `flet build` passes "
+                "callback_scheme here instead."
             )
         # Custom-scheme host mirrors the desktop loopback /oauth_callback path.
         redirect_url = f"{scheme}://{OAUTH_CALLBACK_PATH.lstrip('/')}"

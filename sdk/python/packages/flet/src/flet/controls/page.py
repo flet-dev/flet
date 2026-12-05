@@ -1613,9 +1613,11 @@ class Page(BasePage):
           ignored for redirect resolution (with a warning), and the three
           server-callback selectors above raise, as there is no server.
         * **Android/iOS** — WebAuth (Auth Tab / `ASWebAuthenticationSession`).
-          The callback scheme registered at build time (default
-          `<bundle id>.auth`, sanitized) is used automatically; pass
-          `callback_scheme` only for builds that registered none.
+          The app opts in to a callback scheme at build time
+          (`callback_scheme = true` under `[tool.flet.web_auth]` in
+          `pyproject.toml` registers `<bundle id>.auth`), and it's used
+          automatically; pass `callback_scheme` only for apps that registered
+          none.
         * **Windows/Linux/macOS with Python on the client machine** — WebAuth
           system browser + Python loopback on a free ephemeral port
           (`http://127.0.0.1:<port>/oauth_callback`); pass `loopback_port`

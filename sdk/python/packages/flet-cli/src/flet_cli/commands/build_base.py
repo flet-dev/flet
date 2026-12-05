@@ -806,23 +806,27 @@ class BaseBuildCommand(BaseFlutterCommand):
             help="Deep linking URL host for iOS and Android builds; optional except "
             "for `http` and `https` schemes. Requires --deep-linking-scheme",
         )
-        parser.add_argument(
+        web_auth_scheme = parser.add_mutually_exclusive_group()
+        web_auth_scheme.add_argument(
             "--web-auth-callback-scheme",
             dest="web_auth_callback_scheme",
-            help="WebAuth OAuth callback URI scheme for Android/iOS "
-            "(e.g. `com.example.myapp.auth`). Defaults to `<bundle id>.auth`. "
-            "Config: tool.flet.web_auth.callback_scheme. "
-            "The app reads it at run time; register "
+            nargs="?",
+            const=True,
+            metavar="SCHEME",
+            help="Register a WebAuth callback scheme, which sign-in with "
+            "`page.login()` or `WebAuth` needs on Android and iOS: SCHEME "
+            "(e.g. `com.example.myapp.auth`), or `<bundle id>.auth` without "
+            "one. Builds register none unless they opt in with this option or "
+            "tool.flet.web_auth.callback_scheme. Register "
             "`<scheme>://oauth_callback` with the identity provider.",
         )
-        parser.add_argument(
+        web_auth_scheme.add_argument(
             "--no-web-auth-callback-scheme",
             dest="no_web_auth_callback_scheme",
             action="store_true",
             default=None,
-            help="Register no WebAuth callback scheme, for apps that don't sign in: "
-            "Android builds then have no WebAuth redirect activity. "
-            "Config: tool.flet.web_auth.callback_scheme = false.",
+            help="Register no WebAuth callback scheme, even when "
+            "tool.flet.web_auth.callback_scheme opts in.",
         )
         parser.add_argument(
             "--android-signing-key-store",
