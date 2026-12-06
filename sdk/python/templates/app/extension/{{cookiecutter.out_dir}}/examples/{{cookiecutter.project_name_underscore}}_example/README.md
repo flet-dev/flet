@@ -8,7 +8,7 @@ To run the app when using `uv`:
 uv run flet run [app_directory]
 ```
 
-To run the app whenin using `pip`:
+To run the app when using `pip`:
 
 ```
 flet run [app_directory]
