@@ -25,7 +25,7 @@ The Python base class decides what the control can do, and the Dart side follows
 add.
 
 ```python
-@ft.control("CardSwiper")
+@ft.control("flet_card_swiper.CardSwiper")
 class CardSwiper(ft.LayoutControl):
     cards: list[ft.Control] = field(default_factory=list)
 ```
@@ -62,7 +62,7 @@ on the line after it, documents it:
 import flet as ft
 
 
-@ft.control("CardSwiper")
+@ft.control("flet_card_swiper.CardSwiper")
 class CardSwiper(ft.LayoutControl):
     visible_cards: int = 2
     """

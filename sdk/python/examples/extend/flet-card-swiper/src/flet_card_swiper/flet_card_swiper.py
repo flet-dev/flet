@@ -32,7 +32,7 @@ class SwipeEvent(ft.Event["CardSwiper"]):
     """
 
 
-@ft.control("CardSwiper")
+@ft.control("flet_card_swiper.CardSwiper")
 class CardSwiper(ft.LayoutControl):
     """
     A stack of cards that the user swipes away, one at a time.

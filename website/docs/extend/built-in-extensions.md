@@ -36,5 +36,14 @@ dependencies = [
 ]
 ```
 
-The prebuilt client of [`flet run`](../cli/flet-run.md) includes them all. Their source is also a reference for
-[writing your own](user-extensions.md): each one wraps a Flutter package in the same way.
+The prebuilt client of [`flet run`](../cli/flet-run.md) includes them all, except on Linux: there
+its default **light** flavor leaves out flet-audio, flet-video, flet-rive and flet-webview, which
+then show as unknown controls. The **full** flavor includes them, with limits that depend on the
+distribution: WebView needs Debian 12 or Ubuntu 22.04 and later, Rive Ubuntu 24.04 on x86-64, and
+the full client starts only once their system libraries are installed. See
+[Desktop flavor](../getting-started/installation.md#linux) for how to select it, and
+[Linux system libraries](../reference/linux-system-libraries.md#full-desktop-client) for the
+packages to install.
+
+Their source is also a reference for [writing your own](user-extensions.md): each one wraps a
+Flutter package in the same way.

@@ -41,10 +41,11 @@ nothing when nobody listens. [`triggerEventWithoutSubscribers`](https://pub.dev/
 ### Event data
 
 With [`ft.ControlEventHandler`][flet.ControlEventHandler], the handler gets an [`ft.ControlEvent`][flet.ControlEvent], whose
-`data` is whatever the Dart code passed: a number, a string, a list or a map.
+`data` is the number, string or list that the Dart code passed.
 
-For data with several fields, declare an event class, so handlers get named, typed fields. Its
-fields match the keys of the map that Dart sends:
+Flet reads a map as the fields of the event, not as its `data`: send `{"count": 12}` to a
+`ControlEventHandler` and `e.data` is `None`. For data with several fields, declare an event
+class, so handlers get named, typed fields. Its fields match the keys of the map that Dart sends:
 
 ```python
 from dataclasses import dataclass

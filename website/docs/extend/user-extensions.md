@@ -73,7 +73,7 @@ uv run flet run
 ```
 
 [`flet run`](../cli/flet-run.md) finds the client in `build/<platform>` of the folder you run it from, and restarts the
-app when you save its Python files.
+app when you save `src/main.py`.
 
 </TabItem>
 <TabItem value="debug" label="flet debug">
@@ -101,8 +101,10 @@ from `../..` in editable mode.
 
 ### Change Python files
 
-Python changes, to the app or to the extension's Python package, need no new build: save the file,
-and `flet run` restarts the app.
+Python changes need no new build: the app keeps using the client you built. `flet run` restarts
+the app when you save `src/main.py`, but it doesn't watch the extension's Python package in
+`../../src`. After changing the extension's Python files, stop `flet run` with
+<kbd>Ctrl</kbd>+<kbd>C</kbd> and start it again.
 
 ### Change Dart files
 
@@ -144,7 +146,7 @@ from dataclasses import field
 import flet as ft
 
 
-@ft.control("CardSwiper")
+@ft.control("flet_card_swiper.CardSwiper")
 class CardSwiper(ft.LayoutControl):
     """
     A stack of cards that the user swipes away, one at a time.
@@ -156,8 +158,9 @@ class CardSwiper(ft.LayoutControl):
     """
 ```
 
-[`@ft.control`][flet.control] gives the control its type name, `"CardSwiper"`, which the Flutter
-package maps to its widget. [`ft.LayoutControl`][flet.LayoutControl] gives the control the
+[`@ft.control`][flet.control] gives the control its type name, `"flet_card_swiper.CardSwiper"`,
+which the Flutter package maps to its widget. The package name in front keeps it apart from Flet's
+controls and those of other extensions. [`ft.LayoutControl`][flet.LayoutControl] gives the control the
 properties every visual control has, such as [`width`][flet.LayoutControl.width],
 [`height`][flet.LayoutControl.height], [`opacity`][flet.Control.opacity] and
 [`tooltip`][flet.Control.tooltip].
@@ -365,7 +368,7 @@ class SwipeEvent(ft.Event["CardSwiper"]):
     """
 
 
-@ft.control("CardSwiper")
+@ft.control("flet_card_swiper.CardSwiper")
 class CardSwiper(ft.LayoutControl):
     ...
 
@@ -393,17 +396,27 @@ from there with [`triggerEvent`](https://pub.dev/documentation/flet/latest/flet/
 `SwipeEvent`:
 
 ```dart title="src/flutter/flet_card_swiper/lib/src/flet_card_swiper.dart"
+    final cards = control.buildWidgets("cards");
+    // Hidden cards aren't built: the positions in `cards` of the built ones.
+    final positions = [
+      for (final (i, card)
+          in control.children("cards", visibleOnly: false).indexed)
+        if (card.visible) i,
+    ];
+    // ...
       onSwipe: (previousIndex, currentIndex, direction) {
         control.triggerEvent(
           "swipe",
-          {"index": previousIndex, "direction": direction.name},
+          {"index": positions[previousIndex], "direction": direction.name},
         );
         return true;
       },
 ```
 
-The event's name is the field's, without `on_`. Flet turns the map into a `SwipeEvent`, and
-`"right"` into `SwipeDirection.RIGHT`. Returning `true` lets the swipe happen.
+The event's name is the field's, without `on_`. `buildWidgets` leaves out the cards whose
+`visible` is `False`, so `previousIndex` counts only the cards on screen, and `positions` turns it
+into the card's index in the Python list. Flet turns the map into a `SwipeEvent`, and `"right"`
+into `SwipeDirection.RIGHT`. Returning `true` lets the swipe happen.
 
 **3. Handle it in the app.** Keep the cities swiped right, and show them below the cards:
 
@@ -521,6 +534,12 @@ class _CardSwiperControlState extends State<CardSwiperControl> {
   @override
   Widget build(BuildContext context) {
     final cards = widget.control.buildWidgets("cards");
+    // Hidden cards aren't built: the positions in `cards` of the built ones.
+    final positions = [
+      for (final (i, card)
+          in widget.control.children("cards", visibleOnly: false).indexed)
+        if (card.visible) i,
+    ];
     if (cards.isEmpty) {
       return LayoutControl(control: widget.control, child: const SizedBox());
     }
@@ -536,7 +555,7 @@ class _CardSwiperControlState extends State<CardSwiperControl> {
       onSwipe: (previousIndex, currentIndex, direction) {
         widget.control.triggerEvent(
           "swipe",
-          {"index": previousIndex, "direction": direction.name},
+          {"index": positions[previousIndex], "direction": direction.name},
         );
         return true;
       },

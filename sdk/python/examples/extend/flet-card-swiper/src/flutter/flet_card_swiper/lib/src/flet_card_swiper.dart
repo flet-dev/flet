@@ -48,6 +48,12 @@ class _CardSwiperControlState extends State<CardSwiperControl> {
   @override
   Widget build(BuildContext context) {
     final cards = widget.control.buildWidgets("cards");
+    // Hidden cards aren't built: the positions in `cards` of the built ones.
+    final positions = [
+      for (final (i, card)
+          in widget.control.children("cards", visibleOnly: false).indexed)
+        if (card.visible) i,
+    ];
     if (cards.isEmpty) {
       return LayoutControl(control: widget.control, child: const SizedBox());
     }
@@ -63,7 +69,7 @@ class _CardSwiperControlState extends State<CardSwiperControl> {
       onSwipe: (previousIndex, currentIndex, direction) {
         widget.control.triggerEvent(
           "swipe",
-          {"index": previousIndex, "direction": direction.name},
+          {"index": positions[previousIndex], "direction": direction.name},
         );
         return true;
       },

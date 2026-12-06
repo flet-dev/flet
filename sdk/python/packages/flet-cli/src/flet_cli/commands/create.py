@@ -162,6 +162,10 @@ class Command(BaseCommand):
             template_data["description"] = options.description
 
         # print("Template data:", template_data)
+        gitignore = out_dir / ".gitignore"
+        existing_gitignore = (
+            gitignore.read_text(encoding="utf-8") if gitignore.is_file() else None
+        )
         try:
             cookiecutter(
                 template_url,
@@ -177,6 +181,9 @@ class Command(BaseCommand):
                 f"Error creating the project from a template: {e}", style=error_style
             )
             exit(1)
+
+        if existing_gitignore is not None:
+            _merge_gitignore(gitignore, existing_gitignore)
 
         console.print(
             "The app has been created.\n", style=Style(color="green", bold=True)
@@ -344,3 +351,30 @@ class Command(BaseCommand):
             # print testing step
             console.print("[cyan]Run the integration tests:[/cyan]\n")
             console.print("flet test\n")
+
+
+def _merge_gitignore(path: Path, existing: str) -> None:
+    """
+    Restore a project's own `.gitignore` after a template replaced it.
+
+    The template's rules that `existing` lacks are added at its end, so the
+    project keeps its own rules and gets the template's.
+
+    Args:
+        path: The `.gitignore` the template wrote.
+        existing: The project's `.gitignore` before the template was rendered.
+    """
+
+    present = {line.strip() for line in existing.splitlines()}
+    template = path.read_text(encoding="utf-8") if path.is_file() else ""
+    missing = [
+        rule
+        for rule in (line.strip() for line in template.splitlines())
+        if rule and not rule.startswith("#") and rule not in present
+    ]
+    text = existing
+    if missing:
+        if text and not text.endswith("\n"):
+            text += "\n"
+        text += ("\n" if text.strip() else "") + "\n".join(missing) + "\n"
+    path.write_text(text, encoding="utf-8")

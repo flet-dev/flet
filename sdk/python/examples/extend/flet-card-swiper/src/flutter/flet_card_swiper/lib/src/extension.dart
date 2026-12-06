@@ -7,7 +7,7 @@ class Extension extends FletExtension {
   @override
   Widget? createWidget(Key? key, Control control) {
     switch (control.type) {
-      case "CardSwiper":
+      case "flet_card_swiper.CardSwiper":
         return CardSwiperControl(control: control);
       default:
         return null;
