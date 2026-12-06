@@ -18,8 +18,9 @@ from flet.auth.providers.auth0_oauth_provider import Auth0OAuthProvider
 from flet.auth.providers.azure_oauth_provider import AzureOAuthProvider
 from flet.auth.providers.github_oauth_provider import GitHubOAuthProvider
 from flet.auth.providers.google_oauth_provider import GoogleOAuthProvider
+from flet.controls.core.window import Window
 from flet.controls.page import LoginEvent
-from flet.controls.services.web_auth import WebAuthError
+from flet.controls.services.web_auth import WebAuth, WebAuthError
 from flet.controls.types import PagePlatform
 from flet.messaging.connection import Connection
 from flet.messaging.session import Session
@@ -1251,3 +1252,153 @@ async def test_a_server_callback_popup_that_never_opened_is_reported(monkeypatch
     assert len(conn.oauth_authorize_calls) == 1  # the server path
     assert opened and "redirect_uri=https%3A%2F%2Fapp.example" in opened[0]
     assert [e.error for e in events] == [code]
+
+
+def _login_events(page) -> list[LoginEvent]:
+    """Collects the page's `on_login` events."""
+    events: list[LoginEvent] = []
+
+    async def on_login(e: LoginEvent):
+        events.append(e)
+
+    page.on_login = on_login
+    return events
+
+
+class TestServerCallbackLogin:
+    """`page.login()` on the server-callback path (`/oauth_callback`)."""
+
+    @pytest.mark.asyncio
+    async def test_a_callback_without_a_code_fails_the_login(self, monkeypatch):
+        """A callback with a valid `state` but no `code` reports
+        `missing_authorization_code` and requests no token."""
+        page = _page(web=True)
+        events = _login_events(page)
+        monkeypatch.setattr(
+            "flet.controls.services.web_auth.WebAuth._open_popup",
+            AsyncMock(return_value={"opened": True}),
+        )
+        exchanged: list[str] = []
+
+        async def request_token(self, code, *, code_verifier=None):
+            exchanged.append(code)
+
+        monkeypatch.setattr(AuthorizationService, "request_token", request_token)
+        auth = await page.login(
+            _make_provider(redirect_url="https://app.example/oauth_callback")
+        )
+        await page._authorize_callback({"state": auth.state})
+        await _flush()
+        assert exchanged == []
+        assert [e.error for e in events] == ["missing_authorization_code"]
+
+    @pytest.mark.asyncio
+    async def test_a_newer_login_during_the_callback_discards_it(self, monkeypatch):
+        """A login started while an older login's callback brings the window to
+        front doesn't let that callback finish as the newer login."""
+        session = Session(_Conn())
+        _sessions.append(session)
+        page = session.page
+        page.web = False
+        page.platform = PagePlatform.WINDOWS  # remote Python: the server path
+        events = _login_events(page)
+        monkeypatch.setattr(
+            "flet.controls.page.UrlLauncher.launch_url",
+            AsyncMock(return_value=True),
+        )
+        release = asyncio.Event()
+
+        async def slow_to_front(self):
+            await release.wait()
+
+        monkeypatch.setattr(Window, "to_front", slow_to_front)
+        exchanged: list[str] = []
+
+        async def request_token(self, code, *, code_verifier=None):
+            exchanged.append(code)
+
+        monkeypatch.setattr(AuthorizationService, "request_token", request_token)
+        provider = _make_provider(redirect_url="https://srv.example/oauth_callback")
+        older = await page.login(provider)
+        callback = asyncio.create_task(
+            page._authorize_callback({"state": older.state, "code": "old"})
+        )
+        await _flush()
+        await page.login(provider)
+        release.set()
+        await callback
+        await _flush()
+        assert exchanged == []
+        assert events == []
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("superseded_by", ["login", "logout"])
+    async def test_a_waiting_popup_prompt_is_cancelled(
+        self, monkeypatch, superseded_by
+    ):
+        """A newer login or a logout closes the "Continue to sign in" prompt of a
+        popup still waiting on the user."""
+        page = _page(web=True)
+        events = _login_events(page)
+        opened = asyncio.Event()
+
+        async def open_popup(self, url):
+            opened.set()
+            await asyncio.Event().wait()  # the prompt waits on the user
+
+        cancels: list[WebAuth] = []
+
+        async def cancel(self):
+            cancels.append(self)
+
+        monkeypatch.setattr(WebAuth, "_open_popup", open_popup)
+        monkeypatch.setattr(WebAuth, "_cancel", cancel)
+        provider = _make_provider(redirect_url="https://app.example/oauth_callback")
+        await page.login(provider)
+        await opened.wait()
+        assert cancels == []
+        if superseded_by == "logout":
+            page.logout()
+        else:
+            await page.login(provider)
+        await _flush()
+        assert len(cancels) == 1
+        assert events == []
+
+    @pytest.mark.asyncio
+    async def test_served_web_uses_it_for_an_authorization_without_redirect_url(
+        self, monkeypatch
+    ):
+        """A custom `Authorization` whose `get_authorization_data()` takes no
+        `redirect_url` builds its own redirect, so a served web app sends it
+        through the server callback."""
+        page = _page(web=True)
+        monkeypatch.setattr(
+            "flet.controls.services.web_auth.WebAuth._open_popup",
+            AsyncMock(return_value={"opened": True}),
+        )
+
+        class OwnRedirectAuthorization(Authorization):
+            def __init__(
+                self, provider, fetch_user=True, fetch_groups=False, scope=None
+            ):
+                self.provider = provider
+
+            def get_authorization_data(self):
+                return "https://idp.example/a?state=s1&redirect_uri=x", "s1"
+
+            async def request_token(self, code):
+                pass
+
+            async def dehydrate_token(self, saved_token):
+                pass
+
+            async def get_token(self):
+                return None
+
+        await page.login(
+            _make_provider(redirect_url=""), authorization=OwnRedirectAuthorization
+        )
+        await _flush()
+        conn = page.session.connection
+        assert [c["state"] for c in conn.oauth_authorize_calls] == ["s1"]

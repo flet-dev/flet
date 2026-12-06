@@ -136,4 +136,3 @@ GADApplicationIdentifier = "ca-app-pub-3940256099942544~3347511713"
 
 [tool.flet.flutter.pubspec.dependency_overrides]
 flet = { path = "../../../../../../../packages/flet" }
-

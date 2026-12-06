@@ -17,8 +17,14 @@ import pytest
 
 from flet.controls.base_control import BaseControl
 from flet.controls.context import _context_page
+from flet.controls.core.window import Window
 from flet.controls.exceptions import FletUnsupportedPlatformException
+from flet.controls.services import web_auth as web_auth_module
 from flet.controls.services.web_auth import WebAuth, WebAuthError
+from flet.controls.services.web_auth_desktop import (
+    LoopbackCapture,
+    authenticate_loopback,
+)
 from flet.controls.services.web_auth_web import matches_callback_url
 from flet.controls.types import PagePlatform
 from flet.messaging.connection import Connection
@@ -785,3 +791,98 @@ async def test_finish_does_nothing_on_mobile(mobile_session):
     await session.finish(html="<p>ok</p>")
     calls = [c.args[0] for c in web_auth._invoke_method.await_args_list]
     assert "cancel" not in calls and "authenticate" not in calls
+
+
+class TestLoopbackCallbacks:
+    """What the desktop loopback accepts as the sign-in's callback."""
+
+    @pytest.mark.asyncio
+    async def test_a_callback_before_authenticate_is_matched_against_its_filter(self):
+        """A request that arrives before `authenticate()` waits for its `expect`
+        filter: a wrong `state` is refused, and the right one completes."""
+        loopback = await LoopbackCapture.bind()
+        early = asyncio.create_task(
+            asyncio.to_thread(_raw_get, f"{loopback.redirect_url}?code=x&state=wrong")
+        )
+        await asyncio.sleep(0.3)
+        browser: list[asyncio.Task] = []
+
+        def open_browser(url):
+            browser.append(
+                asyncio.get_running_loop().create_task(
+                    asyncio.to_thread(
+                        _raw_get, f"{loopback.redirect_url}?code=y&state=right"
+                    )
+                )
+            )
+
+        try:
+            result = await authenticate_loopback(
+                url="https://idp.example/a",
+                loopback=loopback,
+                timeout=10,
+                open_browser=open_browser,
+                expect={"state": "right"},
+            )
+        finally:
+            loopback.finish()
+        assert "state=right" in result["callback_url"]
+        assert (await early)[0] == 404
+        await browser[0]
+
+    def test_an_expected_blank_value_matches(self):
+        """An `expect` entry with an empty value matches `?key=`, not a missing
+        key."""
+        redirect = "http://127.0.0.1:1/cb"
+        assert matches_callback_url(f"{redirect}?ticket=&x=1", redirect, {"ticket": ""})
+        assert not matches_callback_url(f"{redirect}?x=1", redirect, {"ticket": ""})
+
+
+class TestWindowToFront:
+    """The desktop window after a loopback sign-in."""
+
+    @pytest.mark.asyncio
+    async def test_a_direct_sign_in_brings_the_window_to_front(
+        self, desktop, monkeypatch
+    ):
+        """A `WebAuth` sign-in that isn't `page.login()` still brings the app window
+        back in front of the browser."""
+        fronted = asyncio.Event()
+
+        async def to_front(self):
+            fronted.set()
+
+        monkeypatch.setattr(Window, "to_front", to_front)
+        session = await WebAuth().start()
+        await _signed_in(session, lambda s: s.finish())
+        await asyncio.wait_for(fronted.wait(), 2)
+
+
+class TestBoundedCancel:
+    """Cancelling on a client that doesn't answer."""
+
+    @pytest.mark.asyncio
+    async def test_a_timeout_reaches_the_caller(self, mobile_session, monkeypatch):
+        """When the client never answers the cancel a timeout sends,
+        `authenticate()` still raises `timeout` promptly."""
+        monkeypatch.setattr(web_auth_module, "_CLIENT_REPLY_TIMEOUT_SECONDS", 0.2)
+        web_auth = WebAuth()
+
+        async def never_answers(*args, **kwargs):
+            await asyncio.Event().wait()
+
+        async def times_out(**kwargs):
+            raise asyncio.TimeoutError
+
+        web_auth._invoke_method = never_answers  # type: ignore[method-assign]
+        web_auth._authenticate = times_out  # type: ignore[method-assign]
+        session = web_auth_module.WebAuthSession(
+            redirect_url="app.auth://oauth_callback",
+            _web_auth=web_auth,
+            _callback_scheme="app.auth",
+        )
+        with pytest.raises(WebAuthError) as info:
+            await asyncio.wait_for(
+                session.authenticate("https://idp.example/a", timeout=0.05), 5
+            )
+        assert info.value.code == "timeout"

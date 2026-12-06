@@ -74,8 +74,9 @@ Python unit tests, as CI runs them (under a minute):
 cd sdk/python && uv run --no-dev --group test pytest packages/*/tests
 ```
 
-Pass the `packages/*/tests` paths. A bare `uv run pytest` also collects integration tests and
-templates. `task test` runs only `packages/flet/tests`.
+From `sdk/python`, `uv run pytest` without paths runs the same tests (`testpaths` in
+`pyproject.toml`), and so does `task test` from the repo root or `sdk/python`. Paths after `--`
+(`task test -- packages/flet/tests/test_colors.py`) run only those tests.
 
 Dart tests of `packages/flet`, as CI runs them:
 
@@ -186,7 +187,10 @@ outlives a process-group kill. Stop every app you started before you finish your
   Set [`Page.route`][flet.Page.route] to navigate.
   ```
 
-- Document a field or constant with a docstring on the line after it, not with a `#:` comment.
+- Give every function and method a docstring, private and nested ones included; a one-line
+  summary is enough for a small helper. In Dart and Java, use `///` and `/** */` doc comments.
+- Document a constant, field or attribute (including `self.x = ...` in `__init__`) with a
+  docstring on the line after it, not with a `#` or `#:` comment.
 - Docstrings and comments describe what the code does now, not how it changed.
 - Keep `__all__` lists sorted (the `sort-all` hook does it).
 

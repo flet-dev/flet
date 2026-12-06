@@ -743,7 +743,17 @@ jobs:
         run: |
           FLET_WEB="${SDK_PYTHON}/packages/flet-web/src/flet_web"
 
-          flutter build web --wasm
+          # Load the Rive engine from the app's own server, not jsDelivr (#7071)
+          flutter build web --wasm --dart-define=RIVE_NATIVE_WASM_HOST=rive_native/
+
+          if grep -aq "flutter-native-wasm" build/web/main.dart.js build/web/main.dart.wasm; then
+            echo "::error::The web client still loads the Rive engine from jsDelivr"
+            exit 1
+          fi
+
+          # Copy the Rive engine the resolved rive_native expects into the client,
+          # as `flet build web` does
+          uv run --project "${SDK_PYTHON}" python -c "from pathlib import Path; from flet_cli.utils.rive_native import ensure_rive_native, rive_native_wasm_version; v = rive_native_wasm_version(Path('.')); assert v, 'rive_native is not resolved in client/'; ensure_rive_native(v, Path('build/web/rive_native')); print(f'Rive engine {v}')"
 
           # Load KaTeX's, Lucide's and Geist's fonts on first use and drop
           # Lucide's unused weights, as `flet build web` does

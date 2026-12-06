@@ -90,6 +90,12 @@ from flet_cli.utils.python_versions import (
     UnsupportedPythonVersionError,
     resolve_python_version,
 )
+from flet_cli.utils.rive_native import (
+    RIVE_NATIVE_WASM_HOST,
+    RiveEngineError,
+    ensure_rive_native,
+    rive_native_wasm_version,
+)
 from flet_cli.utils.web_fonts import defer_web_fonts
 
 DEFAULT_TEMPLATE_URL = (
@@ -603,7 +609,8 @@ class BaseBuildCommand(BaseFlutterCommand):
             dest="no_cdn",
             action="store_true",
             default=False,
-            help="Disable loading of CanvasKit, Pyodide and fonts from CDN "
+            help="Disable loading of CanvasKit, Pyodide and fonts from CDN. "
+            "The Rive engine is always bundled with apps that use Rive "
             "[env: FLET_WEB_NO_CDN=]",
         )
         parser.add_argument(
@@ -806,14 +813,27 @@ class BaseBuildCommand(BaseFlutterCommand):
             help="Deep linking URL host for iOS and Android builds; optional except "
             "for `http` and `https` schemes. Requires --deep-linking-scheme",
         )
-        parser.add_argument(
+        web_auth_scheme = parser.add_mutually_exclusive_group()
+        web_auth_scheme.add_argument(
             "--web-auth-callback-scheme",
             dest="web_auth_callback_scheme",
-            help="WebAuth OAuth callback URI scheme for Android/iOS "
-            "(e.g. `com.example.myapp.auth`). Defaults to `<bundle id>.auth`. "
-            "Config: tool.flet.web_auth.callback_scheme. "
-            "The app reads it at run time; register "
+            nargs="?",
+            const=True,
+            metavar="SCHEME",
+            help="Register a WebAuth callback scheme, which sign-in with "
+            "`page.login()` or `WebAuth` needs on Android and iOS: SCHEME "
+            "(e.g. `com.example.myapp.auth`), or `<bundle id>.auth` without "
+            "one. Builds register none unless they opt in with this option or "
+            "tool.flet.web_auth.callback_scheme. Register "
             "`<scheme>://oauth_callback` with the identity provider.",
+        )
+        web_auth_scheme.add_argument(
+            "--no-web-auth-callback-scheme",
+            dest="no_web_auth_callback_scheme",
+            action="store_true",
+            default=None,
+            help="Register no WebAuth callback scheme, even when "
+            "tool.flet.web_auth.callback_scheme opts in.",
         )
         parser.add_argument(
             "--android-signing-key-store",
@@ -1267,13 +1287,12 @@ class BaseBuildCommand(BaseFlutterCommand):
         # are both rendered from this value.
         web_auth_resolved = self._resolve_web_auth_scheme_info(bundle_id=bundle_id)
         web_auth_callback_scheme = web_auth_resolved.scheme
-        if web_auth_callback_scheme:
-            console.log(
-                f"WebAuth callback scheme: {web_auth_callback_scheme} "
-                f"(from {web_auth_resolved.source})",
-                style=verbose1_style,
-                markup=False,
-            )
+        console.log(
+            f"WebAuth callback scheme: {web_auth_callback_scheme or 'none'} "
+            f"(from {web_auth_resolved.source})",
+            style=verbose1_style,
+            markup=False,
+        )
         project_description = (
             self.options.description
             or self.get_pyproject("project.description")
@@ -1974,7 +1993,11 @@ class BaseBuildCommand(BaseFlutterCommand):
 
         try:
             resolved = resolve_web_auth_callback_scheme_info(
-                cli_scheme=getattr(self.options, "web_auth_callback_scheme", None),
+                cli_scheme=(
+                    False
+                    if getattr(self.options, "no_web_auth_callback_scheme", None)
+                    else getattr(self.options, "web_auth_callback_scheme", None)
+                ),
                 get_pyproject=self.get_pyproject,
                 config_platform=self.config_platform,
                 bundle_id=bundle_id,
@@ -4191,6 +4214,7 @@ class BaseBuildCommand(BaseFlutterCommand):
             if self.target_platform == "web":
                 self.prune_cdn_assets()
                 self.defer_web_fonts()
+                self.bundle_rive_engine()
                 if self.assets_path.exists():
                     # copy `assets` directory contents to the output directory
                     copy_tree(str(self.assets_path), str(self.out_dir))
@@ -4198,6 +4222,29 @@ class BaseBuildCommand(BaseFlutterCommand):
                 self.rename_android_build_outputs()
 
             console.log(f"Copied build {self.emojis['checkmark']}")
+
+    def bundle_rive_engine(self):
+        """
+        Copy the Rive engine into the build output when the app uses Rive.
+
+        The web client is compiled to load the engine from
+        `RIVE_NATIVE_WASM_HOST` on the app's own server, in CDN mode too
+        (see `flet_cli.utils.rive_native`).
+        """
+        version = rive_native_wasm_version(self.flutter_dir)
+        if version is None:
+            return
+
+        try:
+            ensure_rive_native(version, self.out_dir / RIVE_NATIVE_WASM_HOST)
+        except RiveEngineError as e:
+            self.cleanup(1, str(e))
+
+        if self.verbose > 0:
+            console.log(
+                f"Rive engine {version} copied to {RIVE_NATIVE_WASM_HOST}",
+                style=verbose1_style,
+            )
 
     def defer_web_fonts(self):
         """

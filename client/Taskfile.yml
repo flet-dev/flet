@@ -1,0 +1,98 @@
+# Flutter client tasks. Run them here, or from the repo root as
+# `task client:<task>` (task client:build). `task --summary <task>` shows how
+# to use one.
+
+version: "3"
+
+vars:
+  # The Flutter device of this computer's desktop.
+  DESKTOP: '{{if eq OS "windows"}}windows{{else if eq OS "darwin"}}macos{{else}}linux{{end}}'
+
+tasks:
+  default:
+    silent: true
+    cmds:
+      - task --list
+
+  pub-get:
+    desc: Fetch the client's Flutter packages
+    cmds:
+      - fvm flutter pub get
+
+  build:
+    desc: Build the client for this computer's desktop
+    summary: |
+      Build the release client for this computer's OS: build-linux,
+      build-macos or build-windows. `task --summary client:build-<os>` says
+      where the build goes and how to use it.
+    cmds:
+      - task: "build-{{.DESKTOP}}"
+
+  build-linux:
+    desc: Build the client for Linux
+    summary: |
+      Build the release client for Linux into
+      client/build/linux/<x64 or arm64>/release/bundle. To run apps with it,
+      set FLET_VIEW_PATH to the absolute path of that folder.
+    cmds:
+      - fvm flutter build linux
+
+  build-macos:
+    desc: Build the client for macOS
+    summary: |
+      Build the release client for macOS into
+      client/build/macos/Build/Products/Release/Flet.app. To run apps with it,
+      set FLET_VIEW_PATH to the absolute path of that Release folder.
+    cmds:
+      - fvm flutter build macos
+
+  build-windows:
+    desc: Build the client for Windows
+    summary: |
+      Build the release client for Windows into
+      client\build\windows\<x64 or arm64>\runner\Release. To run apps with it,
+      set FLET_VIEW_PATH to the absolute path of that folder.
+    cmds:
+      - fvm flutter build windows
+
+  build-web:
+    desc: Build the client for the web
+    summary: |
+      Build the release web client, compiled to WebAssembly, into
+      client/build/web. To serve web apps with it, set FLET_WEB_PATH to the
+      absolute path of that folder.
+    cmds:
+      - fvm flutter build web --wasm
+
+  run:
+    desc: Run the client in debug mode
+    summary: |
+      Run the client in debug mode with `flutter run`. A debug client connects
+      to the app at http://localhost:8550 (see client/lib/main.dart), which
+      `task dev-app` starts.
+
+      After --, the first word is the device to run on (this computer's
+      desktop by default) and the rest goes to `flutter run`. `fvm flutter
+      devices` lists the devices.
+
+      Usage:
+        task client:run
+        task client:run -- chrome
+        task client:run -- chrome --web-port 8080
+        task client:run -- --profile
+    silent: true
+    cmds:
+      - |
+        set -- {{.CLI_ARGS}}
+        device={{.DESKTOP}}
+        case "${1:-}" in
+          "" | -*) ;;
+          *) device=$1; shift ;;
+        esac
+        echo "fvm flutter run -d $device $*"
+        fvm flutter run -d "$device" "$@"
+
+  clean:
+    desc: Delete the client's builds and Flutter caches
+    cmds:
+      - fvm flutter clean

@@ -5,14 +5,22 @@ from __future__ import annotations
 import re
 from typing import Callable, NamedTuple
 
-# RFC 3986 scheme: ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )
 _SCHEME_SAFE = re.compile(r"[^a-z0-9+.-]+")
+"""The characters an RFC 3986 scheme can't contain, once lowercased."""
+
 _SCHEME_VALID = re.compile(r"^[a-z][a-z0-9+.-]*$")
+"""An RFC 3986 scheme, lowercased: `ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`."""
 
 
 class ResolvedWebAuthScheme(NamedTuple):
+    """A WebAuth callback scheme and where it came from."""
+
     scheme: str | None
+    """The scheme, or `None` when the build has none."""
+
     source: str
+    """Where the scheme came from: a CLI option, a `pyproject.toml` key or the
+    bundle id, for build messages."""
 
 
 def sanitize_callback_scheme(name: str) -> str | None:
@@ -42,6 +50,12 @@ def validate_callback_scheme(scheme: str | None) -> str | None:
 
 
 def _explicit_scheme(raw: str | None, source: str) -> ResolvedWebAuthScheme:
+    """
+    Validate a scheme the user configured.
+
+    Raises:
+        ValueError: If `raw` isn't a valid RFC 3986 scheme.
+    """
     scheme = validate_callback_scheme(raw)
     if scheme is None:
         raise ValueError(
@@ -59,7 +73,8 @@ def callback_scheme_from_bundle_id(
     bundle_id: str | None,
 ) -> ResolvedWebAuthScheme:
     """
-    Default scheme: `sanitize(<bundle id>).auth`.
+    The default scheme, `sanitize(<bundle id>).auth`, which `callback_scheme =
+    true` and `--web-auth-callback-scheme` without a value register.
 
     The bundle id passed here is the one already derived for the template's
     applicationId (CLI `--bundle-id`/`--org`, platform settings, org +
@@ -84,48 +99,68 @@ def callback_scheme_from_bundle_id(
 
 def resolve_web_auth_callback_scheme_info(
     *,
-    cli_scheme: str | None,
-    get_pyproject: Callable[..., str | None],
+    cli_scheme: str | bool | None,
+    get_pyproject: Callable[..., str | bool | None],
     config_platform: str | None = None,
     bundle_id: str | None = None,
 ) -> ResolvedWebAuthScheme:
     """
-    Resolve WebAuth callback scheme.
+    Resolve the WebAuth callback scheme a build registers, if any.
 
-    Precedence:
-    1. CLI `--web-auth-callback-scheme`
+    Apps opt in. The first of these that is set wins:
+
+    1. CLI: `--web-auth-callback-scheme [SCHEME]` (`cli_scheme` is the scheme,
+       or `True` without one) or `--no-web-auth-callback-scheme` (`False`)
     2. `tool.flet.<platform>.web_auth.callback_scheme`
     3. `tool.flet.web_auth.callback_scheme`
-    4. Default `sanitize(<derived bundle id>).auth`
 
-    Explicit values (1–3) are validated and raise `ValueError` when they are
-    not valid RFC 3986 schemes; the default (4) is sanitized from the bundle
-    id the build derived for applicationId.
+    `True` registers the default scheme, `sanitize(<bundle id>).auth`, from the
+    bundle id the build derived for applicationId. A string registers that
+    scheme, and raises `ValueError` when it isn't a valid RFC 3986 scheme.
+    `False` registers none, so a platform's `false` overrides a shared opt-in.
+
+    With none of them set, the build registers no scheme: the Android app has
+    no WebAuth redirect activity, and WebAuth on Android and iOS needs a
+    `callback_scheme` passed in code.
     """
+    if cli_scheme is False:
+        return ResolvedWebAuthScheme(None, "CLI --no-web-auth-callback-scheme")
+    if cli_scheme is True:
+        return _default_scheme(bundle_id, "CLI --web-auth-callback-scheme")
     if cli_scheme:
         return _explicit_scheme(cli_scheme, "CLI --web-auth-callback-scheme")
 
+    keys = ["tool.flet.web_auth.callback_scheme"]
     if config_platform:
-        key = f"tool.flet.{config_platform}.web_auth.callback_scheme"
+        keys.insert(0, f"tool.flet.{config_platform}.web_auth.callback_scheme")
+    for key in keys:
         value = get_pyproject(key)
+        if value is False:
+            return ResolvedWebAuthScheme(None, f"{key} = false")
+        if value is True:
+            return _default_scheme(bundle_id, f"{key} = true")
         if value:
             return _explicit_scheme(value, key)
 
-    key = "tool.flet.web_auth.callback_scheme"
-    value = get_pyproject(key)
-    if value:
-        return _explicit_scheme(value, key)
+    return ResolvedWebAuthScheme(None, "not configured")
 
-    return callback_scheme_from_bundle_id(bundle_id)
+
+def _default_scheme(bundle_id: str | None, origin: str) -> ResolvedWebAuthScheme:
+    """The default scheme for `bundle_id`, with `origin` (the setting that asked
+    for it) in its source."""
+    resolved = callback_scheme_from_bundle_id(bundle_id)
+    return resolved._replace(source=f"{origin}, {resolved.source}")
 
 
 def resolve_web_auth_callback_scheme(
     *,
-    cli_scheme: str | None,
-    get_pyproject: Callable[..., str | None],
+    cli_scheme: str | bool | None,
+    get_pyproject: Callable[..., str | bool | None],
     config_platform: str | None = None,
     bundle_id: str | None = None,
 ) -> str | None:
+    """The scheme :func:`resolve_web_auth_callback_scheme_info` resolves, without
+    its source."""
     return resolve_web_auth_callback_scheme_info(
         cli_scheme=cli_scheme,
         get_pyproject=get_pyproject,

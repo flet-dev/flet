@@ -409,7 +409,7 @@ Defaults to `"/"` - host app in the root.
 
 ### `FLET_WEB_NO_CDN`
 
-Set to `true` to avoid loading CanvasKit, Pyodide, and fonts from CDNs.
+Set to `true` to avoid loading CanvasKit, Pyodide, and fonts from CDNs. The Rive engine that `Rive` controls need is always loaded from the app's own server.
 
 ### `FLET_WEB_PATH`
 

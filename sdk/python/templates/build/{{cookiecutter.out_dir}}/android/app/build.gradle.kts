@@ -81,6 +81,7 @@ android {
         targetSdk = resolvedTargetSdk
         versionCode = flutterVersionCode
         versionName = flutterVersionName
+
         println("Gradle build config:")
         println("  minSdkVersion: $resolvedMinSdk")
         println("  targetSdkVersion: $resolvedTargetSdk")

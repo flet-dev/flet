@@ -34,6 +34,10 @@ public class WebAuthRedirectActivity extends Activity {
     finish();
   }
 
+  /**
+   * Hand the intent's redirect to the pending login, and return to the app
+   * when it is that login's.
+   */
   private void handleIntent(@Nullable Intent intent) {
     if (intent == null) {
       return;
