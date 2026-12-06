@@ -61,9 +61,69 @@ Create a [PyPI API token](https://pypi.org/help/#apitoken), then:
 uv publish --token <your-token>
 ```
 
-From GitHub Actions, [trusted publishing](https://docs.pypi.org/trusted-publishers/) uploads
-without a token. See [Publishing your package](https://docs.astral.sh/uv/guides/package/) in the
-uv documentation.
+### From GitHub Actions
+
+This workflow publishes the extension each time you publish a
+[GitHub release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
+It checks that the release tag is the version in `pyproject.toml`, with or without a leading `v`,
+builds the package, checks that the wheel contains the Flutter package, and uploads it with
+[trusted publishing](https://docs.pypi.org/trusted-publishers/), without a token:
+
+```yaml title=".github/workflows/publish.yml"
+name: Publish
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.0
+
+      - name: Check that the release tag matches the version
+        run: |
+          version=$(uv version --short)
+          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::Release tag $GITHUB_REF_NAME doesn't match version $version in pyproject.toml"
+            exit 1
+          fi
+
+      - name: Build
+        run: uv build
+
+      - name: Check that the wheel contains the Flutter package
+        run: |
+          files=$(unzip -Z1 dist/*.whl)
+          for pattern in '^flutter/[^/]+/pubspec\.yaml$' '^flutter/[^/]+/lib/'; do
+            if ! grep -qE "$pattern" <<< "$files"; then
+              echo "::error::The wheel has no file matching $pattern. Check package-data in pyproject.toml."
+              exit 1
+            fi
+          done
+
+      - name: Publish to PyPI
+        run: uv publish
+```
+
+Before the first release, add the repository as a
+[trusted publisher](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) of the project on PyPI: the
+owner and name of the repository, the workflow `publish.yml` and the environment `pypi`. For a
+project that isn't on PyPI yet, add it as a
+[pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/);
+the first upload creates the project. GitHub creates the `pypi` environment on the first run. In
+the repository's settings, you can make the
+[environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+wait for your approval before each upload.
+
+Then, for each release, raise `version` in `pyproject.toml`, push, and publish a release tagged
+with that version, such as `v0.2.0`.
 
 Apps then add the extension to their dependencies:
 
