@@ -2,6 +2,7 @@ import os
 import plistlib
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any, Optional
 
@@ -87,12 +88,18 @@ def update_flet_view_version_info(
     return app_path
 
 
+GET_TASK_ALLOW = "com.apple.security.get-task-allow"
+"""The entitlement that lets a debugger attach, removed from a packed client."""
+
+
 def sign_app_bundle(app_path: str) -> None:
     """
     Ad-hoc code-sign a macOS app bundle, after its icon or metadata changed.
 
     The new signature keeps the bundle's entitlements, such as the file access
-    that `FilePicker` needs in Flet's desktop client.
+    that `FilePicker` needs in Flet's desktop client, except
+    `com.apple.security.get-task-allow`, which would let a debugger attach to the
+    distributed app. Code nested in the bundle keeps its own entitlements.
 
     Args:
         app_path: Path to app bundle directory.
@@ -102,6 +109,53 @@ def sign_app_bundle(app_path: str) -> None:
     """
 
     hook_config.log_progress(f"Signing file {app_path}")
+    entitlements = __read_entitlements(app_path)
+    __codesign(app_path, "--deep", "--preserve-metadata=entitlements")
+    if GET_TASK_ALLOW in entitlements:
+        del entitlements[GET_TASK_ALLOW]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            entitlements_path = os.path.join(temp_dir, "entitlements.plist")
+            with open(entitlements_path, "wb") as fp:
+                plistlib.dump(entitlements, fp)
+            # Only the bundle itself is signed again: --deep would give the
+            # entitlements to every framework in it.
+            __codesign(app_path, "--entitlements", entitlements_path)
+
+
+def __read_entitlements(app_path: str) -> dict[str, Any]:
+    """
+    Return the entitlements in the signature of a macOS app bundle.
+
+    Args:
+        app_path: Path to app bundle directory.
+
+    Returns:
+        The entitlements, or an empty dict for an unsigned bundle or one without
+        entitlements.
+    """
+
+    p = subprocess.run(
+        ["codesign", "-d", "--entitlements", "-", "--xml", app_path],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    if p.returncode or not p.stdout.strip():
+        return {}
+    return plistlib.loads(p.stdout)
+
+
+def __codesign(app_path: str, *options: str) -> None:
+    """
+    Ad-hoc sign `app_path` with `codesign`, replacing its signature.
+
+    Args:
+        app_path: Path to the code to sign.
+        *options: Extra `codesign` options.
+
+    Raises:
+        SystemError: If `codesign` fails.
+    """
+
     cmd_args = [
         "codesign",
         "-s",
@@ -109,8 +163,7 @@ def sign_app_bundle(app_path: str) -> None:
         "--force",
         "--all-architectures",
         "--timestamp",
-        "--deep",
-        "--preserve-metadata=entitlements",
+        *options,
         app_path,
     ]
     p = subprocess.run(

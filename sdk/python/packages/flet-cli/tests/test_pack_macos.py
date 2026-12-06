@@ -2,7 +2,8 @@
 
 `flet pack` changes the icon and `Info.plist` of Flet's desktop client, then
 re-signs it. These tests check that the new signature keeps the client's
-entitlements, such as the file access `FilePicker` needs.
+entitlements, such as the file access `FilePicker` needs, except the one that lets
+a debugger attach.
 
 PyInstaller isn't a test dependency, so the tests stub `PyInstaller.building.icon`,
 the only part of it `flet_cli.__pyinstaller.macos_utils` imports. The test marked
@@ -22,6 +23,9 @@ import pytest
 
 READ_WRITE = "com.apple.security.files.user-selected.read-write"
 """The entitlement `FilePicker` needs in Flet's desktop client."""
+
+GET_TASK_ALLOW = "com.apple.security.get-task-allow"
+"""The entitlement that lets a debugger attach, which a packed client mustn't have."""
 
 
 @pytest.fixture
@@ -55,7 +59,7 @@ def macos_utils(monkeypatch):
 
 
 def _make_signed_app(root: Path) -> Path:
-    """Builds a minimal app bundle, ad-hoc signed with the read-write entitlement."""
+    """Builds a minimal app bundle, ad-hoc signed with the client's entitlements."""
     app = root / "Client.app"
     executable = app / "Contents" / "MacOS" / "Client"
     executable.parent.mkdir(parents=True)
@@ -70,7 +74,7 @@ def _make_signed_app(root: Path) -> Path:
         )
     )
     entitlements = root / "client.entitlements"
-    entitlements.write_bytes(plistlib.dumps({READ_WRITE: True}))
+    entitlements.write_bytes(plistlib.dumps({READ_WRITE: True, GET_TASK_ALLOW: True}))
     subprocess.run(
         ["codesign", "-s", "-", "--force", "--entitlements", entitlements, app],
         check=True,
@@ -90,30 +94,64 @@ def _entitlements(app: Path) -> dict:
 
 
 class TestSignAppBundle:
-    """`sign_app_bundle()` re-signs the client without dropping its entitlements."""
+    """`sign_app_bundle()` re-signs the client with its entitlements, minus one."""
 
-    def test_asks_codesign_to_keep_entitlements(self, macos_utils, monkeypatch):
-        """The `codesign` call keeps the existing entitlements."""
+    @staticmethod
+    def _record_codesign(macos_utils, monkeypatch, entitlements: dict) -> list:
+        """
+        Replaces `subprocess.run` with a fake `codesign` and returns its calls.
+
+        The fake reports `entitlements` as the bundle's and every signing as done.
+        Each call is recorded with the entitlements file it was given, or `None`.
+        """
         calls = []
 
         def run(args, **kwargs):
-            """Records the `codesign` arguments and reports success."""
-            calls.append(args)
-            return subprocess.CompletedProcess(args, 0, "")
+            """Records the `codesign` arguments and answers like `codesign`."""
+            given = None
+            if "--entitlements" in args and "-d" not in args:
+                path = Path(args[args.index("--entitlements") + 1])
+                given = plistlib.loads(path.read_bytes())
+            calls.append((args, given))
+            output = plistlib.dumps(entitlements) if "-d" in args else ""
+            return subprocess.CompletedProcess(args, 0, output)
 
         monkeypatch.setattr(macos_utils.subprocess, "run", run)
+        return calls
+
+    def test_signs_bundle_without_get_task_allow(self, macos_utils, monkeypatch):
+        """The bundle is signed again with its entitlements minus `get-task-allow`."""
+        calls = self._record_codesign(
+            macos_utils, monkeypatch, {READ_WRITE: True, GET_TASK_ALLOW: True}
+        )
         macos_utils.sign_app_bundle("/tmp/Flet.app")
 
-        assert calls[0][0] == "codesign"
-        assert "--preserve-metadata=entitlements" in calls[0]
-        assert calls[0][-1] == "/tmp/Flet.app"
+        (read, _), (deep, _), (bundle, given) = calls
+        assert "-d" in read
+        assert "--deep" in deep and "--preserve-metadata=entitlements" in deep
+        assert "--deep" not in bundle
+        assert given == {READ_WRITE: True}
+        assert all(args[-1] == "/tmp/Flet.app" for args, _ in calls)
+
+    def test_signs_once_without_get_task_allow(self, macos_utils, monkeypatch):
+        """A bundle without `get-task-allow` is signed once, with its entitlements."""
+        calls = self._record_codesign(macos_utils, monkeypatch, {READ_WRITE: True})
+        macos_utils.sign_app_bundle("/tmp/Flet.app")
+
+        assert len(calls) == 2
+        assert "--preserve-metadata=entitlements" in calls[1][0]
 
     @pytest.mark.skipif(sys.platform != "darwin", reason="needs macOS codesign")
     def test_signed_client_keeps_its_entitlements(self, macos_utils, tmp_path):
-        """A re-signed bundle still has the entitlement `FilePicker` needs."""
+        """A re-signed bundle keeps `FilePicker`'s entitlement and loses the other."""
         app = _make_signed_app(tmp_path)
-        assert _entitlements(app).get(READ_WRITE) is True
+        assert _entitlements(app) == {READ_WRITE: True, GET_TASK_ALLOW: True}
 
         macos_utils.sign_app_bundle(str(app))
 
-        assert _entitlements(app).get(READ_WRITE) is True
+        assert _entitlements(app) == {READ_WRITE: True}
+        subprocess.run(
+            ["codesign", "--verify", "--deep", "--strict", app],
+            check=True,
+            capture_output=True,
+        )
