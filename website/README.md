@@ -1,27 +1,14 @@
 # Website
 
-This website is built using [Docusaurus 2](https://v2.docusaurus.io/), a modern static website generator.
+The source of [flet.dev](https://flet.dev), built with [Docusaurus](https://docusaurus.io). The API
+pages are generated from the Python docstrings by [CrocoDocs](../tools/crocodocs).
 
-View the live site at [https://flet.dev](https://flet.dev).
+With uv and Node.js 24 (`corepack enable` installs Yarn), from the repository root:
 
-### Installation
-
-```
-$ yarn
-```
-
-### Local Development
-
-```
-$ yarn start
+```bash
+task docs:serve    # serve at http://localhost:3000, with live reload
+task docs:build    # build into website/build and check the links, as CI does
 ```
 
-This command starts a local development server and open up a browser window. Most changes are reflected live without having to restart the server.
-
-### Build
-
-```
-$ yarn build
-```
-
-This command generates static content into the `build` directory and can be served using any static contents hosting service.
+[Writing documentation](docs/contributing/documentation.md) explains how the docs are organized and
+written.

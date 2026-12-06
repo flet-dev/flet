@@ -54,7 +54,7 @@
 * `page.logout()` makes the next `page.login()` require interactive re-authentication (`prompt=login` and `max_age=0` on the authorize request on every platform, plus an ephemeral WebAuth session on Android and iOS) without mutating a shared `OAuthProvider` ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
 * On the web, when the browser blocks the sign-in popup (Safari does, once a click has been to Python and back), WebAuth shows a "Continue to sign in" dialog whose button opens it from a fresh tap, instead of failing with `popup_blocked`. `page.login()`'s server-callback path opens its popup the same way, and reports a cancelled or still-blocked one to `on_login`. A newer `page.login()` or `page.logout()` closes a dialog still waiting ([#7179](https://github.com/flet-dev/flet/pull/7179), [#7184](https://github.com/flet-dev/flet/pull/7184)) by @FeodorFitsner.
 * Desktop WebAuth uses a free ephemeral loopback port by default (`loopback_port` pins one), accepts only callbacks matching the redirect URL and expected parameters, and supports cancellation and stable `ft.WebAuthError.code` values. When the sign-in returns, the app window comes back in front of the browser. The browser tab a desktop sign-in returns to shows how it went: `WebAuthSession.finish(html=...)` or `finish(url=...)` answers it after the code exchange, and `page.login()` shows "You're signed in", `complete_page_html`, or "Sign-in didn't finish" ([#7133](https://github.com/flet-dev/flet/pull/7133), [#7184](https://github.com/flet-dev/flet/pull/7184)) by @gopalparashar421.
-
+* `flet create --template extension` names the control without the project's `flet-` prefix, such as `CardSwiper` for `flet-card-swiper`, gives it a type that starts with the package name, `flet_card_swiper.CardSwiper`, so it can't replace a Flet control, and prints the commands that build and run the example app by @ndonkoHenri.
 
 ### Deprecations
 
@@ -89,10 +89,12 @@
 * Fix `flet build` waiting forever, without showing a prompt, when a command it runs asks for input, and using a full CPU core while a command it streams keeps running after closing its output ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 * Fix the Windows console staying in the UTF-8 code page after `flet build` is interrupted ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 * Fix `flet build` failing on every later run after a proxy answered the build template download with a web page, and waiting forever when the template download stops receiving data ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
+* Fix `flet create --template extension` leaving out the project's `.gitignore`, so git picked up `build/` and `*.egg-info` folders; in a folder that already has a `.gitignore`, `flet create` keeps its rules and adds the template's, by @ndonkoHenri.
 
 ### Documentation
 
 * Add a [Linux system libraries](https://flet.dev/docs/reference/linux-system-libraries) page listing the packages each extension needs to build and run on Linux, and the ones the full desktop client needs on each distribution ([#6530](https://github.com/flet-dev/flet/issues/6530), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
+* Rewrite the [Create an extension](https://flet.dev/docs/extend/user-extensions) tutorial around a new example, a travel picker that wraps `flutter_card_swiper`, with properties, an event and methods, by @ndonkoHenri.
 
 ## 1.1.4
 

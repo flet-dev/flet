@@ -83,7 +83,7 @@ is not used in this mode.
 
 Rebuild when you add or change Flutter extensions. Python-only changes do not
 require rebuilding the client. See
-[Creating an Extension](../extend/user-extensions.md#change-python-files) for an
+[Create an extension](../extend/user-extensions.md#change-python-files) for an
 example of this workflow.
 
 When Flet uses a client from `build/<platform>`, it prints a warning with the
