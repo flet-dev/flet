@@ -381,6 +381,81 @@ Session lifetime in seconds.
 
 Defaults to `3600`.
 
+### `FLET_TEST_APP_BINARY`
+
+Path to the executable of a Flutter app built with the integration test as its entry point, for
+[integration tests](../getting-started/integration-testing.md) run with `pytest`. Each app start
+launches it, in a few seconds, instead of `flutter test`, which builds the app again every time.
+Rebuild it after changing Dart code.
+
+Used only when the tests run on the desktop of this computer, and not by
+[`flet test`](../cli/flet-test.md). Overrides `app_binary` of
+[`FletTestApp`][flet.testing.FletTestApp].
+
+### `FLET_TEST_DEVICE`
+
+The device to run [integration tests](../getting-started/integration-testing.md) on, as listed by
+`flutter devices`: an emulator, a simulator or a connected phone. [`flet test`](../cli/flet-test.md)
+sets it from `--device-id`.
+
+Defaults to the desktop of this computer.
+
+### `FLET_TEST_DISABLE_FVM`
+
+Set to `true` to run Flutter directly in [integration tests](../getting-started/integration-testing.md),
+instead of through `fvm`. [`flet test`](../cli/flet-test.md) sets it, since it runs a Flutter SDK it
+installed itself.
+
+### `FLET_TEST_GOLDEN`
+
+Set to `true` to write the screenshots of [integration tests](../getting-started/integration-testing.md)
+as the new golden (expected) screenshots, instead of comparing them.
+
+Set to `failed` to compare as usual and write only the goldens that are missing, below the
+similarity threshold (see
+[`FLET_TEST_SCREENSHOTS_SIMILARITY_THRESHOLD`](#flet_test_screenshots_similarity_threshold)) or
+changed in color. The goldens that match stay as they are.
+
+[`flet test`](../cli/flet-test.md) sets it to `true` with `--update-goldens`, and to `failed` with
+`--update-failed-goldens`.
+
+### `FLET_TEST_PLATFORM`
+
+The platform that [integration tests](../getting-started/integration-testing.md) run on: `macos`,
+`windows`, `linux`, `android` or `ios`. Golden screenshots are kept per platform, in the
+`golden/<platform>` folder next to the tests. [`flet test`](../cli/flet-test.md) sets it from its
+platform argument.
+
+Defaults to the OS of this computer.
+
+### `FLET_TEST_SCREENSHOTS_PIXEL_RATIO`
+
+The device pixel ratio of the screenshots that [integration tests](../getting-started/integration-testing.md)
+take.
+
+Defaults to `2.0`.
+
+### `FLET_TEST_SCREENSHOTS_SIMILARITY_THRESHOLD`
+
+The minimum similarity, in percent, between a screenshot and its golden for an
+[integration test](../getting-started/integration-testing.md) to pass.
+
+Defaults to `99.0`.
+
+### `FLET_TEST_START_TIMEOUT`
+
+Seconds to wait for the app of an [integration test](../getting-started/integration-testing.md) to
+connect before the test fails. `0` turns the limit off.
+
+Defaults to `60` with [`FLET_TEST_APP_BINARY`](#flet_test_app_binary), and to no limit otherwise,
+since `flutter test` builds the app before it starts.
+
+### `FLET_TEST_USE_HTTP`
+
+Set to `true` to connect the app of an [integration test](../getting-started/integration-testing.md)
+to Python over HTTP, instead of TCP. Use it when the tests load assets that an emulator, a simulator
+or a phone can't reach over TCP.
+
 ### `FLET_UPLOAD_DIR`
 
 Absolute path to app "upload" directory.

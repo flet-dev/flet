@@ -83,7 +83,8 @@ tasks:
       packages/flet/integration_tests), only those.
 
       Pass pytest options in PYTEST_ADDOPTS, and FLET_TEST_GOLDEN=1 to update
-      the golden screenshots (see packages/flet/integration_tests/README.md).
+      the golden screenshots (see
+      https://flet.dev/docs/contributing/testing#integration-tests).
 
       Usage:
         task test-integration -- controls/material
@@ -148,6 +149,83 @@ tasks:
           echo
         done
         exit $status
+
+  new-app:
+    desc: Create a test app in sdk/python/playground
+    summary: |
+      Create sdk/python/playground/<name>.py with a minimal "Hello, Flet!" app.
+      The playground folder is gitignored, and an existing file is kept.
+
+      Usage:
+        task new-app -- hello
+    silent: true
+    preconditions:
+      - sh: '[ -n "{{.CLI_ARGS}}" ]'
+        msg: |-
+          Pass the app's name after --:
+            task new-app -- hello
+    cmds:
+      - |
+        name="{{.CLI_ARGS}}"
+        path="playground/${name%.py}.py"
+        if [ -e "$path" ]; then
+          echo "sdk/python/$path already exists."
+        else
+          mkdir -p playground
+          cat > "$path" <<'PY'
+        import flet as ft
+
+
+        def main(page: ft.Page):
+            page.add(ft.Text("Hello, Flet!"))
+
+
+        ft.run(main)
+        PY
+          echo "Created sdk/python/$path."
+        fi
+        echo "Run it with: task dev-app -- ${name%.py}"
+
+  dev-app:
+    desc: Serve an app on port 8550 for the debug client
+    summary: |
+      Run an app with `flet run --web --port 8550`, from sdk/python, and restart
+      it when its script changes. The debug client of `task dev-client` connects
+      to this port; a browser can open http://localhost:8550 too.
+
+      The first argument after -- is the app: the name of an app in
+      sdk/python/playground, as `task new-app` created it, or the path of a
+      script or folder, relative to sdk/python. The other arguments go to
+      `flet run`.
+
+      Usage:
+        task dev-app -- hello
+        task dev-app -- hello --verbose
+        task dev-app -- examples/apps/calculator/main.py
+    preconditions:
+      - sh: '[ -n "{{.CLI_ARGS}}" ]'
+        msg: |-
+          Pass the app after --: the name of an app in sdk/python/playground, or
+          a path relative to sdk/python:
+            task dev-app -- hello
+          `task new-app -- hello` creates that app.
+    cmds:
+      - |
+        set -- {{.CLI_ARGS}}
+        app="$1"
+        shift
+        # A path that exists wins over an app of the same name in playground.
+        if [ ! -e "$app" ]; then
+          name="${app%.py}"
+          if [ -f "playground/$name.py" ]; then
+            app="playground/$name.py"
+          else
+            echo "Neither sdk/python/$app nor sdk/python/playground/$name.py exists."
+            echo "task new-app -- $name creates that app."
+            exit 1
+          fi
+        fi
+        uv run flet run --web --port 8550 "$app" "$@"
 
   free-port:
     desc: Stop the process listening on a port (8550 by default)

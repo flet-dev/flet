@@ -113,22 +113,17 @@ async def test_<other_behavior>(flet_app_function: ftt.FletTestApp):
 
 ## Run commands
 
-Run one test file:
+From the repository root (the `run-tests` skill has the details):
 
 ```bash
-uv run pytest -s -o log_cli=true -o log_cli_level=INFO packages/flet/integration_tests/controls/core/test_control.py
-```
+# one test file
+task test-integration -- controls/core/test_control.py
 
-Run a subset:
+# a subset
+PYTEST_ADDOPTS="-k test_visible" task test-integration -- controls/core/test_control.py
 
-```bash
-uv run pytest -s -o log_cli=true -o log_cli_level=INFO packages/flet/integration_tests/controls/core/test_control.py -k test_visible
-```
-
-Generate or update goldens:
-
-```bash
-FLET_TEST_GOLDEN=1 uv run pytest -s -o log_cli=true -o log_cli_level=INFO packages/flet/integration_tests/controls/core/test_control.py
+# write the missing and mismatching goldens (FLET_TEST_GOLDEN=1 writes all of them)
+FLET_TEST_GOLDEN=failed task test-integration -- controls/core/test_control.py
 ```
 
 ## Quality checklist
@@ -143,7 +138,9 @@ FLET_TEST_GOLDEN=1 uv run pytest -s -o log_cli=true -o log_cli_level=INFO packag
 
 ## References
 
-- `sdk/python/packages/flet/integration_tests/README.md`
+- `run-tests` skill: running the tests, and reading their failures
+- `website/docs/contributing/testing.md` (section "Integration tests")
+- `website/docs/reference/environment-variables.md` (the `FLET_TEST_*` settings)
 - `sdk/python/packages/flet/integration_tests/conftest.py`
 - `sdk/python/packages/flet/integration_tests/controls/core/test_control.py`
 - `sdk/python/packages/flet/integration_tests/controls/core/test_layout_control.py`
