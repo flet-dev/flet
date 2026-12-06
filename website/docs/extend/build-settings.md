@@ -29,12 +29,12 @@ flutter:
 
 The plugin also needs an `android/` project with that plugin class. See the
 [`android/` folder](https://github.com/flet-dev/flet/tree/main/sdk/python/packages/flet-notifications/src/flutter/flet_notifications/android)
-of `flet-notifications` for a minimal one, whose class does nothing, and add
-`android/**` to the package's `package-data` if its entry lists files.
+of [`flet-notifications`](../services/notifications/index.md) for a minimal one, whose class does nothing, and add
+`android/**` to the package's [`package-data`](https://setuptools.pypa.io/en/latest/userguide/datafiles.html#package-data) if its entry lists files.
 
 ## Settings
 
-The file uses the keys of the app's `[tool.flet]` table,
+The file uses the keys of the app's [`[tool.flet]`](../publish/index.md#configuration-options) table,
 without the `tool.flet` prefix. It supports these settings:
 
 | Setting | App setting |
@@ -82,7 +82,7 @@ file of the Flutter package.
 ]
 ```
 
-`flet build` finds the file through the `RECORD` of the installed distribution,
+`flet build` finds the file through the [`RECORD`](https://packaging.python.org/en/latest/specifications/recording-installed-packages/#the-record-file) of the installed distribution,
 so other places in the wheel work too, as long as the file is inside one of its
 packages. For example, to keep it next to `pyproject.toml`, have the build
 backend place it inside a package of the wheel:
@@ -108,13 +108,13 @@ enabled, so build the wheel where they are.
 </TabItem>
 </Tabs>
 
-Setuptools' `data-files` does not work: it installs the file outside the
+Setuptools' [`data-files`](https://setuptools.pypa.io/en/latest/userguide/datafiles.html#non-package-data-files) does not work: it installs the file outside the
 extension's packages, and `flet build` warns that the settings were not applied.
 
 A distribution can contain one `flet-extension.toml`. Its settings are not
 applied when an app's
 [cleanup settings](../publish/index.md#compilation-and-cleanup) remove the file
-or the package's `.dist-info` metadata. `flet build` warns about a removed file,
+or the package's [`.dist-info`](https://packaging.python.org/en/latest/specifications/recording-installed-packages/#the-dist-info-directory) metadata. `flet build` warns about a removed file,
 and about removed metadata of a package with a Flutter package. Without its
 metadata, a package without one can't be identified, so keep `.dist-info`
 directories when using extensions.

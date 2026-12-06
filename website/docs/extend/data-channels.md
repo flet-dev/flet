@@ -10,13 +10,13 @@ Examples of widgets that benefit:
 - A camera widget pushing frames Dart → Python for ML inference
 - A microphone widget streaming PCM samples to a Python DSP pipeline
 
-For sub-KB widget state, you don't need this — the regular property protocol is faster end-to-end at that size. Reach for `DataChannel` when payloads start at a few KB and especially when they stream at high rates.
+For sub-KB widget state, you don't need this — the regular property protocol is faster end-to-end at that size. Reach for [`DataChannel`][flet.DataChannel] when payloads start at a few KB and especially when they stream at high rates.
 
 ## How it works
 
-Allocation lives on the **Dart side**: the widget calls [`FletBackend.of(context).openDataChannel()`](https://pub.dev/documentation/flet/latest/flet/FletBackend/openDataChannel.html) in `initState`, then **fires a control event named `data_channel_open`** carrying `{channel_name, channel_id}`. The Python side declares an `on_data_channel_open` handler, retrieves the matching channel via [`Control.get_data_channel(channel_id)`][flet.BaseControl.get_data_channel], and starts sending/receiving bytes.
+Allocation lives on the **Dart side**: the widget calls [`FletBackend.of(context).openDataChannel()`](https://pub.dev/documentation/flet/latest/flet/FletBackend/openDataChannel.html) in [`initState`](https://api.flutter.dev/flutter/widgets/State/initState.html), then **fires a control event named `data_channel_open`** carrying `{channel_name, channel_id}`. The Python side declares an `on_data_channel_open` handler, retrieves the matching channel via [`Control.get_data_channel(channel_id)`][flet.BaseControl.get_data_channel], and starts sending/receiving bytes.
 
-Transport is chosen per deployment mode automatically — dedicated `PythonBridge` per channel in embedded native ([`flet build`](../cli/flet-build.md) for desktop/mobile), raw-byte frames muxed over `postMessage` with Transferable ArrayBuffer in Pyodide, muxed over the protocol socket in [`flet run`](../cli/flet-run.md) dev mode, muxed over WebSocket with a Python server. **Widget code is identical across all modes.**
+Transport is chosen per deployment mode automatically — dedicated `PythonBridge` per channel in embedded native ([`flet build`](../cli/flet-build.md) for desktop/mobile), raw-byte frames muxed over [`postMessage`](https://developer.mozilla.org/en-US/docs/Web/API/Worker/postMessage) with Transferable ArrayBuffer in Pyodide, muxed over the protocol socket in [`flet run`](../cli/flet-run.md) dev mode, muxed over WebSocket with a Python server. **Widget code is identical across all modes.**
 
 ## Python-side API
 
@@ -109,16 +109,16 @@ class MyImageChartState extends State<MyImageChartWidget> {
 }
 ```
 
-`DataChannel` Dart-side surface:
+[`DataChannel`](https://pub.dev/documentation/flet/latest/flet/DataChannel-class.html) Dart-side surface:
 
 - `int get id` — the channel identifier that goes into the `data_channel_open` event payload
 - `Stream<Uint8List> get messages` — bytes pushed from Python
 - `bool send(Uint8List bytes)` — Dart → Python, fire-and-forget
 - `void close()` — release the channel (idempotent)
 
-`FletBackend.of(context)` doesn't subscribe the widget to changes, so the channel can be allocated in `initState` or, as above, in `didChangeDependencies` guarded to run once.
+`FletBackend.of(context)` doesn't subscribe the widget to changes, so the channel can be allocated in `initState` or, as above, in [`didChangeDependencies`](https://api.flutter.dev/flutter/widgets/State/didChangeDependencies.html) guarded to run once.
 
-Neither side imports `serious_python` or `dart_bridge`. The DataChannel API surface lives entirely in `package:flet` / `flet`, so your extension's dependencies stay the same.
+Neither side imports [`serious_python`](https://pub.dev/packages/serious_python) or `dart_bridge`. The DataChannel API surface lives entirely in `package:flet` / `flet`, so your extension's dependencies stay the same.
 
 ## Multiple channels per widget
 
@@ -150,7 +150,7 @@ def _on_data_channel_open(self, e: ft.DataChannelOpenEvent) -> None:
 
 ## Threading + backpressure
 
-The `on_bytes` handler runs **synchronously under the GIL** on whatever OS thread the transport delivered from. For anything CPU-heavy (PNG decode, ML inference) push the payload onto a `queue.Queue` or `asyncio.Queue` and let a worker drain — blocking the delivery thread will starve the transport.
+The `on_bytes` handler runs **synchronously under the GIL** on whatever OS thread the transport delivered from. For anything CPU-heavy (PNG decode, ML inference) push the payload onto a [`queue.Queue`](https://docs.python.org/3/library/queue.html#queue.Queue) or [`asyncio.Queue`](https://docs.python.org/3/library/asyncio-queue.html#asyncio.Queue) and let a worker drain — blocking the delivery thread will starve the transport.
 
 The receiving side's queue is **unbounded by default**. If a producer outpaces the consumer (camera frames into a slow decoder, matplotlib rotation into Flutter paint), memory grows. For media-streaming widgets, implement backpressure or a drop-old policy on the producer side. A reference example is [`MatplotlibChartCanvas`](https://github.com/flet-dev/flet/blob/main/sdk/python/packages/flet-charts/src/flet_charts/matplotlib_chart_canvas.py) — it uses a 1-byte ack frame from Dart so the producer waits per-frame, mirroring matplotlib WebAgg's `waiting` flag pattern.
 

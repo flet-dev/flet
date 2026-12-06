@@ -50,7 +50,7 @@ flet-card-swiper/
     └── src/main.py                # an app that uses the control
 ```
 
-The template's `CardSwiper` control shows its `value` property in a Flutter `Text` widget.
+The template's `CardSwiper` control shows its `value` property in a Flutter [`Text`](https://api.flutter.dev/flutter/widgets/Text-class.html) widget.
 [Extension structure](structure.md) describes every file.
 
 ## Run the example app
@@ -132,8 +132,8 @@ dependencies:
   flutter_card_swiper: ^7.2.0
 ```
 
-Keep the versions of `flet` and `material_ui` that the template wrote. With Flutter on your `PATH`,
-`flutter pub add flutter_card_swiper` in that folder does the same.
+Keep the versions of [`flet`](https://pub.dev/packages/flet) and [`material_ui`](https://pub.dev/packages/material_ui) that the template wrote. With Flutter on your `PATH`,
+[`flutter pub add flutter_card_swiper`](https://dart.dev/tools/pub/cmd/pub-add) in that folder does the same.
 
 **2. Declare the cards in Python.** The cards are Flet controls that the app builds, so the
 control holds them in a list. Replace `src/flet_card_swiper/flet_card_swiper.py` with:

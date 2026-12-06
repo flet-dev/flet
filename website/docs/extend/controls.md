@@ -47,7 +47,7 @@ Widget build(BuildContext context) {
 
 A dialog control inherits from `DialogControl`, which has an [`open`][flet.DialogControl.open] property and an [`on_dismiss`][flet.DialogControl.on_dismiss]
 event. Its Dart widget opens the popup, for example with [`showDialog`](https://api.flutter.dev/flutter/material/showDialog.html) or [`showModalBottomSheet`](https://api.flutter.dev/flutter/material/showModalBottomSheet.html),
-when `open` becomes `true`, and returns `SizedBox.shrink()` instead of wrapping anything.
+when `open` becomes `true`, and returns [`SizedBox.shrink()`](https://api.flutter.dev/flutter/widgets/SizedBox/SizedBox.shrink.html) instead of wrapping anything.
 
 When the popup closes with a result, send the value and trigger the `change` event before you set
 `open` to `false` and trigger `dismiss`: Python ignores the `change` of a closed dialog. See
@@ -94,18 +94,22 @@ The Dart widget reads each property by its Python name, with a getter for its ty
 | [`ft.PaddingValue`][flet.PaddingValue], [`ft.MarginValue`][flet.MarginValue] | [`control.getPadding("name")`](https://pub.dev/documentation/flet/latest/flet/EdgeInsetsParsers/getPadding.html), [`control.getMargin("name")`](https://pub.dev/documentation/flet/latest/flet/EdgeInsetsParsers/getMargin.html) |
 | [`ft.IconData`][flet.IconData] | [`control.getIconData("name")`](https://pub.dev/documentation/flet/latest/flet/IconParsers/getIconData.html) |
 | [`ft.TextStyle`][flet.TextStyle] | [`control.getTextStyle("name", Theme.of(context))`](https://pub.dev/documentation/flet/latest/flet/TextParsers/getTextStyle.html) |
-| an `Enum` | [`parseEnum(MyEnum.values, control.getString("name"))`](https://pub.dev/documentation/flet/latest/flet/parseEnum.html) |
+| an [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum) | [`parseEnum(MyEnum.values, control.getString("name"))`](https://pub.dev/documentation/flet/latest/flet/parseEnum.html) |
 | anything else | [`control.get("name")`](https://pub.dev/documentation/flet/latest/flet/Control/get.html), the decoded value: a `Map`, a `List`, a number or a string |
 
 The getters return `null` for a property that isn't set, or the default you pass. Flet's own
 types have many more getters, in the [API reference](https://pub.dev/documentation/flet/latest/flet/) of the `flet` Dart package: search
-it for the Python type's name, such as `BorderRadius`, to find its getter,
+it for the Python type's name, such as [`BorderRadius`][flet.BorderRadius], to find its getter,
 [`getBorderRadius`](https://pub.dev/documentation/flet/latest/flet/BorderParsers/getBorderRadius.html).
 
 An enum is sent as its value, and `parseEnum` finds the Dart enum value whose name matches it,
 ignoring case. Give the Python members the Dart names as values, as Flet's own enums do, such as
-`SPACE_BETWEEN = "spaceBetween"` for Flutter's `MainAxisAlignment.spaceBetween`. The `flet-spinkit`
-extension mirrors `flutter_spinkit`'s `SpinKitWaveType` this way:
+[`SPACE_BETWEEN = "spaceBetween"`][flet.MainAxisAlignment.SPACE_BETWEEN] for Flutter's
+[`MainAxisAlignment.spaceBetween`](https://api.flutter.dev/flutter/rendering/MainAxisAlignment.html#spaceBetween).
+The [`flet-spinkit`](../controls/spinkit/index.md) extension mirrors
+[flutter_spinkit](https://pub.dev/packages/flutter_spinkit)'s
+[`SpinKitWaveType`](https://pub.dev/documentation/flutter_spinkit/latest/flutter_spinkit/SpinKitWaveType.html)
+this way, as [`WaveType`][flet_spinkit.WaveType], the type of [`Wave.wave_type`][flet_spinkit.Wave.wave_type]:
 
 ```python
 class WaveType(Enum):
@@ -139,7 +143,7 @@ final loop = control.getBool("loop", true)!;
 
 The same goes for the fields of value types, and for:
 
-- durations: Python's [`Duration(milliseconds=150)`][flet.Duration] is `Duration(milliseconds: 150)` in Dart;
+- durations: Python's [`Duration(milliseconds=150)`][flet.Duration] is [`Duration(milliseconds: 150)`](https://api.dart.dev/dart-core/Duration-class.html) in Dart;
 - collections: an empty `field(default_factory=list)` isn't sent, so handle `null` with
   `?? const []`.
 
@@ -177,8 +181,8 @@ Widget build(BuildContext context) {
 |-------------|------|---------|
 | [`ft.Control`][flet.Control] | `buildWidget("name")` | the child's widget, or `null` |
 | `list[ft.Control]` | `buildWidgets("name")` | the visible children's widgets |
-| [`ft.StrOrControl`][flet.StrOrControl] | [`buildTextOrWidget("name")`](https://pub.dev/documentation/flet/latest/flet/WidgetFromControl/buildTextOrWidget.html) | a `Text` for a string, or the control's widget |
-| [`ft.IconDataOrControl`][flet.IconDataOrControl] | [`buildIconOrWidget("name")`](https://pub.dev/documentation/flet/latest/flet/WidgetFromControl/buildIconOrWidget.html) | an `Icon` for an icon, or the control's widget |
+| [`ft.StrOrControl`][flet.StrOrControl] | [`buildTextOrWidget("name")`](https://pub.dev/documentation/flet/latest/flet/WidgetFromControl/buildTextOrWidget.html) | a [`Text`](https://api.flutter.dev/flutter/widgets/Text-class.html) for a string, or the control's widget |
+| [`ft.IconDataOrControl`][flet.IconDataOrControl] | [`buildIconOrWidget("name")`](https://pub.dev/documentation/flet/latest/flet/WidgetFromControl/buildIconOrWidget.html) | an [`Icon`](https://api.flutter.dev/flutter/widgets/Icon-class.html) for an icon, or the control's widget |
 
 They skip children whose `visible` is `False`.
 
@@ -187,7 +191,7 @@ They skip children whose `visible` is `False`.
 A widget that keeps Flutter state, such as a controller or an animation, is a [`StatefulWidget`](https://api.flutter.dev/flutter/widgets/StatefulWidget-class.html).
 Its state outlives a property change: read the properties in `build`, and compare the values you
 pass to the controller in [`didUpdateWidget`](https://api.flutter.dev/flutter/widgets/State/didUpdateWidget.html) or `build`, since the `control` object stays the same
-across changes. Release the state in `dispose`, which runs when the control leaves the page.
+across changes. Release the state in [`dispose`](https://api.flutter.dev/flutter/widgets/State/dispose.html), which runs when the control leaves the page.
 
 ## Documenting properties
 

@@ -72,7 +72,7 @@ def handle_tap(e: TapEvent):
     print(e.x, e.y)
 ```
 
-Flet builds the event from the map, converting values to the fields' types, such as an `Enum`
+Flet builds the event from the map, converting values to the fields' types, such as an [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
 from its value.
 
 ## Values the user changes
@@ -88,7 +88,7 @@ control.triggerEvent("change", stars);
 The Python control's field then has the new value, and the handler sees it. Python accepts only
 the fields that allow it: mark each field the Dart code sends with
 [`ClientPolicy.WRITABLE`][flet.ClientPolicy.WRITABLE], as in
-`Annotated[..., ft.ClientPolicy.WRITABLE]`. Python ignores any other property it receives, because
+[`Annotated[..., ft.ClientPolicy.WRITABLE]`][flet.ClientPolicy.WRITABLE]. Python ignores any other property it receives, because
 a client can send anything.
 
 Add [`ClientPolicy.ENABLED_ONLY`][flet.ClientPolicy.ENABLED_ONLY] to each field or handler that the
@@ -183,9 +183,9 @@ class _PlayerState extends State<PlayerControl> {
   properties, such as [`parseDuration`](https://pub.dev/documentation/flet/latest/flet/parseDuration.html) or [`parseColor`](https://pub.dev/documentation/flet/latest/flet/parseColor.html).
 - The return value goes back to Python as the result of `_invoke_method`: `null`, a number, a
   string, a list or a map of those.
-- An exception in the listener raises a `RuntimeError` in Python, with the exception's message.
+- An exception in the listener raises a [`RuntimeError`](https://docs.python.org/3/library/exceptions.html#RuntimeError) in Python, with the exception's message.
 - `_invoke_method` waits for the result as long as the method runs, unless you pass `timeout`, in
-  seconds, which raises a `TimeoutError` when it passes. A control whose widget isn't built yet has
+  seconds, which raises a [`TimeoutError`](https://docs.python.org/3/library/exceptions.html#TimeoutError) when it passes. A control whose widget isn't built yet has
   no listener: the client waits up to 10 seconds for one, then fails the call.
 - The control has to be on the page: `_invoke_method` raises a `RuntimeError` otherwise.
 

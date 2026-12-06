@@ -120,7 +120,7 @@ class FlashlightService extends FletService {
 }
 ```
 
-Call `super.init()` and `super.dispose()` in your overrides. A service reads its properties with
+Call [`super.init()`](https://pub.dev/documentation/flet/latest/flet/FletService/init.html) and [`super.dispose()`](https://pub.dev/documentation/flet/latest/flet/FletService/dispose.html) in your overrides. A service reads its properties with
 the same getters as a widget, such as [`control.getBool("enabled", false)`](https://pub.dev/documentation/flet/latest/flet/LiteralParsers/getBool.html), and sends events with
 [`control.triggerEvent()`](https://pub.dev/documentation/flet/latest/flet/Control/triggerEvent.html): see [Controls and properties](controls.md) and
 [Events and methods](events-and-methods.md).
@@ -129,5 +129,5 @@ the same getters as a widget, such as [`control.getBool("enabled", false)`](http
 
 A service often wraps a Flutter plugin that works on some platforms only. Check the platform in the
 listener, and throw an exception with a clear message on the others: Python gets it as a
-`RuntimeError`. [`isMobilePlatform()`](https://pub.dev/documentation/flet/latest/flet/isMobilePlatform.html), [`isDesktopPlatform()`](https://pub.dev/documentation/flet/latest/flet/isDesktopPlatform.html) and [`isWebPlatform()`](https://pub.dev/documentation/flet/latest/flet/isWebPlatform.html) from
-`package:flet` tell where the app runs.
+[`RuntimeError`](https://docs.python.org/3/library/exceptions.html#RuntimeError). [`isMobilePlatform()`](https://pub.dev/documentation/flet/latest/flet/isMobilePlatform.html), [`isDesktopPlatform()`](https://pub.dev/documentation/flet/latest/flet/isDesktopPlatform.html) and [`isWebPlatform()`](https://pub.dev/documentation/flet/latest/flet/isWebPlatform.html) from
+[`package:flet`](https://pub.dev/packages/flet) tell where the app runs.

@@ -170,9 +170,9 @@ flet-card-swiper = { path = "../../", editable = true }
 
 Two settings point at the extension's folder instead of PyPI:
 
-- `[tool.uv.sources]` makes `uv run` install it in editable mode, so the app's Python always uses
+- [`[tool.uv.sources]`](https://docs.astral.sh/uv/concepts/projects/dependencies/#dependency-sources) makes `uv run` install it in editable mode, so the app's Python always uses
   your current code.
-- `[tool.flet.dev_packages]` makes `flet build` and [`flet debug`](../cli/flet-debug.md) install it from that folder into
+- [`[tool.flet.dev_packages]`](../publish/index.md#app-dependencies) makes `flet build` and [`flet debug`](../cli/flet-debug.md) install it from that folder into
   the app they build. A relative path is relative to the app's folder.
 
 Other apps install the extension like any Python package: from PyPI once you

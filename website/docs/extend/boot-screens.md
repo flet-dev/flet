@@ -6,8 +6,8 @@ An extension can provide a custom **boot screen** — the screen shown while you
 packaged app is starting, before the first page appears (see
 [Boot screen](../publish/index.md#boot-screen) in the publishing guide for the
 end-user/configuration side). This lets you fully brand the launch experience,
-including custom layouts and animations, instead of using the built-in `flet`
-screen.
+including custom layouts and animations, instead of using the
+[built-in `flet` screen](../publish/index.md#built-in-flet-boot-screen).
 
 ## The [`createBootScreen`](https://pub.dev/documentation/flet/latest/flet/FletExtension/createBootScreen.html) hook
 
@@ -36,9 +36,9 @@ class Extension extends FletExtension {
 
 The hook receives:
 
-- **`name`** — the configured screen name (from `[tool.flet.boot_screen].name`).
+- **`name`** — the configured screen name (from [`[tool.flet.boot_screen].name`](../publish/index.md#selecting-a-boot-screen)).
   Return `null` for names you don't handle.
-- **`options`** — the `[tool.flet.boot_screen.<name>]` table from `pyproject.toml`
+- **`options`** — the [`[tool.flet.boot_screen.<name>]`](../publish/index.md#custom-boot-screen) table from `pyproject.toml`
   as a `Map<String, dynamic>`. Put whatever options your screen needs there.
 - **`status`** — a `ValueListenable<BootStatus>` that reports the current boot
   state. Watch it with a [`ValueListenableBuilder`](https://api.flutter.dev/flutter/widgets/ValueListenableBuilder-class.html) to update the UI live.
@@ -117,9 +117,9 @@ bgcolor = "#101020"
 In a packaged app, the boot screen is rendered by a persistent host overlay so
 your widget is **not** remounted between the prepare and startup phases — the
 same instance (and its animations) is reused, and the host fades it out when the
-app is ready. Drive your UI from `status`, and don't rely on the app's `Theme`
+app is ready. Drive your UI from `status`, and don't rely on the app's [`Theme`](https://api.flutter.dev/flutter/material/Theme-class.html)
 for colors during the prepare phase — read them from `options` so the screen
-looks consistent throughout. The host also reads `fade_out_duration` (ms) from
+looks consistent throughout. The host also reads [`fade_out_duration`](../publish/index.md#built-in-flet-boot-screen) (ms) from
 your `options` to control that fade-out.
 :::
 

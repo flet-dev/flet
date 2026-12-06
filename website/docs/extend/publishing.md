@@ -37,7 +37,7 @@ An extension is a Python package, so you publish it like any other, usually to
 uv build
 ```
 
-`uv build` writes a source distribution and a wheel to `dist/`. Check that the wheel contains the
+[`uv build`](https://docs.astral.sh/uv/concepts/projects/build/) writes a source distribution and a wheel to `dist/`. Check that the wheel contains the
 Flutter package, with its `pubspec.yaml`, `lib/` and every other folder it needs, such as
 `android/` for a plugin:
 
@@ -84,7 +84,7 @@ The template has a starter documentation site, built with [MkDocs](https://www.m
 uv run mkdocs serve
 ```
 
-and publish it to GitHub Pages with `uv run mkdocs gh-deploy`.
+and publish it to GitHub Pages with [`uv run mkdocs gh-deploy`](https://www.mkdocs.org/user-guide/deploying-your-docs/#github-pages).
 
 Write docstrings for every control, property, event and method, as Flet's own controls have, and
 include an example app that shows the main features. Flet's
@@ -106,5 +106,5 @@ and their source shows what that looks like.
   gear icon next to *About* on the repository's page. GitHub lists repositories by topic, as on
   [github.com/topics/flet](https://github.com/topics/flet).
 - **Keep its PyPI keywords.** The template's `pyproject.toml` sets
-  `keywords = ["flet", "flet-extension"]`, which PyPI's search uses. Add the words people would
+  [`keywords = ["flet", "flet-extension"]`](https://packaging.python.org/en/latest/specifications/pyproject-toml/#keywords), which PyPI's search uses. Add the words people would
   search for, such as `swipe` or `cards`.
