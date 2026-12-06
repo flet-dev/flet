@@ -26,19 +26,32 @@ READ_WRITE = "com.apple.security.files.user-selected.read-write"
 
 @pytest.fixture
 def macos_utils(monkeypatch):
-    """`flet_cli.__pyinstaller.macos_utils`, imported with or without PyInstaller."""
+    """
+    `flet_cli.__pyinstaller.macos_utils`, imported with or without PyInstaller.
+
+    Without PyInstaller, the module is imported against a stub and removed again
+    after the test, so no later import gets the stub-bound copy.
+    """
+    module_name = "flet_cli.__pyinstaller.macos_utils"
     try:
         import PyInstaller.building.icon  # noqa: F401
     except ImportError:
-        icon = types.ModuleType("PyInstaller.building.icon")
-        icon.normalize_icon_type = lambda *args, **kwargs: None
-        for name in ("PyInstaller", "PyInstaller.building"):
-            monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
-        monkeypatch.setitem(sys.modules, "PyInstaller.building.icon", icon)
-        monkeypatch.delitem(
-            sys.modules, "flet_cli.__pyinstaller.macos_utils", raising=False
-        )
-    return importlib.import_module("flet_cli.__pyinstaller.macos_utils")
+        pass
+    else:
+        return importlib.import_module(module_name)
+
+    icon = types.ModuleType("PyInstaller.building.icon")
+    icon.normalize_icon_type = lambda *args, **kwargs: None
+    for name in ("PyInstaller", "PyInstaller.building"):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    monkeypatch.setitem(sys.modules, "PyInstaller.building.icon", icon)
+    # Recording the module's entry and its package attribute first makes
+    # monkeypatch restore both (or remove them) after the test.
+    package = importlib.import_module("flet_cli.__pyinstaller")
+    monkeypatch.setitem(sys.modules, module_name, None)
+    monkeypatch.setattr(package, "macos_utils", None, raising=False)
+    del sys.modules[module_name]
+    return importlib.import_module(module_name)
 
 
 def _make_signed_app(root: Path) -> Path:
