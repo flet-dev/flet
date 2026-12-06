@@ -8,7 +8,8 @@ import msgpack
 
 from flet.controls.duration import Duration
 from flet.controls.value_types import _UNSET, Value
-from flet.utils.sets import sorted_set_items
+from flet.utils.sets import find_dataclass, sorted_set_items
+from flet.utils.snapshots import copy_containers
 
 
 def _get_root_dataclass_field(cls, field_name):
@@ -44,16 +45,11 @@ def check_set_items(items: Iterable[Any]) -> None:
     Raises:
         MsgpackEncodeError: If `items` holds a dataclass or a control, at any depth.
     """
-    pending = list(items)
-    while pending:
-        item = pending.pop()
-        if is_dataclass(item):
-            raise MsgpackEncodeError(
-                f"Cannot send a dataclass or control in a set: {item}. "
-                "Use a list instead."
-            ) from None
-        if isinstance(item, (tuple, frozenset)):
-            pending.extend(item)
+    item = find_dataclass(items)
+    if item is not None:
+        raise MsgpackEncodeError(
+            f"Cannot send a dataclass or control in a set: {item}. Use a list instead."
+        ) from None
 
 
 def configure_encode_object_for_msgpack(control_cls):
@@ -129,14 +125,14 @@ def configure_encode_object_for_msgpack(control_cls):
                         r[fname] = v
                         prev_classes[fname] = v
                     elif isinstance(v, list):
-                        v = v[:]
+                        v = copy_containers(v)
                         # Values stored in _values were assigned explicitly, so
                         # an empty list is a meaningful override, not a default
                         # structural field to omit.
                         r[fname] = v
                         prev_lists[fname] = v
                     elif isinstance(v, dict):
-                        v = v.copy()
+                        v = copy_containers(v)
                         # Same reasoning as lists above: preserve explicit empty
                         # dictionaries while keeping structural defaults sparse.
                         r[fname] = v
@@ -160,12 +156,12 @@ def configure_encode_object_for_msgpack(control_cls):
                 for fname in _structural_fields:
                     v = getattr(obj, fname)
                     if isinstance(v, list):
-                        v = v[:]
+                        v = copy_containers(v)
                         if len(v) > 0:
                             r[fname] = v
                         prev_lists[fname] = v
                     elif isinstance(v, dict):
-                        v = v.copy()
+                        v = copy_containers(v)
                         if len(v) > 0:
                             r[fname] = v
                         prev_dicts[fname] = v
@@ -199,12 +195,12 @@ def configure_encode_object_for_msgpack(control_cls):
                         continue
                     v = getattr(obj, field.name)
                     if isinstance(v, list):
-                        v = v[:]
+                        v = copy_containers(v)
                         if len(v) > 0:
                             r[field.name] = v
                         prev_lists[field.name] = v
                     elif isinstance(v, dict):
-                        v = v.copy()
+                        v = copy_containers(v)
                         if len(v) > 0:
                             r[field.name] = v
                         prev_dicts[field.name] = v

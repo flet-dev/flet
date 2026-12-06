@@ -41,6 +41,7 @@ from flet.controls.keys import Key
 from flet.controls.value_types import frozen_error
 from flet.messaging.protocol import check_set_items
 from flet.utils.sets import same_items, sorted_set_items
+from flet.utils.snapshots import copy_containers
 
 logger = logging.getLogger("flet_object_patch")
 logger.setLevel(logging.INFO)
@@ -453,24 +454,24 @@ class DiffBuilder:
     def _update_list_snapshot(
         snapshots: dict[Any, list[Any]], key: Any, value: list[Any]
     ) -> None:
-        """Store or refresh a shallow snapshot of a list field."""
+        """Store or refresh the snapshot of a list field, see `copy_containers()`."""
         snap = snapshots.get(key)
         if snap is None:
-            snapshots[key] = value[:]
+            snapshots[key] = copy_containers(value)
             return
-        snap[:] = value
+        snap[:] = copy_containers(value)
 
     @staticmethod
     def _update_dict_snapshot(
         snapshots: dict[Any, dict[Any, Any]], key: Any, value: dict[Any, Any]
     ) -> None:
-        """Store or refresh a shallow snapshot of a dictionary field."""
+        """Store or refresh the snapshot of a dict field, see `copy_containers()`."""
         snap = snapshots.get(key)
         if snap is None:
-            snapshots[key] = value.copy()
+            snapshots[key] = copy_containers(value)
             return
         snap.clear()
-        snap.update(value)
+        snap.update(copy_containers(value))
 
     def teardown(self) -> None:
         """Break cycles and release strong references to allow GC."""

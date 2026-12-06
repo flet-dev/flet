@@ -77,6 +77,7 @@
 * Fix a connected client being able to change control state that only Python should set, and to trigger events a real client can't send by @ndonkoHenri.
 * Fix a disabled `Checkbox`, `Switch`, `CupertinoCheckbox` or `CupertinoSwitch` toggling when its `ListTile` with `toggle_inputs=True` is clicked by @ndonkoHenri.
 * Fix `SnackBarAction` showing despite `visible=False` by @ndonkoHenri.
+* Fix changes made in place to a list or dict inside a list or dict property, such as `data["x"].append(1)`, not reaching the client ([#7185](https://github.com/flet-dev/flet/pull/7185)) by @ndonkoHenri.
 * Fix a list a client changes, such as a `SegmentedButton` selection, being sent back to the client as a duplicate on the next update ([#7166](https://github.com/flet-dev/flet/pull/7166)) by @ndonkoHenri.
 * Fix an editable `Dropdown` with `autofocus=True` taking focus back right after being unfocused, e.g. by `blur()` or a click outside it on desktop ([#7148](https://github.com/flet-dev/flet/pull/7148)) by @ndonkoHenri.
 * Fix a control losing its state when its `badge` is added or removed, such as a `PopupMenuButton` whose `badge` changes in `on_open` never calling `on_cancel` or `on_select` ([#7144](https://github.com/flet-dev/flet/issues/7144), [#7147](https://github.com/flet-dev/flet/pull/7147)) by @ndonkoHenri.

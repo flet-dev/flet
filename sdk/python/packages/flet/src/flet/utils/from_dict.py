@@ -1,7 +1,7 @@
 import dataclasses
 import sys
 import types
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from enum import Enum
 from typing import (
     Any,
@@ -13,6 +13,7 @@ from typing import (
     get_type_hints,
 )
 
+from flet.utils.sets import find_dataclass
 from flet.utils.typing_utils import eval_type
 
 T = TypeVar("T")
@@ -107,8 +108,9 @@ def convert_value(
         The converted value.
 
     Raises:
-        ValueError: If a value isn't a member of its enum, or a list has another
-            length than its fixed-length tuple type.
+        ValueError: If a value isn't a member of its enum, a list has another
+            length than its fixed-length tuple type, or a set would hold a
+            dataclass.
     """
     origin = get_origin(field_type)
     args = get_args(field_type)
@@ -187,9 +189,7 @@ def convert_value(
     if origin in (set, frozenset) and isinstance(value, (list, set, frozenset)):
         if not args:
             return origin(value)
-        return origin(
-            convert_value(args[0], item, build_nested=build_nested) for item in value
-        )
+        return origin(convert_set_items(args[0], value, build_nested=build_nested))
 
     # Dict[K, V]
     if origin is dict and isinstance(value, dict):
@@ -203,6 +203,39 @@ def convert_value(
 
     # Literal or any other value, kept as it is
     return value
+
+
+def convert_set_items(
+    item_type: Any,
+    items: Iterable[Any],
+    *,
+    build_nested: Callable[[type, dict], Any] | None = None,
+) -> list[Any]:
+    """
+    Converts the items of a list sent for a set field to `item_type`.
+
+    A set can't hold a dataclass or a control, as it couldn't be sent back to the
+    client. A union such as `str | Point` still takes its other members, such as a
+    string.
+
+    Args:
+        item_type: The annotated type of the set's items.
+        items: The items as they were sent.
+        build_nested: Constructs dataclasses, as in :func:`convert_value`.
+
+    Returns:
+        The converted items, in the order of `items`.
+
+    Raises:
+        ValueError: If an item becomes a dataclass, also inside a tuple or
+            frozenset.
+    """
+    converted = [
+        convert_value(item_type, item, build_nested=build_nested) for item in items
+    ]
+    if find_dataclass(converted) is not None:
+        raise ValueError(f"A set can't hold a dataclass or control: {item_type}")
+    return converted
 
 
 def is_literal(value: Any) -> bool:

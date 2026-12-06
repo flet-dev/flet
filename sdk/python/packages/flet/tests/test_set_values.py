@@ -34,6 +34,13 @@ class Point:
     x: int
 
 
+@dataclasses.dataclass(unsafe_hash=True)
+class Label:
+    """A hashable dataclass that `from_dict()` can build."""
+
+    text: str
+
+
 @ft.control("Tags")
 class Tags(ft.BaseControl):
     tags: Optional[set[str]] = field(default_factory=set)
@@ -46,12 +53,28 @@ class Tags(ft.BaseControl):
 
 @dataclasses.dataclass
 class Holder:
-    """Set fields whose items would be dataclasses or controls."""
+    """Set fields whose items can be dataclasses or controls."""
 
     points: set[Point] = field(default_factory=set)
     tagged: set[tuple[int, Point]] = field(default_factory=set)
     optional: Optional[frozenset[Optional[Point]]] = None
     texts: set[ft.Text] = field(default_factory=set)
+    mixed: set[str | Point] = field(default_factory=lambda: {"old"})
+
+
+@dataclasses.dataclass
+class Box:
+    """A value with set fields, built from the client's dict when it is `None`."""
+
+    labels: set[Label] = field(default_factory=set)
+    names: set[str] = field(default_factory=set)
+
+
+@dataclasses.dataclass
+class Shelf:
+    """Holds a `Box` that starts as `None`."""
+
+    box: Optional[Box] = None
 
 
 def send(control) -> dict:
@@ -228,6 +251,28 @@ class TestDiff:
         assert update(tags, client) == []
         assert client["tags"] == ["a"]
 
+    @pytest.mark.parametrize(
+        ("data", "change", "path", "expected"),
+        [
+            ({"x": {"a"}}, lambda d: d["x"].add("b"), ["x"], ["a", "b"]),
+            ({"x": [{1}]}, lambda d: d["x"][0].discard(1), ["x", 0], []),
+            ({"x": {"y": {1}}}, lambda d: d["x"]["y"].add(2), ["x", "y"], [1, 2]),
+        ],
+        ids=["in dict", "in list", "in nested dict"],
+    )
+    def test_nested_set_changed_in_place(self, data, change, path, expected):
+        """A set inside a list or dict field, changed in place, reaches the client."""
+        tags = Tags(data=data)
+        client = send(tags)
+        change(tags.data)
+
+        update(tags, client)
+        value = client["data"]
+        for part in path:
+            value = value[part]
+        assert value == expected
+        assert update(tags, client) == []
+
     def test_every_change_between_subsets(self):
         """Any subset to any subset leaves the client with the same items."""
         subsets = [
@@ -322,7 +367,7 @@ class TestClientValues:
         update(tags, client)
         assert client["pairs"] == [[1, 2]]
 
-    @pytest.mark.parametrize("name", ["points", "tagged", "optional", "texts"])
+    @pytest.mark.parametrize("name", ["points", "tagged", "optional", "texts", "mixed"])
     def test_dataclass_items_are_ignored(self, name):
         """A client list doesn't build dataclasses or controls for a set field."""
         holder = Holder()
@@ -330,6 +375,21 @@ class TestClientValues:
         patch_dataclass(holder, {name: [{"x": 1}, [1, {"x": 2}], {"value": "a"}]})
         patch_dataclass(holder, {name: [{"x": 1}]})
         assert getattr(holder, name) == before
+
+    def test_union_with_a_dataclass_takes_other_items(self):
+        """A set of `str | Point` takes strings from the client."""
+        holder = Holder()
+        patch_dataclass(holder, {"mixed": ["new"]})
+        assert holder.mixed == {"new"}
+
+    def test_value_built_from_the_client_has_no_dataclass_in_a_set(self):
+        """A value the client's dict builds doesn't get dataclasses in its sets."""
+        shelf = Shelf()
+        patch_dataclass(shelf, {"box": {"labels": [{"text": "a"}]}})
+        assert shelf.box is None
+
+        patch_dataclass(shelf, {"box": {"names": ["b", "a"]}})
+        assert shelf.box == Box(names={"a", "b"})
 
 
 class TestConvertValue:
@@ -354,6 +414,13 @@ class TestConvertValue:
         """A list of another length than a fixed tuple type is refused."""
         with pytest.raises(ValueError, match="Expected 2 items"):
             convert_value(tuple[int, int], [1, 2, 3])
+
+    def test_set_of_dataclasses_is_refused(self):
+        """A set can't hold the dataclasses its items would become."""
+        with pytest.raises(ValueError, match="can't hold a dataclass"):
+            convert_value(set[Label], [{"text": "a"}])
+        with pytest.raises(ValueError, match="can't hold a dataclass"):
+            convert_value(frozenset[tuple[int, Label]], [[1, {"text": "b"}]])
 
     def test_bare_frozenset(self):
         """A bare `frozenset` annotation keeps the items as they are."""

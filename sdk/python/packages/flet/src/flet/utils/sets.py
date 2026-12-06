@@ -1,5 +1,6 @@
 import math
 from collections.abc import Iterable, Set
+from dataclasses import is_dataclass
 from enum import Enum
 from typing import Any
 
@@ -38,6 +39,29 @@ def same_items(a: Iterable[Any], b: Iterable[Any]) -> bool:
         return set(a) == set(b)
     except TypeError:  # unhashable items: compare in order
         return a == b
+
+
+def find_dataclass(items: Iterable[Any]) -> Any:
+    """
+    Returns a dataclass or control among the items of a set, if there is one.
+
+    A set can't hold one when it is sent to the client. Tuples and frozensets in
+    `items` are searched too.
+
+    Args:
+        items: The items of a set.
+
+    Returns:
+        The first dataclass found, or `None`.
+    """
+    pending = list(items)
+    while pending:
+        item = pending.pop()
+        if is_dataclass(item):
+            return item
+        if isinstance(item, (tuple, frozenset)):
+            pending.extend(item)
+    return None
 
 
 def _order_key(item: Any) -> tuple:

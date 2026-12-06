@@ -10,8 +10,9 @@ from collections.abc import Callable, Coroutine
 from enum import Enum
 from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
-from flet.utils.from_dict import convert_value, from_dict
+from flet.utils.from_dict import convert_set_items, from_dict
 from flet.utils.sets import sorted_set_items
+from flet.utils.snapshots import copy_containers
 from flet.utils.typing_utils import field_annotation
 
 logger = logging.getLogger("flet")
@@ -193,12 +194,12 @@ def patch_dataclass(
             elif get_origin(actual_type) in (set, frozenset):
                 if isinstance(value, list):
                     item_args = get_args(actual_type)
-                    if item_args and _admits_dataclass(item_args[0]):
-                        continue
                     # The client's order is kept for the snapshot: a list assigned
                     # to the field later is diffed against the client's list.
                     items = (
-                        [convert_value(item_args[0], item) for item in value]
+                        convert_set_items(
+                            item_args[0], value, build_nested=_build_client_value
+                        )
                         if item_args
                         else value[:]
                     )
@@ -234,21 +235,6 @@ def _is_control(value: Any) -> bool:
     return hasattr(value, "_client_writable")
 
 
-def _admits_dataclass(tp: Any) -> bool:
-    """
-    Whether the type annotation `tp` allows a dataclass or a control at any depth.
-
-    Args:
-        tp: A type annotation, such as the item type of a set field.
-
-    Returns:
-        `True` if `tp`, or a type argument of it at any depth, is a dataclass.
-    """
-    if dataclasses.is_dataclass(tp) or _is_control(tp):
-        return True
-    return any(_admits_dataclass(arg) for arg in get_args(tp))
-
-
 def refresh_client_snapshot(obj: Any, field_name: str, value: Any) -> None:
     """
     Records that the client has `value` for a list, dict or set field of `obj`.
@@ -274,7 +260,7 @@ def refresh_client_snapshot(obj: Any, field_name: str, value: Any) -> None:
         if snapshots is None:
             continue
         if isinstance(value, kind):
-            snapshots[field_name] = kind(value)
+            snapshots[field_name] = copy_containers(value)
             if _holds_dataclass(value):
                 _track_client_dataclasses(obj, value)
         else:
