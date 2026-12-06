@@ -113,6 +113,7 @@ def convert_value(
     origin = get_origin(field_type)
     args = get_args(field_type)
 
+    # Union[A, B] / Optional[T], also written as A | B
     if origin is Union or origin is types.UnionType:
         nullable = type(None) in args
         if nullable:
@@ -200,7 +201,8 @@ def convert_value(
             for k, v in value.items()
         }
 
-    return value  # literal
+    # Literal or any other value, kept as it is
+    return value
 
 
 def is_literal(value: Any) -> bool:
