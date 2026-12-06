@@ -94,8 +94,9 @@ def convert_value(
 ) -> Any:
     """
     Converts a value to its appropriate type based on the field_type.
-    Handles nested dataclasses, enums, lists, sets, dicts, optionals and unions,
-    written with `Union`/`Optional` or with `|`. A set arrives as a list.
+    Handles nested dataclasses, enums, lists, tuples, sets, dicts, optionals and
+    unions, written with `Union`/`Optional` or with `|`. A tuple or a set arrives as
+    a list.
 
     Args:
         field_type: The type to convert the value to.
@@ -104,6 +105,10 @@ def convert_value(
 
     Returns:
         The converted value.
+
+    Raises:
+        ValueError: If a value isn't a member of its enum, or a list has another
+            length than its fixed-length tuple type.
     """
     origin = get_origin(field_type)
     args = get_args(field_type)
@@ -130,7 +135,9 @@ def convert_value(
         if nullable and isinstance(value, (list, dict)):
             # The payload shape can identify a union member. For example, a
             # dict in Offset | str | None carries the fields of an Offset.
-            wire_types = (list, set, frozenset) if isinstance(value, list) else (dict,)
+            wire_types = (
+                (list, tuple, set, frozenset) if isinstance(value, list) else (dict,)
+            )
             candidates = [
                 arg
                 for arg in args
@@ -159,6 +166,21 @@ def convert_value(
         return [
             convert_value(item_type, item, build_nested=build_nested) for item in value
         ]
+
+    # Tuple[T, ...] / Tuple[A, B], sent as a list
+    if origin is tuple and isinstance(value, (list, tuple)):
+        if not args:
+            return tuple(value)
+        if len(args) == 2 and args[1] is Ellipsis:
+            item_types = [args[0]] * len(value)
+        elif len(args) == len(value):
+            item_types = args
+        else:
+            raise ValueError(f"Expected {len(args)} items for {field_type}: {value}")
+        return tuple(
+            convert_value(item_type, item, build_nested=build_nested)
+            for item_type, item in zip(item_types, value)
+        )
 
     # Set[T] / FrozenSet[T], sent as a list
     if origin in (set, frozenset) and isinstance(value, (list, set, frozenset)):

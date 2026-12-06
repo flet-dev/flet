@@ -41,6 +41,17 @@ class Tags(ft.BaseControl):
     sizes: set[Size] = field(default_factory=set)
     names: list[str] = field(default_factory=list)
     data: dict = field(default_factory=dict)
+    pairs: set[tuple[int, int]] = field(default_factory=set)
+
+
+@dataclasses.dataclass
+class Holder:
+    """Set fields whose items would be dataclasses or controls."""
+
+    points: set[Point] = field(default_factory=set)
+    tagged: set[tuple[int, Point]] = field(default_factory=set)
+    optional: Optional[frozenset[Optional[Point]]] = None
+    texts: set[ft.Text] = field(default_factory=set)
 
 
 def send(control) -> dict:
@@ -202,6 +213,21 @@ class TestDiff:
         assert update(tags, client) == []
         assert client["tags"] == ["a", "b"]
 
+    @pytest.mark.parametrize(
+        "item", [ft.Text("child"), Point(1), (1, Point(2))], ids=lambda i: str(i)
+    )
+    def test_refuses_dataclass_added_after_send(self, item):
+        """A dataclass or control added to a sent set isn't sent, as at first send."""
+        tags = Tags(tags={"a"})
+        client = send(tags)
+        tags.tags.add(item)
+
+        with pytest.raises(MsgpackEncodeError, match="dataclass or control in a set"):
+            update(tags, client)
+        tags.tags.discard(item)
+        assert update(tags, client) == []
+        assert client["tags"] == ["a"]
+
     def test_every_change_between_subsets(self):
         """Any subset to any subset leaves the client with the same items."""
         subsets = [
@@ -269,6 +295,42 @@ class TestClientValues:
         update(tags, client)
         assert client["tags"] == ["2"]
 
+    def test_list_assigned_after_client_order(self):
+        """A list assigned after the client sent its own order leaves its items."""
+        tags = Tags(tags={"a"})
+        client = send(tags)
+        client["tags"] = ["b", "a"]
+        patch_dataclass(tags, {"tags": ["b", "a"]})
+        tags.tags = ["b"]
+
+        update(tags, client)
+        assert client["tags"] == ["b"]
+        assert update(tags, client) == []
+
+    def test_tuple_items_round_trip(self):
+        """Tuples in a set arrive as lists and become tuples again."""
+        tags = Tags(pairs={(1, 2)})
+        client = send(tags)
+        assert client["pairs"] == [[1, 2]]
+
+        client["pairs"] = [[3, 4], [1, 2]]
+        patch_dataclass(tags, {"pairs": [[3, 4], [1, 2]]})
+        assert tags.pairs == {(1, 2), (3, 4)}
+        assert update(tags, client) == []
+
+        tags.pairs.discard((3, 4))
+        update(tags, client)
+        assert client["pairs"] == [[1, 2]]
+
+    @pytest.mark.parametrize("name", ["points", "tagged", "optional", "texts"])
+    def test_dataclass_items_are_ignored(self, name):
+        """A client list doesn't build dataclasses or controls for a set field."""
+        holder = Holder()
+        before = getattr(holder, name)
+        patch_dataclass(holder, {name: [{"x": 1}, [1, {"x": 2}], {"value": "a"}]})
+        patch_dataclass(holder, {name: [{"x": 1}]})
+        assert getattr(holder, name) == before
+
 
 class TestConvertValue:
     """`convert_value()` builds sets from lists."""
@@ -281,6 +343,17 @@ class TestConvertValue:
         """A list for `set[str] | None` becomes a set."""
         assert convert_value(Optional[set[str]], ["a"]) == {"a"}
         assert convert_value(Optional[set[str]], None) is None
+
+    def test_tuples(self):
+        """Lists become tuples of the annotated item types."""
+        assert convert_value(tuple[int, Size], [1, "s"]) == (1, Size.S)
+        assert convert_value(tuple[Size, ...], ["s", "m"]) == (Size.S, Size.M)
+        assert convert_value(set[tuple[int, int]], [[1, 2]]) == {(1, 2)}
+
+    def test_tuple_of_wrong_length(self):
+        """A list of another length than a fixed tuple type is refused."""
+        with pytest.raises(ValueError, match="Expected 2 items"):
+            convert_value(tuple[int, int], [1, 2, 3])
 
     def test_bare_frozenset(self):
         """A bare `frozenset` annotation keeps the items as they are."""

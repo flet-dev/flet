@@ -1,4 +1,5 @@
 import datetime
+from collections.abc import Iterable
 from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from typing import Any
@@ -28,6 +29,33 @@ class MsgpackEncodeError(RuntimeError):
     """A value cannot be encoded by the Flet MessagePack encoder."""
 
 
+def check_set_items(items: Iterable[Any]) -> None:
+    """
+    Checks that a set can be sent to the client.
+
+    A set can hold scalars, enum members, and tuples and frozensets of them. A
+    dataclass, and so a control, is refused even inside a tuple: the diff engine
+    tracks and mounts the dataclasses it finds in lists, dicts and fields only, so
+    one in a set would be sent but never updated or mounted.
+
+    Args:
+        items: The set or frozenset to check.
+
+    Raises:
+        MsgpackEncodeError: If `items` holds a dataclass or a control, at any depth.
+    """
+    pending = list(items)
+    while pending:
+        item = pending.pop()
+        if is_dataclass(item):
+            raise MsgpackEncodeError(
+                f"Cannot send a dataclass or control in a set: {item}. "
+                "Use a list instead."
+            ) from None
+        if isinstance(item, (tuple, frozenset)):
+            pending.extend(item)
+
+
 def configure_encode_object_for_msgpack(control_cls):
     """
     Builds an object encoder callback for Flet's MessagePack transport.
@@ -55,24 +83,8 @@ def configure_encode_object_for_msgpack(control_cls):
     """
 
     def _encode_set(value):
-        """
-        Returns a set as the list sent to the client.
-
-        A set can hold scalars, enum members, and tuples and frozensets of them. A
-        dataclass, and so a control, is refused even inside a tuple: the diff
-        engine tracks and mounts the dataclasses it finds in lists, dicts and
-        fields only, so one in a set would be sent but never updated or mounted.
-        """
-        pending = list(value)
-        while pending:
-            item = pending.pop()
-            if is_dataclass(item):
-                raise MsgpackEncodeError(
-                    f"Cannot send a dataclass or control in a set: {item}. "
-                    "Use a list instead."
-                ) from None
-            if isinstance(item, (tuple, frozenset)):
-                pending.extend(item)
+        """Returns a set as the list sent to the client, after `check_set_items()`."""
+        check_set_items(value)
         return sorted_set_items(value)
 
     def encode_object_for_msgpack(obj):

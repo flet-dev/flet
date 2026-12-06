@@ -39,6 +39,7 @@ from typing import Any, Optional
 
 from flet.controls.keys import Key
 from flet.controls.value_types import frozen_error
+from flet.messaging.protocol import check_set_items
 from flet.utils.sets import same_items, sorted_set_items
 
 logger = logging.getLogger("flet_object_patch")
@@ -1440,10 +1441,14 @@ class DiffBuilder:
             field_name: Name of the field.
             value: The field's set or frozenset.
             prev_lists: The owner's list snapshots, updated in place.
+
+        Raises:
+            MsgpackEncodeError: If the changed set holds a dataclass or a control.
         """
         old = prev_lists.get(field_name)
         new = sorted_set_items(value)
         if old is None or not same_items(old, new):
+            check_set_items(value)
             self._item_replaced(path, field_name, new)
             prev_lists[field_name] = new
 
