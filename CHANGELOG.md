@@ -89,6 +89,7 @@
 * Fix `flet build` waiting forever, without showing a prompt, when a command it runs asks for input, and using a full CPU core while a command it streams keeps running after closing its output ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 * Fix the Windows console staying in the UTF-8 code page after `flet build` is interrupted ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 * Fix `flet build` failing on every later run after a proxy answered the build template download with a web page, and waiting forever when the template download stops receiving data ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
+* Fix `FilePicker` failing with `ENTITLEMENT_NOT_FOUND` in macOS apps made with `flet pack`, whose desktop client lost its entitlements when re-signed ([#7169](https://github.com/flet-dev/flet/issues/7169), [#7189](https://github.com/flet-dev/flet/pull/7189)) by @ndonkoHenri.
 * Fix `flet create --template extension` leaving out the project's `.gitignore`, so git picked up `build/` and `*.egg-info` folders; in a folder that already has a `.gitignore`, `flet create` keeps its rules and adds the template's, by @ndonkoHenri.
 
 ### Documentation
