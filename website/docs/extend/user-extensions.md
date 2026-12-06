@@ -23,6 +23,10 @@ You need the `flet` command (see [Installation](../getting-started/installation.
 Flutter if it's missing, and needs the build tools of your OS: see the
 [prerequisites of `flet build`](../publish/index.md#prerequisites).
 
+The finished project is in the Flet repository, in
+[`sdk/python/examples/extend/flet-card-swiper`](https://github.com/flet-dev/flet/tree/main/sdk/python/examples/extend/flet-card-swiper).
+Compare it with yours when a step doesn't work.
+
 ## Create the project
 
 Create it from the extension template with [`flet create`](../cli/flet-create.md):
@@ -650,6 +654,8 @@ ft.run(main)
 
 Rebuild and run. Swipe with the mouse or the buttons, change your mind with undo, and see your trip
 when the stack is empty.
+
+Your project now matches the [finished project](https://github.com/flet-dev/flet/tree/main/sdk/python/examples/extend/flet-card-swiper).
 
 ## Next steps
 

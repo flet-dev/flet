@@ -1,0 +1,7 @@
+site_name: CardSwiper
+
+theme:
+  name: "material"
+
+plugins:
+  - mkdocstrings

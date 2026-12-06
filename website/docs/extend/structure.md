@@ -39,6 +39,8 @@ flet-card-swiper/
 4. Creates the widget of each control type, and returns `null` for the others. See
    [The Flutter package](#the-flutter-package).
 
+The tutorial's [finished project](https://github.com/flet-dev/flet/tree/main/sdk/python/examples/extend/flet-card-swiper) has these files, with the code that the tutorial adds.
+
 ## Names that must match
 
 Flet connects the Python and Dart parts by name, without checking them: a name that doesn't match
