@@ -91,6 +91,9 @@ def sign_app_bundle(app_path: str) -> None:
     """
     Ad-hoc code-sign a macOS app bundle, after its icon or metadata changed.
 
+    The new signature keeps the bundle's entitlements, such as the file access
+    that `FilePicker` needs in Flet's desktop client.
+
     Args:
         app_path: Path to app bundle directory.
 
@@ -107,6 +110,7 @@ def sign_app_bundle(app_path: str) -> None:
         "--all-architectures",
         "--timestamp",
         "--deep",
+        "--preserve-metadata=entitlements",
         app_path,
     ]
     p = subprocess.run(
