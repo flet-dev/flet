@@ -10,7 +10,9 @@ from collections.abc import Callable, Coroutine
 from enum import Enum
 from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
-from flet.utils.from_dict import from_dict
+from flet.utils.from_dict import convert_set_items, from_dict
+from flet.utils.sets import sorted_set_items
+from flet.utils.snapshots import copy_containers
 from flet.utils.typing_utils import field_annotation
 
 logger = logging.getLogger("flet")
@@ -39,7 +41,8 @@ def patch_dataclass(
     Applies a partial update to a dataclass instance in place.
 
     The function resolves field type hints and updates matching fields from `patch`,
-    including support for nested dataclasses, lists, enum values, and plain values. A
+    including support for nested dataclasses, lists, sets, enum values, and plain
+    values. A list for a `set` or `frozenset` field becomes one. A
     key that isn't a field of `obj` is ignored, and so is a value that can't be
     converted to its field's type or a `dict` or `list` for a scalar field.
 
@@ -75,7 +78,24 @@ def patch_dataclass(
     _values = getattr(obj, "_values", None)
     _prop_defaults = getattr(type(obj), "_prop_defaults", None)
 
-    def _write(field_name: str, value: Any, *, partial: bool = False) -> None:
+    def _write(
+        field_name: str,
+        value: Any,
+        *,
+        partial: bool = False,
+        client_value: Any = None,
+    ) -> None:
+        """
+        Stores a value the client sent for a field, without marking the field changed.
+
+        Args:
+            field_name: The name of the field.
+            value: The value to store.
+            partial: Whether `value` updates only part of the field, so that the
+                field's pending changes and diff snapshot stay as they are.
+            client_value: The value as the client holds it, when it differs from
+                `value`, such as the list behind a set. It becomes the snapshot.
+        """
         if (
             _values is not None
             and _prop_defaults is not None
@@ -95,7 +115,9 @@ def patch_dataclass(
                 changes = getattr(obj, log_name, None)
                 if changes:
                     changes.pop(field_name, None)
-            refresh_client_snapshot(obj, field_name, value)
+            refresh_client_snapshot(
+                obj, field_name, value if client_value is None else client_value
+            )
 
     field_names = {f.name for f in dataclasses.fields(cls)}
 
@@ -168,6 +190,25 @@ def patch_dataclass(
                 elif value is None and is_optional:
                     _write(field_name, value)
 
+            # Set of values
+            elif get_origin(actual_type) in (set, frozenset):
+                if isinstance(value, list):
+                    item_args = get_args(actual_type)
+                    # The client's order is kept for the snapshot: a list assigned
+                    # to the field later is diffed against the client's list.
+                    items = (
+                        convert_set_items(item_args[0], value)
+                        if item_args
+                        else value[:]
+                    )
+                    _write(
+                        field_name,
+                        get_origin(actual_type)(items),
+                        client_value=items,
+                    )
+                elif value is None and is_optional:
+                    _write(field_name, value)
+
             # Enum
             elif is_enum(actual_type):
                 if value is not None:
@@ -194,10 +235,13 @@ def _is_control(value: Any) -> bool:
 
 def refresh_client_snapshot(obj: Any, field_name: str, value: Any) -> None:
     """
-    Records that the client has `value` for a list or dict field of `obj`.
+    Records that the client has `value` for a list, dict or set field of `obj`.
 
     The next diff compares the field with this snapshot, so it sends only later
-    changes. A field holding neither loses its snapshot.
+    changes. A set is recorded as the sorted list it is sent as. For a set the client
+    sent, pass the client's list instead: a set field is compared by its items, but a
+    list assigned to it later is compared by position. A field holding none of these
+    loses its snapshot.
 
     Dataclasses in the value start their change tracking here, as they would when a
     diff sends them, so the next diff sends later Python edits made to them in place.
@@ -207,12 +251,14 @@ def refresh_client_snapshot(obj: Any, field_name: str, value: Any) -> None:
         field_name: The name of the field.
         value: The value the client has.
     """
+    if isinstance(value, (set, frozenset)):
+        value = sorted_set_items(value)
     for snapshots_name, kind in (("__prev_lists", list), ("__prev_dicts", dict)):
         snapshots = getattr(obj, snapshots_name, None)
         if snapshots is None:
             continue
         if isinstance(value, kind):
-            snapshots[field_name] = kind(value)
+            snapshots[field_name] = copy_containers(value)
             if _holds_dataclass(value):
                 _track_client_dataclasses(obj, value)
         else:

@@ -1,7 +1,7 @@
 import dataclasses
 import sys
 import types
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from enum import Enum
 from typing import (
     Any,
@@ -13,6 +13,7 @@ from typing import (
     get_type_hints,
 )
 
+from flet.utils.sets import find_dataclass
 from flet.utils.typing_utils import eval_type
 
 T = TypeVar("T")
@@ -94,8 +95,9 @@ def convert_value(
 ) -> Any:
     """
     Converts a value to its appropriate type based on the field_type.
-    Handles nested dataclasses, enums, lists, dicts, optionals and unions,
-    written with `Union`/`Optional` or with `|`.
+    Handles nested dataclasses, enums, lists, tuples, sets, dicts, optionals and
+    unions, written with `Union`/`Optional` or with `|`. A tuple or a set arrives as
+    a list.
 
     Args:
         field_type: The type to convert the value to.
@@ -104,10 +106,16 @@ def convert_value(
 
     Returns:
         The converted value.
+
+    Raises:
+        ValueError: If a value isn't a member of its enum, a list has another
+            length than its fixed-length tuple type, or a set would hold a
+            dataclass.
     """
     origin = get_origin(field_type)
     args = get_args(field_type)
 
+    # Union[A, B] / Optional[T], also written as A | B
     if origin is Union or origin is types.UnionType:
         nullable = type(None) in args
         if nullable:
@@ -130,12 +138,14 @@ def convert_value(
         if nullable and isinstance(value, (list, dict)):
             # The payload shape can identify a union member. For example, a
             # dict in Offset | str | None carries the fields of an Offset.
-            wire_type = list if isinstance(value, list) else dict
+            wire_types = (
+                (list, tuple, set, frozenset) if isinstance(value, list) else (dict,)
+            )
             candidates = [
                 arg
                 for arg in args
-                if (get_origin(arg) or arg) is wire_type
-                or (wire_type is dict and dataclasses.is_dataclass(arg))
+                if (get_origin(arg) or arg) in wire_types
+                or (dict in wire_types and dataclasses.is_dataclass(arg))
             ]
             if len(candidates) == 1:
                 return convert_value(candidates[0], value, build_nested=build_nested)
@@ -160,6 +170,27 @@ def convert_value(
             convert_value(item_type, item, build_nested=build_nested) for item in value
         ]
 
+    # Tuple[T, ...] / Tuple[A, B], sent as a list
+    if origin is tuple and isinstance(value, (list, tuple)):
+        if not args:
+            return tuple(value)
+        if len(args) == 2 and args[1] is Ellipsis:
+            item_types = [args[0]] * len(value)
+        elif len(args) == len(value):
+            item_types = args
+        else:
+            raise ValueError(f"Expected {len(args)} items for {field_type}: {value}")
+        return tuple(
+            convert_value(item_type, item, build_nested=build_nested)
+            for item_type, item in zip(item_types, value)
+        )
+
+    # Set[T] / FrozenSet[T], sent as a list
+    if origin in (set, frozenset) and isinstance(value, (list, set, frozenset)):
+        if not args:
+            return origin(value)
+        return origin(convert_set_items(args[0], value))
+
     # Dict[K, V]
     if origin is dict and isinstance(value, dict):
         key_type, val_type = args
@@ -170,7 +201,47 @@ def convert_value(
             for k, v in value.items()
         }
 
-    return value  # literal
+    # Literal or any other value, kept as it is
+    return value
+
+
+def convert_set_items(item_type: Any, items: Iterable[Any]) -> list[Any]:
+    """
+    Converts the items of a list sent for a set field to `item_type`.
+
+    A set can't hold a dataclass or a control, as it couldn't be sent back to the
+    client. An item that would become one, also inside a tuple or frozenset, is
+    refused before its constructor runs, and so is an item that already is one, such
+    as in a Python set. A union such as `str | Point` still takes its other members,
+    such as a string.
+
+    Args:
+        item_type: The annotated type of the set's items.
+        items: The items as they were sent.
+
+    Returns:
+        The converted items, in the order of `items`.
+
+    Raises:
+        ValueError: If an item would become a dataclass or a control.
+    """
+    converted = [
+        convert_value(item_type, item, build_nested=_refuse_set_dataclass)
+        for item in items
+    ]
+    if find_dataclass(converted) is not None:
+        raise ValueError(f"A set can't hold a dataclass or control: {item_type}")
+    return converted
+
+
+def _refuse_set_dataclass(cls: type, data: dict) -> Any:
+    """
+    Refuses to build a dataclass for a set item, used as `build_nested`.
+
+    Raises:
+        ValueError: Always, before `cls` is constructed.
+    """
+    raise ValueError(f"A set can't hold a dataclass or control: {cls}")
 
 
 def is_literal(value: Any) -> bool:
