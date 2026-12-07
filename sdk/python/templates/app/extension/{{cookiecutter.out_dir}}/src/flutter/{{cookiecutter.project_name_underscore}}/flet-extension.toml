@@ -2,7 +2,7 @@
 # for requirements of its Flutter package that only the app can set.
 # Keys are those of the app's [tool.flet] table, without the tool.flet prefix;
 # the app's own settings take precedence.
-# See https://flet.dev/docs/extend/user-extensions#build-settings
+# See https://flet.dev/docs/extend/build-settings
 #
 # For example, for a Flutter package that requires core library desugaring:
 #

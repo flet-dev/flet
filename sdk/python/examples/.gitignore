@@ -16,6 +16,8 @@ eggs/
 .eggs/
 lib/
 lib64/
+# Dart sources of the extension projects' Flutter packages
+!extend/*/src/flutter/*/lib/
 parts/
 sdist/
 var/

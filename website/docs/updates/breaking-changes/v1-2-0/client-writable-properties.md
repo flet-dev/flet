@@ -182,6 +182,6 @@ app. See [Security](../../../publish/web/dynamic-website/index.md#security).
 
 ## References
 
-- Docs: [Sending values to Python](../../../extend/user-extensions.md#sending-values-to-python)
+- Docs: [Sending values to Python](../../../extend/events-and-methods.md#values-the-user-changes)
 - API: [`ClientPolicy`][flet.ClientPolicy]
 - Release notes: [Flet 1.2.0](../../release-notes.md)

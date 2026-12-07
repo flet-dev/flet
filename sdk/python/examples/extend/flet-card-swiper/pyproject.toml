@@ -1,0 +1,33 @@
+[project]
+name = "flet-card-swiper"
+version = "0.1.0"
+description = "CardSwiper control for Flet"
+keywords = ["flet", "flet-extension"]
+readme = "README.md"
+license-files = []
+requires-python = ">=3.10"
+authors = [
+    { name = "Flet contributors", email = "you@example.com" }
+]
+dependencies = [
+    "flet>=1.1.4",
+]
+
+[dependency-groups]
+dev = [
+    "mkdocs",
+    "mkdocs-material",
+    "mkdocstrings[python]"
+]
+
+[project.urls]
+Homepage = "https://flet.dev/docs/extend/user-extensions"
+Repository = "https://github.com/flet-dev/flet/tree/main/sdk/python/examples/extend/flet-card-swiper"
+Issues = "https://github.com/flet-dev/flet/issues"
+
+[tool.setuptools.package-data]
+"flutter.flet_card_swiper" = ["**/*"]
+
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"

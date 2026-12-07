@@ -68,8 +68,26 @@ docs:
         - GitHub Pages: publish/web/static-website/hosting/github-pages.md
     Using PyInstaller: publish/using-pyinstaller.md
   Extending Flet:
-  - extend/user-extensions.md
-  - extend/built-in-extensions.md
+    _index: extend/index.md
+    Create an extension: extend/user-extensions.md
+    Extension structure: extend/structure.md
+    Controls and properties: extend/controls.md
+    Events and methods: extend/events-and-methods.md
+    Services: extend/services.md
+    Data channels: extend/data-channels.md
+    Build settings: extend/build-settings.md
+    Boot screens: extend/boot-screens.md
+    App-wide widgets: extend/app-wide-widgets.md
+    Publish an extension: extend/publishing.md
+    Built-in extensions: extend/built-in-extensions.md
+  Contributing:
+    _index: contributing/index.md
+    Development setup: contributing/development-setup.md
+    Repository layout: contributing/repository-layout.md
+    Running apps: contributing/running-apps.md
+    Testing: contributing/testing.md
+    Documentation: contributing/documentation.md
+    Pull requests: contributing/pull-requests.md
   Stay up to date:
     _index: updates/index.md
     Release notes: updates/release-notes.md
