@@ -257,11 +257,12 @@ class TestDiff:
             ({"x": {"a"}}, lambda d: d["x"].add("b"), ["x"], ["a", "b"]),
             ({"x": [{1}]}, lambda d: d["x"][0].discard(1), ["x", 0], []),
             ({"x": {"y": {1}}}, lambda d: d["x"]["y"].add(2), ["x", "y"], [1, 2]),
+            ({"x": ({"a"},)}, lambda d: d["x"][0].add("b"), ["x", 0], ["a", "b"]),
         ],
-        ids=["in dict", "in list", "in nested dict"],
+        ids=["in dict", "in list", "in nested dict", "in tuple"],
     )
     def test_nested_set_changed_in_place(self, data, change, path, expected):
-        """A set inside a list or dict field, changed in place, reaches the client."""
+        """A set inside a list, dict or tuple, changed in place, reaches the client."""
         tags = Tags(data=data)
         client = send(tags)
         change(tags.data)
@@ -382,11 +383,24 @@ class TestClientValues:
         patch_dataclass(holder, {"mixed": ["new"]})
         assert holder.mixed == {"new"}
 
-    def test_value_built_from_the_client_has_no_dataclass_in_a_set(self):
-        """A value the client's dict builds doesn't get dataclasses in its sets."""
+    def test_value_built_from_the_client_has_no_dataclass_in_a_set(self, monkeypatch):
+        """A value the client's dict builds doesn't get dataclasses in its sets.
+
+        The refused dataclass isn't constructed either.
+        """
+        built = []
+        label_init = Label.__init__
+
+        def init(self, *args, **kwargs):
+            """Record each `Label` built, then build it."""
+            built.append((args, kwargs))
+            label_init(self, *args, **kwargs)
+
+        monkeypatch.setattr(Label, "__init__", init)
         shelf = Shelf()
         patch_dataclass(shelf, {"box": {"labels": [{"text": "a"}]}})
         assert shelf.box is None
+        assert built == []
 
         patch_dataclass(shelf, {"box": {"names": ["b", "a"]}})
         assert shelf.box == Box(names={"a", "b"})

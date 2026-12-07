@@ -189,7 +189,7 @@ def convert_value(
     if origin in (set, frozenset) and isinstance(value, (list, set, frozenset)):
         if not args:
             return origin(value)
-        return origin(convert_set_items(args[0], value, build_nested=build_nested))
+        return origin(convert_set_items(args[0], value))
 
     # Dict[K, V]
     if origin is dict and isinstance(value, dict):
@@ -205,37 +205,43 @@ def convert_value(
     return value
 
 
-def convert_set_items(
-    item_type: Any,
-    items: Iterable[Any],
-    *,
-    build_nested: Callable[[type, dict], Any] | None = None,
-) -> list[Any]:
+def convert_set_items(item_type: Any, items: Iterable[Any]) -> list[Any]:
     """
     Converts the items of a list sent for a set field to `item_type`.
 
     A set can't hold a dataclass or a control, as it couldn't be sent back to the
-    client. A union such as `str | Point` still takes its other members, such as a
-    string.
+    client. An item that would become one, also inside a tuple or frozenset, is
+    refused before its constructor runs, and so is an item that already is one, such
+    as in a Python set. A union such as `str | Point` still takes its other members,
+    such as a string.
 
     Args:
         item_type: The annotated type of the set's items.
         items: The items as they were sent.
-        build_nested: Constructs dataclasses, as in :func:`convert_value`.
 
     Returns:
         The converted items, in the order of `items`.
 
     Raises:
-        ValueError: If an item becomes a dataclass, also inside a tuple or
-            frozenset.
+        ValueError: If an item would become a dataclass or a control.
     """
     converted = [
-        convert_value(item_type, item, build_nested=build_nested) for item in items
+        convert_value(item_type, item, build_nested=_refuse_set_dataclass)
+        for item in items
     ]
     if find_dataclass(converted) is not None:
         raise ValueError(f"A set can't hold a dataclass or control: {item_type}")
     return converted
+
+
+def _refuse_set_dataclass(cls: type, data: dict) -> Any:
+    """
+    Refuses to build a dataclass for a set item, used as `build_nested`.
+
+    Raises:
+        ValueError: Always, before `cls` is constructed.
+    """
+    raise ValueError(f"A set can't hold a dataclass or control: {cls}")
 
 
 def is_literal(value: Any) -> bool:

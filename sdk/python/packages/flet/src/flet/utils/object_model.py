@@ -197,9 +197,7 @@ def patch_dataclass(
                     # The client's order is kept for the snapshot: a list assigned
                     # to the field later is diffed against the client's list.
                     items = (
-                        convert_set_items(
-                            item_args[0], value, build_nested=_build_client_value
-                        )
+                        convert_set_items(item_args[0], value)
                         if item_args
                         else value[:]
                     )
