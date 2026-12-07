@@ -48,7 +48,7 @@ shows up only when the app runs, as an unknown control or a property that has no
 
 | Name | Python | Dart |
 |------|--------|------|
-| Control type | `@ft.control("flet_card_swiper.CardSwiper")` | `case "flet_card_swiper.CardSwiper":` in [`Extension.createWidget`](https://pub.dev/documentation/flet/latest/flet/FletExtension/createWidget.html) or [`createService`](https://pub.dev/documentation/flet/latest/flet/FletExtension/createService.html) |
+| Control type | `@ft.control("CardSwiper")` | `case "CardSwiper":` in [`Extension.createWidget`](https://pub.dev/documentation/flet/latest/flet/FletExtension/createWidget.html) or [`createService`](https://pub.dev/documentation/flet/latest/flet/FletExtension/createService.html) |
 | Property | the field `visible_cards` | [`control.getInt("visible_cards")`](https://pub.dev/documentation/flet/latest/flet/LiteralParsers/getInt.html) |
 | Event | the field `on_swipe` | [`control.triggerEvent("swipe", ...)`](https://pub.dev/documentation/flet/latest/flet/Control/triggerEvent.html) |
 | Method | `self._invoke_method("swipe")` | `case "swipe":` in the method listener |
@@ -69,9 +69,15 @@ generates the code that loads it:
 The client asks each extension of the app in turn to render a control, and Flet's own controls
 last. A type name is therefore global: two extensions with a `"Chart"` type conflict, and an
 extension type named like a Flet control, such as `"Text"`, replaces that control in every app
-that uses the extension. Start each type with the name of your Python package, as the
-`flet create` template does: `"flet_card_swiper.CardSwiper"` can't match a Flet control or a
-control of another extension. The Python class keeps its short name, `CardSwiper`.
+that uses the extension. Give your controls names that Flet doesn't use, and specific enough
+that other extensions are unlikely to use them: `"CardSwiper"` rather than `"Swiper"`.
+
+`flet create` names the template's control after the project, in CamelCase and without the
+`flet-` prefix: `flet-card-swiper` gives `CardSwiper`, used as the class name and the type. When
+the rest doesn't start with a letter, or gives `None`, `True` or `False`, the prefix stays, so the
+class name is valid: `flet-3d-viewer` gives `Flet3dViewer`. Check the name it gives: `flet-text` gives the type
+`"Text"`, which replaces Flet's `Text`. Change the type in `@ft.control(...)` and in the Dart
+`case` to one Flet doesn't use, such as `"FletText"`. The class name can stay.
 
 ## The Python package
 
@@ -110,7 +116,7 @@ class Extension extends FletExtension {
   @override
   Widget? createWidget(Key? key, Control control) {
     switch (control.type) {
-      case "flet_card_swiper.CardSwiper":
+      case "CardSwiper":
         return CardSwiperControl(control: control);
       default:
         return null;

@@ -4,8 +4,7 @@
     "project_name_underscore": "{{cookiecutter.project_name.replace('-','_')}}",
     "flet_version": "",
     "description": "",
-    "control_name": "{% set name = (cookiecutter.project_name_underscore[5:] if cookiecutter.project_name_underscore.startswith('flet_') and cookiecutter.project_name_underscore|length > 5 else cookiecutter.project_name_underscore).split('_')|map('capitalize')|join %}{{ name if name.isidentifier() and name not in ['False', 'None', 'True'] else 'Flet' ~ name }}",
-    "control_type": "{{cookiecutter.project_name_underscore}}.{{cookiecutter.control_name}}",
+    "control_name": "{% set name = (cookiecutter.project_name_underscore[5:] if cookiecutter.project_name_underscore.startswith('flet_') and cookiecutter.project_name_underscore|length > 5 else cookiecutter.project_name_underscore).split('_')|map('capitalize')|join %}{{ name if name[:1].isalpha() and name not in ['None', 'True', 'False'] else 'Flet' ~ name }}",
     "sep": "/",
     "platform": ""
 }
