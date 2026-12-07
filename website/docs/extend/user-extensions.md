@@ -51,7 +51,8 @@ flet-card-swiper/
 ```
 
 The template's `CardSwiper` control shows its `value` property in a Flutter [`Text`](https://api.flutter.dev/flutter/widgets/Text-class.html) widget.
-[Extension structure](structure.md) describes every file.
+[Extension structure](structure.md) describes every file, and how `flet create`
+[names the control](structure.md#control-types-are-shared-by-every-extension).
 
 ## Run the example app
 
@@ -146,7 +147,7 @@ from dataclasses import field
 import flet as ft
 
 
-@ft.control("flet_card_swiper.CardSwiper")
+@ft.control("CardSwiper")
 class CardSwiper(ft.LayoutControl):
     """
     A stack of cards that the user swipes away, one at a time.
@@ -158,9 +159,8 @@ class CardSwiper(ft.LayoutControl):
     """
 ```
 
-[`@ft.control`][flet.control] gives the control its type name, `"flet_card_swiper.CardSwiper"`,
-which the Flutter package maps to its widget. The package name in front keeps it apart from Flet's
-controls and those of other extensions. [`ft.LayoutControl`][flet.LayoutControl] gives the control the
+[`@ft.control`][flet.control] gives the control its type name, `"CardSwiper"`, which the Flutter
+package maps to its widget. [`ft.LayoutControl`][flet.LayoutControl] gives the control the
 properties every visual control has, such as [`width`][flet.LayoutControl.width],
 [`height`][flet.LayoutControl.height], [`opacity`][flet.Control.opacity] and
 [`tooltip`][flet.Control.tooltip].
@@ -368,7 +368,7 @@ class SwipeEvent(ft.Event["CardSwiper"]):
     """
 
 
-@ft.control("flet_card_swiper.CardSwiper")
+@ft.control("CardSwiper")
 class CardSwiper(ft.LayoutControl):
     ...
 
