@@ -553,7 +553,8 @@ class FletApp(LayoutControl):
                 that scrolls (`id`, `type`, `key`), `axis` (`"vertical"` or
                 `"horizontal"`), its visible `rect`, and the logical pixels of
                 content `before` (above or left of) and `after` (below or right
-                of) what it shows. A lazy list's extents are estimates.
+                of) what it shows, and `covered` when something such as a modal
+                dialog is on top of it. A lazy list's extents are estimates.
         """
         return await self._invoke_method("describe", arguments={"max_items": max_items})
 
@@ -584,8 +585,12 @@ class FletApp(LayoutControl):
         - `{"action": "scroll", "to": {"text": "Item 80"}}` scrolls until the
           target is in the middle of its scrolling area. A lazy list builds
           only what's near the screen, so the list (or `"target"`) is paged
-          through until the target is built; if it never is, the list is left
-          where it was and the step fails with `not_found`.
+          through until the target is built, with exactly that text if any
+          control has it; if it never is, the list is left where it was and
+          the step fails with `not_found`. The paging sends no `on_scroll`
+          events: the app gets one scroll, to where the target is.
+          A scrolling area under something else, such as a modal dialog,
+          fails the step as `covered`, as a tap would.
         - `{"action": "drag", "target": ..., "dx": 200, "dy": 0}` presses on
           the target's centre (or `"x"`, `"y"`), moves the pointer by `dx`,
           `dy` over 300 ms and lifts it after a pause, so nothing flings. For

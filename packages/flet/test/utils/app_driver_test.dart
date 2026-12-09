@@ -98,11 +98,14 @@ Map<String, dynamic> _form() => {
     };
 
 /// A list of [n] buttons, 50 pixels each, built lazily.
-Map<String, dynamic> _list(int n, {bool reverse = false}) => {
+Map<String, dynamic> _list(int n,
+        {bool reverse = false, bool onScroll = false}) =>
+    {
       '_c': 'ListView',
       '_i': 1,
       'item_extent': 50,
       if (reverse) 'reverse': true,
+      if (onScroll) 'on_scroll': true,
       'controls': [
         for (var i = 0; i < n; i++)
           {
@@ -524,6 +527,108 @@ void main() {
     });
     expect(step['status'], 'ok');
     expect(ids(), contains(135));
+  });
+
+  testWidgets('scroll to pages for an exact match before a containing one',
+      (tester) async {
+    await _pump(tester, _list(100));
+    await _step(tester, {'action': 'scroll', 'dy': 3900});
+    // "Item 80" is built, contains "Item 8" and mustn't stop the search.
+    var step = await _step(tester, {
+      'action': 'scroll',
+      'to': {'text': 'Item 8'}
+    });
+    expect(step['status'], 'ok');
+    expect(step['target']['id'], 108);
+    expect(_position(tester).pixels, lessThan(500));
+    // With no exact match anywhere, a containing one is taken.
+    step = await _step(tester, {
+      'action': 'scroll',
+      'to': {'text': 'item 99'}
+    });
+    expect(step['status'], 'ok');
+    expect(step['target']['id'], 199);
+  });
+
+  testWidgets('scroll to sends on_scroll for one scroll, not for paging',
+      (tester) async {
+    final backend = await _pump(tester, _list(100, onScroll: true));
+    List scrolls(String type) => backend.events
+        .where((e) => e.$2 == 'scroll' && e.$3['event_type'] == type)
+        .toList();
+    await _step(tester, {
+      'action': 'scroll',
+      'to': {'text': 'Nope'}
+    });
+    expect(backend.events.where((e) => e.$2 == 'scroll'), isEmpty);
+    final step = await _step(tester, {
+      'action': 'scroll',
+      'to': {'text': 'Item 80'}
+    });
+    expect(step['status'], 'ok');
+    expect(scrolls('start'), isNotEmpty);
+    expect(scrolls('start').length, lessThanOrEqualTo(2));
+    expect(scrolls('end').length, scrolls('start').length);
+    expect(scrolls('end').last.$3['pixels'], _position(tester).pixels);
+  });
+
+  testWidgets('scroll under a modal barrier is covered, as a tap is',
+      (tester) async {
+    await _pump(tester, _list(100), overlay: const ModalBarrier());
+    final areas = _driver().describe()['scrollables'] as List;
+    expect(areas.single['covered'], true);
+    var step = await _step(tester, {'action': 'scroll', 'dy': 300});
+    expect(step['status'], 'covered');
+    expect(step['target'], {'id': 1, 'type': 'ListView'});
+    step = await _step(tester, {
+      'action': 'scroll',
+      'to': {'text': 'Item 80'}
+    });
+    expect(step['status'], 'covered');
+    expect(_position(tester).pixels, 0);
+  });
+
+  testWidgets('a target that waits uses the app root as it is then',
+      (tester) async {
+    final backend = _EventBackend();
+    Widget host(Widget child) => ChangeNotifierProvider<FletBackend>.value(
+        value: backend,
+        child: MaterialApp(
+            home: Scaffold(body: KeyedSubtree(key: _appKey, child: child))));
+    Widget button(String text) => ControlWidget(
+            control: Control.fromMap({
+          '_c': 'FilledButton',
+          '_i': 3,
+          'content': text,
+          'on_click': true,
+        }, backend));
+    await tester.pumpWidget(host(SizedBox.expand(child: button('Wait'))));
+    final future = _driver().act([
+      {'action': 'wait', 'ms': 0},
+      {
+        'action': 'tap',
+        'target': {'text': 'Go'}
+      },
+    ]);
+    // The tap is waiting for "Go" when the root's render box is replaced.
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.pumpWidget(
+        host(Padding(padding: const EdgeInsets.all(8), child: button('Go'))));
+    final steps = (await _run(tester, future))['steps'] as List;
+    expect(steps.last['status'], 'ok');
+    expect(backend.events.map((e) => (e.$1, e.$2)), contains((3, 'click')));
+  });
+
+  testWidgets('scroll takes one of dy and dx', (tester) async {
+    await _pump(tester, _list(10));
+    expect(
+        (await _step(
+            tester, {'action': 'scroll', 'dx': 10, 'dy': 10}))['error'],
+        'scroll takes dy or dx, not both.');
+    expect((await _step(tester, {'action': 'scroll'}))['error'],
+        'scroll needs to (a target), dy or dx.');
   });
 
   testWidgets('scroll with nothing to scroll fails', (tester) async {
