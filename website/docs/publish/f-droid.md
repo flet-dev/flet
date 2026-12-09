@@ -35,14 +35,17 @@ sources, so an F-Droid recipe builds each of them from source first and tells
 `flet build` to use those builds instead, as described in
 [Build recipe](#build-recipe).
 
-**Python version.** The script that builds Python from source supports Python 3.13
-and later, so your app must use one of those versions.
+**Python version.** Use Python 3.13 or later, such as the default, 3.14.
+python-build compiles 3.13 and later from source with CPython's own Android build,
+whose list of the libraries CPython needs is what the recipe compiles. Its build of
+Python 3.12 downloads those libraries prebuilt.
 
 **Python dependencies.** A package with native code, such as NumPy or Pillow,
-needs a build for Android. PyPI has none for most such packages, and Flet's own
-package index, which has them, isn't a trusted source. In practice, your app's
-dependencies must be pure Python. Flet's own `msgpack` dependency has a pure-Python
-fallback, which the recipe selects.
+needs a build for Android. PyPI has none for most such packages, and
+[Flet's own package index](../reference/binary-packages-android-ios.md), which has
+them, isn't one of F-Droid's trusted sources. In practice, your app's dependencies
+must be pure Python. Flet's own `msgpack` dependency has a pure-Python fallback,
+which the recipe selects.
 
 **Extensions.** Most Flet extensions wrap Flutter plugins whose Android code is free
 software, built from source or downloaded from Maven Central and Google's Maven
@@ -56,95 +59,132 @@ be published on F-Droid:
 | [`flet-video`](../controls/video/index.md) | The `media_kit` plugin downloads prebuilt libmpv libraries from GitHub while the app builds. |
 | [`flet-rive`](../controls/rive/index.md) | The `rive_native` plugin comes with prebuilt native libraries. |
 
+**Anti-features.** F-Droid accepts some things it warns its users about, such as
+an app that depends on one particular network service. The recipe lists them under
+[`AntiFeatures`](https://f-droid.org/docs/Anti-Features/), and F-Droid shows them on
+the app's page. They don't make the extensions above acceptable: proprietary code or
+prebuilt binaries can't be in the APK at all. Which anti-features apply depends on
+what your app does, not on the extensions it uses. For example, a
+[`flet-map`](../controls/map/index.md) app that shows tiles from
+`tile.openstreetmap.org` gets
+[`TetheredNet`](https://f-droid.org/docs/Anti-Features/#TetheredNet), unless users
+can switch to another tile server in its settings, and an app that shows tiles from
+a proprietary service gets
+[`NonFreeNet`](https://f-droid.org/docs/Anti-Features/#NonFreeNet).
+
 ## Build recipe
 
 An F-Droid recipe is a YAML file named after your app's package name, such as
-`metadata/com.example.myapp.yml`, in your fork of fdroiddata. F-Droid's
+`metadata/com.example.myapp.yml`, in your fork of
+[fdroiddata](https://gitlab.com/fdroid/fdroiddata). F-Droid's
 [build metadata reference](https://f-droid.org/docs/Build_Metadata_Reference/)
-describes every field. A Flet app needs these entries under `Builds`:
+describes every field. A Flet app needs these entries under
+[`Builds`](https://f-droid.org/docs/Build_Metadata_Reference/#builds):
 
 ```yaml
 Builds:
   - versionName: 1.0.0
     versionCode: 1
     commit: v1.0.0
-    sudo:
+    sudo: # (1)!
       - apt-get update
-      - apt-get install -y python3-venv build-essential pkg-config zlib1g-dev libssl-dev
-        libffi-dev libbz2-dev liblzma-dev libsqlite3-dev libzstd-dev uuid-dev wget zip
-    output: build/apk/*.apk
-    srclibs:
-      - flutter@3.50.2
-      - pybuild@20261027
-      - dartbridge@v1.11.0
-      - pydeps@5521f2c16ee87dd7f9d081421351f675fac2ee45
-    prebuild:
-      - $$flutter$$/bin/flutter config --no-analytics
+      - apt-get install -y python3-venv jq build-essential pkg-config zlib1g-dev libssl-dev
+        libffi-dev libbz2-dev liblzma-dev libsqlite3-dev libzstd-dev uuid-dev wget
+        zip
+    output: build/apk/*.apk # (2)!
+    srclibs: # (3)!
+      - flutter@stable
+      - python-build@main
+      - dart-bridge@main
+      - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45 # (4)!
     build:
-      - NDK_HOME=$$NDK$$ DEPS_SRC=$$pydeps$$ $$pybuild$$/android/build-from-source.sh
-        3.14.10 arm64-v8a
-      - NDK_HOME=$$NDK$$ $$dartbridge$$/android/build.sh $$pybuild$$/android/install/android/arm64-v8a/python-3.14.10
-        arm64-v8a $$dartbridge$$/dist
-      - export SERIOUS_PYTHON_BUILD_DIST=$$pybuild$$/android/dist
-      - export SERIOUS_PYTHON_DART_BRIDGE_DIST=$$dartbridge$$/dist
-      - export SERIOUS_PYTHON_HOST_PYTHON=$$pybuild$$/android/build/hostpython-3.14.10/bin/python
+      - abi=arm64-v8a # (5)!
+      - python3 -m venv .tools
+      - .tools/bin/pip install uv
+      - .tools/bin/uv sync --frozen --no-python-downloads # (6)!
+      - versions=$(.venv/bin/flet --version --json) # (7)!
+      - git -C $$flutter$$ checkout -f $(echo "$versions" | jq -r .flutter)
+      - git -C $$python-build$$ checkout -f $(echo "$versions" | jq -r .python_build)
+      - manifest=$$python-build$$/manifest.json
+      - python=$(jq -r '.pythons[.default_python_version].full_version' $manifest) # (8)!
+      - git -C $$dart-bridge$$ checkout -f v$(jq -r .dart_bridge_version $manifest)
+      - NDK_HOME=$$NDK$$ DEPS_SRC=$$cpython-android-source-deps$$ $$python-build$$/android/build-from-source.sh
+        $python $abi # (9)!
+      - NDK_HOME=$$NDK$$ $$dart-bridge$$/android/build.sh $$python-build$$/android/install/android/$abi/python-$python
+        $abi $$dart-bridge$$/dist # (10)!
+      - export SERIOUS_PYTHON_BUILD_DIST=$$python-build$$/android/dist # (11)!
+      - export SERIOUS_PYTHON_DART_BRIDGE_DIST=$$dart-bridge$$/dist
+      - export SERIOUS_PYTHON_HOST_PYTHON=$$python-build$$/android/build/hostpython-$python/bin/python
       - export SERIOUS_PYTHON_MOBILE_INDEX_URL=
-      - export FLET_PYTHON_BUILD_MANIFEST=$$pybuild$$/manifest.json
-      - export MSGPACK_PUREPYTHON=1
+      - export FLET_PYTHON_BUILD_MANIFEST=$manifest
+      - export MSGPACK_PUREPYTHON=1 # (12)!
       - export PUB_CACHE=$(pwd)/.pub-cache
       - export PATH=$$flutter$$/bin:$PATH
       - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
       - export ANDROID_NDK_ROOT=$$NDK$$
-      - python3 -m venv .venv
-      - .venv/bin/pip install flet-cli==1.2.0
-      - .venv/bin/flet build apk --yes --no-rich-output --arch arm64-v8a --source-packages
-        msgpack --build-number $$VERCODE$$ --build-version $$VERSION$$
+      - flutter config --no-analytics
+      - .venv/bin/flet build apk --yes --no-rich-output --arch $abi --source-packages
+        msgpack --build-number $$VERCODE$$ --build-version $$VERSION$$ # (13)!
     ndk: r28c
 ```
 
-`output` is the APK that F-Droid collects after the build. It can be a pattern:
-`build/apk/*.apk` matches the one APK that `flet build apk` writes to its default
-output directory, whatever your app's artifact name is. If you pass `--output` to
-`flet build`, change this path to match.
+1. [`sudo`](https://f-droid.org/docs/Build_Metadata_Reference/#build_sudo) runs as root before the build. It installs the Debian packages that building CPython needs, and `jq`, which reads the versions below from JSON.
+2. [`output`](https://f-droid.org/docs/Build_Metadata_Reference/#build_output) is the APK that F-Droid collects after the build. `build/apk/*.apk` matches the one APK that `flet build apk` writes to its default output directory, whatever your app's artifact name is. If you pass `--output` to `flet build`, change this path to match.
+3. [`srclibs`](https://f-droid.org/docs/Build_Metadata_Reference/#build_srclibs) are git repositories that F-Droid clones next to your app. See [Source libraries](#source-libraries).
+4. CPython's build scripts for the libraries it links against. Any recent commit works.
+5. The [ABI](https://developer.android.com/ndk/guides/abis) to build for: `arm64-v8a` runs on nearly all Android phones sold in recent years. See [Choosing ABIs](#choosing-abis).
+6. Installs the packages locked in your app's `uv.lock`, `flet-cli` included, with Debian's Python. The `flet-cli` version decides every other version in the build.
+7. The Flutter version and the python-build release that this `flet-cli` builds with. The next lines check out those versions of the source libraries.
+8. The full version of the default Python, such as `3.14.10`, from the python-build release's `manifest.json`. If your app pins another Python version, such as with `requires-python = "==3.13.*"`, replace `.default_python_version` with `"3.13"`.
+9. Compiles CPython for Android from source, together with the libraries it links against (OpenSSL, SQLite, libffi, bzip2, xz and zstd), and a Python for the build machine, which `flet build` uses to install your app's packages. This is the slowest step: count on 20 minutes or more per ABI.
+10. Compiles dart-bridge, the library that connects that Python to Flutter.
+11. This and the next exports point `flet build` at the builds above. See [Build steps](#build-steps).
+12. Together with [`--source-packages msgpack`](index.md#source-packages), installs `msgpack` without its C extension. See [Build steps](#build-steps).
+13. [`--yes`](../cli/flet-build.md#--yes) answers yes to `flet build`'s questions, such as whether to install missing Android SDK packages, and [`--no-rich-output`](../cli/flet-build.md#--no-rich-output) writes plain text to F-Droid's build log. [`--arch`](index.md#target-architecture) builds only for the ABI that Python was built for above. F-Droid replaces `$$VERCODE$$` and `$$VERSION$$` with the build entry's `versionCode` and `versionName`, which [`--build-number`](index.md#build-number) and [`--build-version`](index.md#build-version) give the APK, and checks that the APK has the same ones.
 
-The recipe builds for `arm64-v8a`, the ABI of nearly all current Android phones.
-Other ABIs are covered [below](#other-abis).
+Your app's repository needs a `uv.lock` that includes `flet-cli`. `flet create` lists
+`flet-cli` in the `dev` dependency group of `pyproject.toml`, and `uv lock` writes
+the lock file. Commit it, and the build uses the same `flet-cli` version as you do.
+When you upgrade Flet, the lock file changes, and the next build uses the matching
+Flutter, Python and dart-bridge versions without changes to the recipe.
+
+**Without `uv.lock`.** Replace the `pip install uv` and `uv sync` lines with
+`.tools/bin/pip install flet-cli==1.2.0`, using your app's Flet version, and run
+`.tools/bin/flet` instead of `.venv/bin/flet`. The other versions still follow from
+the `flet-cli` version. Each Flet upgrade then needs a merge request to fdroiddata
+that changes this version, because F-Droid's update bot copies build entries as
+they are.
 
 ### Source libraries
 
-`srclibs` are git repositories that F-Droid clones next to your app, at the tag or
-commit given after `@`. Each needs a file in fdroiddata's `srclibs` directory, for
-example `srclibs/pybuild.yml`:
+`srclibs` are git repositories that F-Droid clones next to your app, at the branch,
+tag or commit given after `@`. Each needs a file in fdroiddata's `srclibs` directory,
+named after it, for example `srclibs/python-build.yml`:
 
 ```yaml
 RepoType: git
 Repo: https://github.com/flet-dev/python-build.git
 ```
 
-| Name | Repository | Version to use |
-|---|---|---|
-| `flutter` | `https://github.com/flutter/flutter.git` | the Flutter version that `flet --version` prints for the `flet-cli` version the recipe installs |
-| `pybuild` | `https://github.com/flet-dev/python-build.git` | `python_build_release_date` in serious_python's `android/python_versions.properties` |
-| `dartbridge` | `https://github.com/flet-dev/dart-bridge.git` | `v` + `dart_bridge_version` from the same file |
-| `pydeps` | `https://github.com/beeware/cpython-android-source-deps.git` | a recent commit; it builds the libraries CPython needs |
+| Name | Repository |
+|---|---|
+| `flutter` | `https://github.com/flutter/flutter.git` |
+| `python-build` | `https://github.com/flet-dev/python-build.git` |
+| `dart-bridge` | `https://github.com/flet-dev/dart-bridge.git` |
+| `cpython-android-source-deps` | `https://github.com/beeware/cpython-android-source-deps.git` |
 
-fdroiddata already has a `flutter` srclib, so you don't add that one.
-`python_versions.properties` is in the serious_python version that your Flet
-release's `flet build` template depends on. The same file gives the full Python
-version (`3.14.full_version`) to pass to `build-from-source.sh`.
+fdroiddata has a `flutter` srclib. If it doesn't have the other three yet, add their
+files in the merge request that adds your app.
+
+F-Droid clones `flutter` at its `stable` branch and the python-build and dart-bridge
+repositories at `main`. The build then checks out the versions your `flet-cli`
+expects, the way fdroiddata's
+[Flutter template](https://gitlab.com/fdroid/fdroiddata/-/blob/master/templates/build-flutter.yml)
+checks out the Flutter version of a Flutter app.
 
 ### Build steps
 
-`sudo` installs the Debian packages that building CPython needs.
-
-`build-from-source.sh` compiles CPython for Android, together with the libraries it
-links against (OpenSSL, SQLite, libffi, bzip2, xz and zstd), from their source
-code. It also builds a Python for the build machine, which `flet build` uses to
-install your app's packages. This is the slowest step: count on 20 minutes or more
-per ABI. `android/build.sh` in dart-bridge then compiles the library that connects that
-Python to Flutter.
-
-The exports point `flet build` at those builds:
+The exports point `flet build` at the builds from source:
 
 | Variable | Replaces |
 |---|---|
@@ -162,40 +202,240 @@ package index, so keep `msgpack` out of the `source_packages` setting in your
 `pyproject.toml` lists packages there, repeat them after `msgpack`. Add any other
 pure-Python package that PyPI has only as a source distribution the same way.
 
-F-Droid checks that the APK's version code and name match the build entry's
-`versionCode` and `versionName`. In build commands it replaces `$$VERCODE$$` and
-`$$VERSION$$` with those values, so `--build-number $$VERCODE$$` and
-`--build-version $$VERSION$$` give the APK the same ones.
+### Choosing ABIs
 
-### Other ABIs
+Android phones have different CPUs, and native code, such as Python, is compiled
+separately for each CPU family, or [ABI](https://developer.android.com/ndk/guides/abis).
+A normal `flet build apk` downloads Flet's prebuilt Python for all three
+[supported ABIs](android.md#supported-target-architectures) and puts them in one
+APK. In an F-Droid build, Python is compiled from source before `flet build` runs,
+once for each ABI. `flet build` needs a Python build for every ABI it targets, so the
+recipe passes the ABIs it built to `--arch`. Without `--arch`, `flet build` would
+look for all three.
 
-There are two ways to support more ABIs, such as `armeabi-v7a` for older 32-bit
-phones and `x86_64` for Chromebooks and emulators.
+Each ABI adds about 20 minutes to the build and about 50 MB to the APK.
+`arm64-v8a` runs on nearly all phones sold in recent years, so the recipe builds only
+that one. To also support older 32-bit phones (`armeabi-v7a`) and Chromebooks and
+emulators (`x86_64`), choose one of two ways:
 
-**One APK per ABI.** Add a build entry for each ABI. Each entry is the recipe above
-with that ABI in both scripts, in the paths that contain it and in `--arch`, and
-with its own `versionCode`. F-Droid offers each device the APK with the highest
-`versionCode` that the device can run, so give 64-bit ABIs higher version codes
-than 32-bit ones. For example, append a digit to your app's version code: 1 for
-`armeabi-v7a`, 2 for `x86_64` and 3 for `arm64-v8a`. F-Droid's `VercodeOperation`
-field tells its update checker how to compute each one. Users download only the ABI
-their device needs.
+| | One APK per ABI | One APK for all ABIs |
+|---|---|---|
+| Build entries per version | three, one per ABI | one |
+| Build time | about 30 minutes per entry | about 70 minutes |
+| What users download | one ABI, about 55 MB | all three ABIs, about 150 MB |
+| Version codes | one per ABI | one |
 
-**One APK for all ABIs.** Run both scripts once for each ABI, and list every ABI in
-`--arch`:
+**One APK per ABI.** Add a build entry for each ABI: a copy of the entry above with
+another `abi=` and its own `versionCode`. fdroiddata's Flutter template does the
+same. F-Droid offers each device the APK with the highest `versionCode` that the
+device can run, so give 64-bit ABIs higher version codes than 32-bit ones. For
+example, append a digit to your app's version code: 1 for `armeabi-v7a`, 2 for
+`x86_64` and 3 for `arm64-v8a`.
+[`VercodeOperation`](https://f-droid.org/docs/Build_Metadata_Reference/#vercodeoperation) tells F-Droid's update checker how to
+compute each one.
+
+<details>
+<summary>Recipe for three ABIs, one APK each</summary>
 
 ```yaml
-      - for abi in arm64-v8a armeabi-v7a x86_64; do
-          NDK_HOME=$$NDK$$ DEPS_SRC=$$pydeps$$ $$pybuild$$/android/build-from-source.sh 3.14.10 $abi &&
-          NDK_HOME=$$NDK$$ $$dartbridge$$/android/build.sh $$pybuild$$/android/install/android/$abi/python-3.14.10 $abi $$dartbridge$$/dist
-          || exit 1; done
-      # ...the exports and the venv as above...
-      - .venv/bin/flet build apk --yes --no-rich-output --arch arm64-v8a armeabi-v7a x86_64
-        --source-packages msgpack --build-number $$VERCODE$$ --build-version $$VERSION$$
+Builds:
+  - versionName: 1.0.0
+    versionCode: 11
+    commit: v1.0.0
+    sudo:
+      - apt-get update
+      - apt-get install -y python3-venv jq build-essential pkg-config zlib1g-dev libssl-dev
+        libffi-dev libbz2-dev liblzma-dev libsqlite3-dev libzstd-dev uuid-dev wget
+        zip
+    output: build/apk/*.apk
+    srclibs:
+      - flutter@stable
+      - python-build@main
+      - dart-bridge@main
+      - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45
+    build:
+      - abi=armeabi-v7a
+      - python3 -m venv .tools
+      - .tools/bin/pip install uv
+      - .tools/bin/uv sync --frozen --no-python-downloads
+      - versions=$(.venv/bin/flet --version --json)
+      - git -C $$flutter$$ checkout -f $(echo "$versions" | jq -r .flutter)
+      - git -C $$python-build$$ checkout -f $(echo "$versions" | jq -r .python_build)
+      - manifest=$$python-build$$/manifest.json
+      - python=$(jq -r '.pythons[.default_python_version].full_version' $manifest)
+      - git -C $$dart-bridge$$ checkout -f v$(jq -r .dart_bridge_version $manifest)
+      - NDK_HOME=$$NDK$$ DEPS_SRC=$$cpython-android-source-deps$$ $$python-build$$/android/build-from-source.sh
+        $python $abi
+      - NDK_HOME=$$NDK$$ $$dart-bridge$$/android/build.sh $$python-build$$/android/install/android/$abi/python-$python
+        $abi $$dart-bridge$$/dist
+      - export SERIOUS_PYTHON_BUILD_DIST=$$python-build$$/android/dist
+      - export SERIOUS_PYTHON_DART_BRIDGE_DIST=$$dart-bridge$$/dist
+      - export SERIOUS_PYTHON_HOST_PYTHON=$$python-build$$/android/build/hostpython-$python/bin/python
+      - export SERIOUS_PYTHON_MOBILE_INDEX_URL=
+      - export FLET_PYTHON_BUILD_MANIFEST=$manifest
+      - export MSGPACK_PUREPYTHON=1
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - export PATH=$$flutter$$/bin:$PATH
+      - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+      - export ANDROID_NDK_ROOT=$$NDK$$
+      - flutter config --no-analytics
+      - .venv/bin/flet build apk --yes --no-rich-output --arch $abi --source-packages
+        msgpack --build-number $$VERCODE$$ --build-version $$VERSION$$
+    ndk: r28c
+
+  - versionName: 1.0.0
+    versionCode: 12
+    commit: v1.0.0
+    sudo:
+      - apt-get update
+      - apt-get install -y python3-venv jq build-essential pkg-config zlib1g-dev libssl-dev
+        libffi-dev libbz2-dev liblzma-dev libsqlite3-dev libzstd-dev uuid-dev wget
+        zip
+    output: build/apk/*.apk
+    srclibs:
+      - flutter@stable
+      - python-build@main
+      - dart-bridge@main
+      - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45
+    build:
+      - abi=x86_64
+      - python3 -m venv .tools
+      - .tools/bin/pip install uv
+      - .tools/bin/uv sync --frozen --no-python-downloads
+      - versions=$(.venv/bin/flet --version --json)
+      - git -C $$flutter$$ checkout -f $(echo "$versions" | jq -r .flutter)
+      - git -C $$python-build$$ checkout -f $(echo "$versions" | jq -r .python_build)
+      - manifest=$$python-build$$/manifest.json
+      - python=$(jq -r '.pythons[.default_python_version].full_version' $manifest)
+      - git -C $$dart-bridge$$ checkout -f v$(jq -r .dart_bridge_version $manifest)
+      - NDK_HOME=$$NDK$$ DEPS_SRC=$$cpython-android-source-deps$$ $$python-build$$/android/build-from-source.sh
+        $python $abi
+      - NDK_HOME=$$NDK$$ $$dart-bridge$$/android/build.sh $$python-build$$/android/install/android/$abi/python-$python
+        $abi $$dart-bridge$$/dist
+      - export SERIOUS_PYTHON_BUILD_DIST=$$python-build$$/android/dist
+      - export SERIOUS_PYTHON_DART_BRIDGE_DIST=$$dart-bridge$$/dist
+      - export SERIOUS_PYTHON_HOST_PYTHON=$$python-build$$/android/build/hostpython-$python/bin/python
+      - export SERIOUS_PYTHON_MOBILE_INDEX_URL=
+      - export FLET_PYTHON_BUILD_MANIFEST=$manifest
+      - export MSGPACK_PUREPYTHON=1
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - export PATH=$$flutter$$/bin:$PATH
+      - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+      - export ANDROID_NDK_ROOT=$$NDK$$
+      - flutter config --no-analytics
+      - .venv/bin/flet build apk --yes --no-rich-output --arch $abi --source-packages
+        msgpack --build-number $$VERCODE$$ --build-version $$VERSION$$
+    ndk: r28c
+
+  - versionName: 1.0.0
+    versionCode: 13
+    commit: v1.0.0
+    sudo:
+      - apt-get update
+      - apt-get install -y python3-venv jq build-essential pkg-config zlib1g-dev libssl-dev
+        libffi-dev libbz2-dev liblzma-dev libsqlite3-dev libzstd-dev uuid-dev wget
+        zip
+    output: build/apk/*.apk
+    srclibs:
+      - flutter@stable
+      - python-build@main
+      - dart-bridge@main
+      - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45
+    build:
+      - abi=arm64-v8a
+      - python3 -m venv .tools
+      - .tools/bin/pip install uv
+      - .tools/bin/uv sync --frozen --no-python-downloads
+      - versions=$(.venv/bin/flet --version --json)
+      - git -C $$flutter$$ checkout -f $(echo "$versions" | jq -r .flutter)
+      - git -C $$python-build$$ checkout -f $(echo "$versions" | jq -r .python_build)
+      - manifest=$$python-build$$/manifest.json
+      - python=$(jq -r '.pythons[.default_python_version].full_version' $manifest)
+      - git -C $$dart-bridge$$ checkout -f v$(jq -r .dart_bridge_version $manifest)
+      - NDK_HOME=$$NDK$$ DEPS_SRC=$$cpython-android-source-deps$$ $$python-build$$/android/build-from-source.sh
+        $python $abi
+      - NDK_HOME=$$NDK$$ $$dart-bridge$$/android/build.sh $$python-build$$/android/install/android/$abi/python-$python
+        $abi $$dart-bridge$$/dist
+      - export SERIOUS_PYTHON_BUILD_DIST=$$python-build$$/android/dist
+      - export SERIOUS_PYTHON_DART_BRIDGE_DIST=$$dart-bridge$$/dist
+      - export SERIOUS_PYTHON_HOST_PYTHON=$$python-build$$/android/build/hostpython-$python/bin/python
+      - export SERIOUS_PYTHON_MOBILE_INDEX_URL=
+      - export FLET_PYTHON_BUILD_MANIFEST=$manifest
+      - export MSGPACK_PUREPYTHON=1
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - export PATH=$$flutter$$/bin:$PATH
+      - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+      - export ANDROID_NDK_ROOT=$$NDK$$
+      - flutter config --no-analytics
+      - .venv/bin/flet build apk --yes --no-rich-output --arch $abi --source-packages
+        msgpack --build-number $$VERCODE$$ --build-version $$VERSION$$
+    ndk: r28c
 ```
 
-Each ABI adds about 20 minutes to the build and its own copy of Python to the APK,
-so this APK is about twice as large with two ABIs.
+</details>
+
+**One APK for all ABIs.** Build Python and dart-bridge once for each ABI in a loop,
+and pass every ABI to `--arch`. F-Droid stops a build after 2 hours by default. If
+your build gets close, raise the limit with the build entry's
+[`timeout`](https://f-droid.org/docs/Build_Metadata_Reference/#build_timeout), in seconds.
+
+<details>
+<summary>Recipe for three ABIs in one APK</summary>
+
+```yaml
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    sudo:
+      - apt-get update
+      - apt-get install -y python3-venv jq build-essential pkg-config zlib1g-dev libssl-dev
+        libffi-dev libbz2-dev liblzma-dev libsqlite3-dev libzstd-dev uuid-dev wget
+        zip
+    output: build/apk/*.apk
+    srclibs:
+      - flutter@stable
+      - python-build@main
+      - dart-bridge@main
+      - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45
+    build:
+      - abis="arm64-v8a armeabi-v7a x86_64"
+      - python3 -m venv .tools
+      - .tools/bin/pip install uv
+      - .tools/bin/uv sync --frozen --no-python-downloads
+      - versions=$(.venv/bin/flet --version --json)
+      - git -C $$flutter$$ checkout -f $(echo "$versions" | jq -r .flutter)
+      - git -C $$python-build$$ checkout -f $(echo "$versions" | jq -r .python_build)
+      - manifest=$$python-build$$/manifest.json
+      - python=$(jq -r '.pythons[.default_python_version].full_version' $manifest)
+      - git -C $$dart-bridge$$ checkout -f v$(jq -r .dart_bridge_version $manifest)
+      - for abi in $abis; do NDK_HOME=$$NDK$$ DEPS_SRC=$$cpython-android-source-deps$$
+        $$python-build$$/android/build-from-source.sh $python $abi && NDK_HOME=$$NDK$$
+        $$dart-bridge$$/android/build.sh $$python-build$$/android/install/android/$abi/python-$python
+        $abi $$dart-bridge$$/dist || exit 1; done
+      - export SERIOUS_PYTHON_BUILD_DIST=$$python-build$$/android/dist
+      - export SERIOUS_PYTHON_DART_BRIDGE_DIST=$$dart-bridge$$/dist
+      - export SERIOUS_PYTHON_HOST_PYTHON=$$python-build$$/android/build/hostpython-$python/bin/python
+      - export SERIOUS_PYTHON_MOBILE_INDEX_URL=
+      - export FLET_PYTHON_BUILD_MANIFEST=$manifest
+      - export MSGPACK_PUREPYTHON=1
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - export PATH=$$flutter$$/bin:$PATH
+      - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+      - export ANDROID_NDK_ROOT=$$NDK$$
+      - flutter config --no-analytics
+      - .venv/bin/flet build apk --yes --no-rich-output --arch $abis --source-packages
+        msgpack --build-number $$VERCODE$$ --build-version $$VERSION$$
+    ndk: r28c
+```
+
+</details>
+
+Leave [`--split-per-abi`](android.md#split-apk-per-abi) off, in both ways. It gives
+each APK a version code of 1000 × n + `versionCode`, where n is 1 for
+`armeabi-v7a`, 2 for `arm64-v8a` and 4 for `x86_64`, so the APK no longer matches
+the build entry's `versionCode`. `--arch` already limits the APK to the ABIs you
+built.
 
 ## Testing the recipe
 
@@ -203,3 +443,9 @@ Run the recipe with F-Droid's own tools before you submit it. fdroiddata's
 [contributing guide](https://gitlab.com/fdroid/fdroiddata/-/blob/master/CONTRIBUTING.md)
 explains how to build an app locally with `fdroid build` and how to open the merge
 request.
+
+fdroiddata's CI runs `fdroid lint` and `fdroid rewritemeta` on your recipe.
+`rewritemeta` rewrites a recipe in F-Droid's own format, which also removes
+comments, and CI fails when it would change your file. Run
+`fdroid rewritemeta com.example.myapp` before you commit, and commit its result. The
+recipes on this page are in that format.
