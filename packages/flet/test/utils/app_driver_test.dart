@@ -97,6 +97,33 @@ Map<String, dynamic> _form() => {
       ],
     };
 
+/// A list of [n] buttons, 50 pixels each, built lazily.
+Map<String, dynamic> _list(int n, {bool reverse = false}) => {
+      '_c': 'ListView',
+      '_i': 1,
+      'item_extent': 50,
+      if (reverse) 'reverse': true,
+      'controls': [
+        for (var i = 0; i < n; i++)
+          {
+            '_c': 'FilledButton',
+            '_i': 100 + i,
+            'content': 'Item $i',
+            'on_click': true,
+          },
+      ],
+    };
+
+ScrollPosition _position(WidgetTester tester) =>
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+
+Future<Map<String, dynamic>> _step(
+        WidgetTester tester, Map<String, dynamic> step,
+        {String pointer = 'touch'}) async =>
+    ((await _run(tester, _driver().act([step], pointer: pointer)))['steps']
+            as List)
+        .single as Map<String, dynamic>;
+
 void main() {
   testWidgets('describe lists what is on screen, not layout', (tester) async {
     await _pump(tester, _form());
@@ -385,5 +412,175 @@ void main() {
     for (final c in hint) {
       expect(c['covered'], isNull);
     }
+  });
+
+  testWidgets('describe lists scrolling areas with content to show',
+      (tester) async {
+    await _pump(tester, _list(100));
+    final areas = _driver().describe()['scrollables'] as List;
+    expect(areas, [
+      {
+        'id': 1,
+        'type': 'ListView',
+        'axis': 'vertical',
+        'rect': [0, 0, 800, 600],
+        'before': 0,
+        'after': 4400,
+      }
+    ]);
+    // Nothing to scroll: nothing listed.
+    await _pump(tester, _form());
+    expect(_driver().describe()['scrollables'], isEmpty);
+  });
+
+  testWidgets('scroll by dy moves the list, up to its ends', (tester) async {
+    await _pump(tester, _list(100));
+    var step = await _step(tester, {'action': 'scroll', 'dy': 300});
+    expect(step['status'], 'ok');
+    expect(step['target'], {'id': 1, 'type': 'ListView'});
+    expect(step['scrolled'], 300);
+    expect(step['before'], 300);
+    expect(_position(tester).pixels, 300);
+
+    step = await _step(tester, {'action': 'scroll', 'dy': -1000});
+    expect(step['scrolled'], -300);
+    expect(step['before'], 0);
+  });
+
+  testWidgets(
+      'scroll on a reversed list: positive dy still shows what is below',
+      (tester) async {
+    await _pump(tester, _list(100, reverse: true));
+    var areas = _driver().describe()['scrollables'] as List;
+    expect(areas.single['before'], 4400);
+    expect(areas.single['after'], 0);
+    final step = await _step(tester, {'action': 'scroll', 'dy': -300});
+    expect(step['scrolled'], -300);
+    expect(step['before'], 4100);
+    expect(step['after'], 300);
+  });
+
+  testWidgets('scroll to pages a lazy list until the target is built',
+      (tester) async {
+    final backend = await _pump(tester, _list(100));
+    final result = await _run(
+        tester,
+        _driver().act([
+          {
+            'action': 'scroll',
+            'to': {'text': 'Item 80'}
+          },
+          {
+            'action': 'tap',
+            'target': {'text': 'Item 80'}
+          },
+        ]));
+    final steps = result['steps'] as List;
+    expect(steps[0]['status'], 'ok');
+    expect(steps[0]['target']['id'], 180);
+    expect(steps[1]['status'], 'ok');
+    expect(backend.events.map((e) => (e.$1, e.$2)), contains((180, 'click')));
+    // In the middle of the list's viewport.
+    final item = (_driver().describe()['controls'] as List)
+        .firstWhere((c) => c['id'] == 180);
+    expect((item['rect'][1] as num) + 25, closeTo(300, 1));
+  });
+
+  testWidgets('scroll to a missing target leaves the list where it was',
+      (tester) async {
+    await _pump(tester, _list(100));
+    await _step(tester, {'action': 'scroll', 'dy': 500});
+    final step = await _step(tester, {
+      'action': 'scroll',
+      'to': {'text': 'Nope'}
+    });
+    expect(step['status'], 'not_found');
+    expect(step['searched'], {'id': 1, 'type': 'ListView'});
+    expect(_position(tester).pixels, 500);
+  });
+
+  testWidgets('scroll to a control a scrolling column has built',
+      (tester) async {
+    await _pump(tester, {
+      '_c': 'Column',
+      '_i': 1,
+      'scroll': 'auto',
+      'controls': [
+        for (var i = 0; i < 40; i++)
+          {
+            '_c': 'FilledButton',
+            '_i': 100 + i,
+            'content': 'Item $i',
+            'on_click': true,
+          },
+      ],
+    });
+    List ids() =>
+        (_driver().describe()['controls'] as List).map((c) => c['id']).toList();
+    expect(ids(), isNot(contains(135)));
+    final step = await _step(tester, {
+      'action': 'scroll',
+      'to': {'text': 'Item 35'}
+    });
+    expect(step['status'], 'ok');
+    expect(ids(), contains(135));
+  });
+
+  testWidgets('scroll with nothing to scroll fails', (tester) async {
+    await _pump(tester, _form());
+    final step = await _step(tester, {'action': 'scroll', 'dy': 100});
+    expect(step['status'], 'not_found');
+    expect(step['error'], 'Nothing on screen scrolls vertically.');
+  });
+
+  testWidgets('a touch drag scrolls a list and does not fling', (tester) async {
+    await _pump(tester, _list(100));
+    final step = await _step(tester, {
+      'action': 'drag',
+      'target': {'text': 'Item 5'},
+      'dy': -200,
+    });
+    expect(step['status'], 'ok');
+    expect(step['point'], [400, 275]);
+    expect(step['to'], [400, 75]);
+    final after = _position(tester).pixels;
+    // The touch slop is taken before the list moves.
+    expect(after, inInclusiveRange(150, 200));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_position(tester).pixels, after);
+  });
+
+  testWidgets('drag moves a slider', (tester) async {
+    final backend = await _pump(tester, {
+      '_c': 'Slider',
+      '_i': 1,
+      'min': 0,
+      'max': 100,
+      'value': 0,
+      'on_change': true,
+    });
+    final step = await _step(tester, {
+      'action': 'drag',
+      'target': {'type': 'Slider'},
+      'dx': 200,
+    });
+    expect(step['status'], 'ok');
+    final changes =
+        backend.events.where((e) => e.$1 == 1 && e.$2 == 'change').toList();
+    expect(changes, isNotEmpty);
+    expect(changes.last.$3 as num, greaterThan(50));
+  });
+
+  testWidgets('drag needs a target or a point, and a distance', (tester) async {
+    await _pump(tester, _list(10));
+    expect((await _step(tester, {'action': 'drag', 'dy': 10}))['error'],
+        'drag needs a target, or x and y.');
+    expect(
+        (await _step(tester, {
+          'action': 'drag',
+          'x': 10,
+          'y': 10,
+        }))['error'],
+        'drag needs dx or dy.');
   });
 }
