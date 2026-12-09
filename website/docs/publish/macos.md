@@ -443,8 +443,9 @@ sign your app with a **Developer ID Application** certificate and [notarize](#no
    security find-identity -v -p codesigning
    ```
 
-3. Only to ship an [installer package](#distributing) directly to your users: a
-   **Developer ID Installer** certificate, created and installed the same way.
+3. Only to ship an [installer package](?distribution=pkg#distributing)
+   directly to your users: a **Developer ID Installer** certificate, created
+   and installed the same way.
    It is not the *Mac Installer Distribution* certificate, which signs
    [Mac App Store](#creating-the-distribution-certificates) packages. Verify
    with:
@@ -751,7 +752,7 @@ log, which lists the exact offending files.
 ship it as a single downloadable file: a **DMG** (recommended), a zip
 archive, or an installer package (`.pkg`).
 
-<Tabs>
+<Tabs queryString="distribution">
 <TabItem value="dmg" label="DMG">
 First, create the image — plain, or with a custom Finder look:
 
@@ -1059,9 +1060,10 @@ scrutinized by App Review. Notarization does **not** apply to store
 submissions — the `app-store` [lane](#distribution-lanes) never notarizes.
 
 This `.pkg` is only for uploading to App Store Connect: users get the app
-from the store, never from the file itself. To
-give users a `.pkg` they download and install, build an
-[installer package](#distributing) for direct distribution instead.
+from the store, never from the file itself. To give users a `.pkg` they
+download and install, build an
+[installer package](?distribution=pkg#distributing) for direct distribution
+instead.
 
 ### Store prerequisites
 
