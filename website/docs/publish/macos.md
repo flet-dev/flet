@@ -443,8 +443,11 @@ sign your app with a **Developer ID Application** certificate and [notarize](#no
    security find-identity -v -p codesigning
    ```
 
-3. Only to ship an [installer package](#distributing): a **Developer ID Installer**
-   certificate, created and installed the same way. Verify with:
+3. Only to ship an [installer package](#distributing) directly to your users: a
+   **Developer ID Installer** certificate, created and installed the same way.
+   It is not the *Mac Installer Distribution* certificate, which signs
+   [Mac App Store](#creating-the-distribution-certificates) packages. Verify
+   with:
 
    ```bash
    security find-identity -v -p basic
@@ -856,6 +859,14 @@ through a few pages and puts the app into **Applications**. Choose it when your
 users expect a guided install, or when an MDM tool (Jamf, Intune, Kandji)
 deploys your app: they take `.pkg` files.
 
+:::info[Not the Mac App Store package]
+This package goes straight to your users, like a DMG or a zip archive. The
+[Mac App Store](#mac-app-store) takes a different `.pkg`, which
+`flet build macos` makes for you and which you upload to App Store Connect.
+The two are signed with different certificates, and neither one can stand in
+for the other.
+:::
+
 Signing a package takes a second certificate, **Developer ID Installer**
 (see the [code signing prerequisites](#code-signing)). Build the app with the
 [`developer-id` lane](#distribution-lanes) first, so the app inside the package
@@ -1046,6 +1057,11 @@ exception entitlement (`com.apple.security.cs.*`, including the defaults)
 is stripped: they are meaningless without the hardened runtime and
 scrutinized by App Review. Notarization does **not** apply to store
 submissions — the `app-store` [lane](#distribution-lanes) never notarizes.
+
+This `.pkg` is only for uploading to App Store Connect: users get the app
+from the store, never from the file itself. To
+give users a `.pkg` they download and install, build an
+[installer package](#distributing) for direct distribution instead.
 
 ### Store prerequisites
 
