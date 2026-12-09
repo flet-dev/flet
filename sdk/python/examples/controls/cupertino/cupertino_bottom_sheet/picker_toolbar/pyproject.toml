@@ -1,0 +1,27 @@
+[project]
+name = "cupertino-bottom-sheet-picker-toolbar"
+version = "1.0.0"
+description = "Shows a CupertinoDatePicker under a Cancel/Done toolbar in a CupertinoBottomSheet and displays the chosen date."
+requires-python = ">=3.10"
+keywords = ["cupertino", "bottom sheet", "date picker", "toolbar", "dialog"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Dialogs/CupertinoBottomSheet"]
+
+[tool.flet.metadata]
+title = "Picker with a toolbar"
+docs_intro = "A [`height`][flet.CupertinoBottomSheet.height] places the content on a sheet, so it can hold any layout: here a [`CupertinoDatePicker`][flet.CupertinoDatePicker] under a Cancel/Done toolbar. Done shows the chosen date and closes the sheet; Cancel only closes it."
+controls = ["SafeArea", "Column", "Text", "CupertinoFilledButton", "CupertinoBottomSheet", "Row", "CupertinoButton", "CupertinoDatePicker"]
+layout_pattern = "dialog-flow"
+complexity = "basic"
+features = ["bottom sheet", "date picker", "toolbar", "open dialog", "close dialog"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"

@@ -72,6 +72,7 @@ def _render_gradle(cmd, pyproject=None, split_per_abi=False, **options):
                 "android_excluded_abis": [],
                 "android_signing": False,
                 "target_arch": [],
+                "web_auth": {"callback_scheme": None},
                 **options,
             },
         }
@@ -946,6 +947,9 @@ class TestGradleProperties:
         """Without settings, the properties the template used to hardcode apply."""
         properties = _cli_command().get_android_gradle_properties()
         assert properties["android.useAndroidX"] == "true"
+        assert properties["android.newDsl"] == "false"
+        assert properties["android.builtInKotlin"] == "false"
+        assert properties["android.r8.strictFullModeForKeepRules"] == "false"
         assert properties["kotlin.incremental"] == "false"
         assert properties["org.gradle.jvmargs"].startswith("-Xmx8G ")
 

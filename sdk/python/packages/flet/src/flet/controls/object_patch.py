@@ -38,6 +38,10 @@ from enum import Enum
 from typing import Any, Optional
 
 from flet.controls.keys import Key
+from flet.controls.value_types import frozen_error
+from flet.messaging.protocol import check_set_items
+from flet.utils.sets import same_items, sorted_set_items
+from flet.utils.snapshots import copy_containers
 
 logger = logging.getLogger("flet_object_patch")
 logger.setLevel(logging.INFO)
@@ -180,7 +184,7 @@ def _control_setattr(obj: Any, name: str, value: Any) -> None:
             pass
         else:
             if hasattr(obj, "_frozen"):
-                raise RuntimeError("Frozen controls cannot be updated.") from None
+                raise frozen_error(obj, name) from None
             # Track changes for plain-dataclass scalar fields.
             changes = getattr(obj, "__changes", None)
             if changes is not None:
@@ -450,24 +454,24 @@ class DiffBuilder:
     def _update_list_snapshot(
         snapshots: dict[Any, list[Any]], key: Any, value: list[Any]
     ) -> None:
-        """Store or refresh a shallow snapshot of a list field."""
+        """Store or refresh the snapshot of a list field, see `copy_containers()`."""
         snap = snapshots.get(key)
         if snap is None:
-            snapshots[key] = value[:]
+            snapshots[key] = copy_containers(value)
             return
-        snap[:] = value
+        snap[:] = copy_containers(value)
 
     @staticmethod
     def _update_dict_snapshot(
         snapshots: dict[Any, dict[Any, Any]], key: Any, value: dict[Any, Any]
     ) -> None:
-        """Store or refresh a shallow snapshot of a dictionary field."""
+        """Store or refresh the snapshot of a dict field, see `copy_containers()`."""
         snap = snapshots.get(key)
         if snap is None:
-            snapshots[key] = value.copy()
+            snapshots[key] = copy_containers(value)
             return
         snap.clear()
-        snap.update(value)
+        snap.update(copy_containers(value))
 
     def teardown(self) -> None:
         """Break cycles and release strong references to allow GC."""
@@ -1151,19 +1155,17 @@ class DiffBuilder:
             and isinstance(parent, self.control_cls)
             and parent.is_isolated()
             and parent != self.dst_doc
+            # In a frozen diff, value objects such as `margin` are the isolated
+            # control's own properties, set by the component rendering it.
+            and (not frozen or isinstance(dst, self.control_cls))
         ):
             return  # do not update isolated control's children
 
         if self.control_cls and isinstance(dst, self.control_cls):
             if frozen and hasattr(src, "_i"):
-                dst._migrate_state(src)
+                dst._migrate_state_safe(src)
                 if not hasattr(dst, "_initialized"):
-                    orig_frozen = getattr(dst, "_frozen", None)
-                    if orig_frozen is not None:
-                        del dst._frozen
-                    dst.build()
-                    if orig_frozen is not None:
-                        object.__setattr__(dst, "_frozen", orig_frozen)
+                    dst._build_safe()
                     object.__setattr__(dst, "_initialized", True)
                 # Reconciled controls are fresh Python objects that take over
                 # the logical identity (_i) of their predecessor.  Two things
@@ -1214,6 +1216,9 @@ class DiffBuilder:
                     # snapshot from __prev_*, then update the snapshot.
                     # They are popped from __prev_* so the loops below do not
                     # re-process them.
+                    if isinstance(raw, (set, frozenset)):
+                        self._compare_set_field(path, field_name, raw, prev_lists)
+                        continue
                     if isinstance(raw, list):
                         old = prev_lists.pop(field_name, [])
                         self._compare_values(dst, path, field_name, old, raw, frozen)
@@ -1286,6 +1291,9 @@ class DiffBuilder:
             for field_name, old in list(prev_lists.items()):
                 processed_structural_fields.add(field_name)
                 new = getattr(dst, field_name)
+                if isinstance(new, (set, frozenset)):
+                    self._compare_set_field(path, field_name, new, prev_lists)
+                    continue
                 if not isinstance(new, list):
                     del prev_lists[field_name]
                 self._compare_values(dst, path, field_name, old, new, frozen)
@@ -1337,7 +1345,10 @@ class DiffBuilder:
                     ):
                         continue
                     new = getattr(dst, field_name)
-                    if isinstance(new, list) and len(new) > 0:
+                    if isinstance(new, (set, frozenset)):
+                        # Even an empty set: the client has no value for it.
+                        self._compare_set_field(path, field_name, new, prev_lists)
+                    elif isinstance(new, list) and len(new) > 0:
                         self._compare_values(dst, path, field_name, None, new, frozen)
                         self._update_list_snapshot(prev_lists, field_name, new)
                     elif isinstance(new, dict) and len(new) > 0:
@@ -1378,6 +1389,7 @@ class DiffBuilder:
                     old = src_vals.get(fname, default)
                     new = dst_vals.get(fname, default)
                     if old is new:
+                        self._set_retained_parent(new, dst)
                         continue
                     # A child control that compares equal to its predecessor
                     # is still a *different instance* that must be reconciled:
@@ -1409,6 +1421,37 @@ class DiffBuilder:
                         self._compare_values(dst, path, field.name, old, new, frozen)
             self._dataclass_removed(src)
             self._dataclass_added(dst, parent, frozen)
+
+    def _compare_set_field(
+        self,
+        path: list[Any],
+        field_name: str,
+        value: Any,
+        prev_lists: dict[Any, list[Any]],
+    ) -> None:
+        """
+        Replaces a set field on the client when its items changed.
+
+        A set is sent as a whole, as a sorted list. Its snapshot in `prev_lists` is
+        the list the client holds, which may be in another order after the client
+        changed it, so the items are compared rather than the order. A missing
+        snapshot means the client has no value, so even an empty set is sent.
+
+        Args:
+            path: Path of the object that owns the field.
+            field_name: Name of the field.
+            value: The field's set or frozenset.
+            prev_lists: The owner's list snapshots, updated in place.
+
+        Raises:
+            MsgpackEncodeError: If the changed set holds a dataclass or a control.
+        """
+        old = prev_lists.get(field_name)
+        new = sorted_set_items(value)
+        if old is None or not same_items(old, new):
+            check_set_items(value)
+            self._item_replaced(path, field_name, new)
+            prev_lists[field_name] = new
 
     def _compare_values(
         self,
@@ -1524,6 +1567,23 @@ class DiffBuilder:
                     self._update_dict_snapshot(prev_dicts, key, dst)
                 if dataclasses.is_dataclass(dst) and key is not None:
                     prev_classes[key] = dst
+
+    def _set_retained_parent(self, value: Any, parent: Any) -> None:
+        """Make `parent` the parent of the controls in a value kept across a render."""
+        control_cls = self.control_cls
+        if control_cls is None:
+            return
+        if isinstance(value, control_cls):
+            value._parent = weakref.ref(parent)
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                self._set_retained_parent(item, parent)
+        elif isinstance(value, dict):
+            for item in value.values():
+                self._set_retained_parent(item, parent)
+        elif (values := getattr(value, "_values", None)) is not None:
+            for item in values.values():
+                self._set_retained_parent(item, parent)
 
     def _holds_control(self, value: Any) -> bool:
         """Return whether `value` is a control or a list/dict holding controls."""
@@ -1657,7 +1717,7 @@ class DiffBuilder:
                     and getattr(state, "mounted", False)
                 )
                 if not configure_setattr_only and not retained:
-                    item.build()
+                    item._build_safe()
                     item._before_update_safe()
                     object.__setattr__(item, "_initialized", True)
                 yield item
@@ -1672,10 +1732,16 @@ class DiffBuilder:
                     if self.control_cls and isinstance(item, self.control_cls)
                     else parent
                 )
+                # An isolated control owns its children: diffing its parent
+                # never reconciles them, so they stay mutable and the control
+                # can update them itself, even if a component renders it.
+                child_frozen = frozen and not (
+                    child_parent is item and item.is_isolated()
+                )
                 for field in dataclasses.fields(item):
                     if not field.metadata.get("skip", False):
                         yield from self._configure_dataclass(
-                            getattr(item, field.name), child_parent, frozen
+                            getattr(item, field.name), child_parent, child_frozen
                         )
 
             if not frozen:

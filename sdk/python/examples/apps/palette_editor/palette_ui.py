@@ -424,7 +424,7 @@ def build_primary_button_row() -> ft.Row:
 
 def build_segmented_button() -> ft.SegmentedButton:
     return ft.SegmentedButton(
-        selected=["grid"],
+        selected={"grid"},
         segments=[
             ft.Segment(
                 value="list",

@@ -44,6 +44,8 @@ Future<_Table> _pumpTable(WidgetTester tester, Map<String, dynamic> props,
     Object? heading,
     bool textControls = false,
     Map<String, dynamic> rowProps = const {},
+    Map<String, dynamic> firstColumnProps = const {},
+    bool withRows = true,
     Set<int> selected = const {},
     Widget Function(Widget table)? scrollView}) async {
   final backend = _Backend();
@@ -55,26 +57,27 @@ Future<_Table> _pumpTable(WidgetTester tester, Map<String, dynamic> props,
       control('DataTable', {
         ...props,
         'columns': [
-          control('DataColumn', {'label': heading ?? 'A'}),
+          control('DataColumn', {'label': heading ?? 'A', ...firstColumnProps}),
           control('DataColumn', {'label': 'B'}),
         ],
-        'rows': [
-          for (var r = 0; r < rows; r++)
-            control('DataRow', {
-              ...rowProps,
-              if (selected.contains(r)) 'selected': true,
-              'cells': [
-                for (var c = 0; c < 2; c++)
-                  control('DataCell', {
-                    'content': content?.call(r, c) ??
-                        (textControls
-                            ? control('Text',
-                                {'value': text?.call(r, c) ?? 'r$r c$c'})
-                            : text?.call(r, c) ?? 'r$r c$c')
-                  })
-              ]
-            })
-        ],
+        if (withRows)
+          'rows': [
+            for (var r = 0; r < rows; r++)
+              control('DataRow', {
+                ...rowProps,
+                if (selected.contains(r)) 'selected': true,
+                'cells': [
+                  for (var c = 0; c < 2; c++)
+                    control('DataCell', {
+                      'content': content?.call(r, c) ??
+                          (textControls
+                              ? control('Text',
+                                  {'value': text?.call(r, c) ?? 'r$r c$c'})
+                              : text?.call(r, c) ?? 'r$r c$c')
+                    })
+                ]
+              })
+          ],
       }),
       backend);
 
@@ -854,5 +857,87 @@ void main() {
     table.rows.first.update({'selected': true}, shouldNotify: true);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a column width fixes the column in a short table',
+      (tester) async {
+    await _pumpTable(tester, {}, firstColumnProps: {'width': 300});
+    var a = tester.getTopLeft(find.text('A')).dx;
+    var b = tester.getTopLeft(find.text('B')).dx;
+    // The column is 300 wide with its padding: A starts after the 24 margin,
+    // B after half the column spacing (28).
+    expect(b - a, moreOrLessEquals(300 - 24 + 28));
+  });
+
+  testWidgets('a column width fixes the column in every chunk of a long table',
+      (tester) async {
+    await _pumpTable(tester, {},
+        rows: 1000,
+        firstColumnProps: {'width': 300},
+        text: (r, c) => c == 0 && r == 999 ? 'x' * 200 : 'r$r c$c');
+    var a = tester.getTopLeft(find.text('A')).dx;
+    for (var text in ['B', 'r0 c1', 'r25 c1']) {
+      expect(tester.getTopLeft(find.text(text)).dx - a,
+          moreOrLessEquals(300 - 24 + 28),
+          reason: text);
+    }
+    await _scrollTo(tester, 999 * 48);
+    expect(tester.getTopLeft(find.text('r999 c1')).dx - a,
+        moreOrLessEquals(300 - 24 + 28));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty shows under the header when there are no rows',
+      (tester) async {
+    var backend = _Backend();
+    var table = Control.fromMap({
+      '_c': 'DataTable',
+      '_i': 1,
+      'columns': [
+        {'_c': 'DataColumn', '_i': 2, 'label': 'A'},
+        {'_c': 'DataColumn', '_i': 3, 'label': 'B'},
+      ],
+      'empty': {'_c': 'Text', '_i': 4, 'value': 'No data'},
+    }, backend);
+    await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+        value: backend,
+        child: MaterialApp(
+            home: Scaffold(
+                body: SingleChildScrollView(
+                    child: ControlWidget(control: table))))));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    var header = tester.getRect(find.bySubtype<DataTable>());
+    var empty = tester.getRect(find.text('No data'));
+    expect(empty.top, moreOrLessEquals(header.bottom));
+    expect(empty.left, moreOrLessEquals(header.left));
+  });
+
+  testWidgets('a viewport placeholder lays out at the header width',
+      (tester) async {
+    await _pumpTable(
+        tester,
+        {
+          'empty': {
+            '_c': 'ListView',
+            '_i': 9999,
+            'height': 100.0,
+            'controls': []
+          },
+        },
+        rows: 0,
+        scrollView: (table) =>
+            Align(alignment: Alignment.topLeft, child: table));
+    final header = tester.getRect(find.bySubtype<DataTable>());
+    final placeholder = tester.getRect(find.byType(ListView));
+    expect(placeholder.topLeft, header.bottomLeft);
+    expect(placeholder.size, Size(header.width, 100));
+  });
+
+  testWidgets('empty is not shown while there are rows', (tester) async {
+    await _pumpTable(tester, {
+      'empty': {'_c': 'Text', '_i': 9999, 'value': 'No data'}
+    });
+    expect(find.text('No data'), findsNothing);
   });
 }

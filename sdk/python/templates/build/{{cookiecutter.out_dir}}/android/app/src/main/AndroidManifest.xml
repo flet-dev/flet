@@ -54,6 +54,27 @@
                 {% endfor %}</intent-filter>
             <!-- flet: end of activity intent filters {% endfor %} -->
         </activity>
+        <!-- flet: web auth {% set web_auth_scheme = cookiecutter._options.get('web_auth', {}).get('callback_scheme') %}{% if web_auth_scheme %} -->
+        <!-- WebAuth custom-scheme redirect (Custom Tab fallback; Auth Tab
+             does not need this filter). Scheme is the literal value resolved
+             by flet build from --web-auth-callback-scheme or
+             tool.flet.web_auth.callback_scheme, where `true` means
+             sanitize(bundle id).auth — no manifest placeholder. -->
+        <activity
+            android:name="dev.flet.flet.WebAuthRedirectActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="{{ web_auth_scheme | e }}" android:host="oauth_callback" />
+            </intent-filter>
+        </activity>
+        <!-- Build-time WebAuth scheme, read at runtime by the native plugin -->
+        <meta-data android:name="dev.flet.web_auth.callback_scheme" android:value="{{ web_auth_scheme | e }}" />
+        <!-- flet: end of web auth {% endif %} -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"

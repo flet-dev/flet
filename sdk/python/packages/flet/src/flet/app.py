@@ -106,7 +106,9 @@ def run(
             or where uploaded files should be saved.
         web_renderer: The type of web renderer to use.
         route_url_strategy: The strategy to use for generating URLs.
-        no_cdn: Whether not load CanvasKit, Pyodide, or fonts from CDN.
+        no_cdn: Whether not load CanvasKit, Pyodide, or fonts from CDN. The Rive
+            engine that `Rive` controls need is always loaded from the app's
+            own server.
         export_asgi_app: If `True`, returns a configured ASGI app instead of
             running an event loop.
 
@@ -187,6 +189,8 @@ async def run_async(
         web_renderer: Web renderer type for web-hosted mode.
         route_url_strategy: Route URL strategy (`path` or `hash`).
         no_cdn: Whether to avoid loading CanvasKit, Pyodide, and fonts from CDN.
+            The Rive engine that `Rive` controls need is always loaded from the
+            app's own server.
     """
 
     __configure_logging_from_env()
@@ -385,7 +389,7 @@ def __get_on_session_created(
             # app. Generator apps are ready after their first yielded update.
             if session.page.test and not session.page._internals.get("test_ready"):
                 session.page._internals["test_ready"] = True
-                session.page.update()
+                session.page._internal_update()
 
         logger.info("App session started")
         try:

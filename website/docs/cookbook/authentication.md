@@ -16,7 +16,9 @@ a generous free tier.
 
 Flet authentication features:
 
-* Works with Flet desktop, web and mobile apps.
+* **Web:** core [`WebAuth`](../services/webauth/index.md) (popup + `/web_auth_callback.html` BroadcastChannel); Python owns PKCE, state, and token exchange.
+* **Android/iOS:** core [`WebAuth`](../services/webauth/index.md) for native sign-in UI + redirect capture; Python owns PKCE, state, and token exchange.
+* **Windows/Linux/macOS:** core [`WebAuth`](../services/webauth/index.md) system browser + Python loopback (`http://127.0.0.1:<free port>/oauth_callback` by default); optional fixed `loopback_port`.
 * Using multiple authentication providers in one app.
 * Built-in OAuth providers with automatic user details fetching:
   * GitHub
@@ -30,13 +32,83 @@ Flet authentication features:
 
 ## Login process overview
 
-* Configure OAuth provider (built-in or generic) with Client ID, Client secret, Redirect URL.
-* Call `await page.login(provider)` to initiate OAuth web flow.
-* User is being redirected to OAuth provider website.
-* On provider website user signs in and gives consent to access service API with requested scopes.
-* Provider website redirects to Flet's OAuth callback URL with authorization code.
-* Flet exchanges authorization code for a token and calls `page.on_login` event handler.
+### Web (WebAuth)
+
+* Configure OAuth provider (built-in or generic) with Client ID / secret as needed.
+  Register the app-origin callback (`https://your-host/web_auth_callback.html`) with the IdP.
+  `provider.redirect_url` is optional: omit it for the WebAuth path (the session
+  supplies the redirect). On a served web app, setting `provider.redirect_url`
+  instead selects the server-callback path below, exactly as before. In Pyodide
+  apps WebAuth is always used and a set `redirect_url` is ignored (with a warning).
+* In Pyodide apps, the token and user-info requests run in the browser. The
+  provider must allow cross-origin requests (CORS) from the app's origin, and
+  a `client_secret` would be visible to anyone using the app: use a public
+  client with PKCE and no secret (for Auth0, a **Single Page Application**).
+  Providers whose token endpoint doesn't allow CORS, such as GitHub, can't be
+  used from a Pyodide app.
+* Call `await page.login(provider)` — Flet opens a popup via [`WebAuth`](../services/webauth/index.md).
+  `page.login` returns as soon as the sign-in page opens; the result arrives
+  via `page.on_login`.
+* **Safari** blocks a popup opened after the click has been to Python and
+  back, which is what `page.login()` from `on_click` does. Flet then shows a
+  "Continue to sign in" dialog whose button opens it from a fresh tap. The
+  server-callback path below gets the same dialog.
+* User signs in at the IdP; the provider redirects to `/web_auth_callback.html`.
+* The static callback page posts the full URL over BroadcastChannel; Flet exchanges the
+  code for a token and calls `page.on_login`.
+* For same-tab / custom completion, pass `on_open_authorization_url`,
+  `complete_page_html`, or `redirect_to_page` (server-callback path via
+  `/oauth_callback`; served web apps only — in Pyodide apps they raise
+  `ValueError`, as there is no server).
 * Flet app can retrieve API token with `await page.auth.get_token()` and user details from `page.auth.user`.
+
+### Android / iOS (WebAuth)
+
+* Pack the app with `flet build apk` / `ipa`.
+* Opt in to a callback scheme with `callback_scheme = true` under
+  `[tool.flet.web_auth]` in `pyproject.toml`, which registers `<bundle id>.auth`
+  (sanitized, e.g. `com.example.my_app` → `com.example.my-app.auth`), or set a
+  scheme of your own there or with `--web-auth-callback-scheme`. Check the
+  `WebAuth callback scheme: …` line in `flet build` output, and register
+  `<scheme>://oauth_callback` with the IdP. The packaged app reads the
+  registered scheme automatically — do not pass it in code. Without the
+  opt-in, `page.login()` raises `ValueError` on Android and iOS.
+* For Auth0, create a **Native** (public) app and use PKCE with empty
+  `client_secret`. Register callback URIs on the Auth0 **URLs** tab —
+  see [WebAuth — Auth0 native](../services/webauth/index.md#auth0-native-pkce-on-android--ios).
+* Ship IdP config via `.env` + `python-dotenv` if you like; package the file with
+  `include = [".env"]` or `flet build apk --include .env` (dotfiles are excluded
+  by default — [Publishing](../publish/index.md#default-exclusions)).
+* Call `page.login(provider)` — Flet uses core
+  [`WebAuth`](../services/webauth/index.md) for the browser + redirect; Python
+  builds the authorize URL (PKCE + state) and exchanges the code.
+  (`callback_scheme=...` is only for builds that registered no scheme, and
+  must match the registered scheme when one exists.)
+* For arbitrary OIDC issuers only, bootstrap endpoints with
+  `OIDCProvider.discover(issuer)` (redirect still comes from the WebAuth
+  session). Prefer presets like `Auth0OAuthProvider` when endpoints are known.
+* `on_open_authorization_url`, `complete_page_html`, and `redirect_to_page` are
+  ignored on mobile.
+* See [WebAuth](../services/webauth/index.md) for build and API details.
+
+### Windows / Linux / macOS (WebAuth)
+
+* No custom URI scheme or pyproject registration — pure runtime loopback.
+* Call `await page.login(provider)`. The loopback port is a free ephemeral
+  port by default; providers that require a pre-registered redirect port
+  (e.g. Auth0) need an explicit fixed port: call
+  `page.login(provider, loopback_port=8550)` and register
+  `http://127.0.0.1:8550/oauth_callback` with the IdP.
+* Flet opens the system browser; Python captures the redirect on loopback and
+  exchanges the code (same PKCE / state path as mobile/web).
+* The browser tab stays open once the sign-in comes back, so it is told how
+  the sign-in went: "You're signed in", or "Sign-in didn't finish" if the
+  provider refused or the code couldn't be exchanged. Pass
+  `complete_page_html` to show your own page on success.
+* `on_open_authorization_url` replaces how the browser is opened.
+  `redirect_to_page` has no effect on desktop.
+* With Python on another machine than the desktop client, the loopback
+  can't work, so `page.login()` uses the server-callback path instead.
 
 ## Configuring OAuth provider
 
@@ -53,11 +125,22 @@ In this guide we will configure Flet login page with GitHub account.
 
 To integrate Flet authentication with GitHub a new [GitHub OAuth app](https://github.com/settings/developers) should be registered first (**Profile settings** → **Developer settings** → **OAuth Apps**).
 
-**Authorization callback URL** should be in the format:
+**Authorization callback URL** should match the platform you run on:
 
 ```
-{application-url}/oauth_callback
+{application-url}/web_auth_callback.html   # web (WebAuth)
+{application-url}/oauth_callback           # web server callback (provider.redirect_url set)
+http://127.0.0.1/oauth_callback            # desktop loopback
 ```
+
+GitHub accepts a loopback redirect on any port, so desktop apps can keep the
+default free port. Providers that need the exact port registered (Auth0, for
+one) need `loopback_port=` in `page.login()`.
+
+The example below sets `redirect_url`, which keeps a served web app on the
+server-callback path, so register `{application-url}/oauth_callback` for it.
+Leave `redirect_url` out to use WebAuth instead, and register
+`/web_auth_callback.html`.
 
 <Image src="assets/cookbook/authentication/github-new-oauth-app.png" alt="GitHub new OAuth app" width="55%" />
 
@@ -345,9 +428,15 @@ if ejt:
 
 ## Signing out
 
-Calling `page.logout()` resets `page.auth` reference and triggers `page.on_logout` event handlers.
+Calling `page.logout()` resets `page.auth` and triggers `page.on_logout`.
 
-You can remove saved token in logout method, for example:
+It also marks the next interactive `page.login` so the IdP browser session
+cannot silently sign the user back in: on every platform, the authorize
+request carries `prompt=login` and `max_age=0`, and on Android and iOS the
+WebAuth session is also ephemeral where supported.
+
+Clear any tokens you persisted yourself (for example SharedPreferences) in the
+logout handler:
 
 ```python
 async def logout_button_click(e):
@@ -361,11 +450,11 @@ async def logout_button_click(e):
 
 By default, OAuth authorization flow is happening in either new browser window/tab (desktop app), browser popup window (web) or in-app web view (mobile).
 
-Upon completion of authorization flow a user is redirected to Flet's OAuth callback page (`/oauth_callback`) which tries to close a browser window/tab with JavaScript and provides user with instructions to close the window manually if JavaScript close didn't work.
+Upon completion of the **server-callback** web authorization flow a user is redirected to Flet's OAuth callback page (`/oauth_callback`) which tries to close a browser window/tab with JavaScript and provides user with instructions to close the window manually if JavaScript close didn't work. The default WebAuth web path uses the static `/web_auth_callback.html` page instead and does not take `complete_page_html`.
 
 This section is applicable to Flet desktop and web apps only as in-app web view in mobile apps can be closed by Flet without relying on JavaScript.
 
-You can customize the contents of "Authorization complete" page in `page.login()` method, for example:
+You can customize the contents of the server-callback "Authorization complete" page in `page.login()` method, for example:
 
 ```python
 complete_page_html = """

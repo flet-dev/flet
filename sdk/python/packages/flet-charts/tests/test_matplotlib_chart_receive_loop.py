@@ -1,4 +1,4 @@
-"""Fault isolation in ``MatplotlibChart._receive_loop``.
+"""Fault isolation in ``_MatplotlibChartEngine._receive_loop``.
 
 The loop is the sole consumer of ``_receive_queue``, and it does more than
 shuffle bytes: ``send_message`` hands a "draw" straight to Matplotlib's
@@ -17,7 +17,7 @@ Matplotlib render behind ``send_message``.
 import asyncio
 import types
 
-from flet_charts.matplotlib_chart import MatplotlibChart
+from flet_charts.matplotlib_chart import _MatplotlibChartEngine
 
 
 def _make_chart_standin():
@@ -28,7 +28,9 @@ def _make_chart_standin():
     chart._receive_queue = asyncio.Queue()
     chart._waiting = False
     chart.img_count = 0
-    chart._MatplotlibChart__image_mode = "full"
+    chart._image_mode = "full"
+    chart._generation = 0
+    chart._disposed = False
     chart.applied = []
     chart.sent = []
 
@@ -46,12 +48,14 @@ def _make_chart_standin():
 
     chart.send_message = send_message
     chart.render_fails = False
-    chart._handle_message = types.MethodType(MatplotlibChart._handle_message, chart)
+    chart._handle_message = types.MethodType(
+        _MatplotlibChartEngine._handle_message, chart
+    )
     return chart
 
 
 def _feed_frame(chart, payload=b"frame"):
-    chart._receive_queue.put_nowait((True, ("raw", payload)))
+    chart._receive_queue.put_nowait((0, True, ("raw", payload)))
 
 
 async def _drain(chart):
@@ -60,7 +64,7 @@ async def _drain(chart):
     Returns whether the loop was still alive at that point — a loop killed
     by an exception is `done()` before anything cancels it.
     """
-    task = asyncio.create_task(MatplotlibChart._receive_loop(chart))
+    task = asyncio.create_task(_MatplotlibChartEngine._receive_loop(chart))
     await asyncio.sleep(0.05)
     alive = not task.done()
     task.cancel()
@@ -73,7 +77,7 @@ def test_failing_render_does_not_kill_the_loop():
     async def scenario():
         chart = _make_chart_standin()
         chart.render_fails = True
-        chart._receive_queue.put_nowait((False, {"type": "draw"}))
+        chart._receive_queue.put_nowait((0, False, {"type": "draw"}))
         chart.render_fails = False
         _feed_frame(chart)
         alive = await _drain(chart)
@@ -106,12 +110,12 @@ def test_draw_gate_reopens_after_a_render_error():
     async def scenario():
         chart = _make_chart_standin()
         chart.render_fails = True
-        chart._receive_queue.put_nowait((False, {"type": "draw"}))
+        chart._receive_queue.put_nowait((0, False, {"type": "draw"}))
         await _drain(chart)
         first = list(chart.sent)
 
         chart.render_fails = False
-        chart._receive_queue.put_nowait((False, {"type": "draw"}))
+        chart._receive_queue.put_nowait((0, False, {"type": "draw"}))
         await _drain(chart)
         return first, chart.sent
 

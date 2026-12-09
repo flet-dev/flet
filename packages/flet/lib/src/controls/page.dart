@@ -99,6 +99,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     super.initState();
 
     WidgetsBinding.instance.addObserver(this);
+    widget.control.backend.pageNavigatorKey = _navigatorKey;
     _updateMultiViews();
 
     _routeParser = RouteParser();
@@ -230,6 +231,9 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
   @override
   void dispose() {
     debugPrint("Page.dispose: ${widget.control.id}");
+    if (identical(widget.control.backend.pageNavigatorKey, _navigatorKey)) {
+      widget.control.backend.pageNavigatorKey = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     _routeState.removeListener(_routeChanged);
     _appLifecycleListener.dispose();
@@ -302,8 +306,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         _embeddedWindow?.dispose();
         _embeddedWindow = EmbeddedWindowService(
           control: pageWindow,
-          onAction: (name, args) =>
-              _embeddedScope?.onWindowAction(name, args),
+          onAction: (name, args) => _embeddedScope?.onWindowAction(name, args),
         );
       } else if (pageWindow == null && _embeddedWindow != null) {
         _embeddedWindow?.dispose();
@@ -397,6 +400,12 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         return await getDeviceInfo();
       case "get_package_info":
         return await getPackageInfo();
+      case "request_host":
+        var timeoutMs = parseInt(args["timeout_ms"]);
+        return widget.control.backend.requestHost(
+            args["name"]?.toString() ?? "", args["args"],
+            timeout:
+                timeoutMs != null ? Duration(milliseconds: timeoutMs) : null);
       case "set_allowed_device_orientations":
         if (isMobilePlatform()) {
           var orientations = args["orientations"]
@@ -524,6 +533,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
             "keyboard_event",
             KeyboardEvent(
                     key: k.keyLabel,
+                    physicalKey: e.physicalKey.usbHidUsage,
                     isAltPressed: HardwareKeyboard.instance.isAltPressed,
                     isControlPressed:
                         HardwareKeyboard.instance.isControlPressed,
@@ -647,8 +657,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     // the window it draws - or nowhere. `null` makes WidgetsApp skip its
     // `Title` widget on the web, which would otherwise overwrite the host
     // page's browser tab title.
-    String? windowTitle =
-        _isEmbedded ? null : control.getString("title", "")!;
+    String? windowTitle = _isEmbedded ? null : control.getString("title", "")!;
 
     var newLightTheme = control.getTheme("theme", context, Brightness.light);
     var newDarkTheme = control.getString("dark_theme") == null
@@ -681,10 +690,24 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         ? darkTheme
         : lightTheme;
 
+    final extensions = FletBackend.of(context).extensions;
+
+    // Lets extensions wrap the navigator, so that what they provide (for
+    // example a design system's theme) reaches routes and popups too.
+    Widget extensionsBuilder(BuildContext context, Widget? child) {
+      var result = child ?? const SizedBox.shrink();
+      for (final extension in extensions) {
+        result = extension.wrapApp(context, result);
+      }
+      return result;
+    }
+
     Widget scaffoldMessengerBuilder(BuildContext context, Widget? child) {
       return Theme(
           data: materialTheme ?? lightTheme ?? ThemeData(),
-          child: ScaffoldMessenger(child: child ?? const SizedBox.shrink()));
+          child: ScaffoldMessenger(
+              child: Builder(
+                  builder: (context) => extensionsBuilder(context, child))));
     }
 
     var showSemanticsDebugger =
@@ -743,6 +766,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
                 darkTheme: darkTheme,
                 themeMode: themeMode,
                 themeAnimationStyle: themeAnimationStyle,
+                builder: extensionsBuilder,
                 supportedLocales: localeConfiguration.supportedLocales,
                 locale: localeConfiguration.locale,
                 localizationsDelegates: localizationsDelegates,
@@ -761,6 +785,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
                 darkTheme: darkTheme,
                 themeMode: themeMode,
                 themeAnimationStyle: themeAnimationStyle,
+                builder: extensionsBuilder,
                 localizationsDelegates: localizationsDelegates,
                 supportedLocales: localeConfiguration.supportedLocales,
                 locale: localeConfiguration.locale,

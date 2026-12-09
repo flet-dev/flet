@@ -12,6 +12,9 @@ class OAuthProvider:
     parameters, and optional user/group retrieval behavior used by
     :class:`~flet.auth.AuthorizationService`.
 
+    For OpenID Connect issuer discovery, use
+    :meth:`flet.auth.OIDCProvider.discover` instead of hard-coding endpoints.
+
     Args:
         client_id: OAuth client/application ID issued by the provider.
         client_secret: OAuth client secret issued by the provider.
@@ -20,6 +23,8 @@ class OAuthProvider:
         token_endpoint: Token endpoint URL used for authorization-code and
             refresh-token exchange.
         redirect_url: Redirect/callback URL registered with the provider.
+            Optional on Android/iOS when :class:`~flet.WebAuth` supplies the
+            effective redirect for the session.
         scopes: Base OAuth scopes always requested during login.
         user_scopes: Additional scopes requested when user profile loading
             is enabled.
@@ -41,7 +46,7 @@ class OAuthProvider:
         client_secret: str,
         authorization_endpoint: str,
         token_endpoint: str,
-        redirect_url: str,
+        redirect_url: Optional[str] = None,
         scopes: Optional[list[str]] = None,
         user_scopes: Optional[list[str]] = None,
         user_endpoint: Optional[str] = None,

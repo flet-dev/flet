@@ -32,6 +32,14 @@ class _DropdownControlState extends State<DropdownControl> {
   String? _value;
   bool _suppressTextChange = false;
 
+  /// Whether `autofocus` has already been applied, so the dropdown takes focus
+  /// only when it is first shown and not again when it rebuilds after losing
+  /// focus.
+  ///
+  /// The focus scope is looked up without depending on it, so the dropdown
+  /// does not rebuild each time focus moves elsewhere.
+  bool _didAutoFocus = false;
+
   @override
   void initState() {
     super.initState();
@@ -85,6 +93,8 @@ class _DropdownControlState extends State<DropdownControl> {
     switch (name) {
       case "focus":
         _focusNode.requestFocus();
+      case "blur":
+        _focusNode.unfocus();
       default:
         throw Exception("Unknown Dropdown method: $name");
     }
@@ -256,9 +266,15 @@ class _DropdownControlState extends State<DropdownControl> {
     _focusNode.canRequestFocus = editable;
 
     int expand = widget.control.getExpand("expand", 0)!;
+    var width = widget.control.getDouble("width");
+    // `DropdownMenu` keeps its own width under a tight width constraint, so
+    // fill the width when the parent stretches its children, as `TextField`
+    // does there.
     EdgeInsets? expandedInsets = expand > 0
         ? widget.control.getPadding("expanded_insets", EdgeInsets.zero)
-        : null;
+        : width == null && _parentStretchesWidth(widget.control)
+            ? EdgeInsets.zero
+            : null;
 
     Widget dropDown = DropdownMenu<String>(
       key: dropdownMenuKey,
@@ -277,7 +293,7 @@ class _DropdownControlState extends State<DropdownControl> {
           widget.control.buildIconOrWidget("selected_trailing_icon"),
       textStyle: textStyle,
       textAlign: textAlign,
-      width: widget.control.getDouble("width"),
+      width: width,
       errorText: widget.control.getString("error_text"),
       hintText: widget.control.getString("hint_text"),
       helperText: widget.control.getString("helper_text"),
@@ -285,6 +301,7 @@ class _DropdownControlState extends State<DropdownControl> {
       expandedInsets: expandedInsets,
       inputDecorationTheme: inputDecorationTheme,
       inputFormatters: inputFormatters.isEmpty ? null : inputFormatters,
+      textInputAction: widget.control.getTextInputAction("text_input_action"),
       onSelected: widget.control.disabled
           ? null
           : (String? selection) {
@@ -295,14 +312,29 @@ class _DropdownControlState extends State<DropdownControl> {
       dropdownMenuEntries: options,
     );
 
-    var didAutoFocus = false;
-    if (!didAutoFocus && autofocus) {
-      didAutoFocus = true;
+    if (!_didAutoFocus && autofocus) {
+      _didAutoFocus = true;
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        FocusScope.of(context).autofocus(_focusNode);
+        if (!mounted) return;
+        FocusScope.of(context, createDependency: false).autofocus(_focusNode);
       });
     }
 
     return LayoutControl(control: widget.control, child: dropDown);
+  }
+}
+
+/// A vertical ListView and a stretch-aligned View or non-wrapping Column
+/// give their children the full width.
+bool _parentStretchesWidth(Control control) {
+  var parent = control.parent;
+  switch (parent?.type) {
+    case "Column" when !parent!.getBool("wrap", false)!:
+    case "View":
+      return parent!.getString("horizontal_alignment") == "stretch";
+    case "ListView":
+      return !parent!.getBool("horizontal", false)!;
+    default:
+      return false;
   }
 }

@@ -11,9 +11,14 @@ from threading import Lock
 from typing import TYPE_CHECKING, Any, Optional
 
 from flet.controls.base_control import BaseControl
+from flet.controls.base_page import BasePage
 from flet.controls.context import _context_page, context
-from flet.controls.object_patch import ObjectPatch
+from flet.controls.core.window import Window
+from flet.controls.dialog_control import DialogControl
+from flet.controls.exceptions import FletPageDisconnectedException
+from flet.controls.object_patch import ObjectPatch, Operation
 from flet.controls.page import Page
+from flet.controls.services.service import Service
 from flet.messaging.connection import Connection
 from flet.messaging.protocol import (
     InvokeMethodRequestBody,
@@ -25,8 +30,14 @@ from flet.messaging.protocol import (
 from flet.messaging.session_store import SessionStore
 from flet.pubsub.pubsub_client import PubSubClient
 from flet.utils.event_loop import running_loop
-from flet.utils.object_model import is_coroutine_result, patch_dataclass
+from flet.utils.object_model import (
+    is_coroutine_result,
+    patch_dataclass,
+    refresh_client_snapshot,
+    restore_fields,
+)
 from flet.utils.strings import random_string
+from flet.utils.validation import failing_rules, has_rules
 
 if TYPE_CHECKING:
     # Annotation-only (quoted at use site): deferred so a Session doesn't eagerly
@@ -37,6 +48,134 @@ logger = logging.getLogger("flet")
 patch_logger = logging.getLogger("flet_object_patch")
 
 __all__ = ["Session"]
+
+_PAGE_ENVIRONMENT_FIELDS = frozenset(
+    {
+        "debug",
+        "embedded",
+        "multi_view",
+        "platform",
+        "pwa",
+        "pyodide",
+        "test",
+        "wasm",
+        "web",
+    }
+)
+"""`Page` fields describing the client's environment, set when it first registers."""
+
+_PAGE_REGISTRATION_FIELDS = frozenset({"window"})
+"""`Page` fields a client sends only when it registers."""
+
+_HIDDEN_CONTROL_EVENTS = frozenset(
+    {
+        "animation_end",
+        "blur",
+        "dismiss",
+        "drag_complete",
+        "enter",
+        "exit",
+        "hover",
+        "size_change",
+    }
+)
+"""Events a client can send for a hidden control, as they end what a control was doing
+when it stopped rendering. A hidden control sends no others, as it isn't rendered."""
+
+_REJECTED_VALUES_INTERVAL = 0.1
+"""Seconds between sends of the values rejected from a client, which bounds the traffic
+that small frames can cause when a field holds a large value."""
+
+_COMPONENT_CONTROL_TYPE = "C"
+"""`_c` of a `Component`, which renders no widget of its own: its `visible` has no
+effect on the client."""
+
+_warned_client_fields: set[tuple[type, str]] = set()
+"""Control fields already reported by `_warn_ignored_field`."""
+
+
+def _warn_ignored_field(control: BaseControl, name: str) -> None:
+    """
+    Logs once that a client's value for a field of a control was ignored.
+
+    If Dart updates a field without a :attr:`flet.ClientPolicy.WRITABLE` marker, the
+    warning shows the extension author how to declare it. Reporting only declared field
+    names bounds what a client can make the server log.
+
+    Args:
+        control: The control the value was sent for.
+        name: The property name sent by the client.
+    """
+    cls = type(control)
+    if name not in cls.__dataclass_fields__ or (cls, name) in _warned_client_fields:
+        return
+    _warned_client_fields.add((cls, name))
+    logger.warning(
+        "Ignored a value a client sent for %s.%s. If the control's Dart code updates "
+        "this property, mark its Python field with "
+        "Annotated[..., ft.ClientPolicy.WRITABLE].",
+        cls.__qualname__,
+        name,
+    )
+
+
+def _is_hidden(control: BaseControl) -> bool:
+    """
+    Whether the client renders no widget for a control, because `visible` of the control
+    or of an ancestor is `False`, or the control or an ancestor is a closed dialog.
+
+    The walk stops at the page, whose `visible` has no effect on the client.
+    """
+    current = control
+    while current is not None and not isinstance(current, BasePage):
+        if current._c != _COMPONENT_CONTROL_TYPE and (
+            getattr(current, "visible", True) is False
+        ):
+            return True
+        if isinstance(current, DialogControl) and not current.open:
+            return True
+        current = current.parent
+    return False
+
+
+def _is_disabled(control: BaseControl) -> bool:
+    """Whether `control` or one of its ancestors has `disabled` set to `True`."""
+    while control is not None:
+        if getattr(control, "disabled", False) is True:
+            return True
+        control = control.parent
+    return False
+
+
+def _rendering_blocks_input(
+    control: BaseControl, name: str, *, event: bool = False
+) -> bool:
+    """
+    Whether the state of a control rules out a client's event or value.
+
+    Args:
+        control: The target control.
+        name: The event or field name sent by the client.
+        event: Whether this is an event sent to the corresponding `on_*` field.
+
+    Returns:
+        `True` if the name can't come from a real client in the control's state: it is
+            hidden, it is disabled and the field requires
+            :attr:`flet.ClientPolicy.ENABLED_ONLY`, or it is read-only and the field
+            requires :attr:`flet.ClientPolicy.EDITABLE_ONLY`. A hidden control can still
+            close, by a field marked :attr:`flet.ClientPolicy.CLOSE_ONLY`, and send
+            `_HIDDEN_CONTROL_EVENTS`. Services and windows render no widget of their
+            own.
+    """
+    if isinstance(control, (Service, Window)):
+        return False
+    kept = _HIDDEN_CONTROL_EVENTS if event else control._client_close_only
+    if name not in kept and _is_hidden(control):
+        return True
+    field_name = f"on_{name}" if event else name
+    if field_name in control._enabled_only and _is_disabled(control):
+        return True
+    return field_name in control._editable_only and control.read_only is True
 
 
 class Session:
@@ -61,6 +200,7 @@ class Session:
         self.__store: SessionStore = SessionStore()
         self.__pubsub_client = PubSubClient(conn.pubsubhub, self.__id)
         self.__method_calls: dict[str, asyncio.Future] = {}
+        self.__connection_bound_calls: set[asyncio.Future] = set()
         self.__updates_lock = Lock()
         """Guards the update and effect queues and the state that decides whether
         they accept work (`conn`, `expires_at`, `closed`), which worker threads
@@ -83,6 +223,13 @@ class Session:
         # global `context` singleton — so concurrent apps in one process
         # (e.g. an embedded FletApp) keep independent update behavior.
         self.__components_mode = False
+        self.__page_registered = False
+        """Whether a client has registered with this session, which sets the page's
+        environment fields once."""
+        self.__rejected_fields: dict[int, set[str]] = {}
+        """Names of the fields to send back to the client, by control ID."""
+        self.__rejected_fields_timer: Optional[asyncio.TimerHandle] = None
+        """The pending send of :attr:`__rejected_fields`, if any."""
 
         session_id = self.__id
         weakref.finalize(
@@ -195,7 +342,7 @@ class Session:
         """
         Dispatches the page-level `connect` event for this session.
         """
-        await self.dispatch_event(self.__page._i, "connect", None)
+        await self.__dispatch_page_event("connect")
 
     async def connect(self, conn: Connection) -> None:
         """
@@ -229,9 +376,10 @@ class Session:
         del discarded
         self.__send_buffer.clear()
         self.__updates_ready.clear()
+        self.__fail_connection_bound_calls()
         if conn:
             conn.dispose()
-        await self.dispatch_event(self.__page._i, "disconnect", None)
+        await self.__dispatch_page_event("disconnect")
 
     def close(self):
         """
@@ -250,8 +398,9 @@ class Session:
         if self.__updates_task and not self.__updates_task.done():
             self.__updates_task.cancel()
         self.__pubsub_client.unsubscribe_all()
+        self.__fail_connection_bound_calls()
         self.__cancel_method_calls()
-        asyncio.create_task(self.dispatch_event(self.__page._i, "close", None))
+        asyncio.create_task(self.__dispatch_page_event("close"))
 
     def patch_control(
         self,
@@ -322,23 +471,196 @@ class Session:
 
     def apply_patch(self, control_id: int, patch: dict[str, Any]):
         """
-        Applies a partial property patch to a control in the session index.
+        Applies a partial property patch received from the client to a control in the
+        session index.
+
+        Only fields marked with :attr:`flet.ClientPolicy.WRITABLE` receive updates, and
+        only when the widget could change them in its current state. If the state blocks
+        an update to a marked field, the client receives its current value.
 
         Args:
             control_id: Target control ID.
             patch: Property/value mapping to apply.
         """
         if control := self.__index.get(control_id):
-            patch_dataclass(control, patch)
+            self.__apply_client_patch(control, patch, warn=True)
 
     def apply_page_patch(self, patch: dict[str, Any]):
         """
-        Applies a partial patch to the root page control.
+        Applies the page state a client sends when it registers: the fields marked
+        with :attr:`flet.ClientPolicy.WRITABLE` on `Page`, and `window`.
+
+        The fields describing the client's environment, such as `web` and `platform`,
+        are applied only the first time a client registers with this session. The rest
+        of `patch` is ignored.
 
         Args:
             patch: Property/value mapping to apply to the page.
         """
-        self.apply_patch(self.__page._i, patch)
+        writable = self.__page._client_writable | _PAGE_REGISTRATION_FIELDS
+        if not self.__page_registered:
+            self.__page_registered = True
+            writable |= _PAGE_ENVIRONMENT_FIELDS
+        self.__apply_client_patch(self.__page, patch, writable)
+
+    def __apply_client_patch(
+        self,
+        control: BaseControl,
+        patch: Any,
+        writable: frozenset[str] | None = None,
+        warn: bool = False,
+        staged: list[tuple[BaseControl, dict[str, Any]]] | None = None,
+    ) -> None:
+        """
+        Applies the part of a client's patch that the client is allowed to change.
+
+        A field holding a control is patched by that control's own rules, in place. A
+        value can't replace the control. A field marked with
+        :attr:`flet.ClientPolicy.CLOSE_ONLY`, such as `open` of a dialog, only accepts
+        `False`. Values that fail the validation rules of the control, or of a control
+        holding it, aren't kept.
+
+        The client receives the current value of each field whose value is rejected.
+
+        Args:
+            control: The control to patch.
+            patch: Property/value mapping sent by the client.
+            writable: Names of the fields the client may change.
+            warn: Whether to report a field of the control that isn't in `writable`.
+            staged: For a nested control, receives the control and the previous values
+                of the fields it accepted, so that the control holding it can restore
+                them if its own rules reject the patch.
+        """
+        if not isinstance(patch, dict):
+            return
+
+        if writable is None:
+            writable = control._client_writable
+        allowed = {}
+        rejected = []
+        for name, value in patch.items():
+            if name not in writable:
+                if warn:
+                    _warn_ignored_field(control, name)
+            elif _rendering_blocks_input(control, name) or (
+                name in control._client_close_only and value is not False
+            ):
+                logger.debug("Ignored a client's value of %s.%s", control, name)
+                rejected.append(name)
+            else:
+                allowed[name] = value
+
+        validated = allowed and has_rules(type(control))
+        before = {
+            name: getattr(control, name)
+            for name in (allowed if validated or staged is not None else ())
+            if not isinstance(getattr(control, name, None), BaseControl)
+        }
+        failing_before = failing_rules(control) if validated else set()
+        # Values each nested control accepted, which this control's rules can undo.
+        nested: list[tuple[BaseControl, dict[str, Any]]] = []
+        patch_dataclass(
+            control,
+            allowed,
+            patch_control=lambda child, child_patch: self.__apply_client_patch(
+                child, child_patch, staged=nested
+            ),
+        )
+        if validated and failing_rules(control) - failing_before:
+            # A rule can relate fields, so every value of the patch goes back,
+            # including those of nested controls.
+            logger.debug("Ignored invalid client values of %s", control)
+            restore_fields(control, before)
+            rejected.extend(before)
+            for child, child_before in reversed(nested):
+                restore_fields(child, child_before)
+                self.__schedule_field_values(child, list(child_before))
+        elif staged is not None:
+            staged.append((control, before))
+            staged.extend(nested)
+
+        if rejected:
+            self.__schedule_field_values(control, rejected)
+
+    def __schedule_field_values(self, control: BaseControl, names: list[str]) -> None:
+        """
+        Schedules sending the current values of a control's fields to the client.
+
+        Values rejected in quick succession are sent once, at most once per
+        `_REJECTED_VALUES_INTERVAL`.
+
+        Args:
+            control: The control the fields belong to.
+            names: Names of the fields to send.
+        """
+        self.__rejected_fields.setdefault(control._i, set()).update(names)
+        if self.__rejected_fields_timer is not None:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            self.__send_rejected_fields()
+        else:
+            self.__rejected_fields_timer = loop.call_later(
+                _REJECTED_VALUES_INTERVAL, self.__send_rejected_fields
+            )
+
+    def __send_rejected_fields(self) -> None:
+        """
+        Sends the current values of the scheduled fields to the client.
+
+        The client applies a value before sending it, so the widget shows a rejected
+        value until it gets this one, and a later write of the same value in Python
+        wouldn't produce a patch.
+        """
+        self.__rejected_fields_timer = None
+        rejected, self.__rejected_fields = self.__rejected_fields, {}
+        for control_id, names in rejected.items():
+            if control := self.__index.get(control_id):
+                self.__send_field_values(control, names)
+
+    def __send_field_values(self, control: BaseControl, names: set[str]) -> None:
+        """
+        Sends the current values of a control's fields to the client.
+
+        The diff snapshots of list and dict fields take the values too, so that the next
+        update doesn't apply a pending change to them a second time.
+
+        Args:
+            control: The control the fields belong to.
+            names: Names of the fields to send.
+        """
+        operations = []
+        for name in names:
+            value = getattr(control, name)
+            operations.append([Operation.Replace, 0, name, value])
+            refresh_client_snapshot(control, name, value)
+        self.__send_message(
+            Message(
+                MessageAction.PATCH_CONTROL,
+                PatchControlBody(control._i, [[0], *operations]),
+            )
+        )
+
+    def set_field_values(self, control: BaseControl, values: dict[str, Any]) -> None:
+        """
+        Sets fields of a control and sends them to the client, without a diff.
+
+        Unlike assigning the fields, this also works for a control frozen by a
+        component, and sends values that Python already has.
+
+        Args:
+            control: The control to change. If a re-render replaced it, the instance
+                that took its place is changed too.
+            values: Field names and their new values.
+        """
+        patch_dataclass(control, values)
+        live = self.__index.get(control._i)
+        if live is None:
+            return
+        if live is not control:
+            patch_dataclass(live, values)
+        self.__send_field_values(live, set(values))
 
     def get_page_patch(self):
         """
@@ -458,32 +780,93 @@ class Session:
     # - add-only list
     # - disable mount/unmount
 
-    async def dispatch_event(
+    def dispatch_event(
         self,
         control_id: int,
         event_name: str,
         event_data: Any,
-    ):
+    ) -> Awaitable[None]:
         """
-        Dispatches an event to a control by ID.
+        Dispatches an event received from the client to a control by ID.
+
+        A client can send anything, so an event only Python code triggers is ignored,
+        and so is an event a real client can't send in the control's current state.
+
+        The event is checked when this is called, so in the order the client's messages
+        arrive, even if a patch received after it is applied before its handler runs.
+        The handler runs when the returned awaitable is awaited.
 
         Args:
             control_id: Target control ID.
             event_name: Event name without the `on_` prefix.
             event_data: Raw event payload.
+
+        Returns:
+            An awaitable that runs the handler, if the event is accepted.
         """
+        control = self.__admit_event(control_id, event_name, event_data)
+        return self.__run_event(control, event_name, event_data)
+
+    def __admit_event(
+        self, control_id: int, event_name: Any, event_data: Any
+    ) -> Optional[BaseControl]:
+        """Returns the control a client's event is for, or `None` if it's ignored."""
+        control = self.__resolve_event_control(control_id)
+        if not control:
+            logger.debug("Control with ID %s not found.", control_id)
+            return None
+
+        if (
+            not isinstance(event_name, str)
+            or event_name in control._server_events
+            or _rendering_blocks_input(control, event_name, event=True)
+        ):
+            logger.debug("Ignored client event %s of %s", event_name, control)
+            return None
+        return control
+
+    async def __run_event(
+        self, control: Optional[BaseControl], event_name: str, event_data: Any
+    ) -> None:
+        """
+        Runs the handler of an event accepted by `__admit_event` on the control that has
+        its ID now, as a re-render can replace the instance. The event is dropped if no
+        control with that ID is on the page anymore.
+        """
+        if control is None:
+            return
+        control = self.__resolve_event_control(control._i)
+        if control is None:
+            return
         # Bind the page context to THIS session for the duration of the event.
         # Event dispatch runs in a fresh task whose context var may otherwise
         # carry another session's page (e.g. when a host app embeds a FletApp),
         # which would make context-derived state such as auto-update mode
         # resolve against the wrong session.
         _context_page.set(self.__page)
+        await self.__trigger_event(control, event_name, event_data)
 
-        control = self.__resolve_event_control(control_id)
-        if not control:
-            logger.debug("Control with ID %s not found.", control_id)
-            return
+    async def __dispatch_page_event(self, event_name: str):
+        """
+        Dispatches a page-level event that this session originates.
 
+        Args:
+            event_name: Event name without the `on_` prefix.
+        """
+        _context_page.set(self.__page)
+        await self.__trigger_event(self.__page, event_name, None)
+
+    async def __trigger_event(
+        self, control: BaseControl, event_name: str, event_data: Any
+    ):
+        """
+        Runs a control's event handler and reports an error it raises to the client.
+
+        Args:
+            control: Target control.
+            event_name: Event name without the `on_` prefix.
+            event_data: Raw event payload.
+        """
         try:
             await control._trigger_event(event_name, event_data)
         except Exception as e:
@@ -498,6 +881,8 @@ class Session:
         method_name: str,
         args: Any,
         timeout: Optional[float] = None,
+        *,
+        connection_bound: bool = False,
     ):
         """
         Invokes a client-side control method and waits for the response.
@@ -507,17 +892,22 @@ class Session:
             method_name: Method name to invoke on the client.
             args: Method arguments payload.
             timeout: Optional timeout in seconds.
+            connection_bound: End the call when its client disconnects.
 
         Returns:
             Result returned by the client-side method invocation.
 
         Raises:
             TimeoutError: If no invoke-method response is received before timeout.
+            FletPageDisconnectedException: If a connection-bound call loses its client
+                or starts after disconnection.
             RuntimeError: If the client reports an invocation error, or the
                 session is closed before or while waiting for the response.
             asyncio.CancelledError: If the calling task is cancelled while
                 waiting; a response that arrives afterwards is dropped.
         """
+        if connection_bound and (self.__closed or self.__conn is None):
+            raise FletPageDisconnectedException("The client disconnected.")
         if self.__closed:
             raise RuntimeError("Session closed")
 
@@ -527,6 +917,8 @@ class Session:
         loop = asyncio.get_running_loop()
         fut = loop.create_future()
         self.__method_calls[call_id] = fut
+        if connection_bound:
+            self.__connection_bound_calls.add(fut)
         timeout_handle: Optional[asyncio.TimerHandle] = None
 
         def expire():
@@ -563,6 +955,8 @@ class Session:
         finally:
             if timeout_handle is not None:
                 timeout_handle.cancel()
+            if connection_bound:
+                self.__connection_bound_calls.discard(fut)
             self.__method_calls.pop(call_id, None)
             if not fut.cancel() and not fut.cancelled():
                 # Done but not consumed (cancelled or failed caller): mark an
@@ -609,6 +1003,14 @@ class Session:
         else:
             fut.set_result(result)
 
+    def __fail_connection_bound_calls(self):
+        for fut in self.__connection_bound_calls:
+            if not fut.done():
+                fut.set_exception(
+                    FletPageDisconnectedException("The client disconnected.")
+                )
+        self.__connection_bound_calls.clear()
+
     def __cancel_method_calls(self):
         """
         Resolves all pending invoke-method waits with a session-closed error.
@@ -627,15 +1029,38 @@ class Session:
         unreferenced page services.
 
         Args:
-            control: Control that handled the event, or `None`.
+            control: Control that handled the event, or `None` for the page.
         """
-        # call auto-update
-        if context.auto_update_enabled() and not context.was_update_called():
-            await self.__auto_update(control)
+        await self._auto_update_if_needed(control)
         context.reset_update_called()
 
         # unregister unreferenced services
         self.page._services.unregister_services()
+
+    async def _auto_update_if_needed(self, control: BaseControl | None):
+        """Send pending changes if the current handler relies on auto-update."""
+        if context.auto_update_enabled() and not context.was_update_called():
+            await self.__auto_update(self.__mounted_control(control))
+
+    def __mounted_control(self, control: BaseControl | None) -> BaseControl:
+        """
+        Returns the mounted instance of `control` or of its nearest mounted ancestor.
+
+        A handler can unmount the control that raised its event, as dismissing a
+        dialog removes the dialog from the page. Auto-update then starts from the
+        closest ancestor still on the page, or from the page itself.
+
+        Args:
+            control: Control that handled the event, or `None` for the page.
+
+        Returns:
+            The control auto-update starts from.
+        """
+        while control is not None:
+            if (mounted := self.__index.get(control._i)) is not None:
+                return mounted
+            control = control.parent
+        return self.__page
 
     async def __auto_update(self, control: BaseControl | None):
         """
@@ -864,6 +1289,9 @@ class Session:
         pending effect hook setup/cleanup callbacks. Errors inside effect processing
         are reported to the client via :meth:`error`.
         """
+        # The task copies the context of whoever started it, often an event
+        # handler. Its updates must not count as that handler's `.update()`.
+        context.reset_auto_update()
         try:
             while not self.__closed:
                 await self.__updates_ready.wait()

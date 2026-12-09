@@ -28,6 +28,7 @@ if TYPE_CHECKING:
         use_effect,
     )
     from flet.components.hooks.use_memo import use_memo
+    from flet.components.hooks.use_page_size import use_page_size
     from flet.components.hooks.use_ref import use_ref
     from flet.components.hooks.use_state import use_state
     from flet.components.memo import memo
@@ -68,6 +69,7 @@ if TYPE_CHECKING:
     )
     from flet.controls.base_control import (
         BaseControl,
+        ClientPolicy,
         Value,
         control,
         value,
@@ -157,8 +159,10 @@ if TYPE_CHECKING:
     from flet.controls.core.draggable import Draggable
     from flet.controls.core.flet_app import (
         FletApp,
+        FletAppGuestRequestEvent,
         FletAppOutputEvent,
         FletAppWindowEvent,
+        HostRequest,
     )
     from flet.controls.core.gesture_detector import GestureDetector
     from flet.controls.core.grid_view import GridView
@@ -260,6 +264,7 @@ if TYPE_CHECKING:
     from flet.controls.cupertino.cupertino_segmented_button import (
         CupertinoSegmentedButton,
     )
+    from flet.controls.cupertino.cupertino_sheet import CupertinoSheet
     from flet.controls.cupertino.cupertino_slider import CupertinoSlider
     from flet.controls.cupertino.cupertino_sliding_segmented_button import (
         CupertinoSlidingSegmentedButton,
@@ -318,6 +323,8 @@ if TYPE_CHECKING:
         FletPageDisconnectedException,
         FletUnimplementedPlatformException,
         FletUnsupportedPlatformException,
+        HostRequestError,
+        HostRequestRefused,
     )
     from flet.controls.geometry import (
         Rect,
@@ -332,6 +339,7 @@ if TYPE_CHECKING:
     )
     from flet.controls.icon_data import IconData
     from flet.controls.id_counter import IdCounter
+    from flet.controls.keyboard_key import KeyboardKey, PhysicalKeyboardKey
     from flet.controls.keys import (
         Key,
         KeyValue,
@@ -383,6 +391,7 @@ if TYPE_CHECKING:
     from flet.controls.material.datatable import (
         DataCell,
         DataColumn,
+        DataColumnSize,
         DataColumnSortEvent,
         DataRow,
         DataTable,
@@ -588,6 +597,7 @@ if TYPE_CHECKING:
         FilePickerUploadFile,
         PickFiles,
     )
+    from flet.controls.services.file_storage import FileStorage
     from flet.controls.services.gyroscope import (
         Gyroscope,
         GyroscopeReadingEvent,
@@ -630,6 +640,7 @@ if TYPE_CHECKING:
         UserAccelerometerReadingEvent,
     )
     from flet.controls.services.wakelock import Wakelock
+    from flet.controls.services.web_auth import WebAuth, WebAuthError, WebAuthSession
     from flet.controls.template_route import TemplateRoute
     from flet.controls.text_style import (
         StrutStyle,
@@ -832,6 +843,7 @@ __all__ = [
     "CircleBorder",
     "CircularRectangleNotchShape",
     "ClientAction",
+    "ClientPolicy",
     "ClipBehavior",
     "Clipboard",
     "ColorFilter",
@@ -881,6 +893,7 @@ __all__ = [
     "CupertinoPicker",
     "CupertinoRadio",
     "CupertinoSegmentedButton",
+    "CupertinoSheet",
     "CupertinoSlider",
     "CupertinoSlidingSegmentedButton",
     "CupertinoSwitch",
@@ -892,6 +905,7 @@ __all__ = [
     "DataChannel",
     "DataChannelOpenEvent",
     "DataColumn",
+    "DataColumnSize",
     "DataColumnSortEvent",
     "DataRow",
     "DataTable",
@@ -943,6 +957,7 @@ __all__ = [
     "FilePickerResultEvent",
     "FilePickerUploadEvent",
     "FilePickerUploadFile",
+    "FileStorage",
     "FilledButton",
     "FilledButtonTheme",
     "FilledIconButton",
@@ -950,6 +965,7 @@ __all__ = [
     "FilledTonalIconButton",
     "FilterQuality",
     "FletApp",
+    "FletAppGuestRequestEvent",
     "FletAppOutputEvent",
     "FletAppWindowEvent",
     "FletException",
@@ -971,6 +987,9 @@ __all__ = [
     "GyroscopeReadingEvent",
     "HapticFeedback",
     "Hero",
+    "HostRequest",
+    "HostRequestError",
+    "HostRequestRefused",
     "HoverEvent",
     "Icon",
     "IconButton",
@@ -996,6 +1015,7 @@ __all__ = [
     "KeyUpEvent",
     "KeyValue",
     "KeyboardEvent",
+    "KeyboardKey",
     "KeyboardListener",
     "KeyboardType",
     "LabelPosition",
@@ -1086,6 +1106,7 @@ __all__ = [
     "PaintSweepGradient",
     "PaintingStyle",
     "PastedFile",
+    "PhysicalKeyboardKey",
     "PickFiles",
     "Placeholder",
     "PlatformBrightnessChangeEvent",
@@ -1253,6 +1274,9 @@ __all__ = [
     "ViewsPopUntilEvent",
     "VisualDensity",
     "Wakelock",
+    "WebAuth",
+    "WebAuthError",
+    "WebAuthSession",
     "WebBrowserName",
     "WebDeviceInfo",
     "WebRenderer",
@@ -1292,6 +1316,7 @@ __all__ = [
     "use_dialog",
     "use_effect",
     "use_memo",
+    "use_page_size",
     "use_ref",
     "use_route_loader_data",
     "use_route_location",
@@ -1385,6 +1410,7 @@ _LAZY = {
     "CircleBorder": "flet.controls.buttons",
     "CircularRectangleNotchShape": "flet.controls.types",
     "ClientAction": "flet.controls.client_action",
+    "ClientPolicy": "flet.controls.base_control",
     "ClipBehavior": "flet.controls.types",
     "Clipboard": "flet.controls.services.clipboard",
     "ColorFilter": "flet.controls.box",
@@ -1434,6 +1460,7 @@ _LAZY = {
     "CupertinoPicker": "flet.controls.cupertino.cupertino_picker",
     "CupertinoRadio": "flet.controls.cupertino.cupertino_radio",
     "CupertinoSegmentedButton": "flet.controls.cupertino.cupertino_segmented_button",
+    "CupertinoSheet": "flet.controls.cupertino.cupertino_sheet",
     "CupertinoSlider": "flet.controls.cupertino.cupertino_slider",
     "CupertinoSlidingSegmentedButton": "flet.controls.cupertino.cupertino_sliding_segmented_button",  # noqa: E501
     "CupertinoSwitch": "flet.controls.cupertino.cupertino_switch",
@@ -1445,6 +1472,7 @@ _LAZY = {
     "DataChannel": "flet.data_channel",
     "DataChannelOpenEvent": "flet.data_channel",
     "DataColumn": "flet.controls.material.datatable",
+    "DataColumnSize": "flet.controls.material.datatable",
     "DataColumnSortEvent": "flet.controls.material.datatable",
     "DataRow": "flet.controls.material.datatable",
     "DataTable": "flet.controls.material.datatable",
@@ -1498,6 +1526,7 @@ _LAZY = {
     "FilePickerResultEvent": "flet.controls.services.file_picker",
     "FilePickerUploadEvent": "flet.controls.services.file_picker",
     "FilePickerUploadFile": "flet.controls.services.file_picker",
+    "FileStorage": "flet.controls.services.file_storage",
     "FilledButton": "flet.controls.material.filled_button",
     "FilledButtonTheme": "flet.controls.theme",
     "FilledIconButton": "flet.controls.material.icon_button",
@@ -1505,12 +1534,16 @@ _LAZY = {
     "FilledTonalIconButton": "flet.controls.material.icon_button",
     "FilterQuality": "flet.controls.box",
     "FletApp": "flet.controls.core.flet_app",
+    "FletAppGuestRequestEvent": "flet.controls.core.flet_app",
     "FletAppOutputEvent": "flet.controls.core.flet_app",
     "FletAppWindowEvent": "flet.controls.core.flet_app",
     "FletException": "flet.controls.exceptions",
     "FletPageDisconnectedException": "flet.controls.exceptions",
     "FletUnimplementedPlatformException": "flet.controls.exceptions",
     "FletUnsupportedPlatformException": "flet.controls.exceptions",
+    "HostRequest": "flet.controls.core.flet_app",
+    "HostRequestError": "flet.controls.exceptions",
+    "HostRequestRefused": "flet.controls.exceptions",
     "Flip": "flet.controls.transform",
     "FloatingActionButton": "flet.controls.material.floating_action_button",
     "FloatingActionButtonLocation": "flet.controls.types",
@@ -1550,6 +1583,7 @@ _LAZY = {
     "KeyUpEvent": "flet.controls.core.keyboard_listener",
     "KeyValue": "flet.controls.keys",
     "KeyboardEvent": "flet.controls.page",
+    "KeyboardKey": "flet.controls.keyboard_key",
     "KeyboardListener": "flet.controls.core.keyboard_listener",
     "KeyboardType": "flet.controls.material.textfield",
     "LabelPosition": "flet.controls.types",
@@ -1639,6 +1673,7 @@ _LAZY = {
     "PaintRadialGradient": "flet.controls.painting",
     "PaintSweepGradient": "flet.controls.painting",
     "PaintingStyle": "flet.controls.painting",
+    "PhysicalKeyboardKey": "flet.controls.keyboard_key",
     "PickFiles": "flet.controls.services.file_picker",
     "Placeholder": "flet.controls.core.placeholder",
     "PlatformBrightnessChangeEvent": "flet.controls.page",
@@ -1796,6 +1831,9 @@ _LAZY = {
     "UrlTarget": "flet.controls.types",
     "UserAccelerometer": "flet.controls.services.user_accelerometer",
     "UserAccelerometerReadingEvent": "flet.controls.services.user_accelerometer",
+    "WebAuth": "flet.controls.services.web_auth",
+    "WebAuthError": "flet.controls.services.web_auth",
+    "WebAuthSession": "flet.controls.services.web_auth",
     "Value": "flet.controls.base_control",
     "ValueKey": "flet.controls.keys",
     "VerticalAlignment": "flet.controls.types",
@@ -1844,6 +1882,7 @@ _LAZY = {
     "use_dialog": "flet.components.hooks.use_dialog",
     "use_effect": "flet.components.hooks.use_effect",
     "use_memo": "flet.components.hooks.use_memo",
+    "use_page_size": "flet.components.hooks.use_page_size",
     "use_ref": "flet.components.hooks.use_ref",
     "use_route_loader_data": "flet.components.router",
     "use_route_location": "flet.components.router",

@@ -20,6 +20,7 @@ dependencies = [
     "flet-color-pickers",
     "flet-datatable2",
     "flet-flashlight",
+    "flet-fluent-ui",
     "flet-geolocator",
     "flet-lottie",
     "flet-local-auth",
@@ -50,6 +51,7 @@ flet-code-editor = { workspace = true }
 flet-color-pickers = { workspace = true }
 flet-datatable2 = { workspace = true }
 flet-flashlight = { workspace = true }
+flet-fluent-ui = { workspace = true }
 flet-geolocator = { workspace = true }
 flet-lottie = { workspace = true }
 flet-local-auth = { workspace = true }
@@ -71,6 +73,7 @@ members = ["packages/*"]
 test = [
     "pytest >=7.2.0",
     "pytest_asyncio >=1.1.0",
+    "matplotlib>=3.10.7",
 ]
 dev = [
     "tomlkit >=0.11.6",
@@ -82,7 +85,6 @@ dev = [
     "numpy >=2.2.0",
     "scikit-image >=0.25.2",
     "ruff >=0.13.1",
-    "matplotlib>=3.10.7",
     "plotly>=6.4.0",
     "kaleido>=1.2.0,!=1.5.1",
     { include-group = 'test' },
@@ -165,6 +167,9 @@ docstring-code-line-length = 80
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+# Without paths, pytest runs only the unit tests, not the integration tests
+# and Cookiecutter templates.
+testpaths = ["packages/*/tests"]
 
 [tool.setuptools.packages.find]
 include = ["packages*"]

@@ -44,11 +44,14 @@ def check_pattern(build_dir: str, pattern: str) -> list[str]:
 
 def check_unresolved_xrefs(build_dir: str) -> list[str]:
     xref_re = re.compile(r":(?:attr|class|meth|func|data|mod|obj):")
+    # Code blocks show source as written, such as a docstring example on a
+    # contributor page, so roles in them are expected.
+    pre_re = re.compile(r"<pre\b.*?</pre>", re.DOTALL | re.IGNORECASE)
     errors = []
     for html_file in sorted(
         glob.glob(f"{build_dir}/docs/**/index.html", recursive=True)
     ):
-        content = open(html_file).read()
+        content = pre_re.sub("", open(html_file).read())
         if xref_re.search(content):
             page = (
                 html_file.replace(build_dir + "/", "")

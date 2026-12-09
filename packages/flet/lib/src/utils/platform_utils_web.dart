@@ -24,6 +24,12 @@ String getAssetsDir() {
   return fletJS?.assetsDir ?? "";
 }
 
+/// Whether the page asks for the top-level app's Python to run isolated
+/// (`window.flet.isolated`); see [FletBackend.isolated].
+bool getIsolatedPython() {
+  return fletJS?.isolated ?? false;
+}
+
 /// The top-level app's SharedPreferences key prefix, from
 /// `window.flet.storagePrefix`. Set by the page that hosts the app (the app's
 /// own Python runs in a worker and can't change it).
@@ -36,9 +42,8 @@ String getStoragePrefix() {
 /// from the engine's asset base (`assetBase`, `"/"` by default) against the
 /// page's address.
 String getWebAppBaseUrl() {
-  final base = assetManager
-      .getAssetUrl("")
-      .replaceAll("${assetManager.assetsDir}/", "");
+  final base =
+      assetManager.getAssetUrl("").replaceAll("${assetManager.assetsDir}/", "");
   return Uri.base.resolve(base).toString();
 }
 
@@ -78,12 +83,14 @@ extension FletJSExtension on FletJS {
   external String? get appPackageUrl;
   external String? get assetsDir;
   external String? get storagePrefix;
+  external bool? get isolated;
 }
 
 @JS('flet')
 external FletJS? get fletJS;
 
-void openPopupBrowserWindow(
+/// Opens a popup window; returns `false` when the browser blocked it.
+bool openPopupBrowserWindow(
     String url, String windowName, int width, int height) {
   int screenWidth = web.window.screen.width;
   int screenHeight = web.window.screen.height;
@@ -93,8 +100,9 @@ void openPopupBrowserWindow(
   //var height = max(minHeight, screenHeight - 300);
   var left = (screenWidth / 2) - (width / 2) + dualScreenLeft;
   var top = (screenHeight / 2) - (height / 2) - toolbarHeight;
-  web.window.open(url, windowName,
+  final window = web.window.open(url, windowName,
       "top=$top,left=$left,width=$width,height=$height,scrollbars=yes");
+  return window != null;
 }
 
 /// Whether the browser will refuse to open a gesture-gated dialog, such as a

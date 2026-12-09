@@ -90,6 +90,26 @@ Fallback for cases xrefs cannot cover:
 
 Use relative `.md` paths with dot-format anchors.
 
+### What to link
+
+On each page, link the first mention of every documented name, so readers can look it up:
+
+- Python classes, properties, methods and types: xrefs.
+- `flet` commands, such as `flet build`: their page, `../cli/flet-build.md`.
+- Dart symbols of the `flet` package: its API reference on pub.dev, under
+  `https://pub.dev/documentation/flet/latest/flet/`:
+  - a class: `Control-class.html`;
+  - a member: `Control/triggerEvent.html`;
+  - a member of a Dart extension: the extension's name, such as `LiteralParsers/getInt.html` for
+    `getInt`, which `extension LiteralParsers on Control` declares;
+  - a function or an enum: `parseEnum.html`, `BootStage.html`.
+- Flutter's own classes, such as `StatefulWidget`: `https://api.flutter.dev`. A wrapped package's
+  classes: its API reference on pub.dev.
+
+A mention in a code block doesn't count: link the name in the text around it. Check new external
+links with `curl -s -o /dev/null -w '%{http_code}' <url>`. A Dart symbol added since the last
+release has no page until the next release is published.
+
 Examples:
 
 ```markdown
@@ -176,6 +196,49 @@ import {CodeExample} from '@site/src/components/crocodocs';
 
 Paths are relative to the configured `examples_root` (`sdk/python/examples/`).
 
+Code written in a page follows the same style as the examples:
+
+- Optional types use `X | None`, not `Optional[X]`.
+- Event handlers are named `handle_<event>`, such as `handle_swipe` for `on_swipe` or
+  `handle_skip` for a Skip button's `on_click`.
+- Example names are realistic: a control is named for what it is, such as `CardSwiper`, without a
+  `Flet` prefix.
+- Format the Python code as ruff does, with 88-character lines.
+
+## File trees
+
+Write a file tree as `tree` prints it, in a `tree` code block. The `remark-file-tree` plugin
+renders it with icons and connector lines, and the Markdown stays readable on GitHub:
+
+````markdown
+```tree
+my_app/
+├── pyproject.toml
+└── src/
+    └── main.py      # the app
+```
+````
+
+- Indent each level by 4 characters: `├── `, `└── `, `│   ` or spaces.
+- End folder names with `/`. An entry with entries under it is a folder too.
+- Text after ` # ` is a note, shown next to the entry, or under it in a narrow column. Backticks
+  in a note render as inline code.
+- `title="..."` after `tree` adds a caption.
+- A note may end with `(N)!`, or be only that, for a longer note: the entry gets the marker of
+  annotated code blocks, which opens item N of the numbered list after the tree. Use it for notes
+  with links or more than a few words, and keep short notes inline:
+
+  ````markdown
+  ```tree
+  my_app/
+  ├── pyproject.toml   # the app's settings (1)!
+  └── src/
+      └── main.py      # the app
+  ```
+
+  1. The name, the dependencies and the build settings. See [Publish](../publish/index.md).
+  ````
+
 ## Inline HTML
 
 Use `<kbd>...</kbd>` in Python docstrings for keyboard keys, for example
@@ -209,17 +272,21 @@ docs:
       Shadcn:
         _index: controls/shadcnui/index.md
         Button: controls/shadcnui/button.md
+      Fluent:
+        _index: controls/fluentui/index.md
+        Button: controls/fluentui/button.md
       Extensions:
         _generated_index: ...
         Charts: ...
 ```
 
-Reference → Controls has five folders, in this order: **Core**, **Material**, **Cupertino**, **Shadcn** and **Extensions** (Extensions always last). Core, Material, Cupertino and Extensions use `_generated_index` (a card grid); Shadcn has its own overview page via `_index`. When adding a control, keep entries alphabetical inside the folder and pick the folder from where the control's Python class lives:
+Reference → Controls has six folders, in this order: **Core**, **Material**, **Cupertino**, **Shadcn**, **Fluent** and **Extensions** (Extensions always last). Core, Material, Cupertino and Extensions use `_generated_index` (a card grid); Shadcn and Fluent have their own overview pages via `_index`. When adding a control, keep entries alphabetical inside the folder and pick the folder from where the control's Python class lives:
 
 - `flet/controls/core` → **Core**; `flet/controls/material` → **Material**; `flet/controls/cupertino` → **Cupertino**.
 - Built-in controls outside those packages (`Page`, `MultiView`, `Router`) → **Core**.
-- Controls from extension packages (`flet-charts`, `flet-map`, `flet-datatable2`, ...) → **Extensions**, even when they look Material (for example DataTable2).
+- Controls from extension packages (`flet-charts`, `flet-map`, `flet-color-pickers`, ...) → **Extensions**, even when they look Material (for example ColorPicker).
 - `flet-shadcn-ui` controls → **Shadcn** (label is capitalized "Shadcn").
+- `flet-fluent-ui` controls → **Fluent**.
 - Exception: `Container` lives in `flet/controls/material` but is listed under **Core**.
 
 Sub-controls (controls that can only be used inside a specific parent control, e.g. `DataCell`, `TableColumn`, `MenuItem`) get their own page, nested under the parent's entry with `_index` pointing at the parent page. One page documents exactly one class; never add a second class's `ClassSummary`/`ClassMembers` to a page.

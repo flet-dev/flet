@@ -1,8 +1,10 @@
 import logging
 import weakref
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import (
     TYPE_CHECKING,
+    Annotated,
     Optional,
     Union,
 )
@@ -10,16 +12,19 @@ from typing import (
 from flet.components.public_utils import unwrap_component
 from flet.controls.adaptive_control import AdaptiveControl
 from flet.controls.animation import AnimationCurve, AnimationStyle
-from flet.controls.base_control import BaseControl, control
+from flet.controls.base_control import BaseControl, ClientPolicy, control
 from flet.controls.box import BoxDecoration
+from flet.controls.context import context
 from flet.controls.control import Control
 from flet.controls.control_event import (
+    ControlEvent,
     Event,
     EventHandler,
 )
 from flet.controls.core.view import View
 from flet.controls.dialog_control import DialogControl
 from flet.controls.duration import DurationValue
+from flet.controls.geometry import Size
 from flet.controls.keys import ScrollKey
 from flet.controls.material.app_bar import AppBar
 from flet.controls.material.bottom_app_bar import BottomAppBar
@@ -132,7 +137,11 @@ class PageResizeEvent(Event["BasePage"]):
     """
 
 
-@control("BasePage", isolated=True, kw_only=True)
+@control(
+    "BasePage",
+    isolated=True,
+    kw_only=True,
+)
 class BasePage(AdaptiveControl):
     """
     A visual container representing a top-level view in a Flet application.
@@ -234,7 +243,7 @@ class BasePage(AdaptiveControl):
     Called when :attr:`media` has changed.
     """
 
-    media: PageMediaData = field(
+    media: Annotated[PageMediaData, ClientPolicy.WRITABLE] = field(
         default_factory=lambda: PageMediaData(
             padding=Padding.zero(),
             view_padding=Padding.zero(),
@@ -252,7 +261,7 @@ class BasePage(AdaptiveControl):
     system UI elements like the keyboard or safe areas.
     """
 
-    width: Optional[Number] = None
+    width: Annotated[Optional[Number], ClientPolicy.WRITABLE] = None
     """
     Page width in logical pixels.
 
@@ -264,7 +273,7 @@ class BasePage(AdaptiveControl):
             instead.
     """
 
-    height: Optional[Number] = None
+    height: Annotated[Optional[Number], ClientPolicy.WRITABLE] = None
     """
     Page height in logical pixels.
 
@@ -341,7 +350,7 @@ class BasePage(AdaptiveControl):
         ```
         """
         self.controls.extend(controls)
-        self.update()
+        self._internal_update()
 
     def insert(self, at: int, *controls: Control) -> None:
         """
@@ -351,7 +360,7 @@ class BasePage(AdaptiveControl):
         for c in controls:
             self.controls.insert(n, c)
             n += 1
-        self.update()
+        self._internal_update()
 
     def remove(self, *controls: Control) -> None:
         """
@@ -359,14 +368,14 @@ class BasePage(AdaptiveControl):
         """
         for c in controls:
             self.controls.remove(c)
-        self.update()
+        self._internal_update()
 
     def remove_at(self, index: int) -> None:
         """
         Remove controls from `page.controls` list at specific index.
         """
         self.controls.pop(index)
-        self.update()
+        self._internal_update()
 
     def clean(self) -> None:
         """
@@ -374,7 +383,7 @@ class BasePage(AdaptiveControl):
         """
 
         self.controls.clear()
-        self.update()
+        self._internal_update()
 
     async def scroll_to(
         self,
@@ -422,7 +431,7 @@ class BasePage(AdaptiveControl):
         self._prepare_dialog(dialog)
 
         self._dialogs.controls.append(dialog)
-        self._dialogs.update()
+        self._dialogs._internal_update()
 
     def pop_dialog(self) -> Optional[DialogControl]:
         """
@@ -441,7 +450,7 @@ class BasePage(AdaptiveControl):
         if not dialog:
             return None
         dialog.open = False
-        dialog.update()
+        dialog._internal_update()
         return dialog
 
     def _prepare_dialog(self, dialog: DialogControl) -> None:
@@ -472,6 +481,9 @@ class BasePage(AdaptiveControl):
                 # dismissed without changing the value
             ):
                 await dialog._trigger_event("dismiss", e)
+            # Removal already sent its patch. Any user callback ran as a
+            # separate event with its own auto-update.
+            context.mark_update_called()
 
         setattr(dialog, _MANAGED_DIALOG_DISMISS_ORIGINAL, original_on_dismiss)
         setattr(dialog, _MANAGED_DIALOG_DISMISS_WRAPPER, wrapped_on_dismiss)
@@ -488,7 +500,7 @@ class BasePage(AdaptiveControl):
     def _remove_dialog(self, dialog: DialogControl) -> None:
         if dialog in self._dialogs.controls:
             self._dialogs.controls.remove(dialog)
-            self._dialogs.update()
+            self._dialogs._internal_update()
 
     async def show_drawer(self):
         """
@@ -830,6 +842,36 @@ class BasePage(AdaptiveControl):
     @services.setter
     def services(self, value: list[Service]):
         self.__root_view().services = value
+
+    # size listeners (used by `use_page_size()`)
+    def _add_resize_listener(
+        self, listener: Callable[[Size], None]
+    ) -> Callable[[], None]:
+        """
+        Call `listener` with the new size whenever the page is resized, whether
+        or not :attr:`on_resize` is set.
+
+        Returns:
+            A function that removes the listener.
+        """
+
+        listeners: list[Callable[[Size], None]] = vars(self).setdefault(
+            "_resize_listeners", []
+        )
+        listeners.append(listener)
+
+        def remove():
+            if listener in listeners:
+                listeners.remove(listener)
+
+        return remove
+
+    def before_event(self, e: ControlEvent):
+        if isinstance(e, PageResizeEvent):
+            size = Size(e.width, e.height)
+            for listener in list(vars(self).get("_resize_listeners", ())):
+                listener(size)
+        return super().before_event(e)
 
     # Magic methods
     def __contains__(self, item: Control) -> bool:

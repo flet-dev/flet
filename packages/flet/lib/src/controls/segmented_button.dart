@@ -23,8 +23,8 @@ class SegmentedButtonControl extends StatefulWidget {
 class _SegmentedButtonControlState extends State<SegmentedButtonControl>
     with FletStoreMixin {
   void onChange(Set<String> selection) {
-    var s =
-        selection.toList(); // TODO: should be sent as set (msgpack limitation)
+    // Sent as a list; Python turns it back into the `selected` set.
+    var s = selection.toList();
     widget.control.updateProperties({"selected": s}, notify: true);
     widget.control.triggerEvent("change", s);
   }
