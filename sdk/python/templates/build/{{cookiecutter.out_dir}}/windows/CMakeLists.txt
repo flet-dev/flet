@@ -65,6 +65,17 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# Delay-load the Windows ICU (`icu.dll`) that `flutter_timezone` links, so the
+# app starts on Windows versions that don't ship it (Windows 10 1709 to 1809,
+# Windows Server 2019). `icu_delay_load.cpp` takes the ICU functions from
+# `icuuc.dll` and `icuin.dll` there, or stands in for them where Windows has no ICU at all.
+if(TARGET flutter_timezone_plugin)
+  target_sources(flutter_timezone_plugin PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/icu_delay_load.cpp")
+  target_link_libraries(flutter_timezone_plugin PRIVATE delayimp)
+  target_link_options(flutter_timezone_plugin PRIVATE "/DELAYLOAD:icu.dll")
+endif()
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can
