@@ -13,6 +13,7 @@ class ShadResizablePanelGroupControl extends StatefulWidget {
 
   const ShadResizablePanelGroupControl({super.key, required this.control});
 
+  /// Creates the state that owns the live panel sizes.
   @override
   State<ShadResizablePanelGroupControl> createState() =>
       _ShadResizablePanelGroupControlState();
@@ -31,6 +32,7 @@ class _ShadResizablePanelGroupControlState
   /// agreed on, or `null` before the first frame.
   List<double>? _synced;
 
+  /// Releases [_controller].
   @override
   void dispose() {
     _controller.dispose();
@@ -115,6 +117,7 @@ class _ShadResizablePanelGroupControlState
     WidgetsBinding.instance.scheduleFrame();
   }
 
+  /// Builds the shadcn group, rebuilding it when any panel changes.
   @override
   Widget build(BuildContext context) {
     final control = widget.control;

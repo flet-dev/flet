@@ -17,7 +17,7 @@ def main(page: ft.Page):
 
     sizes = ft.Text("Sizes: 0.50, 0.50")
 
-    def show_sizes(e: shad.ResizablePanelGroupResizeEvent):
+    def handle_resize(e: shad.ResizablePanelGroupResizeEvent):
         """Shows the sizes the user dragged the panels to."""
         sizes.value = "Sizes: " + ", ".join(f"{s:.2f}" for s in e.sizes)
 
@@ -31,7 +31,7 @@ def main(page: ft.Page):
         width=480,
         height=220,
         show_handle=True,
-        on_resize=show_sizes,
+        on_resize=handle_resize,
         panels=[
             shad.ResizablePanel(size=0.5, min_size=0.2, content=panel("One")),
             shad.ResizablePanel(

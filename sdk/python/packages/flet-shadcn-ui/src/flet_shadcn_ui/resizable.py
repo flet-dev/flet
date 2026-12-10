@@ -63,7 +63,10 @@ class ResizablePanel(ft.Control):
             version="1.2.0",
             delete_version="1.5.0",
             reason="Use size instead.",
-            docs_reason="Use :attr:`size` instead.",
+            docs_reason=(
+                "Use :attr:`size` instead. See the [migration guide]"
+                "(/docs/updates/breaking-changes/v1-2-0/resizable-panel-default-size)."
+            ),
         ),
     ] = None
     """
@@ -153,7 +156,7 @@ class ResizablePanelGroup(ft.LayoutControl):
     The panels, in order along the group's axis.
 
     Raises:
-        ValueError: If the :attr:`~flet_shadcn_ui.ResizablePanel.size`
+        ValueError: If the :attr:`flet_shadcn_ui.ResizablePanel.size`
             of all panels does not add up to `1`.
     """
 
@@ -179,6 +182,6 @@ class ResizablePanelGroup(ft.LayoutControl):
     Called when the user finishes dragging a divider or double-taps one to reset
     it.
 
-    Each panel's :attr:`~flet_shadcn_ui.ResizablePanel.size` already holds its
+    Each panel's :attr:`flet_shadcn_ui.ResizablePanel.size` already holds its
     new size when this is called. It is not called when the app sets sizes.
     """
