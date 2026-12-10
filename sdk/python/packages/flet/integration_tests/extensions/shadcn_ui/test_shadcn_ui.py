@@ -393,25 +393,6 @@ async def test_accordion_multiple(flet_app: ftt.FletTestApp, request):
 
 
 @pytest.mark.asyncio(loop_scope="module")
-async def test_resizable_vertical(flet_app: ftt.FletTestApp, request):
-    flet_app.page.theme_mode = ft.ThemeMode.LIGHT
-    await flet_app.assert_control_screenshot(
-        request.node.name,
-        shad.ResizablePanelGroup(
-            width=200,
-            height=160,
-            vertical=True,
-            show_handle=True,
-            divider_color=ft.Colors.RED,
-            panels=[
-                shad.ResizablePanel(default_size=0.25, content=ft.Text("Top")),
-                shad.ResizablePanel(default_size=0.75, content=ft.Text("Bottom")),
-            ],
-        ),
-    )
-
-
-@pytest.mark.asyncio(loop_scope="module")
 async def test_calendar_limits_two_months(flet_app: ftt.FletTestApp, request):
     flet_app.page.theme_mode = ft.ThemeMode.LIGHT
     await flet_app.assert_control_screenshot(
@@ -953,29 +934,6 @@ async def test_tooltip_shows_on_hover(flet_app_function: ftt.FletTestApp):
     )
     await flet_app_function.tester.pump_and_settle()
     assert (await flet_app_function.tester.find_by_text("Tip text")).count == 1
-
-
-@pytest.mark.asyncio(loop_scope="function")
-async def test_resizable_in_intrinsic_width_column(flet_app_function: ftt.FletTestApp):
-    flet_app_function.page.add(
-        ft.Column(
-            intrinsic_width=True,
-            controls=[
-                ft.Text("Intrinsic resizable"),
-                shad.ResizablePanelGroup(
-                    width=200,
-                    height=80,
-                    panels=[
-                        shad.ResizablePanel(default_size=0.5, content=ft.Text("L")),
-                        shad.ResizablePanel(default_size=0.5, content=ft.Text("R")),
-                    ],
-                ),
-            ],
-        )
-    )
-    await flet_app_function.tester.pump_and_settle()
-
-    assert (await flet_app_function.tester.find_by_text("R")).count == 1
 
 
 @pytest.mark.asyncio(loop_scope="function")

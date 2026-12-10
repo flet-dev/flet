@@ -1,10 +1,16 @@
-from dataclasses import field
+from dataclasses import dataclass, field
 from typing import Annotated, Optional
 
 import flet as ft
 from flet.utils.validation import V, ValidationRules
 
-__all__ = ["ResizablePanel", "ResizablePanelGroup"]
+__all__ = ["ResizablePanel", "ResizablePanelGroup", "ResizablePanelGroupResizeEvent"]
+
+
+def _effective_size(panel: "ResizablePanel") -> Optional[float]:
+    """Returns the panel's size, or its deprecated `default_size` if `size` is
+    not set."""
+    return panel.size if panel.size is not None else panel.default_size
 
 
 @ft.control("ShadResizablePanel")
@@ -17,8 +23,12 @@ class ResizablePanel(ft.Control):
 
     __validation_rules__: ValidationRules = (
         V.ensure(
-            lambda p: p.min_size <= p.default_size <= p.max_size,
-            message="default_size must be between min_size and max_size",
+            lambda p: _effective_size(p) is not None,
+            message="size must be set",
+        ),
+        V.ensure(
+            lambda p: p.min_size <= _effective_size(p) <= p.max_size,
+            message="size must be between min_size and max_size",
         ),
     )
 
@@ -27,14 +37,40 @@ class ResizablePanel(ft.Control):
     The control shown in this panel.
     """
 
-    default_size: Annotated[
-        ft.Number,
+    size: Annotated[
+        Optional[ft.Number],
+        ft.ClientPolicy.WRITABLE,
         V.between(0, 1),
-    ]
+    ] = None
     """
-    The initial size of this panel.
+    The share of the group's length this panel takes up, from `0` to `1`.
 
-    The default sizes of all panels in a group must add up to `1`.
+    The sizes of all panels in a group must add up to `1`. When the user drags a
+    divider, or double-taps one to reset it, the new size is written here.
+
+    Raises:
+        ValueError: If it is not between `0` and `1`, inclusive.
+        ValueError: If it is not between :attr:`min_size` and
+            :attr:`max_size`.
+        ValueError: If neither it nor :attr:`default_size` is set.
+    """
+
+    default_size: Annotated[
+        Optional[ft.Number],
+        V.between(0, 1),
+        V.deprecated(
+            "size",
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="Use size instead.",
+            docs_reason=(
+                "Use :attr:`size` instead. See the [migration guide]"
+                "(/docs/updates/breaking-changes/v1-2-0/resizable-panel-default-size)."
+            ),
+        ),
+    ] = None
+    """
+    The initial size of this panel, used when :attr:`size` is not set.
 
     Raises:
         ValueError: If it is not between `0` and `1`, inclusive.
@@ -69,6 +105,20 @@ class ResizablePanel(ft.Control):
     """
 
 
+@dataclass
+class ResizablePanelGroupResizeEvent(ft.Event["ResizablePanelGroup"]):
+    """
+    Event fired when the user changes the sizes of the panels of a
+    :class:`~flet_shadcn_ui.ResizablePanelGroup`.
+    """
+
+    sizes: list[float]
+    """
+    The size of every visible panel, in order, as fractions that add up to
+    `1`.
+    """
+
+
 @ft.control("ShadResizablePanelGroup")
 class ResizablePanelGroup(ft.LayoutControl):
     """
@@ -84,8 +134,8 @@ class ResizablePanelGroup(ft.LayoutControl):
         width=500,
         height=200,
         panels=[
-            shad.ResizablePanel(default_size=0.5, content=ft.Text("One")),
-            shad.ResizablePanel(default_size=0.5, content=ft.Text("Two")),
+            shad.ResizablePanel(size=0.5, content=ft.Text("One")),
+            shad.ResizablePanel(size=0.5, content=ft.Text("Two")),
         ],
     )
     ```
@@ -94,9 +144,10 @@ class ResizablePanelGroup(ft.LayoutControl):
     __validation_rules__: ValidationRules = (
         V.ensure(
             lambda g: (
-                not g.panels or abs(sum(p.default_size for p in g.panels) - 1) <= 0.01
+                not g.panels
+                or abs(sum(_effective_size(p) or 0 for p in g.panels) - 1) <= 0.01
             ),
-            message="the default_size of all panels must add up to 1",
+            message="the size of all panels must add up to 1",
         ),
     )
 
@@ -105,7 +156,7 @@ class ResizablePanelGroup(ft.LayoutControl):
     The panels, in order along the group's axis.
 
     Raises:
-        ValueError: If the :attr:`~flet_shadcn_ui.ResizablePanel.default_size`
+        ValueError: If the :attr:`flet_shadcn_ui.ResizablePanel.size`
             of all panels does not add up to `1`.
     """
 
@@ -124,4 +175,13 @@ class ResizablePanelGroup(ft.LayoutControl):
     The color of the dividers.
 
     If `None`, the border color of the theme is used.
+    """
+
+    on_resize: Optional[ft.EventHandler[ResizablePanelGroupResizeEvent]] = None
+    """
+    Called when the user finishes dragging a divider or double-taps one to reset
+    it.
+
+    Each panel's :attr:`flet_shadcn_ui.ResizablePanel.size` already holds its
+    new size when this is called. It is not called when the app sets sizes.
     """

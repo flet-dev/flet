@@ -98,6 +98,7 @@ docs:
         "CupertinoBottomSheet: a picker needs a height": updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height.md
         "DataTable2 is now DataTable with scroll": updates/breaking-changes/v1-2-0/datatable2-merged-into-datatable.md
         "Extensions: properties sent from Dart must be declared": updates/breaking-changes/v1-2-0/client-writable-properties.md
+        "ResizablePanel: default_size is deprecated": updates/breaking-changes/v1-2-0/resizable-panel-default-size.md
         "SegmentedButton: selected property is a set": updates/breaking-changes/v1-2-0/segmented-button-selected-set.md
         "View: layout properties are deprecated": updates/breaking-changes/v1-2-0/view-layout-properties.md
       v1.1.0:
@@ -917,6 +918,7 @@ docs:
         - controls/shadcnui/types/buttonvariant.md
         - controls/shadcnui/types/colorscheme.md
         - controls/shadcnui/types/dialogvariant.md
+        - controls/shadcnui/types/resizablepanelgroupresizeevent.md
         - controls/shadcnui/types/sheetside.md
         - controls/shadcnui/types/toastvariant.md
         - controls/shadcnui/types/lucideicons.md
