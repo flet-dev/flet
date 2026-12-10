@@ -916,6 +916,7 @@ docs:
         - controls/shadcnui/types/buttonvariant.md
         - controls/shadcnui/types/colorscheme.md
         - controls/shadcnui/types/dialogvariant.md
+        - controls/shadcnui/types/resizablepanelgroupresizeevent.md
         - controls/shadcnui/types/sheetside.md
         - controls/shadcnui/types/toastvariant.md
         - controls/shadcnui/types/lucideicons.md

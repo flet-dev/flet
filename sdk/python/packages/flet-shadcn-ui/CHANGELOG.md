@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## 1.2.0
+
+### Added
+
+- `ResizablePanel.size` sets a panel's size at any time and is updated when the user drags a divider. `ResizablePanelGroup.on_resize` reports the sizes after a drag or a double-tap reset ([#7095](https://github.com/flet-dev/flet/issues/7095)) by @WillyOwl.
+
+### Deprecated
+
+- `ResizablePanel.default_size`: use `size`. It will be removed in 1.5.0 ([#7095](https://github.com/flet-dev/flet/issues/7095)) by @WillyOwl.
+
+### Fixed
+
+- `ResizablePanel` now shows a new `content` set after the panel is shown ([#7095](https://github.com/flet-dev/flet/issues/7095)) by @WillyOwl.
+
 ## 1.1.3
 
 ### Added

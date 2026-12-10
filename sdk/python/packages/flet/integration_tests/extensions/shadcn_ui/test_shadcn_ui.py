@@ -404,8 +404,8 @@ async def test_resizable_vertical(flet_app: ftt.FletTestApp, request):
             show_handle=True,
             divider_color=ft.Colors.RED,
             panels=[
-                shad.ResizablePanel(default_size=0.25, content=ft.Text("Top")),
-                shad.ResizablePanel(default_size=0.75, content=ft.Text("Bottom")),
+                shad.ResizablePanel(size=0.25, content=ft.Text("Top")),
+                shad.ResizablePanel(size=0.75, content=ft.Text("Bottom")),
             ],
         ),
     )
@@ -966,8 +966,8 @@ async def test_resizable_in_intrinsic_width_column(flet_app_function: ftt.FletTe
                     width=200,
                     height=80,
                     panels=[
-                        shad.ResizablePanel(default_size=0.5, content=ft.Text("L")),
-                        shad.ResizablePanel(default_size=0.5, content=ft.Text("R")),
+                        shad.ResizablePanel(size=0.5, content=ft.Text("L")),
+                        shad.ResizablePanel(size=0.5, content=ft.Text("R")),
                     ],
                 ),
             ],

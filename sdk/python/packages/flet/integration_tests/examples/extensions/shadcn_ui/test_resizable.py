@@ -21,13 +21,13 @@ async def test_image_for_docs(flet_app_function: ftt.FletTestApp, request):
                 show_handle=True,
                 panels=[
                     shad.ResizablePanel(
-                        default_size=0.4,
+                        size=0.4,
                         content=ft.Container(
                             alignment=ft.Alignment.CENTER, content=ft.Text("One")
                         ),
                     ),
                     shad.ResizablePanel(
-                        default_size=0.6,
+                        size=0.6,
                         content=ft.Container(
                             alignment=ft.Alignment.CENTER, content=ft.Text("Two")
                         ),
