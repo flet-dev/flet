@@ -443,6 +443,17 @@ sign your app with a **Developer ID Application** certificate and [notarize](#no
    security find-identity -v -p codesigning
    ```
 
+3. Only to ship an [installer package](?distribution=pkg#distributing)
+   directly to your users: a **Developer ID Installer** certificate, created
+   and installed the same way.
+   It is not the *Mac Installer Distribution* certificate, which signs
+   [Mac App Store](#creating-the-distribution-certificates) packages. Verify
+   with:
+
+   ```bash
+   security find-identity -v -p basic
+   ```
+
 ### Signing the app
 
 <Tabs groupId="flet-build--pyproject-toml--env">
@@ -738,10 +749,10 @@ log, which lists the exact offending files.
 ### Distributing
 
 `flet build` leaves you with a signed, notarized, and stapled `.app` —
-ship it as a single downloadable file, either a **DMG** (recommended) or a
-zip archive.
+ship it as a single downloadable file: a **DMG** (recommended), a zip
+archive, or an installer package (`.pkg`).
 
-<Tabs>
+<Tabs queryString="distribution">
 <TabItem value="dmg" label="DMG">
 First, create the image — plain, or with a custom Finder look:
 
@@ -842,6 +853,99 @@ mangle the symlinks inside the bundled frameworks and break the app's
 signature. A zip involves no extra signing — it can't be signed or
 stapled — so after extraction Gatekeeper relies on the staple already on
 the `.app` inside.
+</TabItem>
+<TabItem value="pkg" label="Installer package (.pkg)">
+An installer package opens in macOS's **Installer** app, which walks users
+through a few pages and puts the app into **Applications**. Choose it when your
+users expect a guided install, or when an MDM tool (Jamf, Intune, Kandji)
+deploys your app: they take `.pkg` files.
+
+:::info[Not the Mac App Store package]
+This package goes straight to your users, like a DMG or a zip archive. The
+[Mac App Store](#mac-app-store) takes a different `.pkg`, which
+`flet build macos` makes for you and which you upload to App Store Connect.
+The two are signed with different certificates, and neither one can stand in
+for the other.
+:::
+
+Signing a package takes a second certificate, **Developer ID Installer**
+(see the [code signing prerequisites](#code-signing)). Build the app with the
+[`developer-id` lane](#distribution-lanes) first, so the app inside the package
+is signed, notarized and stapled.
+
+First, build a component package — the app and where it installs:
+
+```bash
+mkdir -p build/pkg/root
+ditto build/macos/MyApp.app build/pkg/root/MyApp.app # (1)!
+pkgbuild --analyze --root build/pkg/root build/pkg/components.plist # (2)!
+plutil -replace 0.BundleIsRelocatable -bool NO build/pkg/components.plist # (3)!
+pkgbuild --root build/pkg/root --component-plist build/pkg/components.plist \
+  --identifier com.example.myapp --version 1.0.0 \
+  --install-location /Applications build/pkg/MyApp-app.pkg # (4)!
+```
+
+1. `pkgbuild` packs a whole folder, so put the app alone in one. `ditto` keeps
+   the bundle's symlinks, signature and stapled ticket intact.
+2. Writes a property list that describes every bundle in that folder.
+3. By default, Installer *relocates* an app: when a copy with the same bundle ID
+   exists anywhere on the disk (an old copy in **Downloads**, your own build
+   folder), it updates that copy instead of installing to **Applications**.
+   This turns that off for the app (the first entry).
+4. `--identifier` names the package receipt (`pkgutil --pkgs` lists it); use
+   your [bundle ID](index.md#bundle-id). `--version` should match the app's
+   version.
+
+Then describe the installer in `distribution.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>MyApp</title> # (1)!
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/> # (2)!
+    <options customize="never" require-scripts="false" hostArchitectures="x86_64,arm64"/> # (3)!
+    <choices-outline>
+        <line choice="default"/>
+    </choices-outline>
+    <choice id="default" title="MyApp">
+        <pkg-ref id="com.example.myapp"/>
+    </choice>
+    <pkg-ref id="com.example.myapp" version="1.0.0">MyApp-app.pkg</pkg-ref> # (4)!
+</installer-gui-script>
+```
+
+1. The window title ("Install MyApp") and the welcome page ("Welcome to the MyApp
+   Installer"). Without it, Installer shows a bare "Install".
+2. Installs for all users, into `/Applications`.
+3. Lists the architectures the package runs on. Without `arm64`, Installer on an
+   Apple silicon Mac asks to install Rosetta first. Keep only `arm64` or
+   `x86_64` if you built for [one architecture](#target-architecture).
+4. The component package from the previous step: same identifier and version,
+   and its file name relative to `--package-path` below.
+
+Build, sign, notarize and staple the package:
+
+```bash
+productbuild --distribution distribution.xml --package-path build/pkg \
+  --sign "Developer ID Installer: Jane Doe (TEAM123456)" --timestamp MyApp.pkg # (1)!
+xcrun notarytool submit MyApp.pkg --keychain-profile flet-notary --wait # (2)!
+xcrun stapler staple MyApp.pkg # (3)!
+```
+
+1. Signs with the **Developer ID Installer** identity. The app's
+   **Developer ID Application** identity can't sign a package.
+2. Same [credentials](#credentials) as the app; with an API key instead of a
+   keychain profile, pass `--key`/`--key-id`/`--issuer`.
+3. Attaches the ticket to the package, so Gatekeeper accepts it offline too.
+
+Check the result before publishing it:
+
+```bash
+pkgutil --check-signature MyApp.pkg
+spctl --assess --type install -vv MyApp.pkg
+```
+
+`spctl` should print `accepted` and `source=Notarized Developer ID`.
 </TabItem>
 </Tabs>
 
@@ -954,6 +1058,12 @@ exception entitlement (`com.apple.security.cs.*`, including the defaults)
 is stripped: they are meaningless without the hardened runtime and
 scrutinized by App Review. Notarization does **not** apply to store
 submissions — the `app-store` [lane](#distribution-lanes) never notarizes.
+
+This `.pkg` is only for uploading to App Store Connect: users get the app
+from the store, never from the file itself. To give users a `.pkg` they
+download and install, build an
+[installer package](?distribution=pkg#distributing) for direct distribution
+instead.
 
 ### Store prerequisites
 

@@ -23,10 +23,10 @@ sends events and the values the user changes.
 ```mermaid
 flowchart LR
     subgraph py["Python package (your app's process)"]
-        A["@ft.control(&quot;flet_card_swiper.CardSwiper&quot;)<br/>class CardSwiper(ft.LayoutControl)"]
+        A["@ft.control(&quot;CardSwiper&quot;)<br/>class CardSwiper(ft.LayoutControl)"]
     end
     subgraph fl["Flutter package (the app's client)"]
-        B["case &quot;flet_card_swiper.CardSwiper&quot;:<br/>CardSwiperControl(control)"]
+        B["case &quot;CardSwiper&quot;:<br/>CardSwiperControl(control)"]
     end
     A -- "properties, method calls" --> B
     B -- "events, changed values" --> A
