@@ -214,6 +214,8 @@ class _ViewControlState extends State<ViewControl> {
 
     Widget scaffold = Scaffold(
       key: _materialScaffoldKey,
+      extendBodyBehindAppBar:
+          control.getBool("extend_body_behind_appbar", false)!,
       backgroundColor: control.getColor("bgcolor", context) ??
           ((pageData?.widgetsDesign == PageDesign.cupertino)
               ? CupertinoTheme.of(context).scaffoldBackgroundColor

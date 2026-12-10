@@ -151,6 +151,13 @@ class View(ScrollableControl):
     If `True`, the view is a fullscreen modal dialog.
     """
 
+    extend_body_behind_appbar: bool = False
+    """
+    If `True`, and an :attr:`appbar` is specified, then the height of the \
+    :attr:`appbar` is extended to include the height of the status bar and the \
+    top of the body is aligned with the top of the app bar.
+    """
+
     services: list[Service] = field(default_factory=list, metadata={"skip": True})
     """
     A list of :class:`~flet.Service` controls associated with this view.

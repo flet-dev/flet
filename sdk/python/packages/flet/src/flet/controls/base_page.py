@@ -626,6 +626,18 @@ class BasePage(AdaptiveControl):
     def appbar(self, value: "Union[AppBar, CupertinoAppBar, None]"):
         self.__root_view().appbar = value
 
+    # extend_body_behind_appbar
+    @property
+    def extend_body_behind_appbar(self) -> bool:
+        """
+        Whether the body extends behind the app bar.
+        """
+        return self.__root_view().extend_body_behind_appbar
+
+    @extend_body_behind_appbar.setter
+    def extend_body_behind_appbar(self, value: bool):
+        self.__root_view().extend_body_behind_appbar = value
+
     # bottom_appbar
     @property
     def bottom_appbar(self) -> Optional[BottomAppBar]:
