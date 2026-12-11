@@ -137,18 +137,21 @@ class CupertinoAppBar(Control):
 
     automatic_background_visibility: bool = True
     """
-    Whether the navigation bar should appear transparent when content is scrolled \
+    Whether the navigation bar shows its :attr:`bgcolor` only once content scrolls
     under it.
 
-    If `False`, the navigation bar will display its :attr:`bgcolor`.
+    If `True`, the navigation bar shows the page's background color until content
+    scrolls under it, then changes to its :attr:`bgcolor`. If `False`, it always
+    shows its :attr:`bgcolor`.
     """
 
     enable_background_filter_blur: Optional[bool] = None
     """
     Whether to have a blur effect when a non-opaque :attr:`bgcolor` is used.
 
-    This will only be respected when :attr:`automatic_background_visibility`
-    is `False` or until content scrolls under the navigation bar.
+    This is only respected while the navigation bar shows its :attr:`bgcolor`:
+    always when :attr:`automatic_background_visibility` is `False`, otherwise once
+    content scrolls under it.
     """
 
     large: bool = False

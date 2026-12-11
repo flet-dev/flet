@@ -64,8 +64,55 @@ class Pagelet(LayoutControl, AdaptiveControl):
 
     Note:
         If both the `bottom_appbar` and :attr:`navigation_bar`
-        properties are specified, `bottom_appbar` takes precedence and will
+        properties are specified, `navigation_bar` takes precedence and will
         be displayed.
+    """
+
+    extend_body_behind_appbar: bool = False
+    """
+    Whether the :attr:`appbar` overlays the :attr:`content`.
+
+    If `True`, the content extends up behind the app bar: it starts at the top of
+    this Pagelet and the app bar is drawn over it, so the content shows through an
+    app bar whose `bgcolor` is translucent. If `False`, the content starts below
+    the app bar.
+
+    The app bar overlays whatever is at the top of the content. A
+    :class:`~flet.ListView` or :class:`~flet.GridView` without its own `padding`
+    is padded by the app bar's height, so its first item starts below the app bar
+    and the items scroll behind it. To keep other content clear of the app bar,
+    wrap it in a :class:`~flet.SafeArea`.
+
+    Note:
+        Has no effect on a :class:`~flet.CupertinoAppBar` (or on an
+        :class:`~flet.AppBar` that this Pagelet shows as one when
+        :attr:`~flet.AdaptiveControl.adaptive` is set on iOS and macOS). Those
+        overlay the content whenever their `bgcolor` is translucent, such as
+        `ft.Colors.with_opacity(0.8, ft.Colors.WHITE)`, but they show that color
+        only once content scrolls under them, and the Pagelet's background
+        before. To see the content through them right away, set
+        :attr:`~flet.CupertinoAppBar.automatic_background_visibility` to `False`;
+        :attr:`~flet.CupertinoAppBar.enable_background_filter_blur` blurs what
+        shows through. To keep the content below a translucent one, wrap it in a
+        :class:`~flet.SafeArea`.
+    """
+
+    extend_body_behind_bottom_bar: bool = False
+    """
+    Whether the :attr:`navigation_bar` or :attr:`bottom_appbar` overlays the
+    :attr:`content`.
+
+    If `True`, the content extends down behind the bar: it ends at the bottom of
+    this Pagelet and the bar is drawn over it, so the content shows through a bar
+    whose `bgcolor` is translucent, or around the notch that a
+    :class:`~flet.BottomAppBar` cuts for the :attr:`floating_action_button`. If
+    `False`, the content ends above the bar.
+
+    The bar overlays whatever is at the bottom of the content. A
+    :class:`~flet.ListView` or :class:`~flet.GridView` without its own `padding`
+    is padded by the bar's height, so the items scroll behind the bar but the last
+    one stops above it. To keep other content clear of the bar, wrap it in a
+    :class:`~flet.SafeArea`.
     """
 
     bottom_sheet: Optional[Control] = None

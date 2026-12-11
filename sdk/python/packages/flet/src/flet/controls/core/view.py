@@ -94,6 +94,51 @@ class View(ScrollableControl):
     `Page`.
     """
 
+    extend_body_behind_appbar: bool = False
+    """
+    Whether the :attr:`appbar` overlays the body.
+
+    If `True`, the body extends up behind the app bar: it starts at the top of the
+    view and the app bar is drawn over it, so the body shows through an app bar
+    whose `bgcolor` is translucent. If `False`, the body starts below the app bar.
+
+    The app bar overlays whatever is at the top of the body. A
+    :class:`~flet.ListView` or :class:`~flet.GridView` without its own `padding`
+    is padded by the app bar's height, so its first item starts below the app bar
+    and the items scroll behind it. To keep other content clear of the app bar,
+    wrap it in a :class:`~flet.SafeArea`.
+
+    Note:
+        Has no effect on a :class:`~flet.CupertinoAppBar`, or on an
+        :class:`~flet.AppBar` that a page with
+        :attr:`~flet.AdaptiveControl.adaptive` set shows as one on iOS and macOS.
+        Those overlay the body whenever their `bgcolor` is translucent, such as
+        `ft.Colors.with_opacity(0.8, ft.Colors.WHITE)`, but they show that color
+        only once content scrolls under them, and the page background before.
+        To see the body through them right away, set
+        :attr:`~flet.CupertinoAppBar.automatic_background_visibility` to `False`;
+        :attr:`~flet.CupertinoAppBar.enable_background_filter_blur` blurs what
+        shows through. To keep the body below a translucent one, wrap it in a
+        :class:`~flet.SafeArea`.
+    """
+
+    extend_body_behind_bottom_bar: bool = False
+    """
+    Whether the :attr:`navigation_bar` or :attr:`bottom_appbar` overlays the body.
+
+    If `True`, the body extends down behind the bar: it ends at the bottom of the
+    view and the bar is drawn over it, so the body shows through a bar whose
+    `bgcolor` is translucent, or around the notch that a
+    :class:`~flet.BottomAppBar` cuts for the :attr:`floating_action_button`. If
+    `False`, the body ends above the bar.
+
+    The bar overlays whatever is at the bottom of the body. A
+    :class:`~flet.ListView` or :class:`~flet.GridView` without its own `padding`
+    is padded by the bar's height, so the items scroll behind the bar but the last
+    one stops above it. To keep other content clear of the bar, wrap it in a
+    :class:`~flet.SafeArea`.
+    """
+
     drawer: Optional[NavigationDrawer] = None
     """
     A :class:`~flet.NavigationDrawer` control to display as a panel sliding from the \
@@ -180,7 +225,9 @@ class View(ScrollableControl):
     Called when the size of this view's body changes.
 
     The body is the area between the app bar and the bottom navigation bar or
-    bottom app bar, including :attr:`padding`. It shrinks while the on-screen
+    bottom app bar, including :attr:`padding`; it also covers a bar it extends
+    behind (see :attr:`extend_body_behind_appbar` and
+    :attr:`extend_body_behind_bottom_bar`). It shrinks while the on-screen
     keyboard is shown. For the size of the whole window, use
     :attr:`flet.Page.on_resize`.
 

@@ -1,3 +1,4 @@
+import 'package:flet/src/controls/control_widget.dart';
 import 'package:flet/src/controls/scrollable_control.dart';
 import 'package:flet/src/controls/view.dart';
 import 'package:flet/src/flet_backend.dart';
@@ -59,6 +60,31 @@ Widget _app(FletBackend backend, Widget home) =>
 Future<void> _setSurfaceSize(WidgetTester tester, Size size) async {
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.binding.setSurfaceSize(size);
+}
+
+/// Builds an unpadded `View` with a 50 px app bar, a 60 px bottom app bar,
+/// the given [props] and [controls], reporting its body size.
+Control _barsView(FletBackend backend, Map<String, dynamic> props,
+    [List<Map<String, dynamic>> controls = const []]) {
+  final view = _buildViews(backend, [
+    {
+      'on_size_change': true,
+      'size_change_interval': 0,
+      'padding': {'left': 0, 'top': 0, 'right': 0, 'bottom': 0},
+      '_internals': {'host_expanded': true},
+      ...props,
+    }
+  ]).first;
+  view.properties['appbar'] = Control.fromMap(
+      {'_c': 'AppBar', '_i': 20, 'toolbar_height': 50.0}, backend,
+      parent: view);
+  view.properties['bottom_appbar'] = Control.fromMap(
+      {'_c': 'BottomAppBar', '_i': 21, 'height': 60.0}, backend,
+      parent: view);
+  view.properties['controls'] = [
+    for (final c in controls) Control.fromMap(c, backend, parent: view)
+  ];
+  return view;
 }
 
 void main() {
@@ -233,5 +259,135 @@ void main() {
         ],
       ]);
     });
+  });
+
+  group('View extends its body', () {
+    for (final (appbar, bottomBar, top, height) in [
+      (false, false, 50.0, 490.0),
+      (true, false, 0.0, 540.0),
+      (false, true, 50.0, 550.0),
+      (true, true, 0.0, 600.0),
+    ]) {
+      testWidgets(
+          'behind the app bar: $appbar, behind the bottom bar: $bottomBar',
+          (tester) async {
+        await _setSurfaceSize(tester, const Size(800, 600));
+        final backend = _EventBackend();
+        final view = _barsView(backend, {
+          'extend_body_behind_appbar': appbar,
+          'extend_body_behind_bottom_bar': bottomBar,
+        }, [
+          {'_c': 'Text', '_i': 30, 'value': 'top'}
+        ]);
+
+        await tester.pumpWidget(_app(backend, ViewControl(control: view)));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(tester.getTopLeft(find.text('top')).dy, top);
+        expect(backend.events, [
+          [
+            10,
+            'size_change',
+            {'w': 800.0, 'h': height}
+          ]
+        ]);
+      });
+    }
+
+    testWidgets('a ListView scrolls behind both bars', (tester) async {
+      await _setSurfaceSize(tester, const Size(800, 600));
+      final backend = _EventBackend();
+      final view = _barsView(backend, {
+        'extend_body_behind_appbar': true,
+        'extend_body_behind_bottom_bar': true,
+      }, [
+        {
+          '_c': 'ListView',
+          '_i': 30,
+          'expand': true,
+          'controls': [
+            {'_c': 'Text', '_i': 31, 'value': 'first'}
+          ],
+        }
+      ]);
+
+      await tester.pumpWidget(_app(backend, ViewControl(control: view)));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.byType(Scrollable)),
+          const Rect.fromLTWH(0, 0, 800, 600));
+      expect(tester.getTopLeft(find.text('first')).dy, 50);
+      expect(tester.widget<SliverPadding>(find.byType(SliverPadding)).padding,
+          const EdgeInsets.only(top: 50, bottom: 60));
+    });
+
+    testWidgets('a SafeArea keeps its content clear of both bars',
+        (tester) async {
+      await _setSurfaceSize(tester, const Size(800, 600));
+      final backend = _EventBackend();
+      final view = _barsView(backend, {
+        'extend_body_behind_appbar': true,
+        'extend_body_behind_bottom_bar': true,
+      }, [
+        {
+          '_c': 'SafeArea',
+          '_i': 30,
+          'expand': true,
+          'content': {
+            '_c': 'Column',
+            '_i': 31,
+            'alignment': 'spaceBetween',
+            'controls': [
+              {'_c': 'Text', '_i': 32, 'value': 'top'},
+              {'_c': 'Text', '_i': 33, 'value': 'bottom'},
+            ],
+          },
+        }
+      ]);
+
+      await tester.pumpWidget(_app(backend, ViewControl(control: view)));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(tester.getTopLeft(find.text('top')).dy, 50);
+      expect(tester.getBottomLeft(find.text('bottom')).dy, 540);
+    });
+  });
+
+  group('Pagelet extends its content', () {
+    for (final (appbar, bottomBar, top, bottom) in [
+      (false, false, 50.0, 540.0),
+      (true, true, 0.0, 600.0),
+    ]) {
+      testWidgets(
+          'behind the app bar: $appbar, behind the bottom bar: $bottomBar',
+          (tester) async {
+        await _setSurfaceSize(tester, const Size(800, 600));
+        final backend = _EventBackend();
+        final pagelet = Control.fromMap({
+          '_c': 'Pagelet',
+          '_i': 40,
+          'extend_body_behind_appbar': appbar,
+          'extend_body_behind_bottom_bar': bottomBar,
+          'appbar': {'_c': 'AppBar', '_i': 41, 'toolbar_height': 50.0},
+          'bottom_appbar': {'_c': 'BottomAppBar', '_i': 42, 'height': 60.0},
+          'content': {
+            '_c': 'Column',
+            '_i': 43,
+            'alignment': 'spaceBetween',
+            'controls': [
+              {'_c': 'Text', '_i': 44, 'value': 'top'},
+              {'_c': 'Text', '_i': 45, 'value': 'bottom'},
+            ],
+          },
+        }, backend);
+
+        await tester.pumpWidget(
+            _app(backend, Scaffold(body: ControlWidget(control: pagelet))));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(tester.getTopLeft(find.text('top')).dy, top);
+        expect(tester.getBottomLeft(find.text('bottom')).dy, bottom);
+      });
+    }
   });
 }
