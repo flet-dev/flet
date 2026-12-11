@@ -101,6 +101,10 @@ class _PageletControlState extends State<PageletControl> {
 
     Widget scaffold = Scaffold(
         key: _materialScaffoldKey,
+        extendBodyBehindAppBar:
+            widget.control.getBool("extend_body_behind_appbar", false)!,
+        extendBody:
+            widget.control.getBool("extend_body_behind_bottom_bar", false)!,
         backgroundColor: widget.control.getColor("bgcolor", context) ??
             CupertinoTheme.of(context).scaffoldBackgroundColor,
         appBar: bar is AppBarControl ? bar : null,
