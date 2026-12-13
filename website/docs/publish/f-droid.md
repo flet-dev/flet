@@ -94,8 +94,8 @@ Builds:
     output: build/apk/*.apk # (2)!
     srclibs: # (3)!
       - flutter@stable
-      - python-build@main
-      - dart-bridge@main
+      - python-build@20261027
+      - dart-bridge@v1.11.0
       - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45 # (4)!
     build:
       - abi=arm64-v8a # (5)!
@@ -176,11 +176,18 @@ Repo: https://github.com/flet-dev/python-build.git
 fdroiddata has a `flutter` srclib. If it doesn't have the other three yet, add their
 files in the merge request that adds your app.
 
-F-Droid clones `flutter` at its `stable` branch and the python-build and dart-bridge
-repositories at `main`. The build then checks out the versions your `flet-cli`
-expects, the way fdroiddata's
+F-Droid clones each repository with its tags and checks out the branch, tag or
+commit given after `@`. For `flutter`, python-build and dart-bridge this is only a
+starting point: the build then checks out the versions your `flet-cli` expects, the
+way fdroiddata's
 [Flutter template](https://gitlab.com/fdroid/fdroiddata/-/blob/master/templates/build-flutter.yml)
-checks out the Flutter version of a Flutter app.
+checks out the Flutter version of a Flutter app. Any release tag works there, so
+you don't update it when you upgrade Flet. Use a tag rather than a branch such as
+`main`: `fdroid lint` rejects branches in the srclibs of apps with
+[reproducible builds](https://f-droid.org/docs/Build_Metadata_Reference/#binaries).
+
+A build step may not fetch source code itself, such as with `git clone`: `fdroid lint`
+rejects it, and every repository the build uses must be a srclib.
 
 ### Build steps
 
@@ -250,8 +257,8 @@ Builds:
     output: build/apk/*.apk
     srclibs:
       - flutter@stable
-      - python-build@main
-      - dart-bridge@main
+      - python-build@20261027
+      - dart-bridge@v1.11.0
       - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45
     build:
       - abi=armeabi-v7a
@@ -294,8 +301,8 @@ Builds:
     output: build/apk/*.apk
     srclibs:
       - flutter@stable
-      - python-build@main
-      - dart-bridge@main
+      - python-build@20261027
+      - dart-bridge@v1.11.0
       - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45
     build:
       - abi=x86_64
@@ -338,8 +345,8 @@ Builds:
     output: build/apk/*.apk
     srclibs:
       - flutter@stable
-      - python-build@main
-      - dart-bridge@main
+      - python-build@20261027
+      - dart-bridge@v1.11.0
       - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45
     build:
       - abi=arm64-v8a
@@ -395,8 +402,8 @@ Builds:
     output: build/apk/*.apk
     srclibs:
       - flutter@stable
-      - python-build@main
-      - dart-bridge@main
+      - python-build@20261027
+      - dart-bridge@v1.11.0
       - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45
     build:
       - abis="arm64-v8a armeabi-v7a x86_64"
@@ -445,7 +452,51 @@ explains how to build an app locally with `fdroid build` and how to open the mer
 request.
 
 fdroiddata's CI runs `fdroid lint` and `fdroid rewritemeta` on your recipe.
-`rewritemeta` rewrites a recipe in F-Droid's own format, which also removes
-comments, and CI fails when it would change your file. Run
-`fdroid rewritemeta com.example.myapp` before you commit, and commit its result. The
-recipes on this page are in that format.
+`rewritemeta` rewrites a recipe in F-Droid's own format: it removes comments and
+wraps long lines at its own width. CI fails when it would change your file, so run
+`fdroid rewritemeta com.example.myapp` before you commit, and commit its result.
+Use the fdroidserver version that CI uses, from its git repository, because the
+format can change between versions.
+
+## Releasing updates
+
+You don't open a merge request for each new version of your app. F-Droid's update
+bot checks your repository several times a day. When it finds a new version, it adds
+a build entry for it to fdroiddata: a copy of your last one, with the new version
+and commit. Then F-Droid builds and publishes it. These fields at the end of the
+recipe set this up:
+
+```yaml
+AutoUpdateMode: Version # (1)!
+UpdateCheckMode: Tags # (2)!
+UpdateCheckData: pyproject.toml|(?m)^build_number\s*=\s*(\d+)|.|(?m)^version\s*=\s*"(.+)" # (3)!
+CurrentVersion: 1.0.0 # (4)!
+CurrentVersionCode: 1
+```
+
+1. [`AutoUpdateMode`](https://f-droid.org/docs/Build_Metadata_Reference/#autoupdatemode): adds a build entry for each new version, built from its tag.
+2. [`UpdateCheckMode`](https://f-droid.org/docs/Build_Metadata_Reference/#updatecheckmode): looks for new versions in your repository's git tags.
+3. [`UpdateCheckData`](https://f-droid.org/docs/Build_Metadata_Reference/#updatecheckdata): reads each tag's version code from `build_number` under `[tool.flet]` in `pyproject.toml`, and its version name from `version` under `[project]`, the settings `flet build` reads for the [build number](index.md#build-number) and the [build version](index.md#build-version). `(?m)` lets `^` match at the start of any line.
+4. [`CurrentVersion`](https://f-droid.org/docs/Build_Metadata_Reference/#currentversion) and `CurrentVersionCode`: the version F-Droid recommends. The bot updates them.
+
+With one build entry per ABI, add the [`VercodeOperation`](https://f-droid.org/docs/Build_Metadata_Reference/#vercodeoperation)
+list too, one line per ABI, so that the bot adds one build entry for each ABI and
+computes its version code from `build_number`:
+
+```yaml
+VercodeOperation:
+  - '%c * 10 + 1'
+  - '%c * 10 + 2'
+  - '%c * 10 + 3'
+```
+
+To release a version:
+
+1. Raise `version` under `[project]` and `build_number` under `[tool.flet]` in
+   your `pyproject.toml`. If you upgraded Flet, update `uv.lock` too, with `uv lock`.
+2. Commit, and tag the commit with the version, such as `v1.1.0`.
+3. Push the commit and the tag.
+
+The bot needs `build_number` in `pyproject.toml`, so add it if your app passes
+`--build-number` to `flet build` instead. Each version needs a higher number than
+the last, because F-Droid, like Android, orders versions by version code.
