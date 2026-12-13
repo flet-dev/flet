@@ -239,9 +239,23 @@ emulators (`x86_64`), choose one of two ways:
 | What users download | one ABI, about 55 MB | all three ABIs, about 150 MB |
 | Version codes | one per ABI | one |
 
-**One APK per ABI.** Add a build entry for each ABI: a copy of the entry above with
-another `abi=` and its own `versionCode`. fdroiddata's Flutter template does the
-same. F-Droid offers each device the APK with the highest `versionCode` that the
+:::note[Leave `--split-per-abi` off]
+In an F-Droid recipe, don't use [`--split-per-abi`](android.md#split-apk-per-abi) or
+`split_per_abi` in `pyproject.toml`, whichever way you choose. Flutter then gives
+each APK
+[its own version code](https://developer.android.com/build/configure-apk-splits#configure-APK-versions),
+1000 × n + the [build number](index.md#build-number), where n is 1 for
+`armeabi-v7a`, 2 for `arm64-v8a` and 4 for `x86_64`. The APK's version code no
+longer matches the build entry's
+[`versionCode`](https://f-droid.org/docs/Build_Metadata_Reference/#builds), and
+F-Droid fails the build. [`--arch`](index.md#target-architecture) already limits the
+APK to the ABIs you built.
+:::
+
+#### One APK per ABI
+
+Add a build entry for each ABI: a copy of the entry above with another `abi=` and
+its own `versionCode`. fdroiddata's Flutter template does the same. F-Droid offers each device the APK with the highest `versionCode` that the
 device can run, so give 64-bit ABIs higher version codes than 32-bit ones. For
 example, append a digit to your app's version code: 1 for `armeabi-v7a`, 2 for
 `x86_64` and 3 for `arm64-v8a`.
@@ -388,9 +402,11 @@ Builds:
 
 </details>
 
-**One APK for all ABIs.** Build Python and dart-bridge once for each ABI in a loop,
-and pass every ABI to `--arch`. F-Droid stops a build after 2 hours by default. If
-your build gets close, raise the limit with the build entry's
+#### One APK for all ABIs
+
+Build Python and dart-bridge once for each ABI in a loop, and pass every ABI to
+`--arch`. F-Droid stops a build after 2 hours by default. If your build gets close,
+raise the limit with the build entry's
 [`timeout`](https://f-droid.org/docs/Build_Metadata_Reference/#build_timeout), in seconds.
 
 <details>
@@ -444,19 +460,6 @@ Builds:
 ```
 
 </details>
-
-:::note[Leave `--split-per-abi` off]
-In an F-Droid recipe, don't use [`--split-per-abi`](android.md#split-apk-per-abi) or
-`split_per_abi` in `pyproject.toml`, whichever way you choose. Flutter then gives
-each APK
-[its own version code](https://developer.android.com/build/configure-apk-splits#configure-APK-versions),
-1000 × n + the [build number](index.md#build-number), where n is 1 for
-`armeabi-v7a`, 2 for `arm64-v8a` and 4 for `x86_64`. The APK's version code no
-longer matches the build entry's
-[`versionCode`](https://f-droid.org/docs/Build_Metadata_Reference/#builds), and
-F-Droid fails the build. [`--arch`](index.md#target-architecture) already limits the
-APK to the ABIs you built.
-:::
 
 ## Testing the recipe
 
