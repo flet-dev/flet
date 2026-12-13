@@ -89,8 +89,8 @@
 * Fix a component that returns a `TextField` or `CupertinoTextField` with `value=None` as its root control failing with "Frozen controls cannot be updated" when it re-renders after the user has typed, which stopped all further component updates ([#7149](https://github.com/flet-dev/flet/pull/7149)) by @FeodorFitsner.
 * Fix `flet clean` deleting a `build` directory that wasn't created by Flet; use `--force` to delete one anyway ([#6856](https://github.com/flet-dev/flet/issues/6856), [#7167](https://github.com/flet-dev/flet/pull/7167)) by @ndonkoHenri.
 * flet-color-pickers: `ColorPicker` and `SlidePicker` now update `color` in Python when the user picks a color, like the other pickers do. `ColorPicker` sent it under another name and `SlidePicker` didn't send it, so `color` kept its initial value ([#7163](https://github.com/flet-dev/flet/pull/7163)) by @joaoaracheski.
-* Fix a `Chip` without `on_click`, `on_select` or `on_delete` looking disabled, by @ndonkoHenri.
-* Fix `Dropdown.hover_color` having no effect, by @ndonkoHenri.
+* Fix a `Chip` without `on_click`, `on_select` or `on_delete` looking disabled ([#7201](https://github.com/flet-dev/flet/pull/7201)) by @ndonkoHenri.
+* Fix `Dropdown.hover_color` having no effect ([#7201](https://github.com/flet-dev/flet/pull/7201)) by @ndonkoHenri.
 * Restore `page.login()`'s fire-and-forget behavior: it returns after opening sign-in and reports the result through `page.on_login`. A newer login, logout or page close discards stale work; custom `Authorization` classes using the pre-1.2 method signatures remain compatible, and remote-Python desktop clients avoid binding loopback on the wrong machine ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
 * Fix `flet build` waiting forever, without showing a prompt, when a command it runs asks for input, and using a full CPU core while a command it streams keeps running after closing its output ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 * Fix the Windows console staying in the UTF-8 code page after `flet build` is interrupted ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
