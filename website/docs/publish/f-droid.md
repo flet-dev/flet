@@ -148,6 +148,13 @@ the lock file. Commit it, and the build uses the same `flet-cli` version as you 
 When you upgrade Flet, the lock file changes, and the next build uses the matching
 Flutter, Python and dart-bridge versions without changes to the recipe.
 
+The lock file sets the versions of the build tools only. `flet build` installs the
+packages that go into the APK from the dependencies in your `pyproject.toml`, at the
+newest versions that match them when F-Droid builds your app, which can be days
+after you tag a release. `flet` and its extensions get the `flet-cli` version. Pin
+your other dependencies with `==`, such as `requests==2.32.3`, so that the APK has
+the versions you tested.
+
 **Without `uv.lock`.** Replace the `pip install uv` and `uv sync` lines with
 `.tools/bin/pip install flet-cli==1.2.0`, using your app's Flet version, and run
 `.tools/bin/flet` instead of `.venv/bin/flet`. The other versions still follow from
