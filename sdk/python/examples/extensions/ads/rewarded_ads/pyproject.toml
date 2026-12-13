@@ -1,0 +1,33 @@
+[project]
+name = "ads-rewarded"
+version = "1.0.0"
+description = "Consent-first rewarded and rewarded interstitial ad example."
+requires-python = ">=3.10"
+keywords = ["ads", "rewarded", "admob", "mobile", "consent"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet", "flet-ads"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Marketing/Ads"]
+platforms = ["ios", "android"]
+
+[tool.flet.metadata]
+title = "Rewarded ads"
+controls = ["Column", "Text", "OutlinedButton", "TextButton", "Divider", "ConsentManager", "RewardedAd", "RewardedInterstitialAd"]
+layout_pattern = "inline-actions"
+complexity = "intermediate"
+features = ["UMP consent before ad requests", "rewarded ads", "reward event", "rewarded interstitial disclosure and skip"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"
+
+[tool.flet.android.meta_data]
+"com.google.android.gms.ads.APPLICATION_ID" = "ca-app-pub-3940256099942544~3347511713"
+
+[tool.flet.ios.info]
+GADApplicationIdentifier = "ca-app-pub-3940256099942544~3347511713"

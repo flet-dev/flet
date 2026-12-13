@@ -1,6 +1,6 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional
+from typing import Any, Optional
 
 import flet as ft
 
@@ -10,6 +10,8 @@ __all__ = [
     "ConsentRequestParameters",
     "ConsentStatus",
     "DebugGeography",
+    "AgeRestrictedTreatment",
+    "MaxAdContentRating",
     "NativeAdTemplateStyle",
     "NativeAdTemplateTextStyle",
     "NativeAdTemplateType",
@@ -36,6 +38,23 @@ class PrecisionType(Enum):
     """The precise value paid for this ad."""
 
 
+class AgeRestrictedTreatment(Enum):
+    """Age treatment applied to all ad requests by Google Mobile Ads."""
+
+    UNSPECIFIED = "unspecified"
+    CHILD = "child"
+    TEEN = "teen"
+
+
+class MaxAdContentRating(Enum):
+    """Maximum content rating allowed for ads across the application."""
+
+    G = "G"
+    PG = "PG"
+    T = "T"
+    MA = "MA"
+
+
 @dataclass
 class PaidAdEvent(ft.Event[ft.EventControlType]):
     """
@@ -44,7 +63,11 @@ class PaidAdEvent(ft.Event[ft.EventControlType]):
 
     value: float
     """
-    The monetary value of the ad.
+    The monetary value of the ad in the currency specified by
+    :attr:`currency_code` (not in micros).
+
+    The Google Mobile Ads SDK reports this value in micros; Flet converts it
+    to currency units before creating this event.
     """
 
     precision: PrecisionType
@@ -103,6 +126,9 @@ class AdRequest:
     """
     Extras to pass to the AdMob adapter.
     """
+
+    mediation_extras: Optional[list["MediationExtras"]] = None
+    """Network-specific extras for mediation adapters."""
 
 
 class NativeAdTemplateType(Enum):
@@ -263,3 +289,110 @@ class ConsentRequestParameters:
     """
     Debug settings to hardcode in test requests.
     """
+
+
+class BannerAdSize(Enum):
+    """Fixed banner sizes."""
+
+    BANNER = "banner"
+    LARGE_BANNER = "large_banner"
+    MEDIUM_RECTANGLE = "medium_rectangle"
+    FULL_BANNER = "full_banner"
+    LEADERBOARD = "leaderboard"
+
+
+@ft.value
+class ServerSideVerification:
+    """Data passed to the rewarded ad server-side verification callback."""
+
+    user_id: Optional[str] = None
+    custom_data: Optional[str] = None
+
+
+class AdChoicesPlacement(Enum):
+    """Corner that holds the AdChoices icon."""
+
+    TOP_RIGHT = "topRightCorner"
+    TOP_LEFT = "topLeftCorner"
+    BOTTOM_RIGHT = "bottomRightCorner"
+    BOTTOM_LEFT = "bottomLeftCorner"
+
+
+class MediaAspectRatio(Enum):
+    """Preferred native media aspect ratio."""
+
+    ANY = "any"
+    LANDSCAPE = "landscape"
+    PORTRAIT = "portrait"
+    SQUARE = "square"
+
+
+@ft.value
+class VideoOptions:
+    """Native video ad options."""
+
+    start_muted: Optional[bool] = None
+    custom_controls_requested: Optional[bool] = None
+    click_to_expand_requested: Optional[bool] = None
+
+
+@ft.value
+class NativeAdOptions:
+    """Native ad request options."""
+
+    ad_choices_placement: Optional[AdChoicesPlacement] = None
+    media_aspect_ratio: Optional[MediaAspectRatio] = None
+    video_options: Optional[VideoOptions] = None
+    request_multiple_images: Optional[bool] = None
+
+
+@ft.value
+class MediationExtras:
+    """
+    Extras for a mediation adapter. The native classes named here must be
+    provided by the app or the adapter.
+    """
+
+    android_class_name: str
+    ios_class_name: str
+    extras: dict[str, Any] = field(default_factory=dict)
+
+
+@ft.value
+class AdManagerAdRequest(AdRequest):
+    """Ad Manager request."""
+
+    custom_targeting: Optional[dict[str, str]] = None
+    custom_targeting_lists: Optional[dict[str, list[str]]] = None
+    publisher_provided_id: Optional[str] = None
+
+
+@ft.value
+class AdManagerBannerSize:
+    """A banner size in logical pixels."""
+
+    width: int
+    height: int
+
+
+@dataclass
+class AppEvent(ft.Event[ft.EventControlType]):
+    """An Ad Manager app event."""
+
+    name: str
+    info: str
+
+
+class CollapsiblePlacement(Enum):
+    """Edge a collapsible banner is anchored to."""
+
+    TOP = "top"
+    BOTTOM = "bottom"
+
+
+class PreloadAdFormat(Enum):
+    """Formats that support preloading."""
+
+    INTERSTITIAL = "interstitial"
+    REWARDED = "rewarded"
+    APP_OPEN = "app_open"

@@ -2,11 +2,12 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 import flet as ft
+from flet_ads import desktop_test as _dt
 from flet_ads.types import AdRequest
 
 
 @dataclass(kw_only=True)
-class BaseAd(ft.BaseControl):
+class BaseAd(_dt.DesktopSimMixin, ft.BaseControl):
     """
     Base class for all Ad controls.
 
@@ -68,8 +69,14 @@ class BaseAd(ft.BaseControl):
 
     def before_update(self):
         super().before_update()
+        if self._is_sim():  # desktop test mode
+            return
         if self.page.web or not self.page.platform.is_mobile():
             raise ft.FletUnsupportedPlatformException(
                 f"{self.__class__.__name__} is only supported on "
                 f"Mobile (Android and iOS)"
             )
+
+    def _sim_created(self):
+        # Desktop test mode: start the simulated load of a service ad.
+        _dt.start_load(self)

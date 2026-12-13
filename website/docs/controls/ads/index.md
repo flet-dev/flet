@@ -18,7 +18,9 @@ It is powered by the [google_mobile_ads](https://pub.dev/packages/google_mobile_
 
 | Platform  | Windows | macOS | Linux | iOS | Android | Web |
 |-----------|---------|-------|-------|-----|---------|-----|
-| Supported | ❌       | ❌     | ❌     | ✅   | ✅       | ❌   |
+| Supported | 🧪       | 🧪     | 🧪     | ✅   | ✅       | ❌   |
+
+🧪 = simulated test ads only, see [Desktop test mode](#desktop-test-mode).
 
 ## Usage
 
@@ -39,6 +41,41 @@ pip install flet-ads  # (1)!
 1. After this, you will have to manually add this package to your `requirements.txt` or `pyproject.toml`.
 </TabItem>
 </Tabs>
+## Desktop test mode
+
+Google Mobile Ads only runs on phones, but you can test your ad flow on a
+computer with the **same code**. When the app runs on a desktop, flet-ads
+automatically replaces the native SDK with a small Python simulator:
+
+- Banner / native ads become a test banner of the requested size.
+- Interstitial, rewarded, rewarded-interstitial and app-open ads appear as a
+  full-window overlay; `AdPreloader` works too.
+- The creative is one of 3 built-in pixel-art test images chosen at random, your
+  own images, or a gray box with the small text *Test ads for PC*.
+- A close (**X**) button is always there. In **timed** mode a countdown is shown
+  and the ad closes itself after `duration` seconds.
+- All callbacks fire: `on_load`, `on_open`, `on_impression`, `on_paid`,
+  `on_reward`, `on_close`, ... A reward is granted when the timer ends (timed
+  mode) or when X is pressed (untimed mode). Clicks are not simulated.
+- `ConsentManager`, `MobileAds` and `RequestConfiguration` return safe values.
+
+```python
+import flet_ads as fta
+
+# optional - the defaults already work
+fta.DesktopTestMode.configure(
+    timed=True,        # auto-close after `duration` seconds
+    duration=5,
+    use_images=True,   # False -> gray "Test ads for PC" box
+    # images=["my_ad.png"],   # your own creatives
+)
+```
+
+Set the environment variable `FLET_ADS_DESKTOP_TEST=0` (or call
+`fta.DesktopTestMode.disable()`) to get the original "mobile only" behavior.
+Tip: unit ids are ignored by the simulator, so use
+`ids.get(page.platform, "test")` instead of `ids[page.platform]`.
+
 ## Requirements
 
 The below sections show the required configurations for each platform.
@@ -103,6 +140,15 @@ testing purposes.
 * [`InterstitialAd.unit_id`](interstitialad.md)
     - **Android**: `"ca-app-pub-3940256099942544/1033173712"`
     - **iOS**: `"ca-app-pub-3940256099942544/4411468910"`
+* [`RewardedAd.unit_id`](rewardedad.md)
+    - **Android**: `"ca-app-pub-3940256099942544/5224354917"`
+    - **iOS**: `"ca-app-pub-3940256099942544/1712485313"`
+* [`RewardedInterstitialAd.unit_id`](rewardedinterstitialad.md)
+    - **Android**: `"ca-app-pub-3940256099942544/5354046379"`
+    - **iOS**: `"ca-app-pub-3940256099942544/6978759866"`
+* [`AppOpenAd.unit_id`](appopenad.md)
+    - **Android**: `"ca-app-pub-3940256099942544/9257395921"`
+    - **iOS**: `"ca-app-pub-3940256099942544/5575463023"`
 
 **They are not meant to be used in production.**
 
