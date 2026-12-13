@@ -425,7 +425,11 @@ class Dropdown(LayoutControl):
 
     hover_color: Optional[ColorValue] = None
     """
-    The color of the dropdown input text field when hovered.
+    The color blended over the input field's fill color while the mouse hovers
+    over it.
+
+    Note:
+        Will not be visible if :attr:`filled` is `False`.
     """
 
     hint_text: Optional[str] = None
