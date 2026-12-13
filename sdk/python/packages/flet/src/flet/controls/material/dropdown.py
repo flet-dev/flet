@@ -180,8 +180,8 @@ class Dropdown(LayoutControl):
         above the text under an underline :attr:`border`, is cut to this
         height, or grows to fit if it shows helper or error text.
 
-        With Material 2 (`Theme.use_material3=False`), the trailing arrow
-        doesn't have room for its icon below a height of about 42.
+        With Material 2 (:attr:`flet.Theme.use_material3` set to `False`), the
+        trailing arrow doesn't have room for its icon below a height of about 42.
     """
 
     menu_height: Optional[Number] = None
