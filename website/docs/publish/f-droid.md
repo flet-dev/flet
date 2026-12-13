@@ -438,11 +438,18 @@ Builds:
 
 </details>
 
-Leave [`--split-per-abi`](android.md#split-apk-per-abi) off, in both ways. It gives
-each APK a version code of 1000 × n + `versionCode`, where n is 1 for
-`armeabi-v7a`, 2 for `arm64-v8a` and 4 for `x86_64`, so the APK no longer matches
-the build entry's `versionCode`. `--arch` already limits the APK to the ABIs you
-built.
+:::note[Leave `--split-per-abi` off]
+In an F-Droid recipe, don't use [`--split-per-abi`](android.md#split-apk-per-abi) or
+`split_per_abi` in `pyproject.toml`, whichever way you choose. Flutter then gives
+each APK
+[its own version code](https://developer.android.com/build/configure-apk-splits#configure-APK-versions),
+1000 × n + the [build number](index.md#build-number), where n is 1 for
+`armeabi-v7a`, 2 for `arm64-v8a` and 4 for `x86_64`. The APK's version code no
+longer matches the build entry's
+[`versionCode`](https://f-droid.org/docs/Build_Metadata_Reference/#builds), and
+F-Droid fails the build. [`--arch`](index.md#target-architecture) already limits the
+APK to the ABIs you built.
+:::
 
 ## Testing the recipe
 
