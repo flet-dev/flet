@@ -1,7 +1,10 @@
+import ntpath
 import os
+import posixpath
 import shutil
 import stat
 import sys
+import tarfile
 
 
 def is_within_directory(directory, target):
@@ -15,20 +18,31 @@ def is_within_directory(directory, target):
     Returns:
         `True` if `target` resolves under `directory`, otherwise `False`.
     """
-    abs_directory = os.path.abspath(directory)
-    abs_target = os.path.abspath(target)
+    real_directory = os.path.realpath(os.path.abspath(directory))
+    real_target = os.path.realpath(os.path.abspath(target))
 
-    prefix = os.path.commonprefix([abs_directory, abs_target])
+    try:
+        return os.path.commonpath([real_directory, real_target]) == real_directory
+    except ValueError:
+        return False
 
-    return prefix == abs_directory
+
+def _is_unsafe_archive_path(name: str) -> bool:
+    if "\x00" in name:
+        return True
+    if name.startswith(("/", "\\")) or ntpath.splitdrive(name)[0]:
+        return True
+    parts = [p for p in name.replace("\\", "/").split("/") if p not in ("", ".")]
+    return ".." in parts
 
 
 def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
     """
-    Extracts a tar archive after validating member paths.
+    Extracts a tar archive after validating member paths and link targets.
 
-    The function prevents path traversal by ensuring each archive member resolves
-    within the destination directory.
+    The function prevents path traversal by ensuring each archive member,
+    including symlink and hardlink targets, resolves within the destination
+    directory and rejects special device/FIFO entries.
 
     Args:
         tar: Open `tarfile.TarFile` object.
@@ -37,14 +51,57 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
         numeric_owner: Whether to use numeric user/group IDs.
 
     Raises:
-        RuntimeError: If a member attempts to escape the destination directory.
+        RuntimeError: If a member attempts to escape the destination directory
+            or has an unsafe member type.
     """
-    for member in tar.getmembers():
-        member_path = os.path.join(path, member.name)
-        if not is_within_directory(path, member_path):
+    target_members = list(members) if members is not None else tar.getmembers()
+    real_root = os.path.realpath(os.path.abspath(path))
+    seen_symlinks: set[str] = set()
+
+    for member in target_members:
+        name = member.name
+        if _is_unsafe_archive_path(name):
             raise RuntimeError("Attempted Path Traversal in Tar File")
 
-    tar.extractall(path, members, numeric_owner=numeric_owner)
+        norm_rel = posixpath.normpath(name.replace("\\", "/"))
+        if norm_rel != ".":
+            parts = norm_rel.split("/")
+            for i in range(1, len(parts)):
+                if "/".join(parts[:i]).lower() in seen_symlinks:
+                    raise RuntimeError("Attempted Path Traversal in Tar File")
+
+        member_path = os.path.join(real_root, norm_rel)
+        if not is_within_directory(real_root, member_path):
+            raise RuntimeError("Attempted Path Traversal in Tar File")
+
+        if member.issym() or member.islnk():
+            link = member.linkname
+            if (
+                not link
+                or "\x00" in link
+                or link.startswith(("/", "\\"))
+                or ntpath.splitdrive(link)[0]
+            ):
+                raise RuntimeError("Attempted Path Traversal in Tar File")
+            norm_link = link.replace("\\", "/")
+            if member.islnk() and posixpath.normpath(norm_link).lower() in seen_symlinks:
+                raise RuntimeError("Attempted Path Traversal in Tar File")
+            link_base = real_root if member.islnk() else os.path.dirname(member_path)
+            link_target = os.path.join(link_base, norm_link)
+            if not is_within_directory(real_root, link_target):
+                raise RuntimeError("Attempted Path Traversal in Tar File")
+            if member.issym() and norm_rel != ".":
+                seen_symlinks.add(norm_rel.lower())
+        elif not (member.isreg() or member.isdir()):
+            raise RuntimeError(f"Unsupported tar member type: {name!r}")
+
+    extract_kwargs = {"numeric_owner": numeric_owner}
+    if hasattr(tarfile, "data_filter"):
+        extract_kwargs["filter"] = "data"
+    try:
+        tar.extractall(path, target_members, **extract_kwargs)
+    except tarfile.TarError as exc:
+        raise RuntimeError(f"Attempted Path Traversal in Tar File: {exc}") from exc
 
 
 def safe_zip_extractall(zf, path="."):
@@ -62,6 +119,8 @@ def safe_zip_extractall(zf, path="."):
         RuntimeError: If a member attempts to escape the destination directory.
     """
     for member in zf.namelist():
+        if _is_unsafe_archive_path(member):
+            raise RuntimeError("Attempted Path Traversal in Zip File")
         member_path = os.path.join(path, member)
         if not is_within_directory(path, member_path):
             raise RuntimeError("Attempted Path Traversal in Zip File")
