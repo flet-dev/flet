@@ -202,7 +202,8 @@ class FletApp(LayoutControl):
     The embedded app runs in the host's process (on web, the host's browser
     origin), so without a prefix the two would share one store, and see and
     overwrite each other's keys. The prefix is applied on the client; the app
-    itself uses plain key names and never sees it.
+    itself uses plain key names. On web its Python can read the effective
+    prefix from the `FLET_APP_STORAGE_PREFIX` environment variable.
 
     - `None` (default): the embedded app is isolated under a prefix derived
       from its [`url`][(c).] (or [`assets_dir`][(c).] when `url` is empty),

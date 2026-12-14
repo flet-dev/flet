@@ -3,6 +3,9 @@ self.appPackageUrl = null;
 self.micropipIncludePre = false;
 self.pythonModuleName = null;
 self.documentUrl = null;
+// The app's storage prefix (FletBackend.storagePrefix), from Flet's own start
+// options, never from the app's args: FLET_APP_STORAGE_PREFIX.
+self.storagePrefix = "";
 self.initialized = false;
 self.flet_js = {}; // namespace for Python global functions
 
@@ -67,6 +70,7 @@ self.initPyodide = async function () {
         self.pyodide.globals.set("app_package_url", self.appPackageUrl);
         self.pyodide.globals.set("python_module_name", self.pythonModuleName);
         self.pyodide.globals.set("micropip_include_pre", self.micropipIncludePre);
+        self.pyodide.globals.set("storage_prefix", self.storagePrefix || "");
         flet_js.documentUrl = documentUrl;
         await self.pyodide.runPythonAsync(`
         import flet_js, os, runpy, sys, traceback
@@ -88,6 +92,13 @@ self.initPyodide = async function () {
 
         if micropip_include_pre is None:
             micropip_include_pre = False
+
+        # The part of the browser's storage that is the app's own (the folder
+        # ft.FileStorage keeps it in, the prefix of its SharedPreferences
+        # keys), for libraries that keep data there themselves. Set from
+        # Flet's start options, so the app's args can't change it.
+        if storage_prefix:
+            os.environ["FLET_APP_STORAGE_PREFIX"] = storage_prefix
 
         print("python_module_name:", python_module_name)
         print("micropip_include_pre:", micropip_include_pre)
@@ -271,6 +282,7 @@ self.onmessage = async (event) => {
         self.appPackageUrl = event.data.appPackageUrl;
         self.micropipIncludePre = event.data.micropipIncludePre;
         self.pythonModuleName = event.data.pythonModuleName;
+        self.storagePrefix = event.data.storagePrefix || "";
         await self.initPyodide();
     } else if (typeof flet_js.send === "function") {
         // message
