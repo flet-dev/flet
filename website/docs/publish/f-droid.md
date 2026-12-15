@@ -35,10 +35,9 @@ sources, so an F-Droid recipe builds each of them from source first and tells
 `flet build` to use those builds instead, as described in
 [Build recipe](#build-recipe).
 
-**Python version.** Use Python 3.13 or later, such as the default, 3.14.
-python-build compiles 3.13 and later from source with CPython's own Android build,
-whose list of the libraries CPython needs is what the recipe compiles. Its build of
-Python 3.12 downloads those libraries prebuilt.
+**Python version.** The recipe compiles the Python version your app uses, so every
+version that Flet supports works, 3.12 included. Without a `requires-python` that
+asks for another, `flet build` uses the default, 3.14.
 
 **Python dependencies.** A package with native code, such as NumPy or Pillow,
 needs a build for Android. PyPI has none for most such packages, and
@@ -101,8 +100,9 @@ Builds:
       - abi=arm64-v8a # (5)!
       - python3 -m venv .tools
       - .tools/bin/pip install uv
-      - .tools/bin/uv sync --frozen --no-python-downloads # (6)!
-      - versions=$(.venv/bin/flet --version --json) # (7)!
+      - .tools/bin/uv export --frozen --only-group dev -o .tools/requirements.txt # (6)!
+      - .tools/bin/pip install -r .tools/requirements.txt
+      - versions=$(.tools/bin/flet --version --json) # (7)!
       - git -C $$flutter$$ checkout -f $(echo "$versions" | jq -r .flutter)
       - git -C $$python-build$$ checkout -f $(echo "$versions" | jq -r .python_build)
       - manifest=$$python-build$$/manifest.json
@@ -123,7 +123,7 @@ Builds:
       - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
       - export ANDROID_NDK_ROOT=$$NDK$$
       - flutter config --no-analytics
-      - .venv/bin/flet build apk --yes --no-rich-output --arch $abi --source-packages
+      - .tools/bin/flet build apk --yes --no-rich-output --arch $abi --source-packages
         msgpack --build-number $$VERCODE$$ --build-version $$VERSION$$ # (13)!
     ndk: r28c
 ```
@@ -133,9 +133,9 @@ Builds:
 3. [`srclibs`](https://f-droid.org/docs/Build_Metadata_Reference/#build_srclibs) are git repositories that F-Droid clones next to your app. See [Source libraries](#source-libraries).
 4. CPython's build scripts for the libraries it links against. Any recent commit works.
 5. The [ABI](https://developer.android.com/ndk/guides/abis) to build for: `arm64-v8a` runs on nearly all Android phones sold in recent years. See [Choosing ABIs](#choosing-abis).
-6. Installs the packages locked in your app's `uv.lock`, `flet-cli` included, with Debian's Python. The `flet-cli` version decides every other version in the build.
+6. Installs the build tools locked in your app's `uv.lock`, the `dev` dependency group with `flet-cli`, into `.tools`, a virtual environment that uses Debian's Python and that `flet build` leaves out of the app. Only the tools, without your app's own packages, so this works whatever Python version your app's `requires-python` asks for. The `flet-cli` version decides every other version in the build.
 7. The Flutter version and the python-build release that this `flet-cli` builds with. The next lines check out those versions of the source libraries.
-8. The full version of the default Python, such as `3.14.10`, from the python-build release's `manifest.json`. If your app pins another Python version, such as with `requires-python = "==3.13.*"`, replace `.default_python_version` with `"3.13"`.
+8. The full version of the default Python, such as `3.14.10`, from the python-build release's `manifest.json`. If your app pins another Python version, such as with `requires-python = "==3.12.*"`, replace `.default_python_version` with `"3.12"`.
 9. Compiles CPython for Android from source, together with the libraries it links against (OpenSSL, SQLite, libffi, bzip2, xz and zstd), and a Python for the build machine, which `flet build` uses to install your app's packages. This is the slowest step: count on 20 minutes or more per ABI.
 10. Compiles dart-bridge, the library that connects that Python to Flutter.
 11. This and the next exports point `flet build` at the builds above. See [Build steps](#build-steps).
@@ -155,10 +155,9 @@ after you tag a release. `flet` and its extensions get the `flet-cli` version. P
 your other dependencies with `==`, such as `requests==2.32.3`, so that the APK has
 the versions you tested.
 
-**Without `uv.lock`.** Replace the `pip install uv` and `uv sync` lines with
-`.tools/bin/pip install flet-cli==1.2.0`, using your app's Flet version, and run
-`.tools/bin/flet` instead of `.venv/bin/flet`. The other versions still follow from
-the `flet-cli` version. Each Flet upgrade then needs a merge request to fdroiddata
+**Without `uv.lock`.** Replace the three lines that install uv and the tools with
+`.tools/bin/pip install flet-cli==1.2.0`, using your app's Flet version. The other
+versions still follow from the `flet-cli` version. Each Flet upgrade then needs a merge request to fdroiddata
 that changes this version, because F-Droid's update bot copies build entries as
 they are.
 
@@ -285,8 +284,9 @@ Builds:
       - abi=armeabi-v7a
       - python3 -m venv .tools
       - .tools/bin/pip install uv
-      - .tools/bin/uv sync --frozen --no-python-downloads
-      - versions=$(.venv/bin/flet --version --json)
+      - .tools/bin/uv export --frozen --only-group dev -o .tools/requirements.txt
+      - .tools/bin/pip install -r .tools/requirements.txt
+      - versions=$(.tools/bin/flet --version --json)
       - git -C $$flutter$$ checkout -f $(echo "$versions" | jq -r .flutter)
       - git -C $$python-build$$ checkout -f $(echo "$versions" | jq -r .python_build)
       - manifest=$$python-build$$/manifest.json
@@ -307,7 +307,7 @@ Builds:
       - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
       - export ANDROID_NDK_ROOT=$$NDK$$
       - flutter config --no-analytics
-      - .venv/bin/flet build apk --yes --no-rich-output --arch $abi --source-packages
+      - .tools/bin/flet build apk --yes --no-rich-output --arch $abi --source-packages
         msgpack --build-number $$VERCODE$$ --build-version $$VERSION$$
     ndk: r28c
 
@@ -329,8 +329,9 @@ Builds:
       - abi=x86_64
       - python3 -m venv .tools
       - .tools/bin/pip install uv
-      - .tools/bin/uv sync --frozen --no-python-downloads
-      - versions=$(.venv/bin/flet --version --json)
+      - .tools/bin/uv export --frozen --only-group dev -o .tools/requirements.txt
+      - .tools/bin/pip install -r .tools/requirements.txt
+      - versions=$(.tools/bin/flet --version --json)
       - git -C $$flutter$$ checkout -f $(echo "$versions" | jq -r .flutter)
       - git -C $$python-build$$ checkout -f $(echo "$versions" | jq -r .python_build)
       - manifest=$$python-build$$/manifest.json
@@ -351,7 +352,7 @@ Builds:
       - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
       - export ANDROID_NDK_ROOT=$$NDK$$
       - flutter config --no-analytics
-      - .venv/bin/flet build apk --yes --no-rich-output --arch $abi --source-packages
+      - .tools/bin/flet build apk --yes --no-rich-output --arch $abi --source-packages
         msgpack --build-number $$VERCODE$$ --build-version $$VERSION$$
     ndk: r28c
 
@@ -373,8 +374,9 @@ Builds:
       - abi=arm64-v8a
       - python3 -m venv .tools
       - .tools/bin/pip install uv
-      - .tools/bin/uv sync --frozen --no-python-downloads
-      - versions=$(.venv/bin/flet --version --json)
+      - .tools/bin/uv export --frozen --only-group dev -o .tools/requirements.txt
+      - .tools/bin/pip install -r .tools/requirements.txt
+      - versions=$(.tools/bin/flet --version --json)
       - git -C $$flutter$$ checkout -f $(echo "$versions" | jq -r .flutter)
       - git -C $$python-build$$ checkout -f $(echo "$versions" | jq -r .python_build)
       - manifest=$$python-build$$/manifest.json
@@ -395,7 +397,7 @@ Builds:
       - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
       - export ANDROID_NDK_ROOT=$$NDK$$
       - flutter config --no-analytics
-      - .venv/bin/flet build apk --yes --no-rich-output --arch $abi --source-packages
+      - .tools/bin/flet build apk --yes --no-rich-output --arch $abi --source-packages
         msgpack --build-number $$VERCODE$$ --build-version $$VERSION$$
     ndk: r28c
 ```
@@ -432,8 +434,9 @@ Builds:
       - abis="arm64-v8a armeabi-v7a x86_64"
       - python3 -m venv .tools
       - .tools/bin/pip install uv
-      - .tools/bin/uv sync --frozen --no-python-downloads
-      - versions=$(.venv/bin/flet --version --json)
+      - .tools/bin/uv export --frozen --only-group dev -o .tools/requirements.txt
+      - .tools/bin/pip install -r .tools/requirements.txt
+      - versions=$(.tools/bin/flet --version --json)
       - git -C $$flutter$$ checkout -f $(echo "$versions" | jq -r .flutter)
       - git -C $$python-build$$ checkout -f $(echo "$versions" | jq -r .python_build)
       - manifest=$$python-build$$/manifest.json
@@ -454,7 +457,7 @@ Builds:
       - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
       - export ANDROID_NDK_ROOT=$$NDK$$
       - flutter config --no-analytics
-      - .venv/bin/flet build apk --yes --no-rich-output --arch $abis --source-packages
+      - .tools/bin/flet build apk --yes --no-rich-output --arch $abis --source-packages
         msgpack --build-number $$VERCODE$$ --build-version $$VERSION$$
     ndk: r28c
 ```
