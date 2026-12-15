@@ -517,3 +517,10 @@ To release a version:
 The bot needs `build_number` in `pyproject.toml`, so add it if your app passes
 `--build-number` to `flet build` instead. Each version needs a higher number than
 the last, because F-Droid, like Android, orders versions by version code.
+
+If a new version doesn't appear in F-Droid, its build
+[may have failed](https://f-droid.org/docs/FAQ_-_App_Developers/#ive-published-a-new-release-why-is-it-not-in-the-repository).
+[F-Droid Monitor](https://monitor.f-droid.org/builds) shows the builds that are
+running and the logs of the last build cycle. A failed build doesn't remove the
+versions already published: users keep getting the last one. Fix the cause, then
+release a new version, or open a merge request that fixes the build entry.
