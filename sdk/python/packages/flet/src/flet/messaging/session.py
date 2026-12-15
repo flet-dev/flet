@@ -420,14 +420,27 @@ class Session:
         Every added control is indexed before any of them runs `did_mount()`, so the
         index includes all additions in the submitted patch even if a callback raises.
 
+        A control on the page that fails validation is left out of the patch with its
+        children, and its changes stay pending until it's valid. Its error is raised
+        once, after the rest was sent.
+
         Args:
             control: Current control state to patch from.
             prev_control: Previous control snapshot. If `None`, `control` is used.
             parent: Parent control context used by patch generation.
             path: Tree path used by patch generation.
             frozen: Whether object diff should treat controls as frozen.
+
+        Raises:
+            ValueError: If a control fails validation. Nothing was sent if it's one
+                that this update adds or a component rendered.
         """
-        patch, added_controls, removed_controls = self.__get_update_control_patch(
+        (
+            patch,
+            added_controls,
+            removed_controls,
+            held_back,
+        ) = self.__get_update_control_patch(
             control=control,
             prev_control=prev_control or control,
             parent=parent,
@@ -468,6 +481,48 @@ class Session:
         for added_control in added_controls:
             if added_control._i not in removed_ids:
                 added_control.did_mount()
+
+        # Left for the next update if a callback above raised.
+        error = self.__new_validation_error(held_back)
+        if error is not None:
+            try:
+                raise error
+            finally:
+                del error  # The traceback holds this frame.
+
+    @staticmethod
+    def __new_validation_error(
+        held_back: list[tuple[BaseControl, ValueError]],
+    ) -> Optional[ValueError]:
+        """
+        Returns the error to raise for the controls an update left out, and empties
+        the list.
+
+        A control that stays invalid is left out of every update, but its error is
+        raised only once, so that the code updating the rest of the page keeps
+        running.
+
+        Args:
+            held_back: The controls left out, each with its error.
+
+        Returns:
+            The error not raised before, one that lists them all if there are
+                several, or `None`.
+        """
+        errors = []
+        for control, error in held_back:
+            signature = (type(error), str(error))
+            if control._reported_error == signature:
+                logger.debug("%s is still invalid, not updated: %s", control, error)
+                continue
+            object.__setattr__(control, "_reported_error", signature)
+            errors.append(error)
+        held_back.clear()
+        if len(errors) < 2:
+            return errors[0] if errors else None
+        combined = ValueError("\n".join(str(error) for error in errors))
+        combined.__cause__ = errors[0]
+        return combined
 
     def apply_patch(self, control_id: int, patch: dict[str, Any]):
         """
@@ -671,7 +726,7 @@ class Session:
         Returns:
             Serialized page patch payload suitable for register-client responses.
         """
-        patch, added_controls, _ = self.__get_update_control_patch(
+        patch, added_controls, _, _ = self.__get_update_control_patch(
             self.__page, prev_control=None
         )
 
@@ -1128,7 +1183,9 @@ class Session:
             frozen: Whether diff generation should treat controls as frozen.
 
         Returns:
-            Tuple of `(patch_message, added_controls, removed_controls)`.
+            Tuple of `(patch_message, added_controls, removed_controls, held_back)`,
+                where `held_back` are the controls left out of the patch because
+                they failed validation, each with its error.
         """
         # start_time = datetime.now()
 
@@ -1151,7 +1208,12 @@ class Session:
 
         # print("\n\npatch:", patch)
 
-        return patch.to_message(), added_controls, removed_controls
+        return (
+            patch.to_message(),
+            added_controls,
+            removed_controls,
+            patch.held_back,
+        )
 
     def schedule_update(self, control: BaseControl):
         """
@@ -1286,8 +1348,8 @@ class Session:
         Background loop that drains queued updates and effect operations.
 
         The scheduler waits for work signals, updates pending controls, then executes
-        pending effect hook setup/cleanup callbacks. Errors inside effect processing
-        are reported to the client via :meth:`error`.
+        pending effect hook setup/cleanup callbacks. An error in an update or effect is
+        reported to the client via :meth:`error` and doesn't stop the others.
         """
         # The task copies the context of whoever started it, often an event
         # handler. Its updates must not count as that handler's `.update()`.
@@ -1303,7 +1365,11 @@ class Session:
                     self.__pending_updates = set()
 
                 for control in pending_updates:
-                    control.update()
+                    try:
+                        control.update()
+                    except Exception as ex:
+                        logger.error("Unhandled error in an update", exc_info=True)
+                        self.error(f"{ex}\n{traceback.format_exc()}")
 
                 # Process pending effects
                 with self.__updates_lock:

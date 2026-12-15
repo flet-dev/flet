@@ -1,6 +1,6 @@
 import logging
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import (
     TYPE_CHECKING,
@@ -348,19 +348,62 @@ class BasePage(AdaptiveControl):
         ```python
         page.add(ft.Text("Hello!"), ft.FilledButton("Button"))
         ```
+
+        Raises:
+            ValueError: If one of these controls fails validation, in which case
+                none of them is added. Also if another control on the page does, as
+                :meth:`update` raises it; these ones are added then.
         """
+        before = list(self.controls)
         self.controls.extend(controls)
-        self._internal_update()
+        self._send_added(self, self.controls, before, controls)
 
     def insert(self, at: int, *controls: Control) -> None:
         """
         Inserts controls at specific index of `page.controls` list.
+
+        Raises:
+            ValueError: If one of these controls fails validation, in which case
+                none of them is inserted. Also if another control on the page does,
+                as :meth:`update` raises it; these ones are inserted then.
         """
+        before = list(self.controls)
         n = at
         for c in controls:
             self.controls.insert(n, c)
             n += 1
-        self._internal_update()
+        self._send_added(self, self.controls, before, controls)
+
+    def _send_added(
+        self,
+        owner: BaseControl,
+        items: list[BaseControl],
+        before: list[BaseControl],
+        added: Sequence[BaseControl],
+    ) -> None:
+        """
+        Sends controls just added to a list, or restores the list if the update
+        fails before it's sent.
+
+        Left in the list, an invalid control would stop every later update of
+        `owner`.
+
+        Args:
+            owner: The control to update, which holds the list.
+            items: The list.
+            before: The items it had before.
+            added: The controls added to it.
+        """
+        try:
+            owner._internal_update()
+        except Exception:
+            try:
+                index = self.page.session.index
+            except RuntimeError:
+                index = {}
+            if not all(index.get(control._i) is control for control in added):
+                items[:] = before
+            raise
 
     def remove(self, *controls: Control) -> None:
         """
@@ -423,6 +466,9 @@ class BasePage(AdaptiveControl):
 
         Raises:
             RuntimeError: If the specified dialog is already open.
+            ValueError: If the dialog fails validation, in which case it isn't
+                opened. Also if another control on the page does, as :meth:`update`
+                raises it; the dialog is opened then.
         """
         if dialog in self._dialogs.controls:
             raise RuntimeError("Dialog is already opened")
@@ -430,8 +476,15 @@ class BasePage(AdaptiveControl):
         dialog.open = True
         self._prepare_dialog(dialog)
 
+        before = list(self._dialogs.controls)
         self._dialogs.controls.append(dialog)
-        self._dialogs._internal_update()
+        try:
+            self._send_added(self._dialogs, self._dialogs.controls, before, [dialog])
+        except Exception:
+            if not any(item is dialog for item in self._dialogs.controls):
+                dialog.open = False
+                self._restore_dialog_on_dismiss(dialog)
+            raise
 
     def pop_dialog(self) -> Optional[DialogControl]:
         """

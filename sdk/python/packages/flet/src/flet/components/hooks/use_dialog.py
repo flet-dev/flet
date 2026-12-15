@@ -35,6 +35,23 @@ def _dialogs_snapshot(dialogs):
     return prev_lists.get("controls") if prev_lists is not None else None
 
 
+def _dismiss(page, dialog):
+    """Close a dialog, or just drop it if the client never saw it.
+
+    The client has nothing to dismiss in that case, so it would never report the
+    dialog as dismissed and the dialog would stay in the list. If it's there
+    because it failed validation, it would also stop every later dialog.
+    """
+    dialog.open = False
+    snapshot = _dialogs_snapshot(page._dialogs)
+    if snapshot is not None and _index_of(snapshot, dialog) < 0:
+        index = _find_dialog_index(page._dialogs, dialog)
+        if index >= 0:
+            del page._dialogs.controls[index]
+        return
+    page.session.patch_control(dialog)
+
+
 def _bind_dialog_subtree(value, parent):
     if dataclasses.is_dataclass(value):
         if parent is not None and parent is not value:
@@ -183,15 +200,13 @@ def use_dialog(dialog: DialogControl | None = None):
         # `open=False` delta entirely. Patching `prev` directly is both
         # cheaper (one op vs a full list diff) and unaffected by the
         # list-snapshot state.
-        prev.open = False
-        page.session.patch_control(prev)
+        _dismiss(page, prev)
 
     def _cleanup():
         d = ref.current
         if d is not None:
             ref.current = None
             if d.open:
-                d.open = False
-                page.session.patch_control(d)
+                _dismiss(page, d)
 
     use_effect(lambda: None, dependencies=[], cleanup=_cleanup)

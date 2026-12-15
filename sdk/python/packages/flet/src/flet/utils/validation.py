@@ -145,7 +145,6 @@ class _ClassValidationSpec:
 
 
 _DEPRECATED_WARNINGS_KEY = "__deprecated_validation_warnings"
-_REPORTED_VALIDATION_ERRORS_KEY = "__reported_validation_errors"
 
 
 def _get_warned_deprecated_fields(instance: Any) -> Optional[set[str]]:
@@ -173,35 +172,6 @@ def _get_warned_deprecated_fields(instance: Any) -> Optional[set[str]]:
     except Exception:
         return None
     return warned
-
-
-def _get_reported_validation_errors(
-    instance: Any,
-) -> Optional[set[tuple[str, str]]]:
-    """
-    Return a mutable set of already-reported validation error signatures.
-
-    Signatures are stored on the instance to suppress repeated identical
-    `ValueError` failures during control auto-update cycles.
-
-    Args:
-        instance: Model or control instance used to store the error cache.
-
-    Returns:
-        A mutable set of `(exception_type_name, message)` tuples, or `None`
-        when the instance does not allow attaching the private cache attribute.
-    """
-
-    reported = getattr(instance, _REPORTED_VALIDATION_ERRORS_KEY, None)
-    if reported is not None:
-        return reported
-
-    reported = set()
-    try:
-        setattr(instance, _REPORTED_VALIDATION_ERRORS_KEY, reported)
-    except Exception:
-        return None
-    return reported
 
 
 def _resolve_field_message(
@@ -1844,7 +1814,7 @@ def failing_rules(instance: Any) -> set[tuple[str, int]]:
     return failing
 
 
-def validate(instance: Any, *, suppress_repeated_errors: bool = False) -> None:
+def validate(instance: Any) -> None:
     """
     Run all compiled validators for one instance.
 
@@ -1853,36 +1823,13 @@ def validate(instance: Any, *, suppress_repeated_errors: bool = False) -> None:
 
     Args:
         instance: Instance to validate.
-        suppress_repeated_errors: When `True`, repeated identical `ValueError`
-            messages for the same instance are suppressed after the first report.
 
     Raises:
-        ValueError: If any field or class rule fails and the failure is not
-            suppressed as a repeated identical error for the same instance.
+        ValueError: If any field or class rule fails.
     """
 
     spec = _compile_class_spec(instance.__class__)
-    reported = (
-        _get_reported_validation_errors(instance) if suppress_repeated_errors else None
-    )
-
-    try:
-        for field_name, rule in spec.field_rules:
-            rule.validate(instance, field_name, getattr(instance, field_name))
-        for rule in spec.class_rules:
-            rule.validate(instance)
-    except ValueError as ex:
-        if reported is None:
-            raise
-
-        # Dedup key is `(exception type, message)` so distinct failures for the
-        # same control instance are still surfaced once.
-        signature = (ex.__class__.__name__, str(ex))
-        if signature in reported:
-            return
-        reported.add(signature)
-        raise
-    else:
-        if reported:
-            # Reset once the control validates successfully again.
-            reported.clear()
+    for field_name, rule in spec.field_rules:
+        rule.validate(instance, field_name, getattr(instance, field_name))
+    for rule in spec.class_rules:
+        rule.validate(instance)

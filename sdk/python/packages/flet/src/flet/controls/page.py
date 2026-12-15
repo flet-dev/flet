@@ -988,9 +988,17 @@ class Page(BasePage):
         """
         Push pending state changes to the client.
 
+        A control that fails validation isn't updated, and neither are its children,
+        until its properties are valid again. The other changes are sent, then the
+        error is raised, once for as long as the control stays invalid. If a control
+        being added fails validation, nothing is sent until it's fixed or removed.
+
         Args:
             *controls: Specific controls to patch. When omitted, patches the
                 whole page state.
+
+        Raises:
+            ValueError: If a control fails validation.
         """
         context.mark_update_called()
         self._send_update(*controls)
