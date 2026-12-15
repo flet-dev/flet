@@ -14,11 +14,11 @@ anyone can inspect, and that the APK they install was built from that software. 
 into two rules. Both apply to everything that ends up in your app, not only your own
 code:
 
-- **Free software only.** The app and every library in it must have a free software
+- **Free software only:** The app and every library in it must have a free software
   license. Nobody can check what a proprietary library does with its users' data,
   so the policy forbids Google Play Services, Firebase, Crashlytics and advertising
   SDKs by name, and F-Droid's scanner rejects builds that contain them.
-- **Built from source.** F-Droid compiles the app from its public source code, so
+- **Built from source:** F-Droid compiles the app from its public source code, so
   that anyone can check that the APK matches that code. A prebuilt binary could
   contain anything, whatever its source code says, so a build may use prebuilt
   binaries only from a few trusted sources: Debian packages, trusted Maven
@@ -27,29 +27,35 @@ code:
 
 ## What this means for a Flet app
 
-**Flet's own binaries.** By default, [`flet build apk`](index.md) downloads
-several prebuilt binaries from Flet's GitHub releases and package index: the Python
-runtime for Android, the library that connects Python to Flutter, a Python for the
-build machine, and Android builds of Python packages. None of these are trusted
-sources, so an F-Droid recipe builds each of them from source first and tells
-`flet build` to use those builds instead, as described in
-[Build recipe](#build-recipe).
+### Flet's own binaries
 
-**Python version.** The recipe compiles the Python version your app uses, so every
-version that Flet supports works, 3.12 included. Without a `requires-python` that
-asks for another, `flet build` uses the default, 3.14.
+By default, [`flet build apk`](index.md) downloads several prebuilt binaries from
+Flet's GitHub releases and package index: the Python runtime for Android, the library
+that connects Python to Flutter, a Python for the build machine, and Android builds
+of Python packages. None of these are trusted sources, so an F-Droid recipe builds
+each of them from source first and tells `flet build` to use those builds instead, as
+described in [Build recipe](#build-recipe).
 
-**Python dependencies.** A package with native code, such as NumPy or Pillow,
-needs a build for Android. PyPI has none for most such packages, and
-[Flet's own package index](../../reference/binary-packages-android-ios.md), which has
-them, isn't one of F-Droid's trusted sources. In practice, your app's dependencies
-must be pure Python. Flet's own `msgpack` dependency has a pure-Python fallback,
-which the recipe selects.
+### Python version
 
-**Extensions.** Most Flet extensions wrap Flutter plugins whose Android code is free
-software, built from source or downloaded from Maven Central and Google's Maven
-repository. These extensions break one of the rules, so an app that uses them can't
-be published on F-Droid:
+The recipe compiles the Python version your app uses, so every version that Flet
+supports works, 3.12 included. Without a `requires-python` that asks for another,
+`flet build` uses the default, 3.14.
+
+### Python dependencies
+
+A package with native code, such as NumPy or Pillow, needs a build for Android. PyPI
+has none for most such packages, and [Flet's own package
+index](../../reference/binary-packages-android-ios.md), which has them, isn't one of
+F-Droid's trusted sources. In practice, your app's dependencies must be pure Python.
+Flet's own `msgpack` dependency has a pure-Python fallback, which the recipe selects.
+
+### Extensions
+
+Most Flet extensions wrap Flutter plugins whose Android code is free software, built
+from source or downloaded from Maven Central and Google's Maven repository. These
+extensions break one of the rules, so an app that uses them can't be published on
+F-Droid:
 
 | Extension | Why F-Droid rejects it |
 |---|---|
@@ -58,8 +64,10 @@ be published on F-Droid:
 | [`flet-video`](../../controls/video/index.md) | The `media_kit` plugin downloads prebuilt libmpv libraries from GitHub while the app builds. |
 | [`flet-rive`](../../controls/rive/index.md) | The `rive_native` plugin comes with prebuilt native libraries. |
 
-**Anti-features.** F-Droid accepts some things it warns its users about, such as
-an app that depends on one particular network service. The recipe lists them under
+### Anti-features
+
+F-Droid accepts some things it warns its users about, such as an app that depends on
+one particular network service. The recipe lists them under
 [`AntiFeatures`](https://f-droid.org/docs/Anti-Features/), and F-Droid shows them on
 the app's page. They don't make the extensions above acceptable: proprietary code or
 prebuilt binaries can't be in the APK at all. Which anti-features apply depends on
@@ -67,8 +75,8 @@ what your app does, not on the extensions it uses. For example, a
 [`flet-map`](../../controls/map/index.md) app that shows tiles from
 `tile.openstreetmap.org` gets
 [`TetheredNet`](https://f-droid.org/docs/Anti-Features/#TetheredNet), unless users
-can switch to another tile server in its settings, and an app that shows tiles from
-a proprietary service gets
+can switch to another tile server in its settings, and an app that shows tiles from a
+proprietary service gets
 [`NonFreeNet`](https://f-droid.org/docs/Anti-Features/#NonFreeNet).
 
 ## Build recipe
@@ -93,8 +101,8 @@ Builds:
     output: build/apk/*.apk # (2)!
     srclibs: # (3)!
       - flutter@stable
-      - python-build@20261027
-      - dart-bridge@v1.11.0
+      - python-build@main
+      - dart-bridge@main
       - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45 # (4)!
     build:
       - abi=arm64-v8a # (5)!
@@ -130,7 +138,7 @@ Builds:
 
 1. [`sudo`](https://f-droid.org/docs/Build_Metadata_Reference/#build_sudo) runs as root before the build. It installs the Debian packages that building CPython needs, and `jq`, which reads the versions below from JSON.
 2. [`output`](https://f-droid.org/docs/Build_Metadata_Reference/#build_output) is the APK that F-Droid collects after the build. `build/apk/*.apk` matches the one APK that `flet build apk` writes to its default output directory, whatever your app's artifact name is. If you pass `--output` to `flet build`, change this path to match.
-3. [`srclibs`](https://f-droid.org/docs/Build_Metadata_Reference/#build_srclibs) are git repositories that F-Droid clones next to your app. See [Source libraries](#source-libraries).
+3. [`srclibs`](https://f-droid.org/docs/Build_Metadata_Reference/#build_srclibs) are git repositories that F-Droid clones next to your app. F-Droid requires a branch, tag or commit after `@`, but for the first three it's only a starting point: the build checks out the versions your `flet-cli` expects. See [Source libraries](#source-libraries).
 4. CPython's build scripts for the libraries it links against. Any recent commit works.
 5. The [ABI](https://developer.android.com/ndk/guides/abis) to build for: `arm64-v8a` runs on nearly all Android phones sold in recent years. See [Choosing ABIs](#choosing-abis).
 6. Installs the build tools locked in your app's `uv.lock`, the `dev` dependency group with `flet-cli`, into `.tools`, a virtual environment that uses Debian's Python and that `flet build` leaves out of the app. Only the tools, without your app's own packages, so this works whatever Python version your app's `requires-python` asks for. The `flet-cli` version decides every other version in the build.
@@ -155,7 +163,7 @@ after you tag a release. `flet` and its extensions get the `flet-cli` version. P
 your other dependencies with `==`, such as `requests==2.32.3`, so that the APK has
 the versions you tested.
 
-**Without `uv.lock`.** Replace the three lines that install uv and the tools with
+**Without `uv.lock`:** Replace the three lines that install uv and the tools with
 `.tools/bin/pip install flet-cli==1.2.0`, using your app's Flet version. The other
 versions still follow from the `flet-cli` version. Each Flet upgrade then needs a merge request to fdroiddata
 that changes this version, because F-Droid's update bot copies build entries as
@@ -182,15 +190,13 @@ Repo: https://github.com/flet-dev/python-build.git
 fdroiddata has a `flutter` srclib. If it doesn't have the other three yet, add their
 files in the merge request that adds your app.
 
-F-Droid clones each repository with its tags and checks out the branch, tag or
-commit given after `@`. For `flutter`, python-build and dart-bridge this is only a
-starting point: the build then checks out the versions your `flet-cli` expects, the
-way fdroiddata's
+For `flutter`, python-build and dart-bridge, the branch after `@` is only a starting
+point. Before using them, the build checks out the versions your `flet-cli` expects,
+the way fdroiddata's
 [Flutter template](https://gitlab.com/fdroid/fdroiddata/-/blob/master/templates/build-flutter.yml)
-checks out the Flutter version of a Flutter app. Any release tag works there, so
-you don't update it when you upgrade Flet. Use a tag rather than a branch such as
-`main`: `fdroid lint` rejects branches in the srclibs of apps with
-[reproducible builds](https://f-droid.org/docs/Build_Metadata_Reference/#binaries).
+checks out the Flutter version of a Flutter app, so these entries stay the same when
+you upgrade Flet. Nothing changes the version of `cpython-android-source-deps` later,
+so it has a fixed commit.
 
 A build step may not fetch source code itself, such as with `git clone`: `fdroid lint`
 rejects it, and every repository the build uses must be a srclib.
@@ -277,8 +283,8 @@ Builds:
     output: build/apk/*.apk
     srclibs:
       - flutter@stable
-      - python-build@20261027
-      - dart-bridge@v1.11.0
+      - python-build@main
+      - dart-bridge@main
       - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45
     build:
       - abi=armeabi-v7a
@@ -322,8 +328,8 @@ Builds:
     output: build/apk/*.apk
     srclibs:
       - flutter@stable
-      - python-build@20261027
-      - dart-bridge@v1.11.0
+      - python-build@main
+      - dart-bridge@main
       - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45
     build:
       - abi=x86_64
@@ -367,8 +373,8 @@ Builds:
     output: build/apk/*.apk
     srclibs:
       - flutter@stable
-      - python-build@20261027
-      - dart-bridge@v1.11.0
+      - python-build@main
+      - dart-bridge@main
       - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45
     build:
       - abi=arm64-v8a
@@ -427,8 +433,8 @@ Builds:
     output: build/apk/*.apk
     srclibs:
       - flutter@stable
-      - python-build@20261027
-      - dart-bridge@v1.11.0
+      - python-build@main
+      - dart-bridge@main
       - cpython-android-source-deps@5521f2c16ee87dd7f9d081421351f675fac2ee45
     build:
       - abis="arm64-v8a armeabi-v7a x86_64"
