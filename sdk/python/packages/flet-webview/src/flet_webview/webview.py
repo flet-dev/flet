@@ -197,6 +197,19 @@ class WebView(ft.LayoutControl):
           opens the browser's dialog.
     """
 
+    allows_inline_media_playback: bool = False
+    """
+    Whether videos can play within the page on iOS and iPadOS.
+
+    Set this to `True` and add the `playsinline` attribute to the page's
+    `<video>` element to keep a video or camera preview inline. This does
+    not enable autoplay or grant camera access.
+
+    Note:
+        Set this before adding the control to the page. WebKit reads it only
+        when the WebView is created.
+    """
+
     async def reload(self):
         """
         Reloads the current URL.

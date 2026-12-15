@@ -4,6 +4,7 @@ import 'package:webview_all/webview_all.dart';
 import 'package:webview_all_android/webview_all_android.dart';
 import 'package:webview_all_linux/webview_all_linux.dart';
 import 'package:webview_all_windows/webview_all_windows.dart';
+import 'package:webview_all_wkwebview/webview_all_wkwebview.dart';
 
 /// Creation params for the registered platform implementation.
 ///
@@ -18,7 +19,14 @@ import 'package:webview_all_windows/webview_all_windows.dart';
 /// [sandboxed] applies to the web only.
 PlatformWebViewControllerCreationParams createPlatformCreationParams({
   bool sandboxed = false,
+  bool allowsInlineMediaPlayback = false,
 }) {
+  if (allowsInlineMediaPlayback &&
+      WebViewPlatform.instance is WebKitWebViewPlatform) {
+    return WebKitWebViewControllerCreationParams(
+      allowsInlineMediaPlayback: true,
+    );
+  }
   if (WebViewPlatform.instance is LinuxWebViewPlatform) {
     return const LinuxWebViewControllerCreationParams(
       allowFileAccessFromFileUrls: true,

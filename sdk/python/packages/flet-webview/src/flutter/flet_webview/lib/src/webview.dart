@@ -79,7 +79,13 @@ class _WebViewControlState extends State<WebViewControl> {
     if (WebViewPlatform.instance == null) return;
 
     final controller = WebViewController.fromPlatformCreationParams(
-      createPlatformCreationParams(sandboxed: _onSharedPage),
+      createPlatformCreationParams(
+        sandboxed: _onSharedPage,
+        allowsInlineMediaPlayback: widget.control.getBool(
+          "allows_inline_media_playback",
+          false,
+        )!,
+      ),
     );
     _controller = controller;
     _ready = _initialize(controller)

@@ -21,6 +21,7 @@ const _sandbox =
 /// through its message bridge.
 PlatformWebViewControllerCreationParams createPlatformCreationParams({
   bool sandboxed = false,
+  bool allowsInlineMediaPlayback = false,
 }) => sandboxed
     ? WebWebViewControllerCreationParams(iFrameSandbox: _sandbox)
     : const PlatformWebViewControllerCreationParams();
