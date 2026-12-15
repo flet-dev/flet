@@ -68,7 +68,6 @@
 ### Bug fixes
 
 * Fix `flet build` failing with "could not find package sky_engine" when the Flutter SDK is a fresh git clone, such as F-Droid's, that no `flutter` command has prepared yet ([#7134](https://github.com/flet-dev/flet/issues/7134)) by @ndonkoHenri.
-* Add a [Publishing to F-Droid](https://flet.dev/docs/publish/android/f-droid) page with a build recipe that compiles the Python runtime from source, as F-Droid requires ([#7134](https://github.com/flet-dev/flet/issues/7134)) by @ndonkoHenri.
 * Fix a `Rive` control on the web downloading the Rive engine (`rive_native.js` and `rive_native.wasm`) from cdn.jsdelivr.net, including with `no_cdn=True`: web apps run with `flet run --web`, FastAPI or `flet publish`, and apps built with `flet build web`, now always load it from the app's own server ([#7071](https://github.com/flet-dev/flet/issues/7071)) by @WillyOwl.
 * Fix `ft.run()` serving the app in a browser instead of opening the desktop window in a Linux Wayland session without XWayland, where only `WAYLAND_DISPLAY` is set ([#7175](https://github.com/flet-dev/flet/pull/7175)) by @ndonkoHenri.
 * Fix an open dialog staying on screen, and no longer closing, when its control is hidden, removed or moved to another view; `AlertDialog`, `CupertinoAlertDialog`, `BottomSheet`, `CupertinoBottomSheet`, `DatePicker`, `TimePicker` and `DateRangePicker` remove their popup with the control and show it again when an open control comes back ([#7158](https://github.com/flet-dev/flet/pull/7158)) by @ndonkoHenri.
@@ -104,6 +103,7 @@
 * Add a [Linux system libraries](https://flet.dev/docs/reference/linux-system-libraries) page listing the packages each extension needs to build and run on Linux, and the ones the full desktop client needs on each distribution ([#6530](https://github.com/flet-dev/flet/issues/6530), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 * Rewrite the [Create an extension](https://flet.dev/docs/extend/user-extensions) tutorial around a new example, a travel picker that wraps `flutter_card_swiper`, with properties, an event and methods, by @ndonkoHenri.
 * Add an installer package (`.pkg`) option to [Distributing](https://flet.dev/docs/publish/macos#distributing) a macOS app: build, sign, notarize and check a package that installs the app into Applications ([#7192](https://github.com/flet-dev/flet/pull/7192)) by @ndonkoHenri.
+* Add a [Publishing to F-Droid](https://flet.dev/docs/publish/android/f-droid) page with a build recipe that compiles the Python runtime from source, as F-Droid requires ([#7134](https://github.com/flet-dev/flet/issues/7134)) by @ndonkoHenri.
 
 ## 1.1.4
 
