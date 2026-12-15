@@ -17,7 +17,7 @@ runs it.
 | Running an app with `flet run`, or an app made with [`flet pack`](../publish/using-pyinstaller.md), on the default **light** desktop client | `libgtk-3-0` and `libsecret-1-0`, which desktop installations normally include. |
 | Running an app on the **full** desktop client | The runtime packages of every extension the full client includes, even ones your app doesn't use. See [Full desktop client](#full-desktop-client). |
 | Building an app with [`flet build linux`](../publish/linux.md) | The [build prerequisites](../publish/linux.md#prerequisites), plus the build packages of the extensions your app uses that they leave out (see the table below). |
-| Shipping an app built with `flet build linux` | Nothing on your side: your users need the runtime packages of the extensions your app uses. Declare them in your `.deb` or `.rpm` (see [Distributing](../publish/linux.md#distributing)) so the package manager installs them. |
+| Shipping an app built with `flet build linux` | Nothing on your side: your users need the runtime packages of the extensions your app uses. Declare them in your `.deb` or `.rpm` (see [Distributing](../publish/linux.md#distributing)) so the package manager installs them. A [snap](../publish/linux.md#snap-store) contains them instead. |
 
 ## Libraries by extension
 

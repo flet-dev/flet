@@ -14,14 +14,19 @@ A service for safely storing sensitive key–value data using the platform’s n
 
 Powered by Flutter's [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) package.
 
-:::note
-You need `libsecret-1-dev` on your machine to build the project, and `libsecret-1-0` to run the application (add it as a dependency after packaging your app). If you using snapcraft to build the project use the following.
-
-Apart from `libsecret` you also need a keyring service, for that you need either [`gnome-keyring`](https://wiki.gnome.org/Projects/GnomeKeyring) (for Gnome users) or [`kwalletmanager`](https://wiki.archlinux.org/title/KDE_Wallet) (for KDE users) or other light provider like [`secret-service`](https://github.com/yousefvand/secret-service).
+:::note[Linux]
+Building the app requires `libsecret-1-dev`, and running it requires `libsecret-1-0`:
 
 ```bash
 sudo apt-get install libsecret-1-dev libsecret-1-0
 ```
+
+The machine that runs the app also needs a keyring service, such as
+[`gnome-keyring`](https://wiki.gnome.org/Projects/GnomeKeyring) on GNOME,
+[`kwalletmanager`](https://wiki.archlinux.org/title/KDE_Wallet) on KDE, or
+[`secret-service`](https://github.com/yousefvand/secret-service). An app in the
+[Snap Store](../../publish/linux.md#secure-storage) can keep its secrets in a file of
+its own instead.
 :::
 
 ## Platform Support
