@@ -1,0 +1,499 @@
+import asyncio
+from dataclasses import dataclass, field
+from typing import Any
+
+import msgpack
+import pytest
+
+import flet as ft
+from flet.controls.base_control import control
+from flet.controls.context import _context_page
+from flet.messaging.connection import Connection
+from flet.messaging.protocol import configure_encode_object_for_msgpack
+from flet.messaging.session import Session
+from flet.pubsub.pubsub_hub import PubSubHub
+
+
+def _encode(message):
+    """Encode a message, which also records the snapshots the next diff uses."""
+    return msgpack.packb(
+        message, default=configure_encode_object_for_msgpack(ft.BaseControl)
+    )
+
+
+class _RecordingConnection(Connection):
+    """A connection that encodes messages like a real one and keeps the patches."""
+
+    def __init__(self):
+        """Start with no patches."""
+        super().__init__()
+        self.pubsubhub = PubSubHub()
+        self.patches = []
+
+    def send_message(self, message):
+        """Encode a message and record the patch in it."""
+        _encode([message.action, message.body])
+        if hasattr(message.body, "patch"):
+            self.patches.append(message.body.patch)
+
+    def take_ops(self):
+        """Return `(property or index, value)` of every operation sent so far."""
+        ops = [op for patch in self.patches for op in patch[1:]]
+        self.patches.clear()
+        return [(op[2], getattr(op[3], "value", op[3])) for op in ops]
+
+
+def _render(*controls) -> Session:
+    """Return a session whose client already has `controls` on its page."""
+    session = Session(_RecordingConnection())
+    session.page.controls = list(controls)
+    _encode(session.get_page_patch())
+    session.errors = []
+    session.error = session.errors.append
+    return session
+
+
+def _slider(value=5):
+    """Return a slider that is invalid when `value` is above 10."""
+    return ft.Slider(value=value, min=0, max=10)
+
+
+@control("Tracked")
+class _Tracked(ft.Control):
+    """A control that records its lifecycle and can fail in `before_update()`."""
+
+    fail: bool = False
+    controls: list[ft.Control] = field(default_factory=list)
+    log: Any = field(default_factory=list, metadata={"skip": True})
+
+    def build(self):
+        """Record the call."""
+        self.log.append("build")
+
+    def before_update(self):
+        """Fail if asked to."""
+        if self.fail:
+            raise ValueError("tracked failed")
+
+    def did_mount(self):
+        """Record the call."""
+        self.log.append("mount")
+
+    def will_unmount(self):
+        """Record the call."""
+        self.log.append("unmount")
+
+
+class TestHeldBackControl:
+    """A control on the page that becomes invalid."""
+
+    def test_is_left_out_of_the_update(self):
+        """Valid changes are sent, the invalid control's once it's fixed."""
+        text, slider = ft.Text("a"), _slider()
+        session = _render(text, slider)
+        sent = session.connection.take_ops
+
+        text.value, slider.value = "b", 50
+        with pytest.raises(ValueError, match="value \\(50\\) must be less"):
+            session.page.update()
+        assert sent() == [("value", "b")]
+
+        slider.value = 7
+        session.page.update()
+        assert sent() == [("value", 7)]
+
+    def test_error_is_raised_once(self):
+        """While the control stays invalid, updates of the rest go through."""
+        text, slider = ft.Text("a"), _slider(5)
+        session = _render(text, slider)
+        sent = session.connection.take_ops
+
+        slider.value = 50
+        with pytest.raises(ValueError):
+            session.page.update()
+        text.value = "b"
+        session.page.update()
+        assert sent() == [("value", "b")]
+
+    def test_new_or_returning_error_is_raised(self):
+        """A different error is raised, and so is the same one after a recovery."""
+        slider = _slider()
+        session = _render(slider)
+        for value in (50, 60):
+            slider.value = value
+            with pytest.raises(ValueError, match=f"value \\({value}\\)"):
+                session.page.update()
+        slider.value = 7
+        session.page.update()
+        slider.value = 60
+        with pytest.raises(ValueError, match="value \\(60\\)"):
+            session.page.update()
+
+    def test_error_is_raised_again_after_the_control_was_added_again(self):
+        """A control fixed while it's off the page starts afresh."""
+        slider = _slider()
+        session = _render(ft.Text("a"), slider)
+        slider.value = 50
+        with pytest.raises(ValueError):
+            session.page.update()
+        session.page.remove(slider)
+        slider.value = 5
+        session.page.add(slider)
+        slider.value = 50
+        with pytest.raises(ValueError, match="value \\(50\\)"):
+            session.page.update()
+
+    def test_errors_of_several_controls_are_raised_together(self):
+        """One error lists the controls that fail for the first time, no others."""
+        sliders = [_slider(), _slider(), _slider()]
+        session = _render(*sliders)
+        sliders[0].value = 40
+        with pytest.raises(ValueError, match="value \\(40\\)"):
+            session.page.update()
+
+        sliders[1].value, sliders[2].value = 50, 60
+        with pytest.raises(ValueError) as error:
+            session.page.update()
+        assert "value (50)" in str(error.value)
+        assert "value (60)" in str(error.value)
+        assert "value (40)" not in str(error.value)
+        assert error.value.__cause__ is not None
+
+    def test_error_is_kept_when_the_update_is_dropped(self):
+        """An error that another one replaced is raised by the next update."""
+        slider, column = _slider(), ft.Column(controls=[ft.Text("x")])
+        session = _render(slider, column)
+        slider.value = 50
+        column.controls.append(_slider(77))
+        with pytest.raises(ValueError, match="value \\(77\\)"):
+            session.page.update()
+        column.controls.pop()
+        with pytest.raises(ValueError, match="value \\(50\\)"):
+            session.page.update()
+
+    def test_event_handlers_keep_running(self):
+        """A handler that updates twice runs to its end, and the error shows once."""
+        text, slider, done = ft.Text("a"), _slider(), []
+        session = _render(text, slider)
+
+        def on_change(e):
+            """Update while the slider is invalid."""
+            text.value += "!"
+            session.page.update()
+            done.append(text.value)
+
+        slider.on_change = on_change
+        slider.value = 50
+        trigger = session._Session__trigger_event
+        for _ in range(3):
+            asyncio.run(trigger(slider, "change", None))
+        assert done == ["a!!", "a!!!"]
+        assert len(session.errors) == 1
+
+    @pytest.mark.parametrize("nested", [False, True])
+    def test_child_moved_out_of_it_stays_mounted(self, nested):
+        """The move waits for the control, so the child keeps its events."""
+        child = _Tracked()
+        held, other = _Tracked(controls=[child]), ft.Column(controls=[ft.Text("x")])
+        session = _render(held, other)
+
+        held.fail = True
+        held.controls.remove(child)
+        other.controls.append(ft.Row(controls=[child]) if nested else child)
+        with pytest.raises(ValueError, match="tracked failed"):
+            session.page.update()
+        assert session.connection.take_ops() == []
+        assert child.log == ["build", "mount"]
+
+        held.fail = False
+        session.page.update()
+        assert session.index[child._i] is child
+        assert "unmount" not in child.log
+
+    def test_child_moved_into_it_stays_mounted(self):
+        """The move waits for the control, so the child isn't removed meanwhile."""
+        child = _Tracked()
+        held = _Tracked(controls=[_Tracked()])
+        other = ft.Column(controls=[child, ft.Text("x")])
+        session = _render(held, other)
+
+        held.fail = True
+        other.controls.remove(child)
+        held.controls.append(child)
+        with pytest.raises(ValueError, match="tracked failed"):
+            session.page.update()
+        held.fail = False
+        session.page.update()
+        assert session.index[child._i] is child
+        assert "unmount" not in child.log
+
+
+@dataclass
+class _Plain:
+    """A dataclass whose changes are tracked by `__changes`."""
+
+    a: int = 1
+    b: int = 1
+
+
+def _add_gradient_color(box, page):
+    """Change a list of a value object in place."""
+    box.gradient.colors.append(ft.Colors.GREEN)
+
+
+def _replace_gradient(box, page):
+    """Replace a value object."""
+    box.gradient = ft.LinearGradient(colors=[ft.Colors.RED, ft.Colors.BLACK])
+
+
+def _remove_gradient(box, page):
+    """Remove a value object."""
+    box.gradient = None
+
+
+def _set_border(box, page):
+    """Set a value object the client has no value for."""
+    box.border_radius = ft.BorderRadius.all(3)
+
+
+def _replace_shadow(box, page):
+    """Replace a list of value objects."""
+    box.shadow = [ft.BoxShadow(blur_radius=2), ft.BoxShadow(blur_radius=3)]
+
+
+def _remove_shadow(box, page):
+    """Remove a list of value objects."""
+    box.shadow = None
+
+
+def _change_fonts(box, page):
+    """Change a dict in place."""
+    page.fonts["b"] = "y.ttf"
+
+
+def _remove_fonts(box, page):
+    """Remove a dict."""
+    page.fonts = None
+
+
+class TestDroppedUpdate:
+    """An update that fails as a whole, because of an invalid control it adds."""
+
+    @pytest.mark.parametrize(
+        "edit",
+        [
+            _add_gradient_color,
+            _replace_gradient,
+            _remove_gradient,
+            _set_border,
+            _replace_shadow,
+            _remove_shadow,
+            _change_fonts,
+            _remove_fonts,
+        ],
+    )
+    def test_retry_matches_an_update_that_never_failed(self, edit):
+        """The failed update leaves no trace in the patch sent after it."""
+
+        def run(invalid):
+            """Return the operations sent for `edit`, after a failure if `invalid`."""
+            box = ft.Container(
+                gradient=ft.LinearGradient(colors=[ft.Colors.RED, ft.Colors.BLUE]),
+                shadow=[ft.BoxShadow(blur_radius=1)],
+                badge="1",
+            )
+            row = ft.Row(controls=[ft.Text("x"), ft.Text("y")])
+            last = ft.Column(controls=[ft.Text("z")])
+            session = _render(box, row, last)
+            session.page.fonts = {"a": "x.ttf"}
+            session.page.update()
+            session.connection.patches.clear()
+
+            edit(box, session.page)
+            box.badge = None
+            row.controls.reverse()
+            row.spacing = 3
+            last.controls.append(_slider(50 if invalid else 3))
+            if invalid:
+                for _ in range(2):
+                    with pytest.raises(ValueError):
+                        session.page.update()
+                assert session.connection.patches == []
+                last.controls[-1].value = 3
+            session.page.update()
+            # Controls are compared by type, as each run creates its own.
+            return [
+                [getattr(item, "_c", item) for item in op]
+                for op in session.connection.patches[-1][1:]
+            ]
+
+        assert run(invalid=True) == run(invalid=False)
+
+    def test_change_made_during_it_keeps_the_client_value(self):
+        """Fields changed while the update fails are still sent later."""
+        plain = _Plain()
+        first, last = ft.Text("x", data=None), _Tracked()
+        holder = ft.Container(content=first)
+        holder._internals["plain"] = plain
+        session = _render(holder, last, ft.Column(controls=[ft.Text("z")]))
+        column = session.page.controls[-1]
+        session.connection.patches.clear()
+
+        def before_update():
+            """Change fields after the diff has read them."""
+            if plain.a == 2:
+                plain.a, plain.b = 3, 4
+
+        object.__setattr__(last, "before_update", before_update)
+        plain.a = 2
+        column.controls.append(_slider(50))
+        with pytest.raises(ValueError):
+            session.page.update()
+        column.controls.pop()
+        plain.a = 2
+        object.__setattr__(last, "before_update", lambda: None)
+        session.page.update()
+        ops = session.connection.take_ops()
+        assert ("a", 2) in ops
+        assert ("b", 4) in ops
+
+    def test_build_runs_once(self):
+        """Controls built by a dropped update aren't built again by the next one."""
+        column, added = ft.Column(controls=[ft.Text("x")]), _Tracked()
+        session = _render(column)
+        column.controls += [added, _slider(50)]
+        for _ in range(2):
+            with pytest.raises(ValueError):
+                session.page.update()
+        column.controls[-1].value = 3
+        session.page.update()
+        assert added.log == ["build", "mount"]
+
+        column.controls.remove(added)
+        session.page.update()
+        column.controls.append(added)
+        session.page.update()
+        assert added.log == ["build", "mount", "unmount", "build", "mount"]
+
+
+class TestFailedAddition:
+    """Page methods given an invalid control."""
+
+    @pytest.mark.parametrize("method", ["add", "insert"])
+    def test_controls_are_not_added(self, method):
+        """None of them stays in the page, and later updates go through."""
+        text = ft.Text("a")
+        session = _render(text)
+        page = session.page
+        args = (_slider(50), ft.Text("b"))
+        with pytest.raises(ValueError):
+            page.add(*args) if method == "add" else page.insert(0, *args)
+        assert page.controls == [text]
+        page.add(ft.Text("fallback"))
+        assert session.connection.take_ops() == [(1, "fallback")]
+
+    def test_controls_already_on_the_page_stay(self):
+        """A control given again keeps the place it had."""
+        first, last = ft.Text("a"), ft.Text("z")
+        session = _render(first, last)
+        with pytest.raises(ValueError):
+            session.page.add(first, _slider(50))
+        assert session.page.controls == [first, last]
+
+    def test_controls_are_added_when_another_one_is_invalid(self):
+        """The error of a control on the page doesn't undo the addition."""
+        slider = _slider()
+        session = _render(slider)
+        slider.value = 50
+        with pytest.raises(ValueError):
+            session.page.add(ft.Text("b"))
+        assert len(session.page.controls) == 2
+        assert session.connection.take_ops() == [(1, "b")]
+
+    def test_dialog_can_be_fixed_and_shown(self):
+        """It isn't left open, so it can be shown again, like any other dialog."""
+        dialog = ft.AlertDialog(on_dismiss=lambda e: None)
+        handler = dialog.on_dismiss
+        session = _render(ft.Text("a"))
+        with pytest.raises(ValueError):
+            session.page.show_dialog(dialog)
+        assert not dialog.open
+        assert dialog.on_dismiss is handler
+
+        session.page.show_dialog(ft.SnackBar("hi"))
+        dialog.title = "Fixed"
+        session.page.show_dialog(dialog)
+        assert len(session.connection.patches) == 2
+
+    def test_use_dialog_drops_it(self):
+        """A dialog that never opened doesn't stop the hook's later ones."""
+
+        async def main():
+            """Render an invalid dialog, none, then a valid one."""
+            session = _render()
+            _context_page.set(session.page)
+            session.connection.loop = asyncio.get_running_loop()
+            dialogs = [None, ft.AlertDialog(), None, ft.AlertDialog(title="ok")]
+            select = []
+
+            @ft.component
+            def app():
+                """Show the selected dialog."""
+                index, set_index = ft.use_state(0)
+                select[:] = [set_index]
+                ft.use_dialog(dialogs[index])
+                return ft.Text(str(index))
+
+            session.page.render(app)
+            for index in range(1, len(dialogs)):
+                await asyncio.sleep(0.01)
+                select[0](index)
+            await asyncio.sleep(0.01)
+            assert len(session.errors) == 1
+            assert session.page._dialogs.controls == [dialogs[3]]
+            assert dialogs[3]._i in session.index
+            session._Session__updates_task.cancel()
+
+        asyncio.run(main())
+
+    def test_controls_stay_when_they_were_sent(self):
+        """An error raised after the patch was sent doesn't remove them."""
+        session = _render(ft.Text("a"))
+        added = _Tracked()
+        object.__setattr__(added, "did_mount", lambda: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            session.page.add(added)
+        assert session.page.controls[-1] is added
+
+
+def test_scheduler_survives_a_failed_update():
+    """A failed background update is reported, and later ones still run."""
+
+    async def main():
+        """Schedule an invalid change, then a valid one."""
+        text, slider = ft.Text("a"), _slider()
+        session = _render(text, slider)
+        session.connection.loop = asyncio.get_running_loop()
+        session.start_updates_scheduler()
+        task = session._Session__updates_task
+        slider.value = 50
+        session.schedule_update(slider)
+        await asyncio.sleep(0.01)
+        text.value = "b"
+        session.schedule_update(text)
+        await asyncio.sleep(0.01)
+        assert len(session.errors) == 1
+        assert session.connection.take_ops() == [("value", "b")]
+        assert not task.done()
+        task.cancel()
+
+    asyncio.run(main())
+
+
+def test_frozen_marker_survives_a_failure():
+    """`_before_update_safe()` puts `_frozen` back when validation raises."""
+    slider = _slider(50)
+    slider._frozen = True
+    with pytest.raises(ValueError):
+        slider._before_update_safe()
+    assert slider._frozen is True
