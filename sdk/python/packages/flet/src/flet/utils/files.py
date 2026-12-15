@@ -1,22 +1,29 @@
+import collections
 import ntpath
 import os
-import posixpath
 import shutil
 import stat
 import sys
 import tarfile
+
+_MAX_SYMLINK_HOPS = 40
+"""Symlinks followed while resolving one archive path before it counts as a loop."""
 
 
 def is_within_directory(directory, target):
     """
     Checks whether `target` is located within `directory`.
 
+    Both paths are made absolute and their symlinks resolved, then compared
+    component by component, so `/app_evil` is not within `/app`.
+
     Args:
         directory: Base directory path.
         target: Candidate path to validate.
 
     Returns:
-        `True` if `target` resolves under `directory`, otherwise `False`.
+        `True` if `target` resolves to `directory` or a path under it, otherwise
+            `False`, also when the two are on different Windows drives.
     """
     real_directory = os.path.realpath(os.path.abspath(directory))
     real_target = os.path.realpath(os.path.abspath(target))
@@ -27,89 +34,190 @@ def is_within_directory(directory, target):
         return False
 
 
-def _is_unsafe_archive_path(name: str) -> bool:
-    if "\x00" in name:
-        return True
-    if name.startswith(("/", "\\")) or ntpath.splitdrive(name)[0]:
-        return True
-    parts = [p for p in name.replace("\\", "/").split("/") if p not in ("", ".")]
-    return ".." in parts
+def _split_archive_path(name, *, allow_parent=False):
+    """
+    Splits a relative archive path into its components.
+
+    Args:
+        name: Member name or link target, with `/` as separator.
+        allow_parent: Whether `..` components are allowed, as in symlink targets.
+
+    Returns:
+        The components without empty and `.` ones, or `None` if `name` is empty,
+            absolute, has a Windows drive, a backslash, a NUL byte, or a `..`
+            that isn't allowed.
+    """
+    if (
+        not name
+        or "\x00" in name
+        or "\\" in name
+        or name.startswith("/")
+        or ntpath.splitdrive(name)[0]
+    ):
+        return None
+    parts = tuple(p for p in name.split("/") if p not in ("", "."))
+    if not allow_parent and ".." in parts:
+        return None
+    return parts
+
+
+def _resolve_archive_path(parts, symlinks, *, follow_last=True):
+    """
+    Resolves an archive path through the symlinks extracted before it.
+
+    It walks `parts` as the OS would once the archive is extracted, replacing
+    each symlink by its target, relative to the symlink's own directory.
+
+    Args:
+        parts: Path components, relative to the extraction root.
+        symlinks: Resolved symlink location to target components, for the
+            symlinks extracted so far.
+        follow_last: Whether to follow a symlink in the last component.
+
+    Returns:
+        The resolved components, or `None` if the path leaves the extraction
+            root or follows more than `_MAX_SYMLINK_HOPS` symlinks.
+    """
+    resolved = []
+    pending = collections.deque(parts)
+    hops = 0
+    while pending:
+        part = pending.popleft()
+        if part == "..":
+            if not resolved:
+                return None
+            resolved.pop()
+            continue
+        resolved.append(part)
+        if not pending and not follow_last:
+            break
+        target = symlinks.get(tuple(resolved))
+        if target is not None:
+            hops += 1
+            if hops > _MAX_SYMLINK_HOPS:
+                return None
+            resolved.pop()
+            pending.extendleft(reversed(target))
+    return tuple(resolved)
+
+
+def _check_tar_members(members, *, fold_case):
+    """
+    Checks that extracting `members` in order writes only inside the root.
+
+    Args:
+        members: `tarfile.TarInfo` objects, in extraction order.
+        fold_case: Whether to compare names case-insensitively, as a
+            case-insensitive file system would.
+
+    Raises:
+        RuntimeError: If a member or link target escapes the root, or a member
+            is neither a file, a directory nor a link.
+    """
+
+    def split(name, **kwargs):
+        """Splits `name` with :func:`_split_archive_path`, folding case if asked."""
+        return _split_archive_path(name.casefold() if fold_case else name, **kwargs)
+
+    def unsafe(member):
+        """Returns the error to raise for `member`."""
+        return RuntimeError(f"Attempted Path Traversal in Tar File: {member.name!r}")
+
+    symlinks = {}
+    for member in members:
+        if not (member.isreg() or member.isdir() or member.issym() or member.islnk()):
+            raise RuntimeError(f"Unsupported tar member type: {member.name!r}")
+
+        parts = split(member.name)
+        if parts is None or (not parts and not member.isdir()):
+            raise unsafe(member)
+
+        # A file is written through a symlink at its own path, and a hardlink
+        # that can't be created is extracted as such a file.
+        if _resolve_archive_path(parts, symlinks) is None:
+            raise unsafe(member)
+        if not (member.issym() or member.islnk()):
+            continue
+
+        parent = _resolve_archive_path(parts[:-1], symlinks)
+        if parent is None:
+            raise unsafe(member)
+        location = (*parent, parts[-1])
+
+        if member.issym():
+            target = split(member.linkname, allow_parent=True)
+            if target is None or (
+                _resolve_archive_path((*parent, *target), symlinks) is None
+            ):
+                raise unsafe(member)
+            symlinks[location] = target
+        else:
+            # A hardlink target is relative to the root. A hardlink to a symlink
+            # would copy the symlink, with its target read from a new place.
+            target = split(member.linkname)
+            if (
+                not target
+                or _resolve_archive_path(target, symlinks) is None
+                or _resolve_archive_path(target, symlinks, follow_last=False)
+                in symlinks
+            ):
+                raise unsafe(member)
+
+
+def _tar_filter_kwargs():
+    """
+    Returns the `TarFile.extractall()` arguments that select the `"data"` filter.
+
+    Returns:
+        `{"filter": "data"}` where Python supports extraction filters, otherwise
+            an empty dict.
+    """
+    return {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
 
 
 def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
     """
-    Extracts a tar archive after validating member paths and link targets.
+    Extracts a tar archive after checking that it writes only inside `path`.
 
-    The function prevents path traversal by ensuring each archive member,
-    including symlink and hardlink targets, resolves within the destination
-    directory and rejects special device/FIFO entries.
+    Every member must be a regular file, a directory, a symlink or a hardlink,
+    with a relative name. The members are checked in order, following the
+    symlinks extracted before them, both case-sensitively and case-insensitively:
+    no member, symlink target or hardlink target may lead outside `path`, and
+    no hardlink may point to a symlink. Nothing is written if a check fails.
+
+    Where Python supports extraction filters, the `"data"` filter also runs
+    while extracting.
 
     Args:
         tar: Open `tarfile.TarFile` object.
         path: Destination directory.
-        members: Optional member subset to extract.
+        members: Optional member subset to extract, in extraction order.
         numeric_owner: Whether to use numeric user/group IDs.
 
     Raises:
-        RuntimeError: If a member attempts to escape the destination directory
-            or has an unsafe member type.
+        RuntimeError: If a member could write outside `path` or has an
+            unsupported type.
+        tarfile.TarError: If the archive can't be read.
     """
-    target_members = list(members) if members is not None else tar.getmembers()
-    real_root = os.path.realpath(os.path.abspath(path))
-    seen_symlinks: set[str] = set()
+    members = list(members) if members is not None else tar.getmembers()
+    for fold_case in (False, True):
+        _check_tar_members(members, fold_case=fold_case)
 
-    for member in target_members:
-        name = member.name
-        if _is_unsafe_archive_path(name):
-            raise RuntimeError("Attempted Path Traversal in Tar File")
-
-        norm_rel = posixpath.normpath(name.replace("\\", "/"))
-        if norm_rel != ".":
-            parts = norm_rel.split("/")
-            for i in range(1, len(parts)):
-                if "/".join(parts[:i]).lower() in seen_symlinks:
-                    raise RuntimeError("Attempted Path Traversal in Tar File")
-
-        member_path = os.path.join(real_root, norm_rel)
-        if not is_within_directory(real_root, member_path):
-            raise RuntimeError("Attempted Path Traversal in Tar File")
-
-        if member.issym() or member.islnk():
-            link = member.linkname
-            if (
-                not link
-                or "\x00" in link
-                or link.startswith(("/", "\\"))
-                or ntpath.splitdrive(link)[0]
-            ):
-                raise RuntimeError("Attempted Path Traversal in Tar File")
-            norm_link = link.replace("\\", "/")
-            if member.islnk() and posixpath.normpath(norm_link).lower() in seen_symlinks:
-                raise RuntimeError("Attempted Path Traversal in Tar File")
-            link_base = real_root if member.islnk() else os.path.dirname(member_path)
-            link_target = os.path.join(link_base, norm_link)
-            if not is_within_directory(real_root, link_target):
-                raise RuntimeError("Attempted Path Traversal in Tar File")
-            if member.issym() and norm_rel != ".":
-                seen_symlinks.add(norm_rel.lower())
-        elif not (member.isreg() or member.isdir()):
-            raise RuntimeError(f"Unsupported tar member type: {name!r}")
-
-    extract_kwargs = {"numeric_owner": numeric_owner}
-    if hasattr(tarfile, "data_filter"):
-        extract_kwargs["filter"] = "data"
     try:
-        tar.extractall(path, target_members, **extract_kwargs)
-    except tarfile.TarError as exc:
-        raise RuntimeError(f"Attempted Path Traversal in Tar File: {exc}") from exc
+        tar.extractall(
+            path, members, numeric_owner=numeric_owner, **_tar_filter_kwargs()
+        )
+    except getattr(tarfile, "FilterError", ()) as e:
+        raise RuntimeError(f"Attempted Path Traversal in Tar File: {e}") from e
 
 
 def safe_zip_extractall(zf, path="."):
     """
     Extracts a zip archive after validating member paths.
 
-    The function prevents path traversal by ensuring each archive member resolves
-    within the destination directory.
+    Every member name must be relative, without a drive, a NUL byte or a `..`
+    component, `/` and `\\` both counting as separators. Nothing is written if a
+    name fails.
 
     Args:
         zf: Open `zipfile.ZipFile` object.
@@ -119,11 +227,8 @@ def safe_zip_extractall(zf, path="."):
         RuntimeError: If a member attempts to escape the destination directory.
     """
     for member in zf.namelist():
-        if _is_unsafe_archive_path(member):
-            raise RuntimeError("Attempted Path Traversal in Zip File")
-        member_path = os.path.join(path, member)
-        if not is_within_directory(path, member_path):
-            raise RuntimeError("Attempted Path Traversal in Zip File")
+        if _split_archive_path(member.replace("\\", "/")) is None:
+            raise RuntimeError(f"Attempted Path Traversal in Zip File: {member!r}")
 
     zf.extractall(path)
 
