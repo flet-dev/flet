@@ -27,27 +27,27 @@ Key ID of an App Store Connect API key. See
 ### `FLET_ANDROID_SIGNING_KEY_ALIAS`
 
 Android signing key alias used by
-[`flet build`](../publish/android.md#key-alias) for Android app signing.
+[`flet build`](../publish/android/index.md#key-alias) for Android app signing.
 
-It is used only when a [keystore](../publish/android.md#key-store) is configured.
+It is used only when a [keystore](../publish/android/index.md#key-store) is configured.
 
 ### `FLET_ANDROID_SIGNING_KEY_PASSWORD`
 
 Android signing key password used by
-[`flet build`](../publish/android.md#key-password) for Android app signing.
+[`flet build`](../publish/android/index.md#key-password) for Android app signing.
 
 If [`FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD`](#flet_android_signing_key_store_password) is set
 but this variable is not, the keystore password is reused as the key password.
 
 ### `FLET_ANDROID_SIGNING_KEY_STORE`
 
-Path to the Android upload keystore (`.jks`) used by [`flet build`](../publish/android.md#key-store)
+Path to the Android upload keystore (`.jks`) used by [`flet build`](../publish/android/index.md#key-store)
 for Android app signing.
 
 ### `FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD`
 
 Android signing keystore password used by
-[`flet build`](../publish/android.md#key-store-password) for Android app signing.
+[`flet build`](../publish/android/index.md#key-store-password) for Android app signing.
 
 If [`FLET_ANDROID_SIGNING_KEY_PASSWORD`](#flet_android_signing_key_password) is set
 but this variable is not, the key password is reused as the keystore password.

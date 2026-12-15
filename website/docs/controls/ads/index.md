@@ -64,7 +64,7 @@ flet build apk \
 </Tabs>
 See also:
 
-- [setting Android permissions](../../publish/android.md#permissions)
+- [setting Android permissions](../../publish/android/index.md#permissions)
 - [AdMob app ID for testing purposes](#test-values)
 
 ### iOS

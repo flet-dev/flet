@@ -48,8 +48,8 @@ docs:
   Publishing Flet app:
     _index: publish/index.md
     Android:
-      _index: publish/android.md
-      F-Droid: publish/f-droid.md
+      _index: publish/android/index.md
+      F-Droid: publish/android/f-droid.md
     iOS: publish/ios.md
     Linux: publish/linux.md
     macOS: publish/macos.md

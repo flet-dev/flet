@@ -27,7 +27,7 @@ code:
 
 ## What this means for a Flet app
 
-**Flet's own binaries.** By default, [`flet build apk`](android.md) downloads
+**Flet's own binaries.** By default, [`flet build apk`](index.md) downloads
 several prebuilt binaries from Flet's GitHub releases and package index: the Python
 runtime for Android, the library that connects Python to Flutter, a Python for the
 build machine, and Android builds of Python packages. None of these are trusted
@@ -41,7 +41,7 @@ asks for another, `flet build` uses the default, 3.14.
 
 **Python dependencies.** A package with native code, such as NumPy or Pillow,
 needs a build for Android. PyPI has none for most such packages, and
-[Flet's own package index](../reference/binary-packages-android-ios.md), which has
+[Flet's own package index](../../reference/binary-packages-android-ios.md), which has
 them, isn't one of F-Droid's trusted sources. In practice, your app's dependencies
 must be pure Python. Flet's own `msgpack` dependency has a pure-Python fallback,
 which the recipe selects.
@@ -53,10 +53,10 @@ be published on F-Droid:
 
 | Extension | Why F-Droid rejects it |
 |---|---|
-| [`flet-ads`](../controls/ads/index.md) | Uses Google's Mobile Ads SDK and its consent SDK, which are proprietary. |
-| [`flet-geolocator`](../services/geolocator/index.md) | The Android code of the `geolocator` plugin uses Google Play Services for location, which is proprietary. |
-| [`flet-video`](../controls/video/index.md) | The `media_kit` plugin downloads prebuilt libmpv libraries from GitHub while the app builds. |
-| [`flet-rive`](../controls/rive/index.md) | The `rive_native` plugin comes with prebuilt native libraries. |
+| [`flet-ads`](../../controls/ads/index.md) | Uses Google's Mobile Ads SDK and its consent SDK, which are proprietary. |
+| [`flet-geolocator`](../../services/geolocator/index.md) | The Android code of the `geolocator` plugin uses Google Play Services for location, which is proprietary. |
+| [`flet-video`](../../controls/video/index.md) | The `media_kit` plugin downloads prebuilt libmpv libraries from GitHub while the app builds. |
+| [`flet-rive`](../../controls/rive/index.md) | The `rive_native` plugin comes with prebuilt native libraries. |
 
 **Anti-features.** F-Droid accepts some things it warns its users about, such as
 an app that depends on one particular network service. The recipe lists them under
@@ -64,7 +64,7 @@ an app that depends on one particular network service. The recipe lists them und
 the app's page. They don't make the extensions above acceptable: proprietary code or
 prebuilt binaries can't be in the APK at all. Which anti-features apply depends on
 what your app does, not on the extensions it uses. For example, a
-[`flet-map`](../controls/map/index.md) app that shows tiles from
+[`flet-map`](../../controls/map/index.md) app that shows tiles from
 `tile.openstreetmap.org` gets
 [`TetheredNet`](https://f-droid.org/docs/Anti-Features/#TetheredNet), unless users
 can switch to another tile server in its settings, and an app that shows tiles from
@@ -139,8 +139,8 @@ Builds:
 9. Compiles CPython for Android from source, together with the libraries it links against (OpenSSL, SQLite, libffi, bzip2, xz and zstd), and a Python for the build machine, which `flet build` uses to install your app's packages. This is the slowest step: count on 20 minutes or more per ABI.
 10. Compiles dart-bridge, the library that connects that Python to Flutter.
 11. This and the next exports point `flet build` at the builds above. See [Build steps](#build-steps).
-12. Together with [`--source-packages msgpack`](index.md#source-packages), installs `msgpack` without its C extension. See [Build steps](#build-steps).
-13. [`--yes`](../cli/flet-build.md#--yes) answers yes to `flet build`'s questions, such as whether to install missing Android SDK packages, and [`--no-rich-output`](../cli/flet-build.md#--no-rich-output) writes plain text to F-Droid's build log. [`--arch`](index.md#target-architecture) builds only for the ABI that Python was built for above. F-Droid replaces `$$VERCODE$$` and `$$VERSION$$` with the build entry's `versionCode` and `versionName`, which [`--build-number`](index.md#build-number) and [`--build-version`](index.md#build-version) give the APK, and checks that the APK has the same ones.
+12. Together with [`--source-packages msgpack`](../index.md#source-packages), installs `msgpack` without its C extension. See [Build steps](#build-steps).
+13. [`--yes`](../../cli/flet-build.md#--yes) answers yes to `flet build`'s questions, such as whether to install missing Android SDK packages, and [`--no-rich-output`](../../cli/flet-build.md#--no-rich-output) writes plain text to F-Droid's build log. [`--arch`](../index.md#target-architecture) builds only for the ABI that Python was built for above. F-Droid replaces `$$VERCODE$$` and `$$VERSION$$` with the build entry's `versionCode` and `versionName`, which [`--build-number`](../index.md#build-number) and [`--build-version`](../index.md#build-version) give the APK, and checks that the APK has the same ones.
 
 Your app's repository needs a `uv.lock` that includes `flet-cli`. `flet create` lists
 `flet-cli` in the `dev` dependency group of `pyproject.toml`, and `uv lock` writes
@@ -220,7 +220,7 @@ pure-Python package that PyPI has only as a source distribution the same way.
 Android phones have different CPUs, and native code, such as Python, is compiled
 separately for each CPU family, or [ABI](https://developer.android.com/ndk/guides/abis).
 A normal `flet build apk` downloads Flet's prebuilt Python for all three
-[supported ABIs](android.md#supported-target-architectures) and puts them in one
+[supported ABIs](index.md#supported-target-architectures) and puts them in one
 APK. In an F-Droid build, Python is compiled from source before `flet build` runs,
 once for each ABI. `flet build` needs a Python build for every ABI it targets, so the
 recipe passes the ABIs it built to `--arch`. Without `--arch`, `flet build` would
@@ -239,15 +239,15 @@ emulators (`x86_64`), choose one of two ways:
 | Version codes | one per ABI | one |
 
 :::note[Leave `--split-per-abi` off]
-In an F-Droid recipe, don't use [`--split-per-abi`](android.md#split-apk-per-abi) or
+In an F-Droid recipe, don't use [`--split-per-abi`](index.md#split-apk-per-abi) or
 `split_per_abi` in `pyproject.toml`, whichever way you choose. Flutter then gives
 each APK
 [its own version code](https://developer.android.com/build/configure-apk-splits#configure-APK-versions),
-1000 × n + the [build number](index.md#build-number), where n is 1 for
+1000 × n + the [build number](../index.md#build-number), where n is 1 for
 `armeabi-v7a`, 2 for `arm64-v8a` and 4 for `x86_64`. The APK's version code no
 longer matches the build entry's
 [`versionCode`](https://f-droid.org/docs/Build_Metadata_Reference/#builds), and
-F-Droid fails the build. [`--arch`](index.md#target-architecture) already limits the
+F-Droid fails the build. [`--arch`](../index.md#target-architecture) already limits the
 APK to the ABIs you built.
 :::
 
@@ -496,7 +496,7 @@ CurrentVersionCode: 1
 
 1. [`AutoUpdateMode`](https://f-droid.org/docs/Build_Metadata_Reference/#autoupdatemode): adds a build entry for each new version, built from its tag.
 2. [`UpdateCheckMode`](https://f-droid.org/docs/Build_Metadata_Reference/#updatecheckmode): looks for new versions in your repository's git tags.
-3. [`UpdateCheckData`](https://f-droid.org/docs/Build_Metadata_Reference/#updatecheckdata): reads each tag's version code from `build_number` under `[tool.flet]` in `pyproject.toml`, and its version name from `version` under `[project]`, the settings `flet build` reads for the [build number](index.md#build-number) and the [build version](index.md#build-version). `(?m)` lets `^` match at the start of any line.
+3. [`UpdateCheckData`](https://f-droid.org/docs/Build_Metadata_Reference/#updatecheckdata): reads each tag's version code from `build_number` under `[tool.flet]` in `pyproject.toml`, and its version name from `version` under `[project]`, the settings `flet build` reads for the [build number](../index.md#build-number) and the [build version](../index.md#build-version). `(?m)` lets `^` match at the start of any line.
 4. [`CurrentVersion`](https://f-droid.org/docs/Build_Metadata_Reference/#currentversion) and `CurrentVersionCode`: the version F-Droid recommends. The bot updates them.
 
 With one build entry per ABI, add the [`VercodeOperation`](https://f-droid.org/docs/Build_Metadata_Reference/#vercodeoperation)
