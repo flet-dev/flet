@@ -8,4 +8,8 @@ import {ClassMembers, ClassSummary, CodeExample} from '@site/src/components/croc
 
 <ClassSummary name={frontMatter.class_name} />
 
+## Examples
+
+<CodeExample path={frontMatter.examples + '/ad_preloader/main.py'} language="python" />
+
 <ClassMembers name={frontMatter.class_name} />

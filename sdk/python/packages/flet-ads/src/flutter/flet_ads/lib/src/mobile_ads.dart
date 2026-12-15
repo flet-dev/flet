@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flet/flet.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+/// Gives access to the settings and diagnostics of the Google Mobile Ads SDK.
 class MobileAdsService extends FletService {
   MobileAdsService({required super.control});
 
@@ -15,50 +16,60 @@ class MobileAdsService extends FletService {
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
     final sdk = MobileAds.instance;
     switch (name) {
-      case 'get_initialization_status':
-        final status = await sdk.initialize();
-        return status.adapterStatuses.map(
-          (key, value) => MapEntry(key, {
-            'state': value.state.name,
-            'description': value.description,
-            'latency': value.latency,
-          }),
+      case "update_request_configuration":
+        final config = args["configuration"];
+        await sdk.updateRequestConfiguration(
+          RequestConfiguration(
+            testDeviceIds:
+                (config["test_device_ids"] as List?)?.cast<String>() ?? [],
+            maxAdContentRating: config["max_ad_content_rating"] ??
+                MaxAdContentRating.unspecified,
+            ageRestrictedTreatment: parseEnum(
+              AgeRestrictedTreatment.values,
+              config["age_restricted_treatment"],
+              AgeRestrictedTreatment.unspecified,
+            ),
+          ),
         );
-      case 'get_version':
-        return await sdk.getVersionString();
-      case 'get_request_configuration':
+      case "get_request_configuration":
         final config = await sdk.getRequestConfiguration();
         return {
-          'max_ad_content_rating': config.maxAdContentRating,
-          'test_device_ids': config.testDeviceIds,
-          'age_restricted_treatment': config.ageRestrictedTreatment?.name,
+          "test_device_ids": config.testDeviceIds ?? [],
+          "max_ad_content_rating": config.maxAdContentRating,
+          "age_restricted_treatment": config.ageRestrictedTreatment?.name,
         };
-      case 'set_app_muted':
-        await sdk.setAppMuted(args['muted']);
-      case 'set_app_volume':
-        await sdk.setAppVolume((args['volume'] as num).toDouble());
-      case 'set_same_app_key_enabled':
-        await sdk.setSameAppKeyEnabled(args['enabled']);
-      case 'disable_sdk_crash_reporting':
-        await sdk.disableSDKCrashReporting();
-      case 'disable_mediation_initialization':
-        await sdk.disableMediationInitialization();
-      case 'open_ad_inspector':
+      case "get_adapter_statuses":
+        final status = await sdk.initialize();
+        return {
+          for (final MapEntry(:key, :value) in status.adapterStatuses.entries)
+            key: {
+              "state": value.state.name,
+              "description": value.description,
+              "latency": value.latency,
+            },
+        };
+      case "get_version":
+        return sdk.getVersionString();
+      case "set_muted":
+        await sdk.setAppMuted(args["muted"]);
+      case "set_volume":
+        await sdk.setAppVolume(parseDouble(args["volume"], 1)!);
+      case "open_ad_inspector":
         final completer = Completer<void>();
         sdk.openAdInspector((error) {
+          if (completer.isCompleted) return;
           error == null
               ? completer.complete()
               : completer.completeError(
-                  StateError(error.message ?? 'Ad Inspector failed to open.'),
+                  StateError(error.message ?? "Ad inspector can't be opened."),
                 );
         });
         await completer.future;
-      case 'open_debug_menu':
-        await sdk.openDebugMenu(args['unit_id']);
+      case "open_debug_menu":
+        await sdk.openDebugMenu(args["unit_id"]);
       default:
-        throw Exception('Unknown MobileAds method: $name');
+        throw Exception("Unknown MobileAds method: $name");
     }
-    return null;
   }
 
   @override

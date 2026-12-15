@@ -1,47 +1,34 @@
-from typing import Optional
-
 import flet as ft
-from flet_ads import desktop_test as _dt
-from flet_ads.base_ad import BaseAd
-from flet_ads.types import PaidAdEvent
+from flet_ads.full_screen_ad import FullScreenAd
 
 __all__ = ["AppOpenAd"]
 
 
 @ft.control("AppOpenAd")
-class AppOpenAd(ft.Service, BaseAd):
-    """Displays an app-open ad when the app returns from the background.
-
-    The service caches ads for at most four hours, as required by Google's
-    guidance. Keep app-open ads limited to natural app launch/resume moments;
-    they must not obscure another ad or interrupt active app content.
-
-    Google test unit IDs:
-
-    - Android: ``ca-app-pub-3940256099942544/9257395921``
-    - iOS: ``ca-app-pub-3940256099942544/5575463023``
+class AppOpenAd(FullScreenAd):
     """
+    A full-screen ad shown when users open the app or come back to it.
+
+    By default, a loaded ad is shown each time the app returns from the background, and
+    the next one is loaded automatically after it. To show one while the app starts,
+    call :meth:`~flet_ads.FullScreenAd.show` in :attr:`~flet_ads.BaseAd.on_load`, while
+    your loading screen is still visible.
+
+    Example: Test IDs
+        AdMob [provides](https://developers.google.com/admob/flutter/app-open#always_test_with_test_ads)
+        unit IDs for testing purposes. Set :attr:`~flet_ads.BaseAd.unit_id`
+        to the appropriate value based on the platform you're testing on:
+
+        - Android: `"ca-app-pub-3940256099942544/9257395921"`
+        - iOS: `"ca-app-pub-3940256099942544/5575463023"`
+
+        Remember to replace them in production.
+    """  # noqa: E501
 
     show_on_foreground: bool = True
-    """Automatically show a loaded ad after a background-to-foreground transition."""
+    """
+    Whether to show the loaded ad when the app returns from the background.
 
-    on_foreground: ft.ControlEventHandler["AppOpenAd"] | None = None
-    """Called when Google reports that the app has entered the foreground."""
-
-    on_paid: Optional[ft.ControlEventHandler[PaidAdEvent["AppOpenAd"]]] = None
-    """Called when this ad is estimated to have earned money."""
-
-    immersive_mode: bool = False
-    """Hide system bars while the ad is shown (Android only)."""
-
-    async def show(self):
-        """Show a loaded app-open ad explicitly; wait for :attr:`BaseAd.on_load`."""
-        # Desktop test mode: simulated ad instead of the native SDK.
-        if self._is_sim():
-            return await _dt.show_fullscreen(self, "app_open")
-        await self._invoke_method("show")
-
-    def _sim_created(self):
-        # Desktop test mode: load + simulated "foreground" events.
-        super()._sim_created()
-        _dt.hook_app_open_foreground(self)
+    Set it to `False` while an interruption is unwelcome, for example during a payment.
+    Nothing is shown if no ad is loaded or another full-screen ad is being shown.
+    """

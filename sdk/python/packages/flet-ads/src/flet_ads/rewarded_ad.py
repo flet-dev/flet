@@ -1,47 +1,42 @@
 from typing import Optional
 
 import flet as ft
-from flet_ads import desktop_test as _dt
-from flet_ads.base_ad import BaseAd
-from flet_ads.reward_event import RewardEvent
-from flet_ads.types import PaidAdEvent, ServerSideVerification
+from flet_ads.full_screen_ad import FullScreenAd
+from flet_ads.types import AdRewardEvent, ServerSideVerificationOptions
 
 __all__ = ["RewardedAd"]
 
 
 @ft.control("RewardedAd")
-class RewardedAd(ft.Service, BaseAd):
-    """Displays an opt-in rewarded ad.
+class RewardedAd(FullScreenAd):
+    """
+    A full-screen ad that rewards users for watching it.
 
-    Call :meth:`show` only after the user chooses to watch the ad. Grant the
-    in-app reward in :attr:`on_reward`, which fires only when Google reports
-    that the user earned it.
+    Show it only after the user chose to, for example by pressing a "Watch an ad to
+    get 10 coins" button, and give the reward in :attr:`on_reward`.
 
-    Google test unit IDs:
+    Example: Test IDs
+        AdMob [provides](https://developers.google.com/admob/flutter/rewarded#always_test_with_test_ads)
+        unit IDs for testing purposes. Set :attr:`~flet_ads.BaseAd.unit_id`
+        to the appropriate value based on the platform you're testing on:
 
-    - Android: ``ca-app-pub-3940256099942544/5224354917``
-    - iOS: ``ca-app-pub-3940256099942544/1712485313``
+        - Android: `"ca-app-pub-3940256099942544/5224354917"`
+        - iOS: `"ca-app-pub-3940256099942544/1712485313"`
+
+        Remember to replace them in production.
+    """  # noqa: E501
+
+    server_side_verification: Optional[ServerSideVerificationOptions] = None
+    """
+    Data that Google passes to your server to confirm the reward.
+
+    Read when the ad is shown.
     """
 
-    on_reward: Optional[ft.ControlEventHandler[RewardEvent["RewardedAd"]]] = None
-    """Called when the user earns the configured reward."""
+    on_reward: Optional[ft.EventHandler[AdRewardEvent["RewardedAd"]]] = None
+    """
+    Called when the user earned the reward.
 
-    on_paid: Optional[ft.ControlEventHandler[PaidAdEvent["RewardedAd"]]] = None
-    """Called when this ad is estimated to have earned money."""
-
-    immersive_mode: bool = False
-    """Hide system bars while the ad is shown (Android only)."""
-
-    server_side_verification: Optional[ServerSideVerification] = None
-    """Options for server-side reward verification."""
-
-    async def show(self):
-        """Show the loaded ad after the user explicitly opts in.
-
-        Wait for :attr:`BaseAd.on_load` before calling this method. Grant the
-        reward only from :attr:`on_reward`.
-        """
-        # Desktop test mode: simulated ad instead of the native SDK.
-        if self._is_sim():
-            return await _dt.show_fullscreen(self, "rewarded")
-        await self._invoke_method("show")
+    It is not called if the user closes the ad early. On success it usually comes
+    before :attr:`~flet_ads.BaseAd.on_close`, but don't rely on the order.
+    """

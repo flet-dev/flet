@@ -1,24 +1,38 @@
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Optional
+from typing import Optional, Union
 
 import flet as ft
 
 __all__ = [
+    "AdChoicesPlacement",
+    "AdErrorEvent",
+    "AdLoadEvent",
+    "AdManagerAdRequest",
+    "AdManagerAppEvent",
     "AdRequest",
+    "AdRewardEvent",
+    "AdapterState",
+    "AdapterStatus",
+    "AgeRestrictedTreatment",
+    "BannerAdSize",
+    "CollapsiblePlacement",
     "ConsentDebugSettings",
     "ConsentRequestParameters",
     "ConsentStatus",
     "DebugGeography",
-    "AgeRestrictedTreatment",
     "MaxAdContentRating",
+    "NativeAdMediaAspectRatio",
+    "NativeAdTemplateFontStyle",
     "NativeAdTemplateStyle",
     "NativeAdTemplateTextStyle",
     "NativeAdTemplateType",
-    "NativeTemplateFontStyle",
     "PaidAdEvent",
     "PrecisionType",
+    "PreloadAdFormat",
     "PrivacyOptionsRequirementStatus",
+    "RequestConfiguration",
+    "ServerSideVerificationOptions",
 ]
 
 
@@ -38,21 +52,91 @@ class PrecisionType(Enum):
     """The precise value paid for this ad."""
 
 
-class AgeRestrictedTreatment(Enum):
-    """Age treatment applied to all ad requests by Google Mobile Ads."""
+@dataclass
+class AdLoadEvent(ft.Event[ft.EventControlType]):
+    """
+    Event data for loaded ads.
+    """
 
-    UNSPECIFIED = "unspecified"
-    CHILD = "child"
-    TEEN = "teen"
+    response_id: Optional[str] = None
+    """
+    The ID of the ad response.
+
+    Use it to find the ad in the AdMob
+    [ad review center](https://support.google.com/admob/answer/3480906), for example to
+    block it.
+    """
+
+    adapter: Optional[str] = None
+    """
+    The native class name of the adapter that loaded the ad.
+
+    It tells which ad network served the ad when mediation is used.
+    """
 
 
-class MaxAdContentRating(Enum):
-    """Maximum content rating allowed for ads across the application."""
+@dataclass
+class AdErrorEvent(ft.Event[ft.EventControlType]):
+    """
+    Event data for ads that could not be loaded or shown.
 
-    G = "G"
-    PG = "PG"
-    T = "T"
-    MA = "MA"
+    The `data` property has the full description of the error, including the responses
+    of mediation adapters.
+    """
+
+    message: str = ""
+    """
+    What went wrong.
+    """
+
+    code: Optional[int] = None
+    """
+    The error code.
+
+    Its meaning depends on :attr:`domain`, and differs between
+    [Android](https://developers.google.com/android/reference/com/google/android/gms/ads/AdRequest#constant-summary)
+    and [iOS](https://developers.google.com/admob/ios/api/reference/Enums/GADErrorCode).
+    For example, "no fill" is `3` on Android and `1` on iOS.
+    """  # noqa: E501
+
+    domain: Optional[str] = None
+    """
+    The native library the error comes from.
+    """
+
+
+@dataclass
+class AdRewardEvent(ft.Event[ft.EventControlType]):
+    """
+    Event data for rewards earned by watching an ad.
+    """
+
+    type: str
+    """
+    The name of the reward, as set for the ad unit in AdMob.
+    """
+
+    amount: ft.Number
+    """
+    The amount of the reward, as set for the ad unit in AdMob.
+    """
+
+
+@dataclass
+class AdManagerAppEvent(ft.Event[ft.EventControlType]):
+    """
+    Event data for messages that an Ad Manager creative sends to the app.
+    """
+
+    event_name: str
+    """
+    The name of the message.
+    """
+
+    info: str
+    """
+    The content of the message.
+    """
 
 
 @dataclass
@@ -63,11 +147,9 @@ class PaidAdEvent(ft.Event[ft.EventControlType]):
 
     value: float
     """
-    The monetary value of the ad in the currency specified by
-    :attr:`currency_code` (not in micros).
+    The estimated earnings from the ad, in units of :attr:`currency_code`.
 
-    The Google Mobile Ads SDK reports this value in micros; Flet converts it
-    to currency units before creating this event.
+    For example, `0.002` with `"USD"` means $0.002.
     """
 
     precision: PrecisionType
@@ -77,7 +159,7 @@ class PaidAdEvent(ft.Event[ft.EventControlType]):
 
     currency_code: str
     """
-    The currency code of the ad value.
+    The ISO 4217 code of the currency, such as `"USD"`.
     """
 
 
@@ -127,39 +209,356 @@ class AdRequest:
     Extras to pass to the AdMob adapter.
     """
 
-    mediation_extras: Optional[list["MediationExtras"]] = None
-    """Network-specific extras for mediation adapters."""
+
+@ft.value
+class AdManagerAdRequest(AdRequest):
+    """
+    Targeting info for ads served by Google Ad Manager.
+    """
+
+    custom_targeting: Optional[dict[str, Union[str, list[str]]]] = None
+    """
+    [Key-values](https://support.google.com/admanager/answer/188092) defined in Ad
+    Manager.
+
+    A key can have one value or several, for example
+    `{"section": "sports", "teams": ["lions", "bears"]}`.
+    """
+
+    publisher_provided_id: Optional[str] = None
+    """
+    Your own identifier of the user, in a form that doesn't identify them to Google.
+    """
+
+
+@ft.value
+class ServerSideVerificationOptions:
+    """
+    Data passed to your server when Google confirms a reward to it.
+
+    See [server-side verification](https://developers.google.com/admob/android/ssv).
+    """
+
+    user_id: Optional[str] = None
+    """
+    Your own identifier of the user to reward.
+    """
+
+    custom_data: Optional[str] = None
+    """
+    Any other data your server needs.
+    """
+
+
+class BannerAdSize(Enum):
+    """
+    Sizes of banner ads.
+    """
+
+    BANNER = "banner"
+    """A standard banner, 320x50."""
+
+    LARGE_BANNER = "largeBanner"
+    """A large banner, 320x100."""
+
+    MEDIUM_RECTANGLE = "mediumRectangle"
+    """A medium rectangle, 300x250."""
+
+    FULL_BANNER = "fullBanner"
+    """
+    A full-size banner for tablets, 468x60.
+
+    Wider than most phones in portrait.
+    """
+
+    LEADERBOARD = "leaderboard"
+    """
+    A leaderboard for tablets, 728x90.
+
+    Wider than phones in portrait.
+    """
+
+    ANCHORED_ADAPTIVE = "anchoredAdaptive"
+    """
+    Fills the width, with a height that Google chooses for the device.
+
+    Recommended for banners that stay at the top or bottom of the page.
+    """
+
+    INLINE_ADAPTIVE = "inlineAdaptive"
+    """
+    Fills the width, with a height that depends on the ad and can be as large as the
+    screen.
+
+    Recommended for banners placed in scrollable content.
+    """
+
+
+class CollapsiblePlacement(Enum):
+    """
+    Where a collapsible banner is placed, which sets the direction it expands in.
+    """
+
+    TOP = "top"
+    """The banner is at the top of the page and expands downwards."""
+
+    BOTTOM = "bottom"
+    """The banner is at the bottom of the page and expands upwards."""
+
+
+class PreloadAdFormat(Enum):
+    """
+    Types of ads that can be preloaded.
+    """
+
+    INTERSTITIAL = "interstitial"
+    """Ads shown by :class:`~flet_ads.InterstitialAd`."""
+
+    REWARDED = "rewarded"
+    """Ads shown by :class:`~flet_ads.RewardedAd`."""
+
+    APP_OPEN = "appOpen"
+    """Ads shown by :class:`~flet_ads.AppOpenAd`."""
+
+
+class AdChoicesPlacement(Enum):
+    """
+    Corners of a native ad that can hold the AdChoices icon.
+    """
+
+    TOP_LEFT = "topLeftCorner"
+    """The top left corner."""
+
+    TOP_RIGHT = "topRightCorner"
+    """The top right corner."""
+
+    BOTTOM_LEFT = "bottomLeftCorner"
+    """The bottom left corner."""
+
+    BOTTOM_RIGHT = "bottomRightCorner"
+    """The bottom right corner."""
+
+
+class NativeAdMediaAspectRatio(Enum):
+    """
+    Aspect ratios of the image or video of a native ad.
+    """
+
+    ANY = "any"
+    """Any aspect ratio."""
+
+    LANDSCAPE = "landscape"
+    """Wider than high."""
+
+    PORTRAIT = "portrait"
+    """Higher than wide."""
+
+    SQUARE = "square"
+    """Close to a square."""
 
 
 class NativeAdTemplateType(Enum):
+    """
+    Templates that render native ads.
+    """
+
     SMALL = "small"
+    """A row with the ad's icon, text and button."""
+
     MEDIUM = "medium"
+    """A card that also has the ad's image or video."""
 
 
-class NativeTemplateFontStyle(Enum):
+class NativeAdTemplateFontStyle(Enum):
+    """
+    Font styles of the texts of a native ad.
+    """
+
     NORMAL = "normal"
+    """The default font."""
+
     BOLD = "bold"
+    """Bold text."""
+
     ITALIC = "italic"
+    """Italic text."""
+
     MONOSPACE = "monospace"
+    """A fixed-width font."""
 
 
 @ft.value
 class NativeAdTemplateTextStyle:
+    """
+    Style of one of the texts of a native ad.
+    """
+
     size: Optional[ft.Number] = None
-    text_color: Optional[ft.ColorValue] = None
+    """
+    The font size.
+    """
+
+    color: Optional[ft.ColorValue] = None
+    """
+    The color of the text.
+    """
+
     bgcolor: Optional[ft.ColorValue] = None
-    style: Optional[NativeTemplateFontStyle] = None
+    """
+    The color behind the text.
+    """
+
+    font_style: Optional[NativeAdTemplateFontStyle] = None
+    """
+    The style of the font.
+    """
 
 
 @ft.value
 class NativeAdTemplateStyle:
+    """
+    The template of a native ad, and its style.
+
+    Anything left unset has the template's default. Theme colors are resolved when the
+    ad is requested.
+    """
+
     template_type: NativeAdTemplateType = NativeAdTemplateType.MEDIUM
-    main_bgcolor: Optional[ft.ColorValue] = None
+    """
+    The template to use.
+    """
+
+    bgcolor: Optional[ft.ColorValue] = None
+    """
+    The background color of the ad.
+    """
+
     corner_radius: Optional[ft.Number] = None
+    """
+    The corner radius of the ad's icon and button.
+
+    Note:
+        Has an effect only on iOS.
+    """
+
     call_to_action_text_style: Optional[NativeAdTemplateTextStyle] = None
+    """
+    The style of the button, such as "Install".
+    """
+
     primary_text_style: Optional[NativeAdTemplateTextStyle] = None
+    """
+    The style of the headline.
+    """
+
     secondary_text_style: Optional[NativeAdTemplateTextStyle] = None
+    """
+    The style of the second row: the advertiser, store or rating.
+    """
+
     tertiary_text_style: Optional[NativeAdTemplateTextStyle] = None
+    """
+    The style of the description.
+    """
+
+
+class MaxAdContentRating(Enum):
+    """
+    Maturity levels of ads.
+    """
+
+    G = "G"
+    """Suitable for general audiences, including families."""
+
+    PG = "PG"
+    """Suitable for most audiences with parental guidance."""
+
+    T = "T"
+    """Suitable for teens and older audiences."""
+
+    MA = "MA"
+    """Suitable only for mature audiences."""
+
+
+class AgeRestrictedTreatment(Enum):
+    """
+    How ads treat users whose age restricts the processing of their data.
+    """
+
+    UNSPECIFIED = "unspecified"
+    """No age treatment."""
+
+    CHILD = "child"
+    """Treat users as children."""
+
+    TEEN = "teen"
+    """Treat users as teens."""
+
+
+@ft.value
+class RequestConfiguration:
+    """
+    Targeting options applied to all ad requests, whatever their unit.
+
+    See :meth:`flet_ads.MobileAds.update_request_configuration`.
+    """
+
+    test_device_ids: list[str] = field(default_factory=list)
+    """
+    Hashed IDs of physical devices that get test ads, even from live ad units.
+
+    The ID of a device is printed to the **native** device log (`adb logcat` on Android,
+    Xcode console/Console.app on iOS) when an ad is requested. Simulators and emulators
+    are test devices already.
+    """
+
+    max_ad_content_rating: Optional[MaxAdContentRating] = None
+    """
+    The highest maturity level of the ads to show.
+    """
+
+    age_restricted_treatment: Optional[AgeRestrictedTreatment] = None
+    """
+    How to treat users whose age restricts the processing of their data.
+
+    By setting it you certify that it is accurate. Ask your legal counsel which value
+    applies to your app; see
+    [Google's docs](https://developers.google.com/admob/flutter/targeting#set_the_age_treatment).
+    """
+
+
+class AdapterState(Enum):
+    """
+    States of a mediation adapter.
+    """
+
+    NOT_READY = "notReady"
+    """The adapter is not initialized, or its library is not part of the app."""
+
+    READY = "ready"
+    """The adapter can serve ads."""
+
+
+@dataclass
+class AdapterStatus:
+    """
+    The status of a mediation adapter.
+    """
+
+    state: AdapterState
+    """
+    Whether the adapter can serve ads.
+    """
+
+    description: str
+    """
+    More details about the state.
+    """
+
+    latency: float
+    """
+    How long the adapter took to initialize, in seconds.
+    """
 
 
 class ConsentStatus(Enum):
@@ -289,110 +688,3 @@ class ConsentRequestParameters:
     """
     Debug settings to hardcode in test requests.
     """
-
-
-class BannerAdSize(Enum):
-    """Fixed banner sizes."""
-
-    BANNER = "banner"
-    LARGE_BANNER = "large_banner"
-    MEDIUM_RECTANGLE = "medium_rectangle"
-    FULL_BANNER = "full_banner"
-    LEADERBOARD = "leaderboard"
-
-
-@ft.value
-class ServerSideVerification:
-    """Data passed to the rewarded ad server-side verification callback."""
-
-    user_id: Optional[str] = None
-    custom_data: Optional[str] = None
-
-
-class AdChoicesPlacement(Enum):
-    """Corner that holds the AdChoices icon."""
-
-    TOP_RIGHT = "topRightCorner"
-    TOP_LEFT = "topLeftCorner"
-    BOTTOM_RIGHT = "bottomRightCorner"
-    BOTTOM_LEFT = "bottomLeftCorner"
-
-
-class MediaAspectRatio(Enum):
-    """Preferred native media aspect ratio."""
-
-    ANY = "any"
-    LANDSCAPE = "landscape"
-    PORTRAIT = "portrait"
-    SQUARE = "square"
-
-
-@ft.value
-class VideoOptions:
-    """Native video ad options."""
-
-    start_muted: Optional[bool] = None
-    custom_controls_requested: Optional[bool] = None
-    click_to_expand_requested: Optional[bool] = None
-
-
-@ft.value
-class NativeAdOptions:
-    """Native ad request options."""
-
-    ad_choices_placement: Optional[AdChoicesPlacement] = None
-    media_aspect_ratio: Optional[MediaAspectRatio] = None
-    video_options: Optional[VideoOptions] = None
-    request_multiple_images: Optional[bool] = None
-
-
-@ft.value
-class MediationExtras:
-    """
-    Extras for a mediation adapter. The native classes named here must be
-    provided by the app or the adapter.
-    """
-
-    android_class_name: str
-    ios_class_name: str
-    extras: dict[str, Any] = field(default_factory=dict)
-
-
-@ft.value
-class AdManagerAdRequest(AdRequest):
-    """Ad Manager request."""
-
-    custom_targeting: Optional[dict[str, str]] = None
-    custom_targeting_lists: Optional[dict[str, list[str]]] = None
-    publisher_provided_id: Optional[str] = None
-
-
-@ft.value
-class AdManagerBannerSize:
-    """A banner size in logical pixels."""
-
-    width: int
-    height: int
-
-
-@dataclass
-class AppEvent(ft.Event[ft.EventControlType]):
-    """An Ad Manager app event."""
-
-    name: str
-    info: str
-
-
-class CollapsiblePlacement(Enum):
-    """Edge a collapsible banner is anchored to."""
-
-    TOP = "top"
-    BOTTOM = "bottom"
-
-
-class PreloadAdFormat(Enum):
-    """Formats that support preloading."""
-
-    INTERSTITIAL = "interstitial"
-    REWARDED = "rewarded"
-    APP_OPEN = "app_open"

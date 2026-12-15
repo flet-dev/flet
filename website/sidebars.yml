@@ -448,12 +448,10 @@ docs:
           BannerAd: controls/ads/bannerad.md
           BaseAd: controls/ads/basead.md
           ConsentManager: controls/ads/consentmanager.md
-          DesktopTestConfig: controls/ads/desktoptestconfig.md
-          DesktopTestMode: controls/ads/desktoptestmode.md
+          FullScreenAd: controls/ads/fullscreenad.md
           InterstitialAd: controls/ads/interstitialad.md
           MobileAds: controls/ads/mobileads.md
           NativeAd: controls/ads/nativead.md
-          RequestConfiguration: controls/ads/requestconfiguration.md
           RewardedAd: controls/ads/rewardedad.md
           RewardedInterstitialAd: controls/ads/rewardedinterstitialad.md
         Camera: controls/camera/index.md
@@ -614,17 +612,15 @@ docs:
       - types/window.md
       Classes:
       - Ads:
+        - controls/ads/types/adapterstatus.md
         - controls/ads/types/admanageradrequest.md
-        - controls/ads/types/admanagerbannersize.md
         - controls/ads/types/adrequest.md
         - controls/ads/types/consentdebugsettings.md
         - controls/ads/types/consentrequestparameters.md
-        - controls/ads/types/mediationextras.md
-        - controls/ads/types/nativeadoptions.md
         - controls/ads/types/nativeadtemplatestyle.md
         - controls/ads/types/nativeadtemplatetextstyle.md
-        - controls/ads/types/serversideverification.md
-        - controls/ads/types/videooptions.md
+        - controls/ads/types/requestconfiguration.md
+        - controls/ads/types/serversideverificationoptions.md
       - types/alignment.md
       - types/androidbuildversion.md
       - types/animation.md
@@ -1045,6 +1041,7 @@ docs:
       - types/value.md
       Enums:
       - Ads:
+        - controls/ads/types/adapterstate.md
         - controls/ads/types/adchoicesplacement.md
         - controls/ads/types/agerestrictedtreatment.md
         - controls/ads/types/banneradsize.md
@@ -1052,9 +1049,9 @@ docs:
         - controls/ads/types/consentstatus.md
         - controls/ads/types/debuggeography.md
         - controls/ads/types/maxadcontentrating.md
-        - controls/ads/types/mediaaspectratio.md
+        - controls/ads/types/nativeadmediaaspectratio.md
+        - controls/ads/types/nativeadtemplatefontstyle.md
         - controls/ads/types/nativeadtemplatetype.md
-        - controls/ads/types/nativetemplatefontstyle.md
         - controls/ads/types/precisiontype.md
         - controls/ads/types/preloadadformat.md
         - controls/ads/types/privacyoptionsrequirementstatus.md
@@ -1163,9 +1160,11 @@ docs:
       Events:
       - types/accelerometerreadingevent.md
       - Ads:
-        - controls/ads/types/appevent.md
+        - controls/ads/types/aderrorevent.md
+        - controls/ads/types/adloadevent.md
+        - controls/ads/types/admanagerappevent.md
+        - controls/ads/types/adrewardevent.md
         - controls/ads/types/paidadevent.md
-        - controls/ads/types/rewardevent.md
       - types/applifecyclestatechangeevent.md
       - types/autocompleteselectevent.md
       - types/barometerreadingevent.md

@@ -10,6 +10,6 @@ import {ClassMembers, ClassSummary, CodeExample} from '@site/src/components/croc
 
 ## Examples
 
-<CodeExample path={frontMatter.examples + '/rewarded_ads/main.py'} language="python" />
+<CodeExample path={frontMatter.examples + '/rewarded_ad/main.py'} language="python" />
 
 <ClassMembers name={frontMatter.class_name} />

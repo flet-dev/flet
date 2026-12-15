@@ -24,11 +24,6 @@ Detailed documentation to this package can be found [here](https://flet.dev/docs
 |----------|---------|-------|-------|-----|---------|-----|
 | Supported|    ❌    |   ❌   |   ❌   |  ✅  |    ✅    |  ❌  |
 
-## Desktop test mode
-
-On Windows, macOS and Linux the ad classes show simulated test ads, so you can try your
-ad flow without a phone. See the [documentation](https://flet.dev/docs/controls/ads/).
-
 ## Usage
 
 ### Installation

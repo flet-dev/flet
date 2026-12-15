@@ -18,9 +18,23 @@ It is powered by the [google_mobile_ads](https://pub.dev/packages/google_mobile_
 
 | Platform  | Windows | macOS | Linux | iOS | Android | Web |
 |-----------|---------|-------|-------|-----|---------|-----|
-| Supported | 🧪       | 🧪     | 🧪     | ✅   | ✅       | ❌   |
+| Supported | ❌       | ❌     | ❌     | ✅   | ✅       | ❌   |
 
-🧪 = simulated test ads only, see [Desktop test mode](#desktop-test-mode).
+## Ad types
+
+| Ad | Description |
+|---|---|
+| [`BannerAd`][flet_ads.BannerAd] | A rectangular ad within the layout. |
+| [`NativeAd`][flet_ads.NativeAd] | An ad within the layout, styled to match the app. |
+| [`InterstitialAd`][flet_ads.InterstitialAd] | A full-screen ad for natural pauses. |
+| [`RewardedAd`][flet_ads.RewardedAd] | A full-screen ad users choose to watch for a reward. |
+| [`RewardedInterstitialAd`][flet_ads.RewardedInterstitialAd] | A full-screen ad with a reward, for natural pauses. |
+| [`AppOpenAd`][flet_ads.AppOpenAd] | A full-screen ad shown when users open the app or return to it. |
+
+[`AdManagerBannerAd`][flet_ads.AdManagerBannerAd] and
+[`AdManagerInterstitialAd`][flet_ads.AdManagerInterstitialAd] show ads from Google Ad Manager,
+[`AdPreloader`][flet_ads.AdPreloader] keeps several full-screen ads ready, and
+[`MobileAds`][flet_ads.MobileAds] has the settings that apply to all ads.
 
 ## Usage
 
@@ -41,41 +55,6 @@ pip install flet-ads  # (1)!
 1. After this, you will have to manually add this package to your `requirements.txt` or `pyproject.toml`.
 </TabItem>
 </Tabs>
-## Desktop test mode
-
-Google Mobile Ads only runs on phones, but you can test your ad flow on a
-computer with the **same code**. When the app runs on a desktop, flet-ads
-automatically replaces the native SDK with a small Python simulator:
-
-- Banner / native ads become a test banner of the requested size.
-- Interstitial, rewarded, rewarded-interstitial and app-open ads appear as a
-  full-window overlay; `AdPreloader` works too.
-- The creative is one of 3 built-in pixel-art test images chosen at random, your
-  own images, or a gray box with the small text *Test ads for PC*.
-- A close (**X**) button is always there. In **timed** mode a countdown is shown
-  and the ad closes itself after `duration` seconds.
-- All callbacks fire: `on_load`, `on_open`, `on_impression`, `on_paid`,
-  `on_reward`, `on_close`, ... A reward is granted when the timer ends (timed
-  mode) or when X is pressed (untimed mode). Clicks are not simulated.
-- `ConsentManager`, `MobileAds` and `RequestConfiguration` return safe values.
-
-```python
-import flet_ads as fta
-
-# optional - the defaults already work
-fta.DesktopTestMode.configure(
-    timed=True,        # auto-close after `duration` seconds
-    duration=5,
-    use_images=True,   # False -> gray "Test ads for PC" box
-    # images=["my_ad.png"],   # your own creatives
-)
-```
-
-Set the environment variable `FLET_ADS_DESKTOP_TEST=0` (or call
-`fta.DesktopTestMode.disable()`) to get the original "mobile only" behavior.
-Tip: unit ids are ignored by the simulator, so use
-`ids.get(page.platform, "test")` instead of `ids[page.platform]`.
-
 ## Requirements
 
 The below sections show the required configurations for each platform.
@@ -134,21 +113,7 @@ AdMob [provides](https://developers.google.com/admob/flutter/banner#always_test_
 testing purposes.
 
 * **AdMob app ID**: `"ca-app-pub-3940256099942544~3347511713"`
-* [`BannerAd.unit_id`](bannerad.md)
-    - **Android**: `"ca-app-pub-3940256099942544/9214589741"`
-    - **iOS**: `"ca-app-pub-3940256099942544/2435281174"`
-* [`InterstitialAd.unit_id`](interstitialad.md)
-    - **Android**: `"ca-app-pub-3940256099942544/1033173712"`
-    - **iOS**: `"ca-app-pub-3940256099942544/4411468910"`
-* [`RewardedAd.unit_id`](rewardedad.md)
-    - **Android**: `"ca-app-pub-3940256099942544/5224354917"`
-    - **iOS**: `"ca-app-pub-3940256099942544/1712485313"`
-* [`RewardedInterstitialAd.unit_id`](rewardedinterstitialad.md)
-    - **Android**: `"ca-app-pub-3940256099942544/5354046379"`
-    - **iOS**: `"ca-app-pub-3940256099942544/6978759866"`
-* [`AppOpenAd.unit_id`](appopenad.md)
-    - **Android**: `"ca-app-pub-3940256099942544/9257395921"`
-    - **iOS**: `"ca-app-pub-3940256099942544/5575463023"`
+* **Ad unit IDs**: given in the docs of each ad type below.
 
 **They are not meant to be used in production.**
 
@@ -214,6 +179,8 @@ consent. Leave it unset (or `False`) while testing the form.
 
 ## Example
 
-<CodeExample path={frontMatter.examples + '/banner_ad_and_interstitial_ad/main.py'} language="python" />
+A banner at the bottom of the page. The page of each [ad type](#ad-types) has its own example.
 
-<Image src={frontMatter.example_images + '/example_1.gif'} width="55%" />
+<CodeExample path={frontMatter.examples + '/banner_ad/main.py'} language="python" />
+
+<Image src={frontMatter.example_images + '/banner_ad.png'} alt="BannerAd on Android and iOS" width="75%" />

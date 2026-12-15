@@ -28,11 +28,8 @@ class ConsentManagerService extends FletService {
           },
           (FormError error) {
             if (!completer.isCompleted) {
-              completer.completeError(
-                Exception(
-                  "Consent info update failed (${error.errorCode}): ${error.message}",
-                ),
-              );
+              completer.completeError(Exception(
+                  "Consent info update failed (${error.errorCode}): ${error.message}"));
             }
           },
         );
@@ -57,11 +54,8 @@ class ConsentManagerService extends FletService {
         ConsentForm.loadAndShowConsentFormIfRequired((FormError? error) {
           if (completer.isCompleted) return;
           if (error != null) {
-            completer.completeError(
-              Exception(
-                "Consent form error (${error.errorCode}): ${error.message}",
-              ),
-            );
+            completer.completeError(Exception(
+                "Consent form error (${error.errorCode}): ${error.message}"));
           } else {
             completer.complete();
           }
@@ -73,11 +67,8 @@ class ConsentManagerService extends FletService {
         ConsentForm.showPrivacyOptionsForm((FormError? error) {
           if (completer.isCompleted) return;
           if (error != null) {
-            completer.completeError(
-              Exception(
-                "Privacy options form error (${error.errorCode}): ${error.message}",
-              ),
-            );
+            completer.completeError(Exception(
+                "Privacy options form error (${error.errorCode}): ${error.message}"));
           } else {
             completer.complete();
           }

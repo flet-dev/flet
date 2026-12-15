@@ -1,152 +1,119 @@
+import 'dart:convert';
+
 import 'package:flet/flet.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-import '../utils/ad_events.dart';
 import '../utils/ads.dart';
-import '../utils/full_screen_ad_guard.dart';
+import '../utils/full_screen.dart';
 
+/// Keeps full-screen ads of one ad unit loaded, with the SDK's preloaders.
 class AdPreloaderService extends FletService {
   AdPreloaderService({required super.control});
 
-  final Map<String, String> _started = {};
-  bool _disposed = false;
+  /// Makes the IDs of preloaders unique: the SDK keeps them in one registry.
+  static int _lastId = 0;
+
+  String? _configuration;
+  String _preloadId = "";
+  String? _format;
 
   @override
   void init() {
     super.init();
     control.addInvokeMethodListener(_invokeMethod);
+    _start();
   }
 
-  void _emit(String name, [dynamic data]) {
-    if (!_disposed) control.triggerEvent(name, data);
+  @override
+  void update() {
+    super.update();
+    _start();
   }
+
+  /// Starts a preloader for the current properties, replacing the previous one
+  /// if they changed.
+  void _start() {
+    final format = control.getString("ad_format");
+    final unitId = control.getString("unit_id")!;
+    final bufferSize = control.getInt("buffer_size", 2)!;
+    final request = control.get("request");
+    final configuration = jsonEncode([format, unitId, bufferSize, request]);
+    if (configuration == _configuration) return;
+
+    _stop();
+    _configuration = configuration;
+    _format = format;
+    final id = _preloadId = "flet-${++_lastId}";
+
+    // The events of a replaced preloader are dropped.
+    void trigger(String name, [dynamic data]) {
+      if (id == _preloadId) control.triggerEvent(name, data);
+    }
+
+    final start = switch (format) {
+      "rewarded" => RewardedAdPreloader.start,
+      "appOpen" => AppOpenAdPreloader.start,
+      _ => InterstitialAdPreloader.start,
+    };
+    start(
+      preloadId: id,
+      preloadConfiguration: PreloadConfiguration(
+        adUnitId: unitId,
+        request: parseAdRequest(request),
+        bufferSize: bufferSize,
+      ),
+      callback: PreloadCallback(
+        onAdPreloaded: (_, info) => trigger("load", loadEventData(info)),
+        onAdsExhausted: (_) => trigger("exhausted"),
+        onAdFailedToPreload: (_, error) =>
+            trigger("error", errorEventData(error)),
+      ),
+    );
+  }
+
+  /// Stops the current preloader and discards its ads.
+  void _stop() {
+    if (_preloadId.isEmpty) return;
+    final destroy = switch (_format) {
+      "rewarded" => RewardedAdPreloader.destroy,
+      "appOpen" => AppOpenAdPreloader.destroy,
+      _ => InterstitialAdPreloader.destroy,
+    };
+    destroy(_preloadId);
+    _preloadId = "";
+  }
+
+  Future<int> _getAvailableCount() => switch (_format) {
+        "rewarded" => RewardedAdPreloader.getNumAdsAvailable(_preloadId),
+        "appOpen" => AppOpenAdPreloader.getNumAdsAvailable(_preloadId),
+        _ => InterstitialAdPreloader.getNumAdsAvailable(_preloadId),
+      };
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    final String id = args['preload_id'];
-    final String format = args['format'];
     switch (name) {
-      case 'start':
-        final configuration = PreloadConfiguration(
-          adUnitId: args['unit_id'],
-          bufferSize: args['buffer_size'],
-          request: parseAdRequest(args['request'], const AdRequest())!,
-        );
-        final callback = PreloadCallback(
-          onAdPreloaded: (id, _) => _emit('preloaded', {'preload_id': id}),
-          onAdsExhausted: (id) => _emit('exhausted', {'preload_id': id}),
-          onAdFailedToPreload: (id, error) =>
-              _emit('error', {'preload_id': id, 'message': error.toString()}),
-        );
-        final start = switch (format) {
-          'interstitial' => InterstitialAdPreloader.start,
-          'rewarded' => RewardedAdPreloader.start,
-          _ => AppOpenAdPreloader.start,
+      case "get_available_count":
+        return _getAvailableCount();
+      case "show":
+        // A polled ad leaves the buffer, so don't take one that can't be shown.
+        ensureNoFullScreenAd();
+        final AdWithoutView? ad = await switch (_format) {
+          "rewarded" => RewardedAdPreloader.pollAd(_preloadId),
+          "appOpen" => AppOpenAdPreloader.pollAd(_preloadId),
+          _ => InterstitialAdPreloader.pollAd(_preloadId),
         };
-        await start(
-          preloadId: id,
-          preloadConfiguration: configuration,
-          callback: callback,
-        );
-        _started[id] = format;
-      case 'count':
-        return await switch (format) {
-          'interstitial' => InterstitialAdPreloader.getNumAdsAvailable(id),
-          'rewarded' => RewardedAdPreloader.getNumAdsAvailable(id),
-          _ => AppOpenAdPreloader.getNumAdsAvailable(id),
-        };
-      case 'show':
-        await _show(id, format);
-      case 'destroy':
-        await _destroy(id, format);
-        _started.remove(id);
+        if (ad == null) {
+          throw StateError("No ad is loaded. Wait for on_load before show().");
+        }
+        await showFullScreenAd(ad, control);
       default:
-        throw Exception('Unknown AdPreloader method: $name');
-    }
-    return null;
-  }
-
-  Future<void> _destroy(String id, String format) => switch (format) {
-    'interstitial' => InterstitialAdPreloader.destroy(id),
-    'rewarded' => RewardedAdPreloader.destroy(id),
-    _ => AppOpenAdPreloader.destroy(id),
-  };
-
-  Future<void> _show(String id, String format) async {
-    if (!FullScreenAdGuard.tryClaim()) {
-      throw StateError('Another full-screen ad is currently showing.');
-    }
-    try {
-      switch (format) {
-        case 'interstitial':
-          final ad = await InterstitialAdPreloader.pollAd(id);
-          if (ad == null) throw StateError('No preloaded ad is available.');
-          prepareFullScreenAd(ad, control, () => _disposed);
-          ad.fullScreenContentCallback = FullScreenContentCallback(
-            onAdShowedFullScreenContent: (_) => _emit('open'),
-            onAdFailedToShowFullScreenContent: (ad, error) {
-              FullScreenAdGuard.release();
-              _emit('error', error.toString());
-              ad.dispose();
-            },
-            onAdDismissedFullScreenContent: (ad) {
-              FullScreenAdGuard.release();
-              _emit('close');
-              ad.dispose();
-            },
-          );
-          await ad.show();
-        case 'rewarded':
-          final ad = await RewardedAdPreloader.pollAd(id);
-          if (ad == null) throw StateError('No preloaded ad is available.');
-          prepareFullScreenAd(ad, control, () => _disposed);
-          ad.fullScreenContentCallback = FullScreenContentCallback(
-            onAdShowedFullScreenContent: (_) => _emit('open'),
-            onAdFailedToShowFullScreenContent: (ad, error) {
-              FullScreenAdGuard.release();
-              _emit('error', error.toString());
-              ad.dispose();
-            },
-            onAdDismissedFullScreenContent: (ad) {
-              FullScreenAdGuard.release();
-              _emit('close');
-              ad.dispose();
-            },
-          );
-          await ad.show(
-            onUserEarnedReward: (_, reward) =>
-                _emit('reward', {'type': reward.type, 'amount': reward.amount}),
-          );
-        default:
-          final ad = await AppOpenAdPreloader.pollAd(id);
-          if (ad == null) throw StateError('No preloaded ad is available.');
-          prepareFullScreenAd(ad, control, () => _disposed);
-          ad.fullScreenContentCallback = FullScreenContentCallback(
-            onAdShowedFullScreenContent: (_) => _emit('open'),
-            onAdFailedToShowFullScreenContent: (ad, error) {
-              FullScreenAdGuard.release();
-              _emit('error', error.toString());
-              ad.dispose();
-            },
-            onAdDismissedFullScreenContent: (ad) {
-              FullScreenAdGuard.release();
-              _emit('close');
-              ad.dispose();
-            },
-          );
-          await ad.show();
-      }
-    } catch (_) {
-      FullScreenAdGuard.release();
-      rethrow;
+        throw Exception("Unknown AdPreloader method: $name");
     }
   }
 
   @override
   void dispose() {
-    _disposed = true;
     control.removeInvokeMethodListener(_invokeMethod);
-    _started.forEach((id, format) => _destroy(id, format));
-    _started.clear();
+    _stop();
     super.dispose();
   }
 }

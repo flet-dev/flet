@@ -2,18 +2,14 @@ import 'package:flet/flet.dart';
 import 'package:flutter/widgets.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-import 'ad_manager_banner.dart';
-import 'ad_manager_interstitial.dart';
+import 'ad_manager_banner_ad.dart';
 import 'ad_preloader.dart';
-import 'app_open.dart';
-import 'banner.dart';
+import 'app_open_ad.dart';
+import 'banner_ad.dart';
 import 'consent_manager.dart';
-import 'interstitial.dart';
+import 'full_screen_ad.dart';
 import 'mobile_ads.dart';
-import 'native.dart';
-import 'request_configuration.dart';
-import 'rewarded.dart';
-import 'rewarded_interstitial.dart';
+import 'native_ad.dart';
 
 class Extension extends FletExtension {
   @override
@@ -26,24 +22,19 @@ class Extension extends FletExtension {
   @override
   FletService? createService(Control control) {
     switch (control.type) {
+      case "AdManagerInterstitialAd":
+      case "InterstitialAd":
+      case "RewardedAd":
+      case "RewardedInterstitialAd":
+        return FullScreenAdService(control: control);
       case "AdPreloader":
         return AdPreloaderService(control: control);
-      case "AdManagerInterstitialAd":
-        return AdManagerInterstitialAdService(control: control);
-      case "MobileAds":
-        return MobileAdsService(control: control);
-      case "InterstitialAd":
-        return InterstitialAdService(control: control);
-      case "ConsentManager":
-        return ConsentManagerService(control: control);
-      case "RewardedAd":
-        return RewardedAdService(control: control);
-      case "RewardedInterstitialAd":
-        return RewardedInterstitialAdService(control: control);
-      case "RequestConfiguration":
-        return RequestConfigurationService(control: control);
       case "AppOpenAd":
         return AppOpenAdService(control: control);
+      case "ConsentManager":
+        return ConsentManagerService(control: control);
+      case "MobileAds":
+        return MobileAdsService(control: control);
       default:
         return null;
     }
@@ -53,11 +44,11 @@ class Extension extends FletExtension {
   Widget? createWidget(Key? key, Control control) {
     switch (control.type) {
       case "AdManagerBannerAd":
-        return AdManagerBannerAdControl(control: control);
+        return AdManagerBannerAdControl(key: key, control: control);
       case "BannerAd":
-        return BannerAdControl(control: control);
+        return BannerAdControl(key: key, control: control);
       case "NativeAd":
-        return NativeAdControl(control: control);
+        return NativeAdControl(key: key, control: control);
       default:
         return null;
     }
