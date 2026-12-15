@@ -18,7 +18,7 @@ import flet_cli.commands.serve
 import flet_cli.commands.test
 from flet_cli.utils.cli import quote_for_shell
 from flet_cli.utils.linux_deps import linux_dependencies
-from flet_cli.utils.python_versions import get_release_date
+from flet_cli.utils.python_versions import get_python_build_release_date
 
 
 def _version_info() -> dict:
@@ -31,7 +31,7 @@ def _version_info() -> dict:
     return {
         "flet": flet.version.flet_version,
         "flutter": flet.version.flutter_version,
-        "python_build": get_release_date(),
+        "python_build": get_python_build_release_date(),
         "linux_dependencies": list(linux_dependencies),
     }
 

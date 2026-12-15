@@ -54,7 +54,7 @@ class PythonRelease:
     prerelease: bool
 
 
-def get_release_date() -> str:
+def get_python_build_release_date() -> str:
     """Return the python-build release date that this flet-cli builds with.
 
     It is :data:`PYTHON_BUILD_RELEASE_DATE` unless `FLET_PYTHON_BUILD_RELEASE_DATE`
@@ -80,7 +80,7 @@ def get_cached_manifest() -> Optional[dict]:
     path = (
         Path(local)
         if local
-        else _manifest_cache_path(get_cache_root(), get_release_date())
+        else _manifest_cache_path(get_cache_root(), get_python_build_release_date())
     )
     try:
         with path.open(encoding="utf-8") as f:
@@ -103,7 +103,7 @@ def _load_manifest() -> dict:
         with open(local, encoding="utf-8") as f:
             return json.load(f)
 
-    date = get_release_date()
+    date = get_python_build_release_date()
     url = _MANIFEST_URL.format(date=date)
     cache_path = _manifest_cache_path(ensure_cache_root(), date)
 
