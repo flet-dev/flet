@@ -125,7 +125,17 @@ module.exports = {
     },
     prism: {
       theme: themes.github,
-      darkTheme: themes.dracula,
+      // Dracula has no colors for keys, numbers, booleans and class names, so YAML
+      // and TOML keys, and TOML tables, would show in the plain text color.
+      darkTheme: {
+        ...themes.dracula,
+        styles: [
+          ...themes.dracula.styles,
+          {types: ['atrule', 'property'], style: {color: 'rgb(139, 233, 253)'}},
+          {types: ['number', 'boolean'], style: {color: 'rgb(189, 147, 249)'}},
+          {types: ['class-name'], style: {color: 'rgb(80, 250, 123)'}},
+        ],
+      },
       additionalLanguages: ['python', 'yaml', 'toml', 'bash', 'dart'],
     },
     footer: {
