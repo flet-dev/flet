@@ -912,7 +912,7 @@ class FletTestApp:
 
         Returns:
             `True` if sizes differ or more than `max_changed_ratio` of pixels
-            differ by more than `channel_tolerance` in any channel.
+                differ by more than `channel_tolerance` in any channel.
         """
         if img1.size != img2.size:
             return True

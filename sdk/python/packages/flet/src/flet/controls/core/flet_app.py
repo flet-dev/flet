@@ -506,12 +506,12 @@ class FletApp(LayoutControl):
 
         Returns:
             A dict with `status` and `error`. `status` is `"idle"` once the
-            app sent at least one UI update, then none for `idle_ms`, and
-            that update is on screen; `"error"` if the app failed to start
-            or crashed (`error` holds the message; `on_error` fires as
-            well); `"timeout"` if it didn't settle within `timeout_ms`, for
-            example an app that updates continuously. A new call supersedes
-            a pending one, which returns `"timeout"`.
+                app sent at least one UI update, then none for `idle_ms`, and
+                that update is on screen; `"error"` if the app failed to start
+                or crashed (`error` holds the message; `on_error` fires as
+                well); `"timeout"` if it didn't settle within `timeout_ms`, for
+                example an app that updates continuously. A new call supersedes
+                a pending one, which returns `"timeout"`.
         """
         return await self._invoke_method(
             "wait_idle",
