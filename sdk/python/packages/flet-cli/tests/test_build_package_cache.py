@@ -287,6 +287,7 @@ class TestPackagePythonApp:
         command.config_platform = "web"
         command.python_release = SimpleNamespace(short="3.14", android_abis=())
         command.dart_exe = "dart"
+        command._ensure_flutter_sdk_packages = lambda: None
         command.verbose = 0
         command.python_app_path = command.package_app_path = (
             command.build_dir.parent / "app"
