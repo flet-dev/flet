@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
-- `WebView.allows_inline_media_playback` lets videos and camera previews play inline on iOS and iPadOS ([#7143](https://github.com/flet-dev/flet/issues/7143)) by @theAbdoSabbagh.
+- `WebView.allows_inline_media_playback` lets videos and camera previews play inline on iOS and iPadOS ([#7143](https://github.com/flet-dev/flet/issues/7143), [#7208](https://github.com/flet-dev/flet/pull/7208)) by @theAbdoSabbagh.
 - Windows and Linux support. On web, the methods and events now work for same-origin pages and HTML loaded with `load_html()` ([#6530](https://github.com/flet-dev/flet/issues/6530), [#5934](https://github.com/flet-dev/flet/issues/5934), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 - Changing `url` loads the new URL ([#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 - `on_web_resource_error` also fires for a `url` that can't be loaded and for a certificate error, which cancels the load ([#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
