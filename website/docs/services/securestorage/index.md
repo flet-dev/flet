@@ -25,7 +25,7 @@ The machine that runs the app also needs a keyring service, such as
 [`gnome-keyring`](https://wiki.gnome.org/Projects/GnomeKeyring) on GNOME,
 [`kwalletmanager`](https://wiki.archlinux.org/title/KDE_Wallet) on KDE, or
 [`secret-service`](https://github.com/yousefvand/secret-service). An app in the
-[Snap Store](../../publish/linux.md#secure-storage) can keep its secrets in a file of
+[Snap Store](../../publish/linux/snap-store.md#secure-storage) can keep its secrets in a file of
 its own instead.
 :::
 

@@ -16,14 +16,14 @@ runs it.
 |---|---|
 | Running an app with `flet run`, or an app made with [`flet pack`](../publish/using-pyinstaller.md), on the default **light** desktop client | `libgtk-3-0` and `libsecret-1-0`, which desktop installations normally include. |
 | Running an app on the **full** desktop client | The runtime packages of every extension the full client includes, even ones your app doesn't use. See [Full desktop client](#full-desktop-client). |
-| Building an app with [`flet build linux`](../publish/linux.md) | The [build prerequisites](../publish/linux.md#prerequisites), plus the build packages of the extensions your app uses that they leave out (see the table below). |
-| Shipping an app built with `flet build linux` | Nothing on your side: your users need the runtime packages of the extensions your app uses. Declare them in your `.deb` or `.rpm` (see [Distributing](../publish/linux.md#distributing)) so the package manager installs them. A [snap](../publish/linux.md#snap-store) contains them instead. |
+| Building an app with [`flet build linux`](../publish/linux/index.md) | The [build prerequisites](../publish/linux/index.md#prerequisites), plus the build packages of the extensions your app uses that they leave out (see the table below). |
+| Shipping an app built with `flet build linux` | Nothing on your side: your users need the runtime packages of the extensions your app uses. Declare them in your `.deb` or `.rpm` (see [Distributing](../publish/linux/index.md#distributing)) so the package manager installs them. A [snap](../publish/linux/snap-store.md) contains them instead. |
 
 ## Libraries by extension
 
 | Extension | Desktop client flavor | Runtime package (Debian, Ubuntu) | Build package (Debian, Ubuntu) | Oldest distribution |
 |---|---|---|---|---|
-| Every Flet app | light, full | `libgtk-3-0` | `libgtk-3-dev` and the rest of the [build prerequisites](../publish/linux.md#prerequisites) | Every supported one |
+| Every Flet app | light, full | `libgtk-3-0` | `libgtk-3-dev` and the rest of the [build prerequisites](../publish/linux/index.md#prerequisites) | Every supported one |
 | [`flet-secure-storage`](../services/securestorage/index.md) | light, full | `libsecret-1-0` | `libsecret-1-dev` | Every supported one |
 | [`flet-audio`](../services/audio/index.md) | full | `libgstreamer-plugins-base1.0-0`, and the GStreamer plugins for the formats you play, such as `gstreamer1.0-plugins-good` | `libgstreamer1.0-dev`, `libgstreamer-plugins-base1.0-dev` | Every supported one |
 | [`flet-video`](../controls/video/index.md) | full | `libmpv2` on Debian 12+ and Ubuntu 24.04+; `libmpv1` on earlier releases | `libmpv-dev` | Every supported one |
@@ -88,7 +88,7 @@ sudo dnf install mpv-libs gstreamer1-plugins-base
 These releases have glibc 2.34. On x86-64 the full client expects
 `libmpv.so.1`, while their repositories ship `libmpv.so.2`. On ARM64 the oldest
 prebuilt client requires glibc 2.35. To use audio or video on either architecture,
-build your app with [`flet build linux`](../publish/linux.md#prerequisites)
+build your app with [`flet build linux`](../publish/linux/index.md#prerequisites)
 against the installed libraries. Setting
 [`FLET_LINUX_DISTRO=debian12`](environment-variables.md#flet_linux_distro) does
 not resolve this mismatch: that build requires glibc 2.36 and cannot run on these
