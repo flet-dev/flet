@@ -12,7 +12,7 @@
 * `CupertinoBottomSheet` no longer gives a `CupertinoPicker`, `CupertinoDatePicker` or `CupertinoTimerPicker` content a default height of 220 and a background: like any other content, a picker is placed on a sheet only when `height`, `padding` or `bgcolor` is set. To keep the previous size, set `height=220`; `height`, `padding` and `bgcolor` set around other content, such as a `CupertinoActionSheet`, now apply too. See the [CupertinoBottomSheet: a picker needs a height](/docs/updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height) guide ([#7153](https://github.com/flet-dev/flet/pull/7153)) by @ndonkoHenri.
 * Sign-in on Android and iOS needs a WebAuth callback scheme, which apps opt in to at build time: `callback_scheme = true` under `[tool.flet.web_auth]` in `pyproject.toml`, or `--web-auth-callback-scheme`, registers `<bundle id>.auth`. Bundle IDs containing `_` are sanitized (`com.example.my_app` becomes `com.example.my-app.auth`), so register the resulting `<scheme>://oauth_callback` URI with your identity provider; invalid configured schemes are rejected during build ([#7133](https://github.com/flet-dev/flet/pull/7133), [#7184](https://github.com/flet-dev/flet/pull/7184)) by @gopalparashar421.
 * `SegmentedButton.selected` is a `set[str]`: after the user changes the selection it holds a set, so reading it by index fails. A list still works when creating the button. See the [SegmentedButton: selected property is a set](/docs/updates/breaking-changes/v1-2-0/segmented-button-selected-set) guide ([#7185](https://github.com/flet-dev/flet/pull/7185)) by @ndonkoHenri.
-* `DropdownM2` no longer accepts `fit_parent_size` and `text_vertical_align`, which it ignored: they are now properties of `TextField` and `CupertinoTextField` only ([#6915](https://github.com/flet-dev/flet/issues/6915)) by @ndonkoHenri.
+* `DropdownM2` no longer accepts `fit_parent_size` and `text_vertical_align`, which it ignored: they are now properties of `TextField` and `CupertinoTextField` only ([#6915](https://github.com/flet-dev/flet/issues/6915), [#7211](https://github.com/flet-dev/flet/pull/7211)) by @ndonkoHenri.
 
 ### New features
 
@@ -102,7 +102,7 @@
 * Add a [Linux system libraries](https://flet.dev/docs/reference/linux-system-libraries) page listing the packages each extension needs to build and run on Linux, and the ones the full desktop client needs on each distribution ([#6530](https://github.com/flet-dev/flet/issues/6530), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 * Rewrite the [Create an extension](https://flet.dev/docs/extend/user-extensions) tutorial around a new example, a travel picker that wraps `flutter_card_swiper`, with properties, an event and methods, by @ndonkoHenri.
 * Add an installer package (`.pkg`) option to [Distributing](https://flet.dev/docs/publish/macos#distributing) a macOS app: build, sign, notarize and check a package that installs the app into Applications ([#7192](https://github.com/flet-dev/flet/pull/7192)) by @ndonkoHenri.
-* Document making a multiline `TextField` fill its parent's height with `fit_parent_size`, with a new example ([#6915](https://github.com/flet-dev/flet/issues/6915)) by @ndonkoHenri.
+* Document making a multiline `TextField` fill its parent's height with `fit_parent_size`, with a new example ([#6915](https://github.com/flet-dev/flet/issues/6915), [#7211](https://github.com/flet-dev/flet/pull/7211)) by @ndonkoHenri.
 
 ## 1.1.4
 
