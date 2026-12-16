@@ -16,13 +16,17 @@ import 'package:webview_all_wkwebview/webview_all_wkwebview.dart';
 /// `allowUniversalAccessFromFileUrls` stays off: it would give local pages
 /// access to every origin.
 ///
+/// WebKit reads `allowsInlineMediaPlayback` once, when the webview is created.
+/// Without it iOS plays every video fullscreen, camera previews included, even
+/// one marked `playsinline`. With it the page decides, as in Safari: a video
+/// without `playsinline` still opens fullscreen. macOS has no such setting, and
+/// the plugin ignores it there.
+///
 /// [sandboxed] applies to the web only.
 PlatformWebViewControllerCreationParams createPlatformCreationParams({
   bool sandboxed = false,
-  bool allowsInlineMediaPlayback = false,
 }) {
-  if (allowsInlineMediaPlayback &&
-      WebViewPlatform.instance is WebKitWebViewPlatform) {
+  if (WebViewPlatform.instance is WebKitWebViewPlatform) {
     return WebKitWebViewControllerCreationParams(
       allowsInlineMediaPlayback: true,
     );

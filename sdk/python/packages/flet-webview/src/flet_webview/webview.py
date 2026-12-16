@@ -33,6 +33,8 @@ class WebView(ft.LayoutControl):
           or skew transform hides it entirely. Rectangular clips and the rounded
           corners of a `Card` apply to it, but other clips, such as a `Container`
           with `border_radius` or a circular `shape`, hide it entirely.
+        - On iOS a video plays within the page when its `<video>` element has the
+          `playsinline` attribute, and opens fullscreen otherwise, as in Safari.
         - On web the page is shown in an `<iframe>`. Pages that forbid being
           embedded, and pages from another origin that do not allow embedding
           under the `Cross-Origin-Embedder-Policy: require-corp` header Flet's
@@ -195,19 +197,6 @@ class WebView(ft.LayoutControl):
         - On web `alert()` does not block the page's script while this handler
           is set, and an alert raised before :attr:`on_page_ended` fired still
           opens the browser's dialog.
-    """
-
-    allows_inline_media_playback: bool = False
-    """
-    Whether videos can play within the page on iOS and iPadOS.
-
-    Set this to `True` and add the `playsinline` attribute to the page's
-    `<video>` element to keep a video or camera preview inline. This does
-    not enable autoplay or grant camera access.
-
-    Note:
-        Set this before adding the control to the page. WebKit reads it only
-        when the WebView is created.
     """
 
     async def reload(self):

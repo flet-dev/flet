@@ -106,31 +106,19 @@ void main() {
     ),
   );
 
-  test('inline playback is opt-in and keeps WebKit autoplay defaults', () {
+  test('WebKit plays video inline and keeps its autoplay defaults', () {
     WebViewPlatform.instance = WebKitWebViewPlatform();
     PigeonOverrides.wKWebViewConfiguration_new = ({dynamic observeValue}) =>
         _Configuration();
     addTearDown(PigeonOverrides.pigeon_reset);
 
-    expect(
-      createPlatformCreationParams(),
-      isNot(isA<WebKitWebViewControllerCreationParams>()),
-    );
     final params =
-        createPlatformCreationParams(allowsInlineMediaPlayback: true)
-            as WebKitWebViewControllerCreationParams;
+        createPlatformCreationParams() as WebKitWebViewControllerCreationParams;
     expect(params.allowsInlineMediaPlayback, isTrue);
     expect(params.mediaTypesRequiringUserAction, {
       PlaybackMediaTypes.audio,
       PlaybackMediaTypes.video,
     });
-  });
-
-  test('other platforms ignore inline playback', () {
-    expect(
-      createPlatformCreationParams(allowsInlineMediaPlayback: true),
-      isNot(isA<WebKitWebViewControllerCreationParams>()),
-    );
   });
 
   testWidgets(
