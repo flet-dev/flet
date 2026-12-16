@@ -41,6 +41,17 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
   /// What the ad depends on in [width]: it is replaced when this changes.
   Object? getWidthKey(int width) => usesWidth ? width : null;
 
+  /// The control's height limit, which only some ads can follow.
+  double? get maxHeight => control.getDouble("max_height");
+
+  /// The width the control asks for, within its limit.
+  double? get _controlWidth {
+    final width = control.getDouble("width");
+    final maxWidth = control.getDouble("max_width");
+    if (width == null || maxWidth == null) return width;
+    return math.min(width, maxWidth);
+  }
+
   /// Whether the ad is exactly as wide as the control's `width`, if it is set.
   bool get fillsWidth => usesWidth;
 
@@ -120,7 +131,9 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
     if (ad == null) {
       updateKeepAlive();
       control.triggerEvent("error", {
-        "message": "No ad size fits a width of $width.",
+        "message": maxHeight == null
+            ? "No ad size fits a width of $width."
+            : "No ad size fits a width of $width and a height of ${maxHeight!.floor()}.",
       });
       return;
     }
@@ -159,12 +172,17 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
   /// Reserves the control's `width` and `height` for [child], which can take
   /// more: an ad must not be cut off.
   Widget _reserveSpace(Widget child) {
-    final width = control.getDouble("width");
+    final width = _controlWidth;
     return ConstrainedBox(
       constraints: BoxConstraints(
         minWidth: width ?? 0,
-        maxWidth: fillsWidth && width != null ? width : double.infinity,
-        minHeight: control.getDouble("height", 0)!,
+        maxWidth: fillsWidth
+            ? width ?? control.getDouble("max_width", double.infinity)!
+            : double.infinity,
+        minHeight: math.min(
+          control.getDouble("height", 0)!,
+          maxHeight ?? double.infinity,
+        ),
       ),
       child: child,
     );
@@ -175,7 +193,8 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
     super.build(context);
     final screenWidth = MediaQuery.sizeOf(context).width;
     // A `LayoutBuilder` can't be used in dialogs: they measure their content.
-    final width = usesWidth ? control.getDouble("width") : screenWidth;
+    final width =
+        usesWidth ? _controlWidth : control.getDouble("max_width", screenWidth);
     if (width != null) _requestAd(math.min(width, screenWidth).floor());
     return LayoutControl(
       control: control,

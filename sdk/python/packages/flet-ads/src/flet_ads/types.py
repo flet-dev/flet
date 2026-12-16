@@ -288,7 +288,7 @@ class BannerAdSize(Enum):
     INLINE_ADAPTIVE = "inlineAdaptive"
     """
     Fills the width, with a height that depends on the ad and can be as large as the
-    screen.
+    screen, or as :attr:`~flet.LayoutControl.max_height` if it is set.
 
     Recommended for banners placed in scrollable content.
     """

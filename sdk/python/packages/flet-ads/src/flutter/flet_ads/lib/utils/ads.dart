@@ -62,26 +62,48 @@ AdSize _parseFixedAdSize(dynamic size) => switch (size) {
       _ => AdSize.banner,
     };
 
+/// The lowest height limit that Google accepts for inline adaptive banners.
+const _minInlineAdHeight = 32;
+
+bool _fits(AdSize size, int width, double? maxHeight) =>
+    size.width <= width && size.height <= (maxHeight ?? double.infinity);
+
 /// Converts a Python `BannerAdSize` or `Size`, adaptive ones for [width].
 ///
-/// Returns null if the ad would be wider than [width], which would cut it off,
-/// or if the device has no adaptive size for [width].
-Future<AdSize?> parseAdSize(dynamic size, int width) async {
+/// Returns null if the ad would be larger than [width] or [maxHeight], which
+/// would cut it off, or if there is no adaptive size for them. Google doesn't
+/// accept a height limit for anchored adaptive banners, so they ignore it.
+Future<AdSize?> parseAdSize(
+  dynamic size,
+  int width, {
+  double? maxHeight,
+}) async {
   if (size == "anchoredAdaptive") {
     return AdSize.getLargeAnchoredAdaptiveBannerAdSize(width);
   }
   if (size == "inlineAdaptive") {
-    return AdSize.getCurrentOrientationInlineAdaptiveBannerAdSize(width);
+    if (maxHeight == null) {
+      return AdSize.getCurrentOrientationInlineAdaptiveBannerAdSize(width);
+    }
+    return maxHeight < _minInlineAdHeight
+        ? null
+        : AdSize.getInlineAdaptiveBannerAdSize(width, maxHeight.floor());
   }
   final fixed = _parseFixedAdSize(size);
-  return fixed.width > width ? null : fixed;
+  return _fits(fixed, width, maxHeight) ? fixed : null;
 }
 
-/// What [parseAdSize] depends on in [width] for [sizes]: all of it if one is
-/// adaptive, and otherwise only which of them fit.
-Object getAdSizesKey(List sizes, int width) => sizes.any(isAdaptiveSize)
-    ? width
-    : sizes.where((s) => _parseFixedAdSize(s).width <= width).length;
+/// What [parseAdSize] depends on for [sizes]: the part of [width] and
+/// [maxHeight] that changes the ads they can be.
+Object getAdSizesKey(List sizes, int width, {double? maxHeight}) => (
+      sizes.any(isAdaptiveSize) ? width : null,
+      sizes.contains("inlineAdaptive") ? maxHeight : null,
+      [
+        for (final size in sizes)
+          isAdaptiveSize(size) ||
+              _fits(_parseFixedAdSize(size), width, maxHeight),
+      ].join(","),
+    );
 
 /// Converts a Python `ServerSideVerificationOptions`.
 ServerSideVerificationOptions? parseServerSideVerification(dynamic value) =>

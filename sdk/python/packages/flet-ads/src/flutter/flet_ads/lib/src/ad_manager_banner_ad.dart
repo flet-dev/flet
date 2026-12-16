@@ -41,7 +41,7 @@ class _AdManagerBannerAdControlState
 
   @override
   Object? getWidthKey(int width) =>
-      _fluid ? null : getAdSizesKey(_sizes, width);
+      _fluid ? null : getAdSizesKey(_sizes, width, maxHeight: maxHeight);
 
   @override
   Future<AdWithView?> createAd(int width) async {
@@ -67,7 +67,8 @@ class _AdManagerBannerAdControlState
       );
     }
     final sizes = [
-      for (final size in _sizes) await parseAdSize(size, width),
+      for (final size in _sizes)
+        await parseAdSize(size, width, maxHeight: maxHeight),
     ].nonNulls.toList();
     if (sizes.isEmpty) return null;
     return AdManagerBannerAd(

@@ -45,7 +45,13 @@ class BannerAd(ft.LayoutControl, BaseAd):
     available width otherwise. When it changes, for example because the device is
     rotated, the ad is replaced with one that fits. In a dialog, set `width`.
 
-    The other sizes are fixed. An ad wider than the screen is not requested, because it
+    :attr:`~flet.LayoutControl.max_height` limits the height of
+    :attr:`flet_ads.BannerAdSize.INLINE_ADAPTIVE` ads. It must be at least 32, and
+    Google recommends 50 or more. It has no effect on
+    :attr:`flet_ads.BannerAdSize.ANCHORED_ADAPTIVE` ads.
+
+    The other sizes are fixed. An ad larger than the screen's width,
+    :attr:`~flet.LayoutControl.max_width` or `max_height` is not requested, because it
     would be cut off: :attr:`~flet_ads.BaseAd.on_error` is called instead.
     """
 
@@ -69,4 +75,9 @@ class BannerAd(ft.LayoutControl, BaseAd):
 
     def init(self):
         super().init()
-        self._internals["skip_properties"] = ["width", "height"]
+        self._internals["skip_properties"] = [
+            "width",
+            "height",
+            "max_width",
+            "max_height",
+        ]

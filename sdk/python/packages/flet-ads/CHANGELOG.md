@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `AdPreloader`: keeps several interstitial, rewarded or app open ads ready to show ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @obgwew and @ndonkoHenri.
 - `MobileAds`: settings that apply to all ads, such as the content rating, test devices and sound, and the ad inspector ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @obgwew and @ndonkoHenri.
 - `BannerAd.size`: the fixed sizes `BANNER`, `LARGE_BANNER`, `MEDIUM_RECTANGLE`, `FULL_BANNER` and `LEADERBOARD`, and the adaptive sizes `ANCHORED_ADAPTIVE` and `INLINE_ADAPTIVE` ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @obgwew and @ndonkoHenri.
+- `BannerAd.max_height` limits the height of `INLINE_ADAPTIVE` ads ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @obgwew and @ndonkoHenri.
 - `BannerAd.collapsible`: shows the banner expanded at first ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @obgwew and @ndonkoHenri.
 - `InterstitialAd.load()` loads the next ad, so one instance can show several ads, and `InterstitialAd.immersive_mode` hides the system bars on Android ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @obgwew and @ndonkoHenri.
 - `on_load` events have the ad's `response_id` and `adapter`, and `on_error` events have the error's `message`, `code` and `domain` ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @obgwew and @ndonkoHenri.

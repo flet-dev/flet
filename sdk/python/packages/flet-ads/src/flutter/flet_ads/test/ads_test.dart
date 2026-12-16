@@ -152,6 +152,51 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
+    testWidgets("passes the height limit of an inline ad to Google", (
+      tester,
+    ) async {
+      final control = create(
+        "BannerAd",
+        {"size": "inlineAdaptive", "width": 300, "max_height": 250},
+      );
+      AdSize requested() => argumentsOf("loadBannerAd").last["size"] as AdSize;
+      await show(tester, control);
+      expect((requested() as InlineAdaptiveSize).maxHeight, 250);
+
+      control.properties["max_height"] = 100;
+      await show(tester, control);
+      await tester.pump(const Duration(seconds: 1));
+      expect((requested() as InlineAdaptiveSize).maxHeight, 100);
+
+      control.properties["max_height"] = 20;
+      await show(tester, control);
+      await tester.pump(const Duration(seconds: 1));
+      expect(argumentsOf("loadBannerAd"), hasLength(2));
+      expect(backend.events, ["error"]);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets("with a fixed size is requested only within its limits", (
+      tester,
+    ) async {
+      final control = create(
+        "BannerAd",
+        {"size": "mediumRectangle", "max_height": 249},
+      );
+      await show(tester, control);
+      await tester.pumpAndSettle();
+      control.properties.addAll({"max_height": 250, "max_width": 299});
+      await show(tester, control);
+      await tester.pump(const Duration(seconds: 1));
+      expect(argumentsOf("loadBannerAd"), isEmpty);
+
+      control.properties["max_width"] = 300;
+      await show(tester, control);
+      await tester.pump(const Duration(seconds: 1));
+      expect(argumentsOf("loadBannerAd"), hasLength(1));
+      debugDefaultTargetPlatformOverride = null;
+    });
+
     testWidgets("replaces its ad only when an ad property changes", (
       tester,
     ) async {

@@ -31,11 +31,16 @@ class _BannerAdControlState extends InlineAdState<BannerAdControl> {
   bool get usesWidth => isAdaptiveSize(control.get("size"));
 
   @override
-  Object? getWidthKey(int width) => getAdSizesKey([control.get("size")], width);
+  Object? getWidthKey(int width) =>
+      getAdSizesKey([control.get("size")], width, maxHeight: maxHeight);
 
   @override
   Future<AdWithView?> createAd(int width) async {
-    final size = await parseAdSize(control.get("size"), width);
+    final size = await parseAdSize(
+      control.get("size"),
+      width,
+      maxHeight: maxHeight,
+    );
     if (size == null) return null;
     final collapsible = control.getString("collapsible");
     return BannerAd(
