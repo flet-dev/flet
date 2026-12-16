@@ -14,21 +14,6 @@ A service for safely storing sensitive key–value data using the platform’s n
 
 Powered by Flutter's [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) package.
 
-:::note[Linux]
-Building the app requires `libsecret-1-dev`, and running it requires `libsecret-1-0`:
-
-```bash
-sudo apt-get install libsecret-1-dev libsecret-1-0
-```
-
-The machine that runs the app also needs a keyring service, such as
-[`gnome-keyring`](https://wiki.gnome.org/Projects/GnomeKeyring) on GNOME,
-[`kwalletmanager`](https://wiki.archlinux.org/title/KDE_Wallet) on KDE, or
-[`secret-service`](https://github.com/yousefvand/secret-service). An app in the
-[Snap Store](../../publish/linux/snap-store.md#secure-storage) can keep its secrets in a file of
-its own instead.
-:::
-
 ## Platform Support
 
 | Platform | Windows | macOS | Linux | iOS | Android | Web |
@@ -54,6 +39,105 @@ pip install flet-secure-storage  # (1)!
 1. After this, you will have to manually add this package to your `requirements.txt` or `pyproject.toml`.
 </TabItem>
 </Tabs>
+
+## Requirements
+
+### Windows
+
+Building the app with [`flet build windows`](../../publish/windows.md) needs
+Visual Studio's **C++ ATL for latest build tools** component, for the
+architecture you build for. The Visual Studio Installer selects the x86 & x64
+one with the [Desktop development with C++](../../publish/windows.md#visual-studio)
+workload, but not in Build Tools installations, and the ARM64 one, needed on
+Windows on Arm, is never selected. Without it, the build fails with
+`Cannot open include file: 'atlstr.h'`. Add it in the Visual Studio Installer,
+under **Modify** > **Individual components**.
+
+### macOS
+
+By default, values are stored in the data protection keychain, which is available only to apps
+signed with a provisioning profile, such as [Mac App Store](../../publish/macos.md#mac-app-store)
+builds. In other apps, including those started with `flet run` and those signed with a
+*Developer ID* certificate, reading and writing fail with error `-34018`
+(`A required entitlement is not present`). Use the login keychain in them, by setting
+[`uses_data_protection_keychain`][flet_secure_storage.MacOsOptions.uses_data_protection_keychain]
+to `False`:
+
+```python
+import flet_secure_storage as fss
+
+storage = fss.SecureStorage(
+    macos_options=fss.MacOsOptions(uses_data_protection_keychain=False),
+)
+```
+
+:::warning
+Don't add the `keychain-access-groups` entitlement to an app without a provisioning profile:
+macOS stops such an app when it starts.
+:::
+
+### Linux
+
+Building the app requires `libsecret-1-dev`, and running it requires `libsecret-1-0`:
+
+```bash
+sudo apt-get install libsecret-1-dev libsecret-1-0
+```
+
+The machine that runs the app also needs a keyring service, such as
+[`gnome-keyring`](https://wiki.gnome.org/Projects/GnomeKeyring) on GNOME,
+[`kwalletmanager`](https://wiki.archlinux.org/title/KDE_Wallet) on KDE, or
+[`secret-service`](https://github.com/yousefvand/secret-service). An app in the
+[Snap Store](../../publish/linux/snap-store.md#secure-storage) can keep its secrets in a file of
+its own instead.
+
+### Android
+
+The encryption keys stay on the device, so values restored from a backup can't be decrypted.
+To leave the app's data out of Android's backups, set `allowBackup` to `false` in its
+[application attributes](../../publish/android.md#application-attributes):
+
+```toml title="pyproject.toml"
+[tool.flet.android.manifest_application]
+allowBackup = "false"
+```
+
+To ask for a fingerprint, a face or the screen lock before values can be used, set
+[`enforce_biometrics`][flet_secure_storage.AndroidOptions.enforce_biometrics] and the key cipher
+that supports it:
+
+```python
+import flet_secure_storage as fss
+
+storage = fss.SecureStorage(
+    android_options=fss.AndroidOptions(
+        enforce_biometrics=True,
+        key_cipher_algorithm=fss.KeyCipherAlgorithm.AES_GCM_NO_PADDING,
+    ),
+)
+```
+
+This needs Android 9 (API 28) or later, a device with a screen lock, and the `USE_BIOMETRIC`
+[permission](../../publish/android.md#permissions):
+
+<Tabs groupId="flet-build--pyproject-toml">
+<TabItem value="flet-build" label="flet build">
+```bash
+flet build apk --android-permissions android.permission.USE_BIOMETRIC=true
+```
+</TabItem>
+<TabItem value="pyproject-toml" label="pyproject.toml">
+```toml
+[tool.flet.android.permission]
+"android.permission.USE_BIOMETRIC" = true
+```
+</TabItem>
+</Tabs>
+
+### Web
+
+The page must be served over HTTPS or from `localhost`.
+
 ## Example
 
 <CodeExample path={frontMatter.examples + '/secure_storage/main.py'} language="python" />
