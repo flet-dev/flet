@@ -16,9 +16,9 @@ categories = ["Input/TextField"]
 [tool.flet.metadata]
 title = "Filling the parent's height"
 docs_intro = """
-A multiline field grows with its text. Set [`fit_parent_size`][flet.FormFieldControl.fit_parent_size] to make it fill the height it's given instead, here the rest of the page, claimed with [`expand`][flet.Control.expand].
+A multiline field grows with its text. Set [`fit_parent_size`][flet.TextField.fit_parent_size] to make it fill the height it's given instead, here the rest of the page, claimed with [`expand`][flet.Control.expand].
 
-Set [`text_vertical_align`][flet.FormFieldControl.text_vertical_align] and [`align_label_with_hint`][flet.FormFieldControl.align_label_with_hint] to keep the text and the label at the top."""
+Set [`text_vertical_align`][flet.TextField.text_vertical_align] and [`align_label_with_hint`][flet.FormFieldControl.align_label_with_hint] to keep the text and the label at the top."""
 controls = ["SafeArea", "Column", "TextField"]
 layout_pattern = "form"
 complexity = "basic"

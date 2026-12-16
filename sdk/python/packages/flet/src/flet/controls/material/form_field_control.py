@@ -1,5 +1,5 @@
 from dataclasses import field
-from typing import Annotated, Optional, Union
+from typing import Annotated, Optional
 
 from flet.controls.base_control import control, value
 from flet.controls.border import BorderSide
@@ -15,7 +15,6 @@ from flet.controls.types import (
     IconDataOrControl,
     Number,
     StrOrControl,
-    VerticalAlignment,
 )
 from flet.utils.deprecated import deprecated_warning
 from flet.utils.validation import V
@@ -178,15 +177,6 @@ class FormFieldControl(LayoutControl):
     text_style: Optional[TextStyle] = None
     """
     The :class:`~flet.TextStyle` to use for the text being edited.
-    """
-
-    text_vertical_align: Optional[Union[VerticalAlignment, Number]] = None
-    """
-    Defines how the text should be aligned vertically.
-
-    Value can either be a number ranging from `-1.0` (topmost location) to `1.0`
-    (bottommost location) or of type :class:`~flet.VerticalAlignment`
-    Defaults to `VerticalAlignment.CENTER`.
     """
 
     label: Optional[StrOrControl] = None
@@ -539,33 +529,6 @@ class FormFieldControl(LayoutControl):
     Note:
         Collapsed decorations do not support :attr:`label`, :attr:`error`,
         :attr:`counter`, :attr:`icon`, :attr:`prefix`, or :attr:`suffix`.
-    """
-
-    fit_parent_size: bool = False
-    """
-    Whether the field should expand to fill the height of its parent.
-
-    Use it to make a multiline :class:`~flet.TextField` as tall as the space it is
-    given: by :attr:`~flet.Control.expand` inside a :class:`~flet.Column`, by its
-    own :attr:`height`, or by a parent with a bounded height. Without it,
-    :attr:`height` and :attr:`~flet.Control.expand` size the control, but the field
-    itself stays as tall as its lines of text.
-
-    Supported by text fields, such as :class:`~flet.TextField`; other form fields
-    ignore it.
-
-    Note:
-        - The parent must bound the field's height. For example, in a
-          :class:`~flet.Column` without :attr:`~flet.Control.expand` or
-          :attr:`height`, the height is unbounded and the field can't be laid out.
-        - :attr:`flet.TextField.min_lines` and :attr:`flet.TextField.max_lines` are
-          ignored while this is `True`.
-
-    Tip:
-        With the default outlined border, the text and the label are centered
-        vertically. To keep them at the top, set :attr:`text_vertical_align` to
-        :attr:`flet.VerticalAlignment.START` and :attr:`align_label_with_hint` to
-        `True`.
     """
 
     suffix_style: Optional[TextStyle] = None

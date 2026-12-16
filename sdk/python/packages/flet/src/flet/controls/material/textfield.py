@@ -22,6 +22,7 @@ from flet.controls.types import (
     MouseCursor,
     Number,
     TextAlign,
+    VerticalAlignment,
 )
 from flet.utils.validation import V
 
@@ -533,6 +534,29 @@ class TextField(FormFieldControl, AdaptiveControl):
             both are set.
     """
 
+    fit_parent_size: bool = field(default=False, kw_only=True)
+    """
+    Whether the field should expand to fill the height of its parent.
+
+    Use it to make a :attr:`multiline` field as tall as the space it is given: by
+    :attr:`~flet.Control.expand` inside a :class:`~flet.Column`, by its own
+    :attr:`~flet.LayoutControl.height`, or by a parent with a bounded height. Without
+    it, `height` and `expand` size the control, but the field itself stays as tall as
+    its lines of text.
+
+    Note:
+        - The parent must bound the field's height. For example, in a
+          :class:`~flet.Column` without `expand` or `height`, the height is unbounded
+          and the field can't be laid out.
+        - :attr:`min_lines` and :attr:`max_lines` are ignored while this is `True`.
+
+    Tip:
+        With the default outlined border, the text and the label are centered
+        vertically. To keep them at the top, set :attr:`text_vertical_align` to
+        :attr:`flet.VerticalAlignment.START` and
+        :attr:`~flet.FormFieldControl.align_label_with_hint` to `True`.
+    """
+
     max_length: Annotated[
         Optional[int],
         V.or_(
@@ -591,6 +615,19 @@ class TextField(FormFieldControl, AdaptiveControl):
     How the text should be aligned horizontally.
 
     Defaults to :attr:`flet.TextAlign.LEFT`.
+    """
+
+    text_vertical_align: Optional[Union[VerticalAlignment, Number]] = field(
+        default=None, kw_only=True
+    )
+    """
+    How the text should be aligned vertically.
+
+    Either a :class:`~flet.VerticalAlignment` or a number from `-1.0` (top) to `1.0`
+    (bottom).
+
+    If `None`, the text is centered when the field has an outlined border, and is at
+    the top otherwise.
     """
 
     autofocus: bool = False
