@@ -5,53 +5,65 @@ import 'package:flet/flet.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:media_kit/media_kit.dart';
 
-/// The playlist index has its own event. Media selections can change independently.
+/// The track kinds the API lists, by the names its methods and events use.
+const _kinds = ['audio', 'video', 'subtitle'];
+
+/// Subscribes [control]'s track, subtitle and audio output events to [player]'s
+/// streams, and returns the subscriptions.
+///
+/// Each event carries the full current state, so the app doesn't have to ask
+/// for it. Track and output events don't fire on web, where the player has
+/// neither.
 Iterable<StreamSubscription> listenToTracks(
     Player player, Control control) sync* {
   final stream = player.stream;
-  if (control.hasEventHandler('media_tracks_change')) {
-    yield stream.tracks
-        .listen((_) => control.triggerEvent('media_tracks_change'));
-  }
-  if (control.hasEventHandler('media_track_change')) {
-    yield stream.track
-        .listen((_) => control.triggerEvent('media_track_change'));
-  }
   if (control.hasEventHandler('subtitle_change')) {
-    yield stream.subtitle
-        .listen((lines) => control.triggerEvent('subtitle_change', lines));
+    yield stream.subtitle.listen((lines) =>
+        control.triggerEvent('subtitle_change', {'lines': _nonEmpty(lines)}));
+  }
+  if (kIsWeb) return;
+  if (control.hasEventHandler('media_tracks_change')) {
+    Future<void> send(_) async {
+      final payload = {
+        for (final kind in _kinds) kind: await listTracks(player, kind),
+      };
+      control.triggerEvent('media_tracks_change', payload);
+    }
+
+    yield stream.tracks.listen(send);
+    yield stream.track.listen(send);
   }
   if (control.hasEventHandler('audio_devices_change')) {
-    yield stream.audioDevices
-        .listen((_) => control.triggerEvent('audio_devices_change'));
-  }
-  if (control.hasEventHandler('audio_device_change')) {
-    yield stream.audioDevice.listen(
-        (device) => control.triggerEvent('audio_device_change', device.name));
+    void send(_) => control.triggerEvent(
+        'audio_devices_change', {'devices': listAudioDevices(player)});
+
+    yield stream.audioDevices.listen(send);
+    yield stream.audioDevice.listen(send);
   }
 }
 
-/// Only expose track IDs from the player. URI and data IDs can contain source
-/// URLs or entire subtitle files and must never be treated as selectable IDs.
+/// Runs a track, subtitle or audio output method of the `Video` control.
+///
+/// Track IDs are the player's own. The `auto`, `no`, URI and data entries
+/// media_kit adds can hold source URLs or whole subtitle files, so they're
+/// never listed or selectable.
 Future<dynamic> invokeTrackMethod(
     Player player, String name, dynamic args) async {
-  final state = player.state;
-  if (name == 'get_subtitle_text') return state.subtitle;
+  if (name == 'get_subtitle_lines') return _nonEmpty(player.state.subtitle);
   if (kIsWeb) return name.startsWith('get_') ? [] : false;
 
   switch (name) {
+    case 'get_audio_tracks':
+      return listTracks(player, 'audio');
+    case 'get_video_tracks':
+      return listTracks(player, 'video');
+    case 'get_subtitle_tracks':
+      return listTracks(player, 'subtitle');
     case 'get_audio_devices':
-      return [
-        for (final device in state.audioDevices)
-          {
-            'name': device.name,
-            'description': device.description,
-            'selected': device == state.audioDevice,
-          }
-      ];
+      return listAudioDevices(player);
     case 'set_audio_device':
-      final device =
-          state.audioDevices.firstWhereOrNull((d) => d.name == args['name']);
+      final device = player.state.audioDevices
+          .firstWhereOrNull((d) => d.name == args['name']);
       if (device == null) return false;
       await player.setAudioDevice(device);
       return true;
@@ -60,75 +72,104 @@ Future<dynamic> invokeTrackMethod(
       if (uri is! String || uri.trim().isEmpty) return false;
       await player.setAudioTrack(AudioTrack.uri(uri));
       return true;
-    case 'set_subtitle_track':
-      if (args['track_id'] == null) {
-        await player.setSubtitleTrack(SubtitleTrack.no());
-        return true;
-      }
+    case 'set_subtitle_track' when args['track_id'] == null:
+      await player.setSubtitleTrack(SubtitleTrack.no());
+      return true;
   }
 
-  final (tracks, current) = switch (name) {
-    'get_audio_tracks' || 'set_audio_track' => (
-        state.tracks.audio,
-        state.track.audio
-      ),
-    'get_video_tracks' || 'set_video_track' => (
-        state.tracks.video,
-        state.track.video
-      ),
-    'get_subtitle_tracks' || 'set_subtitle_track' => (
-        state.tracks.subtitle,
-        state.track.subtitle
-      ),
-    _ => throw ArgumentError.value(name),
+  final kind = switch (name) {
+    'set_audio_track' => 'audio',
+    'set_video_track' => 'video',
+    'set_subtitle_track' => 'subtitle',
+    _ => throw ArgumentError.value(name, 'name', 'Unknown track method'),
   };
-  final available = tracks.where((track) =>
+  final track = _selectableTracks(player, kind)
+      .firstWhereOrNull((track) => track.id == args['track_id']);
+  switch (track) {
+    case AudioTrack():
+      await player.setAudioTrack(track);
+    case VideoTrack():
+      await player.setVideoTrack(track);
+    case SubtitleTrack():
+      await player.setSubtitleTrack(track);
+    default:
+      return false;
+  }
+  return true;
+}
+
+/// Lists the tracks of [kind] (`audio`, `video` or `subtitle`) of the current
+/// item, as `VideoTrackInfo` values.
+Future<List<Map<String, dynamic>>> listTracks(
+    Player player, String kind) async {
+  final selected = await _selectedTrackId(player, kind);
+  return [
+    for (final track in _selectableTracks(player, kind))
+      {
+        'id': track.id,
+        'title': track.title,
+        'language': track.language,
+        'selected': track.id == selected,
+        'codec': track.codec,
+        'is_default': track.isDefault,
+        'channels': track.audiochannels ?? track.channelscount,
+        'width': track.w,
+        'height': track.h,
+      }
+  ];
+}
+
+/// Lists the audio outputs available to [player], as `VideoAudioDevice` values.
+List<Map<String, dynamic>> listAudioDevices(Player player) => [
+      for (final device in player.state.audioDevices)
+        {
+          'name': device.name,
+          'description': device.description,
+          'selected': device == player.state.audioDevice,
+        }
+    ];
+
+/// The tracks of [kind] a user can select: the ones the media holds, and an
+/// external audio track once the player has given it an ID.
+Iterable<dynamic> _selectableTracks(Player player, String kind) {
+  final tracks = player.state.tracks;
+  final Iterable<dynamic> all = switch (kind) {
+    'audio' => tracks.audio,
+    'video' => tracks.video,
+    _ => tracks.subtitle,
+  };
+  return all.where((track) =>
       track.id != 'auto' &&
       track.id != 'no' &&
       !(track is AudioTrack && track.uri) &&
       !(track is SubtitleTrack && (track.uri || track.data)));
-  if (name.startsWith('get_')) {
-    // media_kit keeps "auto" or the external URI as the selection even
-    // after mpv has assigned a numeric track ID.
-    var selected = current.id;
-    final platform = player.platform;
-    if (platform is NativePlayer &&
-        (selected == "auto" ||
-            (current is AudioTrack && current.uri) ||
-            (current is SubtitleTrack && (current.uri || current.data)))) {
-      final kind = current is AudioTrack
-          ? "audio"
-          : current is VideoTrack
-              ? "video"
-              : "sub";
-      selected =
-          await (platform as dynamic).getProperty("current-tracks/$kind/id");
-    }
-    return [
-      for (final track in available)
-        {
-          'id': track.id,
-          'title': track.title,
-          'language': track.language,
-          'selected': track.id == selected,
-          'codec': track.codec,
-          'is_default': track.isDefault,
-          'channels': track.audiochannels ?? track.channelscount,
-          'width': track.w,
-          'height': track.h,
-        }
-    ];
-  }
-  final track =
-      available.firstWhereOrNull((track) => track.id == args['track_id']);
-  if (track is AudioTrack) {
-    await player.setAudioTrack(track);
-  } else if (track is VideoTrack) {
-    await player.setVideoTrack(track);
-  } else if (track is SubtitleTrack) {
-    await player.setSubtitleTrack(track);
-  } else {
-    return false;
-  }
-  return true;
 }
+
+/// The ID of the selected track of [kind].
+///
+/// media_kit keeps `auto`, or the URI of an external track, as the selection
+/// after mpv has picked a track with a numeric ID, so mpv is asked for it then.
+Future<String?> _selectedTrackId(Player player, String kind) async {
+  final track = player.state.track;
+  final dynamic current = switch (kind) {
+    'audio' => track.audio,
+    'video' => track.video,
+    _ => track.subtitle,
+  };
+  final platform = player.platform;
+  final unresolved = current.id == 'auto' ||
+      (current is AudioTrack && current.uri) ||
+      (current is SubtitleTrack && (current.uri || current.data));
+  if (!unresolved || platform is! NativePlayer) return current.id;
+  final mpvKind = kind == 'subtitle' ? 'sub' : kind;
+  try {
+    return await platform.getProperty('current-tracks/$mpvKind/id');
+  } catch (_) {
+    // No track of this kind is playing.
+    return null;
+  }
+}
+
+/// [lines] without the empty ones media_kit pads the subtitle with.
+List<String> _nonEmpty(List<String> lines) =>
+    lines.where((line) => line.isNotEmpty).toList();

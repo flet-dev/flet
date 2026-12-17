@@ -302,7 +302,7 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Video.$name");
+    debugPrint("Video.$name($args)");
     switch (name) {
       case "play":
         await _player.play();
@@ -345,7 +345,7 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
       case "set_video_track":
       case "set_subtitle_track":
       case "set_external_audio_track":
-      case "get_subtitle_text":
+      case "get_subtitle_lines":
       case "get_audio_devices":
       case "set_audio_device":
         final player = _player;

@@ -10,10 +10,13 @@ from flet_video.types import (
     AdaptiveVideoControls,
     PlaylistMode,
     VideoAudioDevice,
+    VideoAudioDevicesChangeEvent,
     VideoConfiguration,
     VideoControls,
     VideoControlsMode,
     VideoMedia,
+    VideoMediaTracksChangeEvent,
+    VideoSubtitleChangeEvent,
     VideoSubtitleConfiguration,
     VideoSubtitleTrack,
     VideoTrackInfo,
@@ -205,21 +208,6 @@ class Video(ft.LayoutControl):
     the new playlist index. Selecting a media track does not fire this event.
     """
 
-    on_media_tracks_change: Optional[ft.ControlEventHandler["Video"]] = None
-    """Fires when the available media tracks change. Query the lists again."""
-
-    on_media_track_change: Optional[ft.ControlEventHandler["Video"]] = None
-    """Fires when the selected audio, video or subtitle track changes."""
-
-    on_subtitle_change: Optional[ft.ControlEventHandler["Video"]] = None
-    """Fires when the displayed subtitle changes. Event data is a list of strings."""
-
-    on_audio_devices_change: Optional[ft.ControlEventHandler["Video"]] = None
-    """Fires when the list of audio output devices changes."""
-
-    on_audio_device_change: Optional[ft.ControlEventHandler["Video"]] = None
-    """Fires when the selected audio output changes. Event data is its name."""
-
     on_position_change: Optional[ft.ControlEventHandler["Video"]] = None
     """
     Fires when the current playback position changes.
@@ -234,6 +222,30 @@ class Video(ft.LayoutControl):
 
     Event handler argument's :attr:`~flet.Event.data` property contains
     the current duration as a :class:`flet.Duration`.
+    """
+
+    on_media_tracks_change: Optional[ft.EventHandler[VideoMediaTracksChangeEvent]] = (
+        field(default=None, kw_only=True)
+    )
+    """
+    Fires when the audio, video or subtitle tracks of the current item change, or
+    which of them is selected.
+
+    The event lists every track, as :meth:`get_audio_tracks`,
+    :meth:`get_video_tracks` and :meth:`get_subtitle_tracks` do. Doesn't fire on web.
+    """
+
+    on_subtitle_change: Optional[ft.EventHandler[VideoSubtitleChangeEvent]] = field(
+        default=None, kw_only=True
+    )
+    """Fires when the subtitle on screen changes."""
+
+    on_audio_devices_change: Optional[ft.EventHandler[VideoAudioDevicesChangeEvent]] = (
+        field(default=None, kw_only=True)
+    )
+    """
+    Fires when an audio output is added or removed, or another one is selected.
+    Doesn't fire on web.
     """
 
     def before_update(self):
@@ -297,6 +309,8 @@ class Video(ft.LayoutControl):
 
     async def is_playing(self) -> bool:
         """
+        Checks whether the video player is playing.
+
         Returns:
             `True` if the video player is currently playing, `False` otherwise.
         """
@@ -304,9 +318,11 @@ class Video(ft.LayoutControl):
 
     async def is_completed(self) -> bool:
         """
+        Checks whether the video player has reached the end of the current media.
+
         Returns:
-            `True` if video player has reached the end of
-                the currently playing media, `False` otherwise.
+            `True` if the video player has reached the end of the currently
+                playing media, `False` otherwise.
         """
         return await self._invoke_method("is_completed")
 
@@ -316,7 +332,7 @@ class Video(ft.LayoutControl):
 
         Returns:
             Track snapshots in player order. The list is empty on web or before
-            discovery. Use :attr:`on_media_tracks_change` to refresh the list.
+                discovery. Use :attr:`on_media_tracks_change` to refresh the list.
         """
         tracks = await self._invoke_method("get_audio_tracks")
         return [VideoTrackInfo(**track) for track in tracks]
@@ -331,7 +347,7 @@ class Video(ft.LayoutControl):
 
         Returns:
             `True` when the request was sent to the player. Returns `False` on web
-            or for an unavailable ID. Selection may update asynchronously.
+                or for an unavailable ID. Selection may update asynchronously.
         """
         return await self._invoke_method("set_audio_track", {"track_id": track_id})
 
@@ -341,7 +357,7 @@ class Video(ft.LayoutControl):
 
         Returns:
             Track snapshots in player order. The list is empty on web or before
-            discovery. Use :attr:`on_media_tracks_change` to refresh the list.
+                discovery. Use :attr:`on_media_tracks_change` to refresh the list.
         """
         tracks = await self._invoke_method("get_video_tracks")
         return [VideoTrackInfo(**track) for track in tracks]
@@ -356,7 +372,7 @@ class Video(ft.LayoutControl):
 
         Returns:
             `True` when the request was sent to the player. Returns `False` on web
-            or for an unavailable ID. Selection may update asynchronously.
+                or for an unavailable ID. Selection may update asynchronously.
         """
         return await self._invoke_method("set_video_track", {"track_id": track_id})
 
@@ -366,7 +382,7 @@ class Video(ft.LayoutControl):
 
         Returns:
             Track snapshots in player order. The list is empty on web or before
-            discovery. Use :attr:`on_media_tracks_change` to refresh the list.
+                discovery. Use :attr:`on_media_tracks_change` to refresh the list.
         """
         tracks = await self._invoke_method("get_subtitle_tracks")
         return [VideoTrackInfo(**track) for track in tracks]
@@ -382,7 +398,7 @@ class Video(ft.LayoutControl):
 
         Returns:
             `True` when the request was sent to the player. Returns `False` on web
-            or for an unavailable ID. Selection may update asynchronously.
+                or for an unavailable ID. Selection may update asynchronously.
         """
         return await self._invoke_method("set_subtitle_track", {"track_id": track_id})
 
@@ -395,16 +411,27 @@ class Video(ft.LayoutControl):
 
         Returns:
             Whether the player received the request. Returns `False` on web
-            or for an empty source. Loading errors may arrive via :attr:`on_error`.
+                or for an empty source. Loading errors may arrive via :attr:`on_error`.
         """
         return await self._invoke_method("set_external_audio_track", {"uri": uri})
 
-    async def get_subtitle_text(self) -> list[str]:
-        """Returns the subtitle strings currently reported by the player."""
-        return await self._invoke_method("get_subtitle_text")
+    async def get_subtitle_lines(self) -> list[str]:
+        """
+        Gets the subtitle on screen.
+
+        Returns:
+            The lines of the subtitle, without empty ones. Empty when no subtitle
+                is shown.
+        """
+        return await self._invoke_method("get_subtitle_lines")
 
     async def get_audio_devices(self) -> list[VideoAudioDevice]:
-        """Returns available audio outputs and their selection state, or [] on web."""
+        """
+        Lists the audio outputs available to the player.
+
+        Returns:
+            The audio outputs, in the order the player lists them. Empty on web.
+        """
         devices = await self._invoke_method("get_audio_devices")
         return [VideoAudioDevice(**device) for device in devices]
 
@@ -417,12 +444,14 @@ class Video(ft.LayoutControl):
 
         Returns:
             `False` on web or for an unknown device, otherwise `True` after
-            sending the request.
+                sending the request.
         """
         return await self._invoke_method("set_audio_device", {"name": name})
 
     async def get_duration(self) -> ft.Duration:
         """
+        Gets the duration of the current media.
+
         Returns:
             The duration of the currently playing media.
         """
@@ -430,6 +459,8 @@ class Video(ft.LayoutControl):
 
     async def get_current_position(self) -> ft.Duration:
         """
+        Gets the playback position in the current media.
+
         Returns:
             The current position of the currently playing media.
         """

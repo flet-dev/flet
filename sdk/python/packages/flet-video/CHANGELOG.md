@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
-* List and select audio, video and subtitle tracks and audio outputs in `Video` on native platforms, load external audio and observe track and subtitle changes ([#7219](https://github.com/flet-dev/flet/issues/7219), [#7220](https://github.com/flet-dev/flet/pull/7220)) by @Moeary.
+* `Video` can list and switch audio, video and subtitle tracks, load an external audio track and pick the audio output, and reports changes with `on_media_tracks_change`, `on_subtitle_change` and `on_audio_devices_change`; tracks and outputs aren't available on web ([#7219](https://github.com/flet-dev/flet/issues/7219), [#7220](https://github.com/flet-dev/flet/pull/7220)) by @Moeary.
 
 ## 1.0.0
 

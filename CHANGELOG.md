@@ -15,8 +15,6 @@
 
 ### New features
 
-* List and select audio, video and subtitle tracks and audio outputs in `Video` on native platforms, load external audio and observe track and subtitle changes ([#7219](https://github.com/flet-dev/flet/issues/7219), [#7220](https://github.com/flet-dev/flet/pull/7220)) by @Moeary.
-
 * Add `WebView` support on Windows (Edge WebView2) and Linux (WebKitGTK), and make its methods and events work on web for same-origin pages and HTML loaded with `load_html()` ([#6530](https://github.com/flet-dev/flet/issues/6530), [#5934](https://github.com/flet-dev/flet/issues/5934), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 * `WebView`: changing `url` loads the new URL, and a page that can't be loaded because of its `url` or a certificate error fires `on_web_resource_error` ([#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 * flet-webview: on web, in an app embedded with `FletApp` or on a page that gives the app its own storage space (`window.flet.storagePrefix`), `WebView` pages and HTML loaded with `load_html()` run in a sandboxed frame with an opaque origin, and a `POST` `load_request()` is refused; `javascript:`, `blob:` and `filesystem:` URLs fire `on_web_resource_error`, and `clear_cache()` and `clear_local_storage()` are refused on web ([#7124](https://github.com/flet-dev/flet/pull/7124)) by @FeodorFitsner.
@@ -39,6 +37,7 @@
 * Add `OIDCProvider.discover()` for OIDC metadata discovery, and `--web-auth-callback-scheme` / `tool.flet.web_auth.callback_scheme` to register a mobile callback scheme at build time: `true` (or the option without a value) for `<bundle id>.auth`, or a scheme of your own. Packaged apps read the registered scheme automatically. Builds that don't opt in, or opt out with `--no-web-auth-callback-scheme` / `callback_scheme = false`, register none and have no WebAuth redirect activity on Android ([#7133](https://github.com/flet-dev/flet/pull/7133), [#7184](https://github.com/flet-dev/flet/pull/7184)) by @gopalparashar421.
 * An app embedded with `FletApp` can't use `WebAuth` on the web, Android or iOS, where the host owns the sign-in callback: `WebAuth.start()`, and `page.login()` when it would use WebAuth, raise `FletUnsupportedPlatformException`. It can ask its host to sign in for it with `page.request_host()`. On desktop it signs in through its own loopback port as before ([#7179](https://github.com/flet-dev/flet/pull/7179)) by @FeodorFitsner.
 * `flet clean --cache` deletes the files Flet downloads as it builds and runs apps (build cache, desktop clients), and `flet clean --sdks` the Flutter SDKs, JDKs and Android SDK Flet installed, with `--unused` to keep what the installed Flet version uses and `--dry-run` to list them with their sizes first. See [`flet clean`](https://flet.dev/docs/cli/flet-clean) ([#7167](https://github.com/flet-dev/flet/pull/7167)) by @ndonkoHenri.
+* `Video` in flet-video can list and switch audio, video and subtitle tracks, load an external audio track and pick the audio output, and reports changes with `on_media_tracks_change`, `on_subtitle_change` and `on_audio_devices_change`; tracks and outputs aren't available on web ([#7219](https://github.com/flet-dev/flet/issues/7219), [#7220](https://github.com/flet-dev/flet/pull/7220)) by @Moeary.
 
 ### Improvements
 

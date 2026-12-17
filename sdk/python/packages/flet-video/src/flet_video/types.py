@@ -4,9 +4,12 @@ Type definitions and configuration objects for flet-video.
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional, Union
+from typing import TYPE_CHECKING, Optional, Union
 
 import flet as ft
+
+if TYPE_CHECKING:
+    from flet_video.video import Video  # noqa
 
 __all__ = [
     "AdaptiveVideoControls",
@@ -14,17 +17,20 @@ __all__ = [
     "MaterialVideoControls",
     "PlaylistMode",
     "VideoAudioDevice",
+    "VideoAudioDevicesChangeEvent",
     "VideoBarItem",
     "VideoConfiguration",
     "VideoControls",
     "VideoControlsMode",
     "VideoFullscreenButton",
     "VideoMedia",
+    "VideoMediaTracksChangeEvent",
     "VideoPlayOrPauseButton",
     "VideoPositionIndicator",
     "VideoSkipNextButton",
     "VideoSkipPreviousButton",
     "VideoSpacer",
+    "VideoSubtitleChangeEvent",
     "VideoSubtitleConfiguration",
     "VideoSubtitleTrack",
     "VideoTrackInfo",
@@ -1035,7 +1041,7 @@ class VideoSubtitleConfiguration:
     """
 
 
-@dataclass(frozen=True)
+@dataclass
 class VideoAudioDevice:
     """An audio output available to the player."""
 
@@ -1049,7 +1055,7 @@ class VideoAudioDevice:
     """Whether the player currently uses this output."""
 
 
-@dataclass(frozen=True)
+@dataclass
 class VideoTrackInfo:
     """A snapshot of one audio, video or subtitle track in the current item."""
 
@@ -1063,7 +1069,13 @@ class VideoTrackInfo:
     """Language code, if available."""
 
     selected: bool
-    """Whether the player reported this track as selected when queried."""
+    """
+    Whether the player plays this track.
+
+    While an item is loading, the player may not have picked its tracks yet, and
+    no track is selected. Ask again with :meth:`~flet_video.Video.get_audio_tracks`
+    and the other methods to get the tracks it picked.
+    """
 
     codec: Optional[str] = None
     """Codec name, if reported by the player."""
@@ -1079,3 +1091,45 @@ class VideoTrackInfo:
 
     height: Optional[int] = None
     """Video height in pixels, when available."""
+
+
+@dataclass
+class VideoMediaTracksChangeEvent(ft.Event["Video"]):
+    """
+    The tracks of the current item, after they or the selection changed.
+
+    Delivered by :attr:`flet_video.Video.on_media_tracks_change`.
+    """
+
+    audio: list[VideoTrackInfo]
+    """The audio tracks, in the player's order."""
+
+    video: list[VideoTrackInfo]
+    """The video tracks, in the player's order."""
+
+    subtitle: list[VideoTrackInfo]
+    """The subtitle tracks, in the player's order."""
+
+
+@dataclass
+class VideoSubtitleChangeEvent(ft.Event["Video"]):
+    """
+    The subtitle on screen, after it changed.
+
+    Delivered by :attr:`flet_video.Video.on_subtitle_change`.
+    """
+
+    lines: list[str]
+    """The lines of the subtitle, without empty ones. Empty when none is shown."""
+
+
+@dataclass
+class VideoAudioDevicesChangeEvent(ft.Event["Video"]):
+    """
+    The audio outputs, after one was added, removed or selected.
+
+    Delivered by :attr:`flet_video.Video.on_audio_devices_change`.
+    """
+
+    devices: list[VideoAudioDevice]
+    """The audio outputs available to the player, in the player's order."""

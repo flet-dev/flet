@@ -26,6 +26,7 @@ class _Player extends Fake implements Player {
     ),
     track: const Track(audio: AudioTrack('7', 'Original', 'jpn')),
     audioDevices: const [AudioDevice('auto', 'Default')],
+    subtitle: const ['Hello', ''],
   );
 
   @override
@@ -53,7 +54,7 @@ class _Streams extends Fake implements PlayerStream {
   @override
   Stream<Track> get track => Stream.value(const Track());
   @override
-  Stream<List<String>> get subtitle => Stream.value(['Hello']);
+  Stream<List<String>> get subtitle => Stream.value(['Hello', '']);
   @override
   Stream<AudioDevice> get audioDevice => Stream.value(AudioDevice.auto());
   @override
@@ -135,16 +136,30 @@ void main() {
     expect(player.selection, AudioDevice.auto());
   });
 
-  test('Media streams do not dispatch playlist index events', () async {
+  test('Subtitle lines come without the empty ones', () async {
+    expect(
+        await invokeTrackMethod(player, 'get_subtitle_lines', null), ['Hello']);
+  });
+
+  test('Events carry the full state and never the playlist index', () async {
     final control = _Control();
     final subscriptions = listenToTracks(player, control).toList();
     await Future<void>.delayed(Duration.zero);
-    expect(control.events, {
-      'media_tracks_change': null,
-      'media_track_change': null,
-      'subtitle_change': ['Hello'],
-      'audio_devices_change': null,
-      'audio_device_change': 'auto',
+    expect(control.events.keys,
+        {'media_tracks_change', 'subtitle_change', 'audio_devices_change'});
+
+    final tracks = control.events['media_tracks_change'];
+    expect([
+      for (final kind in ['audio', 'video', 'subtitle']) tracks[kind]
+    ], everyElement(hasLength(1)));
+    expect(tracks['audio'].single['selected'], isTrue);
+    expect(control.events['subtitle_change'], {
+      'lines': ['Hello']
+    });
+    expect(control.events['audio_devices_change'], {
+      'devices': [
+        {'name': 'auto', 'description': 'Default', 'selected': true}
+      ]
     });
     for (final subscription in subscriptions) {
       await subscription.cancel();
