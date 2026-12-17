@@ -59,18 +59,25 @@ class _Streams extends Fake implements PlayerStream {
   Stream<AudioDevice> get audioDevice => Stream.value(AudioDevice.auto());
   @override
   Stream<List<AudioDevice>> get audioDevices => Stream.value([]);
+  @override
+  Stream<AudioParams> get audioParams => Stream.value(const AudioParams());
+  @override
+  Stream<VideoParams> get videoParams => Stream.value(const VideoParams());
 }
 
 /// Records only media events.
 class _Control extends Fake implements Control {
   final events = <String, dynamic>{};
+  final counts = <String, int>{};
 
   @override
   bool hasEventHandler(String eventName) => true;
 
   @override
-  void triggerEvent(String eventName, [dynamic data]) =>
-      events[eventName] = data;
+  void triggerEvent(String eventName, [dynamic data]) {
+    events[eventName] = data;
+    counts.update(eventName, (count) => count + 1, ifAbsent: () => 1);
+  }
 }
 
 void main() {
@@ -148,6 +155,8 @@ void main() {
     expect(control.events.keys,
         {'media_tracks_change', 'subtitle_change', 'audio_devices_change'});
 
+    // Four streams fired, and the tracks didn't change between them.
+    expect(control.counts['media_tracks_change'], 1);
     final tracks = control.events['media_tracks_change'];
     expect([
       for (final kind in ['audio', 'video', 'subtitle']) tracks[kind]

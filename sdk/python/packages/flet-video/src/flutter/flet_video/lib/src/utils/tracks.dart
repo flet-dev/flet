@@ -23,15 +23,23 @@ Iterable<StreamSubscription> listenToTracks(
   }
   if (kIsWeb) return;
   if (control.hasEventHandler('media_tracks_change')) {
+    Map<String, List<Map<String, dynamic>>>? sent;
     Future<void> send(_) async {
       final payload = {
         for (final kind in _kinds) kind: await listTracks(player, kind),
       };
+      if (const DeepCollectionEquality().equals(payload, sent)) return;
+      sent = payload;
       control.triggerEvent('media_tracks_change', payload);
     }
 
     yield stream.tracks.listen(send);
     yield stream.track.listen(send);
+    // mpv picks the tracks of a new item after media_kit reports them, and
+    // media_kit keeps `auto` as the selection then. Audio and video
+    // parameters change once mpv decodes the tracks it picked.
+    yield stream.audioParams.listen(send);
+    yield stream.videoParams.listen(send);
   }
   if (control.hasEventHandler('audio_devices_change')) {
     void send(_) => control.triggerEvent(
