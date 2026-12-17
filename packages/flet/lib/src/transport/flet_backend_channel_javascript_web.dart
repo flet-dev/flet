@@ -45,6 +45,10 @@ class FletJavaScriptBackendChannel implements FletBackendChannel {
   /// [FletBackend.isolated].
   final bool isolated;
   final bool allowAppPackageProxy;
+
+  /// The app's [FletBackend.storagePrefix], which its Python reads from
+  /// `FLET_APP_STORAGE_PREFIX`.
+  final String storagePrefix;
   final FletBackendChannelOnPacketCallback onPacket;
   final FletBackendChannelOnDisconnectCallback onDisconnect;
 
@@ -53,6 +57,7 @@ class FletJavaScriptBackendChannel implements FletBackendChannel {
       required this.args,
       this.isolated = false,
       this.allowAppPackageProxy = false,
+      this.storagePrefix = "",
       required this.onDisconnect,
       required this.onPacket});
 
@@ -64,6 +69,7 @@ class FletJavaScriptBackendChannel implements FletBackendChannel {
               {
                 "isolated": isolated,
                 "allowAppPackageProxy": allowAppPackageProxy,
+                "storagePrefix": storagePrefix,
               }.jsify()!)
           .toDart;
     } catch (e) {
