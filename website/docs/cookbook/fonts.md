@@ -35,21 +35,6 @@ from application assets directory (see [Assets Guide](assets.md)).
 
 This is done by setting the page's [`fonts`](../controls/page.md#flet.Page.fonts) property.
 
-Fonts can be `.ttf`, `.otf` or `.ttc` files.
-
-:::note[WOFF2 fonts]
-`.woff2` fonts are smaller to download and load on web, macOS and iOS.
-Windows, Linux and Android can't read them, and text in that font family uses
-the default font instead. If your app also runs on those platforms, give them
-a `.ttf` or `.otf` file:
-
-```python
-page.fonts = {
-    "Pacifico": "fonts/Pacifico.woff2" if page.web else "fonts/Pacifico.ttf",
-}
-```
-:::
-
 To apply one of the imported fonts, you can:
 - Use [`Theme.font_family`](../types/theme/index.md#flet.Theme.font_family) to set a default/fallback app-wide font family.
 - Specify a font for individual controls. For example, [`Text.font_family`](../controls/text.md#flet.Text.font_family).

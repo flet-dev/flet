@@ -58,15 +58,16 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
-# Delay-load the Windows ICU (`icu.dll`) that `flutter_timezone` links, so the
-# app starts on Windows versions that don't ship it (Windows 10 1709 to 1809,
-# Windows Server 2019). `icu_delay_load.cpp` takes the ICU functions from
-# `icuuc.dll` and `icuin.dll` there, or stands in for them where Windows has no ICU at all.
+# `flutter_timezone` links `icu.lib`, whose `icu.dll` Windows has only since
+# Windows 10 1903, so apps wouldn't start on older versions. Link the separate
+# libraries instead: their DLLs are in every Windows since Windows 10 1703. They
+# need `CoInitializeEx`, which the runner calls before it starts Flutter.
 if(TARGET flutter_timezone_plugin)
-  target_sources(flutter_timezone_plugin PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/icu_delay_load.cpp")
-  target_link_libraries(flutter_timezone_plugin PRIVATE delayimp)
-  target_link_options(flutter_timezone_plugin PRIVATE "/DELAYLOAD:icu.dll")
+  get_target_property(TIMEZONE_LIBRARIES flutter_timezone_plugin LINK_LIBRARIES)
+  list(REMOVE_ITEM TIMEZONE_LIBRARIES icu)
+  list(APPEND TIMEZONE_LIBRARIES icuin icuuc)
+  set_target_properties(flutter_timezone_plugin PROPERTIES
+    LINK_LIBRARIES "${TIMEZONE_LIBRARIES}")
 endif()
 
 

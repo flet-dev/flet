@@ -722,14 +722,12 @@ class Page(BasePage):
     """
     Defines the custom fonts to be used in the application.
 
-    Value is a dictionary, in which:
+    Value is a dictionary, in which the keys represent the font family name
+    used for reference and the values:
     - Key: The font family name used for reference.
     - Value: The font source, either an absolute URL or a relative path to a
-        local asset.
-
-    Supported font file formats are `.ttf`, `.otf` and `.ttc` on every platform.
-    `.woff2` fonts load on web, macOS and iOS only: Windows, Linux and Android
-    ignore them, and text in that family uses the default font.
+        local asset. The following font file formats are supported `.ttc`, `.ttf`
+        and `.otf`.
 
     Usage example [here](https://flet.dev/docs/cookbook/fonts#importing-fonts).
     """
