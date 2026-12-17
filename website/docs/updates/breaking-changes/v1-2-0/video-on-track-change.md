@@ -62,7 +62,7 @@ video = ftv.Video(
 
 ## References
 
-- Pull request: [#7220](https://github.com/flet-dev/flet/pull/7220)
+- Pull request: [#7222](https://github.com/flet-dev/flet/pull/7222)
 - Docs: [`Video`][flet_video.Video],
   [`Video.on_playlist_index_change`][flet_video.Video.on_playlist_index_change]
 - Release notes: [Flet 1.2.0](../../release-notes.md)
