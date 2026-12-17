@@ -99,6 +99,7 @@ docs:
         "DataTable2 is now DataTable with scroll": updates/breaking-changes/v1-2-0/datatable2-merged-into-datatable.md
         "Extensions: properties sent from Dart must be declared": updates/breaking-changes/v1-2-0/client-writable-properties.md
         "SegmentedButton: selected property is a set": updates/breaking-changes/v1-2-0/segmented-button-selected-set.md
+        "Video: on_track_change is now on_playlist_index_change": updates/breaking-changes/v1-2-0/video-on-track-change.md
         "View: layout properties are deprecated": updates/breaking-changes/v1-2-0/view-layout-properties.md
       v1.1.0:
         "Android: every Audio now plays together by default": updates/breaking-changes/v1-1-0/android-audio-focus-default.md
@@ -1008,6 +1009,7 @@ docs:
         - controls/video/types/videomedia.md
         - controls/video/types/videomediatrackschangeevent.md
         - controls/video/types/videoplayorpausebutton.md
+        - controls/video/types/videoplaylistindexchangeevent.md
         - controls/video/types/videopositionindicator.md
         - controls/video/types/videoskipnextbutton.md
         - controls/video/types/videoskippreviousbutton.md

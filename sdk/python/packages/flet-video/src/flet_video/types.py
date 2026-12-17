@@ -26,6 +26,7 @@ __all__ = [
     "VideoMedia",
     "VideoMediaTracksChangeEvent",
     "VideoPlayOrPauseButton",
+    "VideoPlaylistIndexChangeEvent",
     "VideoPositionIndicator",
     "VideoSkipNextButton",
     "VideoSkipPreviousButton",
@@ -1106,6 +1107,18 @@ class VideoTrackInfo:
 
     height: Optional[int] = None
     """Video height in pixels, when available."""
+
+
+@dataclass
+class VideoPlaylistIndexChangeEvent(ft.Event["Video"]):
+    """
+    The playlist item that started playing.
+
+    Delivered by :attr:`flet_video.Video.on_playlist_index_change`.
+    """
+
+    index: int
+    """The index of the item in :attr:`flet_video.Video.playlist`."""
 
 
 @dataclass

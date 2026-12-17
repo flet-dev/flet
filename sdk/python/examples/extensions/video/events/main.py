@@ -9,8 +9,8 @@ def main(page: ft.Page):
     def handle_complete(e: ft.Event[ftv.Video]):
         print(f"Track completed: {e.data}")
 
-    def handle_track_change(e: ft.Event[ftv.Video]):
-        print(f"Track changed to index {e.data}")
+    def handle_playlist_index_change(e: ftv.VideoPlaylistIndexChangeEvent):
+        print(f"Playing playlist item {e.index}")
 
     def handle_position_change(e: ft.Event[ftv.Video]):
         print(f"Position: {e.data.in_milliseconds / 1000:.3f}s")
@@ -38,7 +38,7 @@ def main(page: ft.Page):
                         autoplay=True,
                         on_load=handle_load,
                         on_complete=handle_complete,
-                        on_track_change=handle_track_change,
+                        on_playlist_index_change=handle_playlist_index_change,
                         on_position_change=handle_position_change,
                         on_duration_change=handle_duration_change,
                         on_error=handle_error,

@@ -64,6 +64,7 @@
 
 * flet-datatable2 is deprecated: `DataTable2`, `DataColumn2` and `DataRow2` keep working as wrappers that send `ft.DataTable` in scrolling mode, `ft.DataColumn` and `ft.DataRow`, and the package no longer bundles a Flutter extension. `DataTable2.min_width` is `DataTable.min_content_width` and `bottom_margin` is `bottom_padding`. See the [migration guide](https://flet.dev/docs/updates/breaking-changes/v1-2-0/datatable2-merged-into-datatable) ([#7079](https://github.com/flet-dev/flet/issues/7079), [#7155](https://github.com/flet-dev/flet/pull/7155)) by @FeodorFitsner.
 * The layout properties `View` inherited from `LayoutControl`, such as `width`, `left`, `align`, `margin` and the transforms, are deprecated: a view always fills its page, so they never had an effect. `View` keeps `on_size_change` and `size_change_interval` ([#6363](https://github.com/flet-dev/flet/issues/6363), [#7088](https://github.com/flet-dev/flet/pull/7088)) by @ndonkoHenri.
+* `Video.on_track_change` in flet-video is deprecated in favour of `on_playlist_index_change`, whose event has an `index` field. See the [migration guide](https://flet.dev/docs/updates/breaking-changes/v1-2-0/video-on-track-change) ([#7220](https://github.com/flet-dev/flet/pull/7220)) by @ndonkoHenri.
 
 ### Bug fixes
 

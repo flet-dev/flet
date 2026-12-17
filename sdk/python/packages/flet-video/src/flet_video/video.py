@@ -6,6 +6,7 @@ from dataclasses import field
 from typing import Annotated, Optional, Union
 
 import flet as ft
+from flet.utils.validation import V
 from flet_video.types import (
     AdaptiveVideoControls,
     PlaylistMode,
@@ -16,6 +17,7 @@ from flet_video.types import (
     VideoControlsMode,
     VideoMedia,
     VideoMediaTracksChangeEvent,
+    VideoPlaylistIndexChangeEvent,
     VideoSubtitleChangeEvent,
     VideoSubtitleConfiguration,
     VideoSubtitleTrack,
@@ -200,12 +202,21 @@ class Video(ft.LayoutControl):
     on_complete: Optional[ft.ControlEventHandler["Video"]] = None
     """Fires when a video player completes."""
 
-    on_track_change: Optional[ft.ControlEventHandler["Video"]] = None
+    on_track_change: Annotated[
+        Optional[ft.ControlEventHandler["Video"]],
+        V.deprecated(
+            "on_playlist_index_change",
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="Use on_playlist_index_change instead.",
+            docs_reason="Use :attr:`on_playlist_index_change` instead.",
+        ),
+    ] = None
     """
     Fires when the current playlist item changes.
 
     Event handler argument's :attr:`~flet.Event.data` property contains
-    the new playlist index. Selecting a media track does not fire this event.
+    the new playlist index.
     """
 
     on_position_change: Optional[ft.ControlEventHandler["Video"]] = None
@@ -222,6 +233,16 @@ class Video(ft.LayoutControl):
 
     Event handler argument's :attr:`~flet.Event.data` property contains
     the current duration as a :class:`flet.Duration`.
+    """
+
+    on_playlist_index_change: Optional[
+        ft.EventHandler[VideoPlaylistIndexChangeEvent]
+    ] = field(default=None, kw_only=True)
+    """
+    Fires when another item of :attr:`playlist` starts playing.
+
+    Selecting an audio, video or subtitle track doesn't fire this event:
+    :attr:`on_media_tracks_change` does.
     """
 
     on_media_tracks_change: Optional[ft.EventHandler[VideoMediaTracksChangeEvent]] = (
