@@ -41,7 +41,7 @@ class ResizablePanel(ft.Control):
         Optional[ft.Number],
         ft.ClientPolicy.WRITABLE,
         V.between(0, 1),
-    ] = None
+    ] = field(default=None, kw_only=True)
     """
     The share of the group's length this panel takes up, from `0` to `1`.
 
@@ -182,7 +182,9 @@ class ResizablePanelGroup(ft.LayoutControl):
     If `None`, the border color of the theme is used.
     """
 
-    on_resize: Optional[ft.EventHandler[ResizablePanelGroupResizeEvent]] = None
+    on_resize: Optional[ft.EventHandler[ResizablePanelGroupResizeEvent]] = field(
+        default=None, kw_only=True
+    )
     """
     Called when the user has changed the sizes of the panels: after dragging a
     divider, or double-tapping one, which returns all panels to the sizes the app
