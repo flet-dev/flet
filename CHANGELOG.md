@@ -95,6 +95,7 @@
 * Fix `flet build` failing on every later run after a proxy answered the build template download with a web page, and waiting forever when the template download stops receiving data ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 * Fix `FilePicker` failing with `ENTITLEMENT_NOT_FOUND` in macOS apps made with `flet pack`, whose desktop client lost its entitlements when re-signed ([#7169](https://github.com/flet-dev/flet/issues/7169), [#7189](https://github.com/flet-dev/flet/pull/7189)) by @ndonkoHenri.
 * Fix `flet create --template extension` leaving out the project's `.gitignore`, so git picked up `build/` and `*.egg-info` folders; in a folder that already has a `.gitignore`, `flet create` keeps its rules and adds the template's, by @ndonkoHenri.
+* Fix `flet.testing` leaving the socket used to pick a free port and the remote tester's `StreamWriter` open, so tests run with `filterwarnings = ["error"]` failed with `ResourceWarning` ([#7215](https://github.com/flet-dev/flet/issues/7215)) by @lumpenop.
 
 ### Documentation
 
