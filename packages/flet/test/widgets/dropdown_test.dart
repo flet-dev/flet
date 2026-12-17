@@ -271,17 +271,128 @@ void main() {
       expect(_fieldRect(tester, dropdowns[0]).width, 200);
       await tester.tap(find.byType(TextField).first);
       await tester.pumpAndSettle();
-      final item = find.widgetWithText(MenuItemButton, 'Option 0').last;
-      final panel = tester.getSize(find
-          .ancestor(of: item, matching: find.byType(Material))
-          .evaluate()
-          .map((e) => find.byWidget(e.widget).first)
-          .first);
       // Three options at the standard density, as in an unstyled menu.
-      expect(panel, const Size(200, 160));
+      expect(_menuSize(tester), const Size(200, 160));
+    });
+
+    for (final (props, menuSize) in [
+      ({'menu_width': 240.0}, const Size(240, 100)),
+      ({'menu_height': 80.0}, const Size(150, 80)),
+    ]) {
+      testWidgets('$props keeps the other limit of menu_style.max_size',
+          (tester) async {
+        await _pumpDropdowns(tester, [
+          {
+            'menu_style': {
+              'max_size': {'width': 150.0, 'height': 100.0}
+            },
+            ...props,
+          }
+        ]);
+        await tester.tap(find.byType(TextField).first);
+        await tester.pumpAndSettle();
+        expect(_menuSize(tester), menuSize);
+      });
+    }
+
+    for (final change in [
+      {'dense': true},
+      {'height': 40.0},
+      {'animate_size': 200},
+    ]) {
+      testWidgets('setting $change keeps the typed text and the open menu',
+          (tester) async {
+        final dropdowns = await _pumpDropdowns(tester, [
+          {'editable': true, 'value': 'k0'},
+        ]);
+        await tester.tap(find.byType(TextField).first);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).first, 'edited');
+        await tester.pumpAndSettle();
+        expect(_menuSize(tester).height, 160);
+
+        _controlOf(tester, dropdowns[0]).updateProperties(
+            Map<String, dynamic>.of(change),
+            python: false,
+            notify: true);
+        await tester.pumpAndSettle();
+        expect(
+            tester
+                .widget<TextField>(find.byType(TextField).first)
+                .controller!
+                .text,
+            'edited');
+        expect(_menuSize(tester).height, 160);
+      });
+    }
+
+    testWidgets('animate_size animates the width and height of the field',
+        (tester) async {
+      final dropdowns = await _pumpDropdowns(tester, [
+        {'animate_size': 200, 'width': 200.0, 'height': 40.0},
+      ]);
+      expect(_fieldRect(tester, dropdowns[0]).size, const Size(200, 40));
+
+      _controlOf(tester, dropdowns[0]).updateProperties(
+          {'width': 300.0, 'height': 80.0},
+          python: false, notify: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(_fieldRect(tester, dropdowns[0]).size, const Size(250, 60));
+      await tester.pumpAndSettle();
+      expect(_fieldRect(tester, dropdowns[0]).size, const Size(300, 80));
+    });
+
+    testWidgets('animate_size animates a field without width and height',
+        (tester) async {
+      final dropdowns = await _pumpDropdowns(tester, [
+        {'animate_size': 200},
+      ]);
+      double height() => tester.getSize(dropdowns[0]).height;
+      expect(height(), 56);
+
+      _controlOf(tester, dropdowns[0])
+          .updateProperties({'dense': true}, python: false, notify: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(height(), 52);
+      await tester.pumpAndSettle();
+      expect(height(), 48);
+    });
+
+    testWidgets('height keeps the horizontal padding of the app theme',
+        (tester) async {
+      final dropdowns = await _pumpDropdowns(
+          tester,
+          [
+            {'height': 64.0, 'value': 'k0'},
+          ],
+          theme: ThemeData(
+              inputDecorationTheme: const InputDecorationThemeData(
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 32, vertical: 20))));
+      final field = _fieldRect(tester, dropdowns[0]);
+      final text = tester.getRect(find
+          .descendant(of: dropdowns[0], matching: find.byType(EditableText))
+          .first);
+      // 32, and the 4 an outline border adds before the text.
+      expect(text.left - field.left, 36);
+      expect(text.center.dy, field.center.dy);
+      expect(field.height, 64);
     });
   });
 }
+
+/// The size of the open menu.
+Size _menuSize(WidgetTester tester) => tester.getSize(find
+    .ancestor(
+        of: find.widgetWithText(MenuItemButton, 'Option 0').last,
+        matching: find.byType(Material))
+    .first);
+
+/// The control behind [dropdown].
+Control _controlOf(WidgetTester tester, Finder dropdown) =>
+    tester.widget<DropdownControl>(dropdown).control;
 
 /// The rectangle the field's border is drawn in, which a field can paint
 /// smaller than its layout box.

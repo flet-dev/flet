@@ -204,7 +204,9 @@ class Dropdown(LayoutControl):
     if that is wider.
 
     Note:
-        With :attr:`menu_height` also set, the menu is exactly that tall.
+        With a maximum height also set, by :attr:`menu_height` or the
+        :attr:`~flet.MenuStyle.max_size` of :attr:`menu_style`, the menu is
+        exactly that tall.
     """
 
     menu_style: Optional[MenuStyle] = None

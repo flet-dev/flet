@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../extensions/control.dart';
 import '../models/control.dart';
+import '../utils/animations.dart';
 import '../utils/buttons.dart';
 import '../utils/colors.dart';
 import '../utils/edge_insets.dart';
@@ -25,6 +26,34 @@ double _trailingButtonMinWidth(ThemeData theme) => theme.useMaterial3 ? 40 : 48;
 /// inside is then 24 tall, enough for the 18px icon of a dense field.
 const double _denseTrailingSlotHeight = 32;
 
+/// The `width` and `height` of the field, null where it sizes itself.
+typedef _FieldSize = ({double? width, double? height});
+
+/// Animates between two sizes of the field. A dimension that is set or unset
+/// changes at once, as there is no number to animate from or to.
+class _FieldSizeTween extends Tween<_FieldSize> {
+  _FieldSizeTween({super.end});
+
+  /// Interpolates one dimension.
+  double? _lerp(double? a, double? b, double t) =>
+      a == null || b == null ? b : a + (b - a) * t;
+
+  @override
+  _FieldSize lerp(double t) => (
+        width: _lerp(begin!.width, end!.width, t),
+        height: _lerp(begin!.height, end!.height, t),
+      );
+}
+
+/// Replaces the given dimensions of [size] in every widget state, and keeps
+/// its other ones, or no limit where it has none.
+WidgetStateProperty<Size> _overrideSize(WidgetStateProperty<Size?>? size,
+        {double? width, double? height}) =>
+    WidgetStateProperty.resolveWith((states) {
+      final base = size?.resolve(states) ?? Size.infinite;
+      return Size(width ?? base.width, height ?? base.height);
+    });
+
 class DropdownControl extends StatefulWidget {
   final Control control;
 
@@ -38,6 +67,10 @@ class DropdownControl extends StatefulWidget {
 class _DropdownControlState extends State<DropdownControl> {
   late final FocusNode _focusNode;
   late final TextEditingController _controller;
+
+  /// Keeps the menu's state, such as the text typed in it, when `animate_size`
+  /// adds or removes a widget above it.
+  final GlobalKey _menuKey = GlobalKey();
   String? _value;
   bool _suppressTextChange = false;
 
@@ -109,28 +142,19 @@ class _DropdownControlState extends State<DropdownControl> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    debugPrint("DropdownMenu build: ${widget.control.id}");
+  /// Whether the field is dense, by its own `dense` or the app theme's.
+  bool _isDense(ThemeData theme) =>
+      widget.control.getBool("dense") ?? theme.inputDecorationTheme.isDense;
 
+  /// The decoration of a field [height] tall, or as tall as its content needs
+  /// if [height] is null.
+  InputDecorationThemeData _buildInputDecorationTheme(
+      BuildContext context, double? height) {
     var theme = Theme.of(context);
-    var editable = widget.control.getBool("editable", false)!;
-    var autofocus = widget.control.getBool("autofocus", false)!;
-    var textSize = widget.control.getDouble("text_size");
-    var color = widget.control.getColor("color", context);
-
-    var textAlign = widget.control.getTextAlign("text_align", TextAlign.start)!;
-
     var fillColor = widget.control.getColor("fill_color", context);
-    var menuWidth = widget.control.getDouble("menu_width");
-    var bgColor = widget.control.getWidgetStateColor("bgcolor", theme);
-    var elevation = widget.control.getWidgetStateDouble("elevation");
-
     var borders = parseFormFieldBorders(widget.control, theme);
     var filled = widget.control.getBool("filled");
     var denseProp = widget.control.getBool("dense");
-    var dense = denseProp ?? theme.inputDecorationTheme.isDense;
-    var height = widget.control.getDouble("height");
     var hasSubtext = widget.control.getString("helper_text") != null ||
         widget.control.getString("error_text") != null;
     var contentPadding = widget.control.getPadding("content_padding");
@@ -165,8 +189,11 @@ class _DropdownControlState extends State<DropdownControl> {
           .copyWith(minHeight: 0, maxHeight: height);
       // The height is fixed and the text is centered in it, so vertical
       // padding could only push the text out of the field. Keep the
-      // horizontal padding, Material's default for this border if unset.
+      // horizontal padding: the app theme's if unset, or else Material's
+      // default for this border.
       var horizontalPadding = contentPadding ??
+          theme.inputDecorationTheme.contentPadding
+              ?.resolve(Directionality.of(context)) ??
           EdgeInsets.symmetric(
               horizontal: (borders.border ?? theme.inputDecorationTheme.border)!
                           .isOutline ||
@@ -175,7 +202,7 @@ class _DropdownControlState extends State<DropdownControl> {
                   : 0);
       contentPadding = EdgeInsets.only(
           left: horizontalPadding.left, right: horizontalPadding.right);
-    } else if (dense) {
+    } else if (_isDense(theme)) {
       // A plain IconButton is 40 tall, or 48 with the padded tap target of
       // touch platforms, so its slot would keep a dense field as tall as a
       // regular one. Cap it so the text decides the height, as in a dense
@@ -188,8 +215,7 @@ class _DropdownControlState extends State<DropdownControl> {
     // Start from the app's input decoration theme: DropdownMenu uses the
     // theme it is given in place of the app's, so unset values must keep the
     // app's (`Theme.input_decoration_theme`) rather than Material's.
-    InputDecorationThemeData inputDecorationTheme =
-        theme.inputDecorationTheme.copyWith(
+    return theme.inputDecorationTheme.copyWith(
       // The text and the slots above leave the field exactly `height` tall,
       // unless the text can't fit (say, a floating label above it under an
       // underline border). Then keep it to `height` anyway. Not when there is
@@ -214,6 +240,23 @@ class _DropdownControlState extends State<DropdownControl> {
       isDense: isDense,
       contentPadding: contentPadding,
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    debugPrint("DropdownMenu build: ${widget.control.id}");
+
+    var theme = Theme.of(context);
+    var editable = widget.control.getBool("editable", false)!;
+    var autofocus = widget.control.getBool("autofocus", false)!;
+    var textSize = widget.control.getDouble("text_size");
+    var color = widget.control.getColor("color", context);
+
+    var textAlign = widget.control.getTextAlign("text_align", TextAlign.start)!;
+
+    var menuWidth = widget.control.getDouble("menu_width");
+    var bgColor = widget.control.getWidgetStateColor("bgcolor", theme);
+    var elevation = widget.control.getWidgetStateDouble("elevation");
 
     TextStyle? textStyle = widget.control.getTextStyle("text_style", theme);
     if (textSize != null || color != null) {
@@ -234,18 +277,18 @@ class _DropdownControlState extends State<DropdownControl> {
       // standard visual density keeps the menu as wide as the field. Without
       // it the menu takes the theme's density, which on desktop is compact:
       // 8px narrower than the field, with shorter options.
-      menuStyle = (menuStyle ??
-              theme.dropdownMenuTheme.menuStyle ??
-              const MenuStyle(visualDensity: VisualDensity.standard))
-          .copyWith(
+      final baseStyle = menuStyle ??
+          theme.dropdownMenuTheme.menuStyle ??
+          const MenuStyle(visualDensity: VisualDensity.standard);
+      menuStyle = baseStyle.copyWith(
         backgroundColor: bgColor,
         elevation: elevation,
         // `menu_height` is a maximum: a menu with fewer options is shorter.
         // It isn't passed as DropdownMenu.menuHeight, which replaces the
         // whole maximumSize and would drop `menu_width` from it.
         maximumSize: menuWidth != null || menuHeight != null
-            ? WidgetStatePropertyAll(Size(
-                menuWidth ?? double.infinity, menuHeight ?? double.infinity))
+            ? _overrideSize(baseStyle.maximumSize,
+                width: menuWidth, height: menuHeight)
             : null,
         // DropdownMenu makes the menu at least as wide as the field, up to
         // the maximum width, so the maximum alone gives a narrower menu its
@@ -253,7 +296,7 @@ class _DropdownControlState extends State<DropdownControl> {
         // also fixes the height when there is a maximum height, so a menu
         // with both `menu_width` and `menu_height` is exactly that tall.
         fixedSize: menuWidth != null
-            ? WidgetStatePropertyAll(Size.fromWidth(menuWidth))
+            ? _overrideSize(baseStyle.fixedSize, width: menuWidth)
             : null,
       );
     }
@@ -332,6 +375,7 @@ class _DropdownControlState extends State<DropdownControl> {
 
     int expand = widget.control.getExpand("expand", 0)!;
     var width = widget.control.getDouble("width");
+    var height = widget.control.getDouble("height");
     // `DropdownMenu` keeps its own width under a tight width constraint, so
     // fill the width when the parent stretches its children, as `TextField`
     // does there.
@@ -341,41 +385,6 @@ class _DropdownControlState extends State<DropdownControl> {
             ? EdgeInsets.zero
             : null;
 
-    Widget dropDown = DropdownMenu<String>(
-      key: dropdownMenuKey,
-      enabled: !widget.control.disabled,
-      focusNode: _focusNode,
-      controller: _controller,
-      initialSelection: value,
-      enableFilter: widget.control.getBool("enable_filter", false)!,
-      enableSearch: widget.control.getBool("enable_search", true)!,
-      label: widget.control.buildTextOrWidget("label",
-          textStyle: widget.control.getTextStyle("label_style", theme)),
-      leadingIcon: widget.control.buildIconOrWidget("leading_icon"),
-      trailingIcon: widget.control.buildIconOrWidget("trailing_icon"),
-      selectedTrailingIcon:
-          widget.control.buildIconOrWidget("selected_trailing_icon"),
-      textStyle: textStyle,
-      textAlign: textAlign,
-      width: width,
-      errorText: widget.control.getString("error_text"),
-      hintText: widget.control.getString("hint_text"),
-      helperText: widget.control.getString("helper_text"),
-      menuStyle: menuStyle,
-      expandedInsets: expandedInsets,
-      inputDecorationTheme: inputDecorationTheme,
-      inputFormatters: inputFormatters.isEmpty ? null : inputFormatters,
-      textInputAction: widget.control.getTextInputAction("text_input_action"),
-      onSelected: widget.control.disabled
-          ? null
-          : (String? selection) {
-              _value = selection;
-              widget.control.updateProperties({"value": selection});
-              widget.control.triggerEvent("select", selection);
-            },
-      dropdownMenuEntries: options,
-    );
-
     if (!_didAutoFocus && autofocus) {
       _didAutoFocus = true;
       SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -384,24 +393,81 @@ class _DropdownControlState extends State<DropdownControl> {
       });
     }
 
-    if (suffixIconConstraints != null) {
-      // The trailing button is sized to the field above, so it can be much
-      // taller than wide, or too short for its usual 8px padding around the
-      // icon. Drop that padding, so the icon keeps its room, and make it
-      // round, so its hover and press highlight stays a circle that fits
-      // inside the field instead of a tall pill.
-      var iconButtonStyle = IconButtonTheme.of(context).style;
-      dropDown = IconButtonTheme(
-        data: IconButtonThemeData(
-            style: const ButtonStyle(
-          padding: WidgetStatePropertyAll(EdgeInsets.zero),
-          shape: WidgetStatePropertyAll(CircleBorder()),
-        ).merge(iconButtonStyle)),
-        child: dropDown,
+    Widget buildMenu(BuildContext context, _FieldSize size, Widget? _) {
+      final dropdownMenu = DropdownMenu<String>(
+        key: dropdownMenuKey,
+        enabled: !widget.control.disabled,
+        focusNode: _focusNode,
+        controller: _controller,
+        initialSelection: value,
+        enableFilter: widget.control.getBool("enable_filter", false)!,
+        enableSearch: widget.control.getBool("enable_search", true)!,
+        label: widget.control.buildTextOrWidget("label",
+            textStyle: widget.control.getTextStyle("label_style", theme)),
+        leadingIcon: widget.control.buildIconOrWidget("leading_icon"),
+        trailingIcon: widget.control.buildIconOrWidget("trailing_icon"),
+        selectedTrailingIcon:
+            widget.control.buildIconOrWidget("selected_trailing_icon"),
+        textStyle: textStyle,
+        textAlign: textAlign,
+        width: size.width,
+        errorText: widget.control.getString("error_text"),
+        hintText: widget.control.getString("hint_text"),
+        helperText: widget.control.getString("helper_text"),
+        menuStyle: menuStyle,
+        expandedInsets: expandedInsets,
+        inputDecorationTheme: _buildInputDecorationTheme(context, size.height),
+        inputFormatters: inputFormatters.isEmpty ? null : inputFormatters,
+        textInputAction: widget.control.getTextInputAction("text_input_action"),
+        onSelected: widget.control.disabled
+            ? null
+            : (String? selection) {
+                _value = selection;
+                widget.control.updateProperties({"value": selection});
+                widget.control.triggerEvent("select", selection);
+              },
+        dropdownMenuEntries: options,
+      );
+
+      // The trailing button of a field with a set height or a dense one is sized
+      // to the field, so it can be much taller than wide, or too short for its
+      // usual 8px padding around the icon. Drop that padding, so the icon keeps
+      // its room, and make it round, so its hover and press highlight stays a
+      // circle that fits inside the field instead of a tall pill.
+      //
+      // The theme is there for every field: adding it later would recreate the
+      // menu, which closes it and discards the text typed in it.
+      var iconButtonTheme = IconButtonTheme.of(context);
+      return IconButtonTheme(
+        data: size.height != null || _isDense(theme)
+            ? IconButtonThemeData(
+                style: const ButtonStyle(
+                padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                shape: WidgetStatePropertyAll(CircleBorder()),
+              ).merge(iconButtonTheme.style))
+            : iconButtonTheme,
+        child: dropdownMenu,
       );
     }
 
-    return LayoutControl(control: widget.control, child: dropDown);
+    // The generic size wrapper skips the width and height of this control, so
+    // `animate_size` is applied here.
+    final animation = widget.control.getAnimation("animate_size");
+    Widget dropdown = TweenAnimationBuilder<_FieldSize>(
+      key: _menuKey,
+      tween: _FieldSizeTween(end: (width: width, height: height)),
+      duration: animation?.duration ?? Duration.zero,
+      curve: animation?.curve ?? Curves.linear,
+      builder: buildMenu,
+    );
+    if (animation != null && width == null && height == null) {
+      dropdown = AnimatedSize(
+          duration: animation.duration,
+          curve: animation.curve,
+          child: dropdown);
+    }
+
+    return LayoutControl(control: widget.control, child: dropdown);
   }
 }
 
