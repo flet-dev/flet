@@ -1,3 +1,4 @@
+from dataclasses import field
 from typing import Annotated, Optional, Union
 
 from flet.controls.adaptive_control import AdaptiveControl
@@ -68,7 +69,7 @@ class Pagelet(LayoutControl, AdaptiveControl):
         be displayed.
     """
 
-    extend_body_behind_appbar: bool = False
+    extend_body_behind_appbar: bool = field(default=False, kw_only=True)
     """
     Whether the :attr:`appbar` overlays the :attr:`content`.
 
@@ -77,11 +78,11 @@ class Pagelet(LayoutControl, AdaptiveControl):
     app bar whose `bgcolor` is translucent. If `False`, the content starts below
     the app bar.
 
-    The app bar overlays whatever is at the top of the content. A
-    :class:`~flet.ListView` or :class:`~flet.GridView` without its own `padding`
-    is padded by the app bar's height, so its first item starts below the app bar
-    and the items scroll behind it. To keep other content clear of the app bar,
-    wrap it in a :class:`~flet.SafeArea`.
+    The app bar overlays whatever is at the top of the content. A vertically
+    scrolling :class:`~flet.ListView` or :class:`~flet.GridView` without its own
+    `padding` is padded by the app bar's height, so its first item starts below
+    the app bar and the items scroll behind it. To keep other content clear of the
+    app bar, such as a horizontal list, wrap it in a :class:`~flet.SafeArea`.
 
     Note:
         Has no effect on a :class:`~flet.CupertinoAppBar` (or on an
@@ -97,7 +98,7 @@ class Pagelet(LayoutControl, AdaptiveControl):
         :class:`~flet.SafeArea`.
     """
 
-    extend_body_behind_bottom_bar: bool = False
+    extend_body_behind_bottom_bar: bool = field(default=False, kw_only=True)
     """
     Whether the :attr:`navigation_bar` or :attr:`bottom_appbar` overlays the
     :attr:`content`.
@@ -108,11 +109,11 @@ class Pagelet(LayoutControl, AdaptiveControl):
     :class:`~flet.BottomAppBar` cuts for the :attr:`floating_action_button`. If
     `False`, the content ends above the bar.
 
-    The bar overlays whatever is at the bottom of the content. A
-    :class:`~flet.ListView` or :class:`~flet.GridView` without its own `padding`
-    is padded by the bar's height, so the items scroll behind the bar but the last
-    one stops above it. To keep other content clear of the bar, wrap it in a
-    :class:`~flet.SafeArea`.
+    The bar overlays whatever is at the bottom of the content. A vertically
+    scrolling :class:`~flet.ListView` or :class:`~flet.GridView` without its own
+    `padding` is padded by the bar's height, so the items scroll behind the bar
+    but the last one stops above it. To keep other content clear of the bar, such
+    as a horizontal list, wrap it in a :class:`~flet.SafeArea`.
     """
 
     bottom_sheet: Optional[Control] = None

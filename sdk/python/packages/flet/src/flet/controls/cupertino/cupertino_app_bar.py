@@ -147,7 +147,8 @@ class CupertinoAppBar(Control):
 
     enable_background_filter_blur: Optional[bool] = None
     """
-    Whether to have a blur effect when a non-opaque :attr:`bgcolor` is used.
+    Whether to have a blur effect when a non-opaque :attr:`bgcolor` is used. `None`
+    is the same as `True`.
 
     This is only respected while the navigation bar shows its :attr:`bgcolor`:
     always when :attr:`automatic_background_visibility` is `False`, otherwise once
