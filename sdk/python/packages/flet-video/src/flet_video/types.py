@@ -2,7 +2,7 @@
 Type definitions and configuration objects for flet-video.
 """
 
-from dataclasses import field
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional, Union
 
@@ -13,6 +13,7 @@ __all__ = [
     "MaterialDesktopVideoControls",
     "MaterialVideoControls",
     "PlaylistMode",
+    "VideoAudioDevice",
     "VideoBarItem",
     "VideoConfiguration",
     "VideoControls",
@@ -26,6 +27,7 @@ __all__ = [
     "VideoSpacer",
     "VideoSubtitleConfiguration",
     "VideoSubtitleTrack",
+    "VideoTrackInfo",
     "VideoVolumeButton",
 ]
 
@@ -1031,3 +1033,49 @@ class VideoSubtitleConfiguration:
     """
     Whether the subtitles should be visible or not.
     """
+
+
+@dataclass(frozen=True)
+class VideoAudioDevice:
+    """An audio output available to the player."""
+
+    name: str
+    """Device name to pass to :meth:`~flet_video.Video.set_audio_device`."""
+
+    description: str
+    """Player-provided description of the output."""
+
+    selected: bool
+    """Whether the player currently uses this output."""
+
+
+@dataclass(frozen=True)
+class VideoTrackInfo:
+    """A snapshot of one audio, video or subtitle track in the current item."""
+
+    id: str
+    """Player identifier scoped to the current media item."""
+
+    title: Optional[str]
+    """Track title, if available."""
+
+    language: Optional[str]
+    """Language code, if available."""
+
+    selected: bool
+    """Whether the player reported this track as selected when queried."""
+
+    codec: Optional[str] = None
+    """Codec name, if reported by the player."""
+
+    is_default: Optional[bool] = None
+    """Whether the media marks this track as a default."""
+
+    channels: Optional[int] = None
+    """Audio channel count, when available."""
+
+    width: Optional[int] = None
+    """Video width in pixels, when available."""
+
+    height: Optional[int] = None
+    """Video height in pixels, when available."""

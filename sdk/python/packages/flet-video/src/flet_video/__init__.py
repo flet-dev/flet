@@ -7,6 +7,7 @@ from flet_video.types import (
     MaterialDesktopVideoControls,
     MaterialVideoControls,
     PlaylistMode,
+    VideoAudioDevice,
     VideoBarItem,
     VideoConfiguration,
     VideoControls,
@@ -20,6 +21,7 @@ from flet_video.types import (
     VideoSpacer,
     VideoSubtitleConfiguration,
     VideoSubtitleTrack,
+    VideoTrackInfo,
     VideoVolumeButton,
 )
 from flet_video.video import Video
@@ -30,6 +32,7 @@ __all__ = [
     "MaterialVideoControls",
     "PlaylistMode",
     "Video",
+    "VideoAudioDevice",
     "VideoBarItem",
     "VideoConfiguration",
     "VideoControls",
@@ -43,5 +46,6 @@ __all__ = [
     "VideoSpacer",
     "VideoSubtitleConfiguration",
     "VideoSubtitleTrack",
+    "VideoTrackInfo",
     "VideoVolumeButton",
 ]
