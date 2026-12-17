@@ -217,3 +217,26 @@ async def test_reply_after_timeout_fires_does_not_override_timeout():
     finally:
         session.close()
         await asyncio.sleep(0)
+
+
+@pytest.mark.asyncio
+async def test_reply_for_a_removed_control_is_delivered():
+    """A reply for a control the session no longer knows reaches its caller, and
+    one nobody waits for is dropped. Raising for either would end the
+    connection's receive loop."""
+    conn = _RecordingConnection()
+    session = _create_session(conn)
+    try:
+        missing_id = 987654
+        call = asyncio.create_task(
+            session.invoke_method(missing_id, "wait_idle", {}, timeout=5)
+        )
+        await asyncio.sleep(0)
+        call_id = conn.messages[-1].body.call_id
+
+        session.handle_invoke_method_results(missing_id, call_id, "idle", None)
+        assert await call == "idle"
+
+        session.handle_invoke_method_results(missing_id, "nobody", "x", None)
+    finally:
+        session.close()
