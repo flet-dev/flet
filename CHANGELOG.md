@@ -38,6 +38,7 @@
 * Add `OIDCProvider.discover()` for OIDC metadata discovery, and `--web-auth-callback-scheme` / `tool.flet.web_auth.callback_scheme` to register a mobile callback scheme at build time: `true` (or the option without a value) for `<bundle id>.auth`, or a scheme of your own. Packaged apps read the registered scheme automatically. Builds that don't opt in, or opt out with `--no-web-auth-callback-scheme` / `callback_scheme = false`, register none and have no WebAuth redirect activity on Android ([#7133](https://github.com/flet-dev/flet/pull/7133), [#7184](https://github.com/flet-dev/flet/pull/7184)) by @gopalparashar421.
 * An app embedded with `FletApp` can't use `WebAuth` on the web, Android or iOS, where the host owns the sign-in callback: `WebAuth.start()`, and `page.login()` when it would use WebAuth, raise `FletUnsupportedPlatformException`. It can ask its host to sign in for it with `page.request_host()`. On desktop it signs in through its own loopback port as before ([#7179](https://github.com/flet-dev/flet/pull/7179)) by @FeodorFitsner.
 * `flet clean --cache` deletes the files Flet downloads as it builds and runs apps (build cache, desktop clients), and `flet clean --sdks` the Flutter SDKs, JDKs and Android SDK Flet installed, with `--unused` to keep what the installed Flet version uses and `--dry-run` to list them with their sizes first. See [`flet clean`](https://flet.dev/docs/cli/flet-clean) ([#7167](https://github.com/flet-dev/flet/pull/7167)) by @ndonkoHenri.
+* Add `extend_body_behind_appbar` and `extend_body_behind_bottom_bar` to `View`, `Page` and `Pagelet`, so the body shows through a translucent app bar, navigation bar or bottom app bar ([#7197](https://github.com/flet-dev/flet/pull/7197)) by @daniel111509.
 
 ### Improvements
 
@@ -79,6 +80,7 @@
 * Fix a connected client being able to change control state that only Python should set, and to trigger events a real client can't send by @ndonkoHenri.
 * Fix a disabled `Checkbox`, `Switch`, `CupertinoCheckbox` or `CupertinoSwitch` toggling when its `ListTile` with `toggle_inputs=True` is clicked by @ndonkoHenri.
 * Fix `SnackBarAction` showing despite `visible=False` by @ndonkoHenri.
+* Fix `CupertinoAppBar.enable_background_filter_blur=False` being ignored, which left the blur on ([#7197](https://github.com/flet-dev/flet/pull/7197)) by @ndonkoHenri.
 * Fix changes made in place to a list or dict inside a list or dict property, such as `data["x"].append(1)`, not reaching the client ([#7185](https://github.com/flet-dev/flet/pull/7185)) by @ndonkoHenri.
 * Fix a list a client changes, such as a `SegmentedButton` selection, being sent back to the client as a duplicate on the next update ([#7166](https://github.com/flet-dev/flet/pull/7166)) by @ndonkoHenri.
 * Fix an editable `Dropdown` with `autofocus=True` taking focus back right after being unfocused, e.g. by `blur()` or a click outside it on desktop ([#7148](https://github.com/flet-dev/flet/pull/7148)) by @ndonkoHenri.
