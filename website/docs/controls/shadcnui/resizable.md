@@ -13,6 +13,6 @@ import {ClassMembers, ClassSummary, CodeExample, Image} from '@site/src/componen
 
 <CodeExample path={frontMatter.examples + '/resizable/main.py'} language="python" />
 
-<Image src={frontMatter.example_images + '/resizable_flow.gif'} alt="resizable" width="55%" caption="Dragging the handle to the left" />
+<Image src={frontMatter.example_images + '/resizable_flow.gif'} alt="resizable" width="55%" caption="Dragging the handle, opening a note and hiding the sidebar" />
 
 <ClassMembers name={frontMatter.class_name} />

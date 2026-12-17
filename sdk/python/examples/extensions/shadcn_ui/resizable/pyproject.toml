@@ -1,9 +1,9 @@
 [project]
 name = "shadcn-ui-resizable"
 version = "1.0.0"
-description = "Horizontal panel group with a nested vertical group and draggable handles."
+description = "Notes app with a resizable sidebar that can be hidden, and a nested vertical split."
 requires-python = ">=3.10"
-keywords = ["shadcn", "resizable", "panels", "split view", "layout"]
+keywords = ["shadcn", "resizable", "panels", "split view", "sidebar", "layout"]
 authors = [{ name = "Flet team", email = "hello@flet.dev" }]
 dependencies = ["flet", "flet-shadcn-ui"]
 
@@ -15,10 +15,10 @@ categories = ["Shadcn"]
 
 [tool.flet.metadata]
 title = "Shadcn ResizablePanelGroup"
-controls = ["SafeArea", "Container", "Text", "ResizablePanelGroup", "ResizablePanel"]
+controls = ["SafeArea", "Column", "Container", "Text", "ListView", "ListTile", "IconButton", "ResizablePanelGroup", "ResizablePanel"]
 layout_pattern = "split-view"
 complexity = "basic"
-features = ["resizing", "nested groups"]
+features = ["resizing", "nested groups", "hiding panels", "resize events"]
 
 [tool.flet]
 org = "dev.flet"
