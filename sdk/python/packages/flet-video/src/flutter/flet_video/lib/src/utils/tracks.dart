@@ -163,7 +163,11 @@ Future<String?> _selectedTrackId(Player player, String kind) async {
   if (!unresolved || platform is! NativePlayer) return current.id;
   final mpvKind = kind == 'subtitle' ? 'sub' : kind;
   try {
-    return await platform.getProperty('current-tracks/$mpvKind/id');
+    // Called through `dynamic` because the web build's `NativePlayer` stub
+    // has no `getProperty`.
+    final String id =
+        await (platform as dynamic).getProperty('current-tracks/$mpvKind/id');
+    return id;
   } catch (_) {
     // No track of this kind is playing.
     return null;

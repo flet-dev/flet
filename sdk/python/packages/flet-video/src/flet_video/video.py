@@ -232,7 +232,10 @@ class Video(ft.LayoutControl):
     which of them is selected.
 
     The event lists every track, as :meth:`get_audio_tracks`,
-    :meth:`get_video_tracks` and :meth:`get_subtitle_tracks` do. Doesn't fire on web.
+    :meth:`get_video_tracks` and :meth:`get_subtitle_tracks` do.
+
+    Note:
+        Not supported on web.
     """
 
     on_subtitle_change: Optional[ft.EventHandler[VideoSubtitleChangeEvent]] = field(
@@ -245,7 +248,9 @@ class Video(ft.LayoutControl):
     )
     """
     Fires when an audio output is added or removed, or another one is selected.
-    Doesn't fire on web.
+
+    Note:
+        Not supported on web.
     """
 
     def before_update(self):
@@ -328,11 +333,14 @@ class Video(ft.LayoutControl):
 
     async def get_audio_tracks(self) -> list[VideoTrackInfo]:
         """
-        Lists audio tracks for the current playlist item.
+        Lists the audio tracks of the current playlist item.
 
         Returns:
-            Track snapshots in player order. The list is empty on web or before
-                discovery. Use :attr:`on_media_tracks_change` to refresh the list.
+            The tracks, in the order the player lists them. Empty until the player
+                has read them: :attr:`on_media_tracks_change` fires then.
+
+        Note:
+            Not supported on web, where it returns an empty list.
         """
         tracks = await self._invoke_method("get_audio_tracks")
         return [VideoTrackInfo(**track) for track in tracks]
@@ -346,18 +354,24 @@ class Video(ft.LayoutControl):
                 Query again after changing the playlist item.
 
         Returns:
-            `True` when the request was sent to the player. Returns `False` on web
-                or for an unavailable ID. Selection may update asynchronously.
+            `True` if the player was asked to switch, `False` if no audio track
+                has this ID. The switch completes after the method returns.
+
+        Note:
+            Not supported on web, where it returns `False`.
         """
         return await self._invoke_method("set_audio_track", {"track_id": track_id})
 
     async def get_video_tracks(self) -> list[VideoTrackInfo]:
         """
-        Lists video tracks for the current playlist item.
+        Lists the video tracks of the current playlist item.
 
         Returns:
-            Track snapshots in player order. The list is empty on web or before
-                discovery. Use :attr:`on_media_tracks_change` to refresh the list.
+            The tracks, in the order the player lists them. Empty until the player
+                has read them: :attr:`on_media_tracks_change` fires then.
+
+        Note:
+            Not supported on web, where it returns an empty list.
         """
         tracks = await self._invoke_method("get_video_tracks")
         return [VideoTrackInfo(**track) for track in tracks]
@@ -371,18 +385,24 @@ class Video(ft.LayoutControl):
                 Query again after changing the playlist item.
 
         Returns:
-            `True` when the request was sent to the player. Returns `False` on web
-                or for an unavailable ID. Selection may update asynchronously.
+            `True` if the player was asked to switch, `False` if no video track
+                has this ID. The switch completes after the method returns.
+
+        Note:
+            Not supported on web, where it returns `False`.
         """
         return await self._invoke_method("set_video_track", {"track_id": track_id})
 
     async def get_subtitle_tracks(self) -> list[VideoTrackInfo]:
         """
-        Lists subtitle tracks for the current playlist item.
+        Lists the subtitle tracks of the current playlist item.
 
         Returns:
-            Track snapshots in player order. The list is empty on web or before
-                discovery. Use :attr:`on_media_tracks_change` to refresh the list.
+            The tracks, in the order the player lists them. Empty until the player
+                has read them: :attr:`on_media_tracks_change` fires then.
+
+        Note:
+            Not supported on web, where it returns an empty list.
         """
         tracks = await self._invoke_method("get_subtitle_tracks")
         return [VideoTrackInfo(**track) for track in tracks]
@@ -397,8 +417,11 @@ class Video(ft.LayoutControl):
                 Query again after changing the playlist item.
 
         Returns:
-            `True` when the request was sent to the player. Returns `False` on web
-                or for an unavailable ID. Selection may update asynchronously.
+            `True` if the player was asked to switch, `False` if no subtitle track
+                has this ID. The switch completes after the method returns.
+
+        Note:
+            Not supported on web, where it returns `False`.
         """
         return await self._invoke_method("set_subtitle_track", {"track_id": track_id})
 
@@ -410,8 +433,11 @@ class Video(ft.LayoutControl):
             uri: URL or absolute local file path accessible to the client.
 
         Returns:
-            Whether the player received the request. Returns `False` on web
-                or for an empty source. Loading errors may arrive via :attr:`on_error`.
+            `True` if the player was asked to load it, `False` if `uri` is empty.
+                If it can't be loaded, :attr:`on_error` fires.
+
+        Note:
+            Not supported on web, where it returns `False`.
         """
         return await self._invoke_method("set_external_audio_track", {"uri": uri})
 
@@ -430,21 +456,27 @@ class Video(ft.LayoutControl):
         Lists the audio outputs available to the player.
 
         Returns:
-            The audio outputs, in the order the player lists them. Empty on web.
+            The audio outputs, in the order the player lists them.
+
+        Note:
+            Not supported on web, where it returns an empty list.
         """
         devices = await self._invoke_method("get_audio_devices")
         return [VideoAudioDevice(**device) for device in devices]
 
     async def set_audio_device(self, name: str) -> bool:
         """
-        Requests an audio output for this player.
+        Selects the audio output of the player.
 
         Args:
-            name: Device name from :meth:`get_audio_devices`.
+            name: The name of an output from :meth:`get_audio_devices`.
 
         Returns:
-            `False` on web or for an unknown device, otherwise `True` after
-                sending the request.
+            `True` if the player was asked to switch, `False` if no output has
+                this name.
+
+        Note:
+            Not supported on web, where it returns `False`.
         """
         return await self._invoke_method("set_audio_device", {"name": name})
 

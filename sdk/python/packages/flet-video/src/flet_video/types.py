@@ -1043,21 +1043,35 @@ class VideoSubtitleConfiguration:
 
 @dataclass
 class VideoAudioDevice:
-    """An audio output available to the player."""
+    """
+    An audio output available to the player.
+
+    Returned by :meth:`flet_video.Video.get_audio_devices` and delivered by
+    :attr:`flet_video.Video.on_audio_devices_change`. Changing its fields has no
+    effect: select an output with :meth:`flet_video.Video.set_audio_device`.
+    """
 
     name: str
-    """Device name to pass to :meth:`~flet_video.Video.set_audio_device`."""
+    """Device name to pass to :meth:`flet_video.Video.set_audio_device`."""
 
     description: str
     """Player-provided description of the output."""
 
     selected: bool
-    """Whether the player currently uses this output."""
+    """Whether the player uses this output. Exactly one output is selected."""
 
 
 @dataclass
 class VideoTrackInfo:
-    """A snapshot of one audio, video or subtitle track in the current item."""
+    """
+    An audio, video or subtitle track of the current playlist item, as the player
+    reported it.
+
+    Returned by :meth:`flet_video.Video.get_audio_tracks` and the other `get_*_tracks`
+    methods, and delivered by :attr:`flet_video.Video.on_media_tracks_change`.
+    Changing its fields has no effect: select a track by its :attr:`id` with
+    :meth:`flet_video.Video.set_audio_track` and the other `set_*_track` methods.
+    """
 
     id: str
     """Player identifier scoped to the current media item."""
@@ -1070,10 +1084,11 @@ class VideoTrackInfo:
 
     selected: bool
     """
-    Whether the player plays this track.
+    Whether the player plays this track. At most one track of each kind is
+    selected.
 
     While an item is loading, the player may not have picked its tracks yet, and
-    no track is selected. Ask again with :meth:`~flet_video.Video.get_audio_tracks`
+    no track is selected. Ask again with :meth:`flet_video.Video.get_audio_tracks`
     and the other methods to get the tracks it picked.
     """
 
