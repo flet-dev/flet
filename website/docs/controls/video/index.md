@@ -116,6 +116,8 @@ packages to install on your distribution, both to run and to build apps.
 
 <CodeExample path={frontMatter.examples + '/subtitles/main.py'} language="python" />
 
+<CodeExample path={frontMatter.examples + '/tracks/main.py'} language="python" />
+
 <CodeExample path={frontMatter.examples + '/controls/main.py'} language="python" />
 
 <CodeExample path={frontMatter.examples + '/controls_mode/main.py'} language="python" />
