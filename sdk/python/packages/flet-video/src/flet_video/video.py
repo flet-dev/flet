@@ -9,12 +9,14 @@ import flet as ft
 from flet_video.types import (
     AdaptiveVideoControls,
     PlaylistMode,
+    VideoAudioDevice,
     VideoConfiguration,
     VideoControls,
     VideoControlsMode,
     VideoMedia,
     VideoSubtitleConfiguration,
     VideoSubtitleTrack,
+    VideoTrackInfo,
 )
 
 __all__ = ["Video"]
@@ -197,11 +199,26 @@ class Video(ft.LayoutControl):
 
     on_track_change: Optional[ft.ControlEventHandler["Video"]] = None
     """
-    Fires when a video track changes.
+    Fires when the current playlist item changes.
 
     Event handler argument's :attr:`~flet.Event.data` property contains
-    the index of the new track.
+    the new playlist index. Selecting a media track does not fire this event.
     """
+
+    on_media_tracks_change: Optional[ft.ControlEventHandler["Video"]] = None
+    """Fires when the available media tracks change. Query the lists again."""
+
+    on_media_track_change: Optional[ft.ControlEventHandler["Video"]] = None
+    """Fires when the selected audio, video or subtitle track changes."""
+
+    on_subtitle_change: Optional[ft.ControlEventHandler["Video"]] = None
+    """Fires when the displayed subtitle changes. Event data is a list of strings."""
+
+    on_audio_devices_change: Optional[ft.ControlEventHandler["Video"]] = None
+    """Fires when the list of audio output devices changes."""
+
+    on_audio_device_change: Optional[ft.ControlEventHandler["Video"]] = None
+    """Fires when the selected audio output changes. Event data is its name."""
 
     on_position_change: Optional[ft.ControlEventHandler["Video"]] = None
     """
@@ -292,6 +309,117 @@ class Video(ft.LayoutControl):
                 the currently playing media, `False` otherwise.
         """
         return await self._invoke_method("is_completed")
+
+    async def get_audio_tracks(self) -> list[VideoTrackInfo]:
+        """
+        Lists audio tracks for the current playlist item.
+
+        Returns:
+            Track snapshots in player order. The list is empty on web or before
+            discovery. Use :attr:`on_media_tracks_change` to refresh the list.
+        """
+        tracks = await self._invoke_method("get_audio_tracks")
+        return [VideoTrackInfo(**track) for track in tracks]
+
+    async def set_audio_track(self, track_id: str) -> bool:
+        """
+        Selects an audio track without changing the playlist item.
+
+        Args:
+            track_id: An ID from :meth:`get_audio_tracks`.
+                Query again after changing the playlist item.
+
+        Returns:
+            `True` when the request was sent to the player. Returns `False` on web
+            or for an unavailable ID. Selection may update asynchronously.
+        """
+        return await self._invoke_method("set_audio_track", {"track_id": track_id})
+
+    async def get_video_tracks(self) -> list[VideoTrackInfo]:
+        """
+        Lists video tracks for the current playlist item.
+
+        Returns:
+            Track snapshots in player order. The list is empty on web or before
+            discovery. Use :attr:`on_media_tracks_change` to refresh the list.
+        """
+        tracks = await self._invoke_method("get_video_tracks")
+        return [VideoTrackInfo(**track) for track in tracks]
+
+    async def set_video_track(self, track_id: str) -> bool:
+        """
+        Selects a video track without changing the playlist item.
+
+        Args:
+            track_id: An ID from :meth:`get_video_tracks`.
+                Query again after changing the playlist item.
+
+        Returns:
+            `True` when the request was sent to the player. Returns `False` on web
+            or for an unavailable ID. Selection may update asynchronously.
+        """
+        return await self._invoke_method("set_video_track", {"track_id": track_id})
+
+    async def get_subtitle_tracks(self) -> list[VideoTrackInfo]:
+        """
+        Lists subtitle tracks for the current playlist item.
+
+        Returns:
+            Track snapshots in player order. The list is empty on web or before
+            discovery. Use :attr:`on_media_tracks_change` to refresh the list.
+        """
+        tracks = await self._invoke_method("get_subtitle_tracks")
+        return [VideoTrackInfo(**track) for track in tracks]
+
+    async def set_subtitle_track(self, track_id: Optional[str]) -> bool:
+        """
+        Selects a subtitle track without changing the playlist item.
+
+        Args:
+            track_id: An ID from :meth:`get_subtitle_tracks`.
+                Pass `None` to disable subtitles.
+                Query again after changing the playlist item.
+
+        Returns:
+            `True` when the request was sent to the player. Returns `False` on web
+            or for an unavailable ID. Selection may update asynchronously.
+        """
+        return await self._invoke_method("set_subtitle_track", {"track_id": track_id})
+
+    async def set_external_audio_track(self, uri: str) -> bool:
+        """
+        Requests an external audio track for the current media item.
+
+        Args:
+            uri: URL or absolute local file path accessible to the client.
+
+        Returns:
+            Whether the player received the request. Returns `False` on web
+            or for an empty source. Loading errors may arrive via :attr:`on_error`.
+        """
+        return await self._invoke_method("set_external_audio_track", {"uri": uri})
+
+    async def get_subtitle_text(self) -> list[str]:
+        """Returns the subtitle strings currently reported by the player."""
+        return await self._invoke_method("get_subtitle_text")
+
+    async def get_audio_devices(self) -> list[VideoAudioDevice]:
+        """Returns available audio outputs and their selection state, or [] on web."""
+        devices = await self._invoke_method("get_audio_devices")
+        return [VideoAudioDevice(**device) for device in devices]
+
+    async def set_audio_device(self, name: str) -> bool:
+        """
+        Requests an audio output for this player.
+
+        Args:
+            name: Device name from :meth:`get_audio_devices`.
+
+        Returns:
+            `False` on web or for an unknown device, otherwise `True` after
+            sending the request.
+        """
+        return await self._invoke_method("set_audio_device", {"name": name})
 
     async def get_duration(self) -> ft.Duration:
         """
