@@ -45,8 +45,13 @@ class ResizablePanel(ft.Control):
     """
     The share of the group's length this panel takes up, from `0` to `1`.
 
-    The sizes of all panels in a group must add up to `1`. When the user drags a
-    divider, or double-taps one to reset it, the new size is written here.
+    The sizes of all panels in a group must add up to `1`. Set it at any time to
+    resize the panel, together with the sizes of the panels that make room for it.
+    When the user drags a divider, or double-taps one, the new size is written here.
+
+    The visible panels share the space of a panel that isn't
+    :attr:`~flet.Control.visible`, in proportion to their sizes. It gets its
+    size back when it is shown again.
 
     Raises:
         ValueError: If it is not between `0` and `1`, inclusive.
@@ -114,8 +119,8 @@ class ResizablePanelGroupResizeEvent(ft.Event["ResizablePanelGroup"]):
 
     sizes: list[float]
     """
-    The size of every visible panel, in order, as fractions that add up to
-    `1`.
+    The new :attr:`~flet_shadcn_ui.ResizablePanel.size` of every visible panel,
+    in order.
     """
 
 
@@ -179,9 +184,11 @@ class ResizablePanelGroup(ft.LayoutControl):
 
     on_resize: Optional[ft.EventHandler[ResizablePanelGroupResizeEvent]] = None
     """
-    Called when the user finishes dragging a divider or double-taps one to reset
-    it.
+    Called when the user has changed the sizes of the panels: after dragging a
+    divider, or double-tapping one, which returns all panels to the sizes the app
+    last set.
 
     Each panel's :attr:`flet_shadcn_ui.ResizablePanel.size` already holds its
-    new size when this is called. It is not called when the app sets sizes.
+    new size when this is called. It is not called when the app sets sizes,
+    which also ends a drag in progress.
     """
