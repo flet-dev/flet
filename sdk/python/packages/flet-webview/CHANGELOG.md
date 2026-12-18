@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - Built on the [`webview_all`](https://pub.dev/packages/webview_all) Flutter package on every platform, instead of `webview_flutter` and `webview_flutter_web` ([#6530](https://github.com/flet-dev/flet/issues/6530), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 - On Linux, apps using `WebView` need `libwebkit2gtk-4.1-0` to run (Debian 12, Ubuntu 22.04 and newer) and `libwebkit2gtk-4.1-dev` to build with `flet build linux` ([#6530](https://github.com/flet-dev/flet/issues/6530), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 
+### Fixed
+
+- On iOS, videos and camera previews marked `playsinline` no longer open fullscreen: they play within the page ([#7143](https://github.com/flet-dev/flet/issues/7143), [#7208](https://github.com/flet-dev/flet/pull/7208)) by @theAbdoSabbagh.
+
 ## 0.80.0
 
 ### Added

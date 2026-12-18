@@ -209,7 +209,7 @@ def set_project_metadata(text: str, name: str, description: str | None) -> str |
 
     Returns:
         The edited contents, or None when the edit can't be made safely, for
-        example when the TOML is invalid or a value spans several lines.
+            example when the TOML is invalid or a value spans several lines.
     """
     original = _parse_toml(text)
     match = re.search(r"(?ms)^\[project\][ \t]*(?:#[^\n]*)?\n(.*?)(?=^\[|\Z)", text)

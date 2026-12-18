@@ -815,8 +815,8 @@ def __linux_identity_args(args: list) -> tuple:
 
     Returns:
         A tuple of the argv to launch and the extra keyword arguments to
-        pass to `Popen`. Both are unchanged on every other platform, and
-        whenever `FLET_APP_ID` is unset or unusable.
+            pass to `Popen`. Both are unchanged on every other platform, and
+            whenever `FLET_APP_ID` is unset or unusable.
     """
 
     app_id = os.environ.get("FLET_APP_ID", "").strip()

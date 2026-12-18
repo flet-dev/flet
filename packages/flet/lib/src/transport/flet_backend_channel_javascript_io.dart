@@ -10,6 +10,7 @@ class FletJavaScriptBackendChannel implements FletBackendChannel {
   /// [FletBackend.isolated].
   final bool isolated;
   final bool allowAppPackageProxy;
+  final String storagePrefix;
   final FletBackendChannelOnPacketCallback onPacket;
   final FletBackendChannelOnDisconnectCallback onDisconnect;
 
@@ -18,6 +19,7 @@ class FletJavaScriptBackendChannel implements FletBackendChannel {
       required this.args,
       this.isolated = false,
       this.allowAppPackageProxy = false,
+      this.storagePrefix = "",
       required this.onDisconnect,
       required this.onPacket});
 

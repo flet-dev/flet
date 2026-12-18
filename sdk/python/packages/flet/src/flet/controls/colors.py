@@ -117,7 +117,7 @@ class Colors(str, Enum):
 
         Returns:
             A string representing the color with opacity, in the format
-            `"color,opacity"`.
+                `"color,opacity"`.
 
         Examples:
             >>> Colors.with_opacity(0.5, Colors.RED)

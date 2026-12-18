@@ -71,8 +71,13 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
   bool _keyboardHandlerSubscribed = false;
   List<Locale>? _locales;
   String? _prevViewRoutes;
-  final Set<String> _pendingPoppedViewRoutes = <String>{};
-  final Set<String> _sentViewPopEventsForRoutes = <String>{};
+  // Views popped here (the app bar's Back, the system back, a swipe) that the
+  // app hasn't removed yet, by control id rather than route: two views on the
+  // stack may share a route, and popping one must not hide the other.
+  final Set<int> _pendingPoppedViewIds = <int>{};
+  final Set<int> _sentViewPopEventsForIds = <int>{};
+  // The view behind each Navigator page of the last build.
+  final Map<LocalKey, Control> _viewsByPageKey = <LocalKey, Control>{};
 
   final Map<int, MultiView> _multiViews = <int, MultiView>{};
   bool _registeredFromMultiViews = false;
@@ -477,19 +482,25 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     _embeddedScope?.onRouteChanged(_routeState.route);
   }
 
-  void _markViewAsPopped(String routeStr) {
-    if (_pendingPoppedViewRoutes.add(routeStr) && mounted) {
+  static String _viewRoute(Control view) =>
+      view.getString("route", view.id.toString()) ?? view.id.toString();
+
+  void _markViewAsPopped(Control view) {
+    if (_pendingPoppedViewIds.add(view.id) && mounted) {
       setState(() {});
     }
-    if (_sentViewPopEventsForRoutes.add(routeStr)) {
-      widget.control
-          .triggerEventWithoutSubscribers("view_pop", {"route": routeStr});
+    if (_sentViewPopEventsForIds.add(view.id)) {
+      widget.control.triggerEventWithoutSubscribers(
+          "view_pop", {"route": _viewRoute(view)});
     }
   }
 
   Future<bool?> _handleSystemPopRoute() async {
     debugPrint("Page._handleSystemPopRoute");
-    final views = widget.control.children("views");
+    final views = widget.control
+        .children("views")
+        .where((v) => !_pendingPoppedViewIds.contains(v.id))
+        .toList();
     if (views.length <= 1) {
       return null;
     }
@@ -501,9 +512,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
       return null;
     }
 
-    final routeStr = topView.getString("route", topView.id.toString()) ??
-        topView.id.toString();
-    _markViewAsPopped(routeStr);
+    _markViewAsPopped(topView);
     return true;
   }
 
@@ -822,21 +831,15 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     var backend = FletBackend.of(context);
 
     var views = widget.control.children("views");
-    final viewRouteValues = views
-        .map((v) => v.getString("route", v.id.toString()))
-        .whereType<String>()
-        .toSet();
-    _pendingPoppedViewRoutes
-        .removeWhere((route) => !viewRouteValues.contains(route));
-    _sentViewPopEventsForRoutes
-        .removeWhere((route) => !viewRouteValues.contains(route));
+    // A popped view stays hidden until the app removes it from `views`.
+    final viewIds = views.map((v) => v.id).toSet();
+    _pendingPoppedViewIds.removeWhere((id) => !viewIds.contains(id));
+    _sentViewPopEventsForIds.removeWhere((id) => !viewIds.contains(id));
 
-    final effectiveViews = _pendingPoppedViewRoutes.isEmpty
+    final effectiveViews = _pendingPoppedViewIds.isEmpty
         ? views
-        : views
-            .where((v) => !_pendingPoppedViewRoutes
-                .contains(v.getString("route", v.id.toString())))
-            .toList();
+        : views.where((v) => !_pendingPoppedViewIds.contains(v.id)).toList();
+    _viewsByPageKey.clear();
 
     List<Page<dynamic>> pages = [];
     if (effectiveViews.isEmpty) {
@@ -857,8 +860,17 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
           .map((v) => v.getString("route", v.id.toString()))
           .join();
 
+      final usedRoutes = <String>{};
       pages = effectiveViews.map((view) {
-        var key = ValueKey(view.getString("route", view.id.toString()));
+        // Keyed by route, so a view replaced by another with the same route
+        // (tab roots, say) doesn't animate like a push. A second view with a
+        // route already on the stack gets its own key: Navigator pages need
+        // unique keys.
+        final route = _viewRoute(view);
+        final LocalKey key = usedRoutes.add(route)
+            ? ValueKey(route)
+            : ValueKey("$route#${view.id}");
+        _viewsByPageKey[key] = view;
         var child = ControlWidget(control: view);
 
         //debugPrint("ROUTES: $_prevViewRoutes $viewRoutes");
@@ -893,14 +905,10 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
           return;
         }
 
-        final pageKey = page.key;
-        final routeValue = pageKey is ValueKey ? pageKey.value : null;
-        if (routeValue == null) {
-          return;
+        final view = _viewsByPageKey[page.key];
+        if (view != null) {
+          _markViewAsPopped(view);
         }
-
-        final routeStr = routeValue.toString();
-        _markViewAsPopped(routeStr);
       },
     );
   }

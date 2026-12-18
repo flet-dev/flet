@@ -68,7 +68,7 @@ def value_equal(a, b) -> bool:
 
     Returns:
         `True` when values are considered equivalent for change detection;
-        otherwise `False`.
+            otherwise `False`.
     """
     # Fast path
     if a is b:

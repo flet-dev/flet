@@ -138,6 +138,18 @@ In a running Flet app, this maps to a `data` subdirectory of
 [`StoragePaths.get_application_support_directory()`][flet.StoragePaths.get_application_support_directory].
 :::
 
+### `FLET_APP_STORAGE_PREFIX`
+
+Set on web only, for an app running in Pyodide whose host gives it its own part of the browser's
+storage: the effective prefix of an app embedded with
+[`FletApp`][flet.FletApp] (its [`storage_prefix`][flet.FletApp.storage_prefix], or the default
+derived from its URL), or a page's `window.flet.storagePrefix`. Not set when the prefix is empty.
+
+[`SharedPreferences`][flet.SharedPreferences] and [`FileStorage`][flet.FileStorage] already keep
+the app inside that part, so apps rarely need it. It is for libraries that keep data in the
+browser themselves, so that two apps on one origin keep apart. It comes from Flet's own start
+options, not from the arguments a host passes to the app, so a host's arguments can't set it.
+
 ### `FLET_APP_STORAGE_TEMP`
 
 A directory for **throwaway** temporary files — the OS temporary directory (`getTemporaryDirectory()`).

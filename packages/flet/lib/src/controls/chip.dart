@@ -70,51 +70,86 @@ class _ChipControlState extends State<ChipControl> {
       _selected = selected;
     }
 
-    final chip = InputChip(
-      autofocus: widget.control.getBool("autofocus", false)!,
+    var theme = Theme.of(context);
+    var autofocus = widget.control.getBool("autofocus", false)!;
+    var mouseCursor = widget.control.getMouseCursor("mouse_cursor");
+    var avatar = widget.control.buildWidget("leading");
+    var backgroundColor = widget.control.getColor("bgcolor", context);
+    var deleteButtonTooltipMessage =
+        widget.control.getString("delete_icon_tooltip");
+    var deleteIcon = widget.control.buildWidget("delete_icon");
+    var deleteIconColor = widget.control.getColor("delete_icon_color", context);
+    var elevation = widget.control.getDouble("elevation");
+    var padding = widget.control.getPadding("padding");
+    var labelPadding = widget.control.getPadding("label_padding");
+    var labelStyle = widget.control.getTextStyle("label_text_style", theme);
+    var shadowColor = widget.control.getColor("shadow_color", context);
+    var shape = widget.control.getShape("shape", theme);
+    var color = widget.control.getWidgetStateColor("color", theme);
+    var side = widget.control.getBorderSide("border_side", theme);
+    var clipBehavior =
+        widget.control.getClipBehavior("clip_behavior", Clip.none)!;
+    var visualDensity = widget.control.getVisualDensity("visual_density");
+    var avatarBoxConstraints =
+        widget.control.getBoxConstraints("leading_size_constraints");
+    var deleteIconBoxConstraints =
+        parseBoxConstraints(widget.control.get("delete_icon_size_constraints"));
+    var chipAnimationStyle = ChipAnimationStyle(
+      enableAnimation:
+          widget.control.getAnimationStyle("enable_animation_style"),
+      selectAnimation:
+          widget.control.getAnimationStyle("select_animation_style"),
+      avatarDrawerAnimation: parseAnimationStyle(
+          widget.control.get("leading_drawer_animation_style")),
+      deleteDrawerAnimation: parseAnimationStyle(
+          widget.control.get("delete_drawer_animation_style")),
+    );
+
+    // A RawChip rather than an InputChip, which turns itself off without
+    // handlers, so that a chip without handlers looks enabled, and the chip
+    // stays one widget, with its animations, as its handlers change.
+    // InputChip's defaults are private: they're taken from the RawChip an
+    // InputChip builds.
+    final inputChip = InputChip(
+      label: label,
+      isEnabled: !disabled,
+      selected: _selected,
+    ).build(context);
+    final inputChipDefaults = inputChip is RawChip ? inputChip : null;
+    final chip = RawChip(
+      defaultProperties: inputChipDefaults?.defaultProperties,
+      autofocus: autofocus,
       focusNode: _focusNode,
       label: label,
-      mouseCursor: widget.control.getMouseCursor("mouse_cursor"),
-      avatar: widget.control.buildWidget("leading"),
-      backgroundColor: widget.control.getColor("bgcolor", context),
+      mouseCursor: mouseCursor,
+      avatar: avatar,
+      backgroundColor: backgroundColor,
       checkmarkColor: widget.control.getColor("check_color", context),
       selected: _selected,
       showCheckmark: widget.control.getBool("show_checkmark", true)!,
-      deleteButtonTooltipMessage:
-          widget.control.getString("delete_icon_tooltip"),
-      deleteIcon: widget.control.buildWidget("delete_icon"),
-      deleteIconColor: widget.control.getColor("delete_icon_color", context),
+      deleteButtonTooltipMessage: deleteButtonTooltipMessage,
+      deleteIcon: deleteIcon ?? inputChipDefaults?.deleteIcon,
+      deleteIconColor: deleteIconColor,
       disabledColor: widget.control.getColor("disabled_color", context),
-      elevation: widget.control.getDouble("elevation"),
+      elevation: elevation,
       isEnabled: !disabled,
-      padding: widget.control.getPadding("padding"),
-      labelPadding: widget.control.getPadding("label_padding"),
-      labelStyle:
-          widget.control.getTextStyle("label_text_style", Theme.of(context)),
+      tapEnabled: onClick || onSelect,
+      padding: padding,
+      labelPadding: labelPadding,
+      labelStyle: labelStyle,
       selectedColor: widget.control.getColor("selected_color", context),
       selectedShadowColor:
           widget.control.getColor("selected_shadow_color", context),
-      shadowColor: widget.control.getColor("shadow_color", context),
-      shape: widget.control.getShape("shape", Theme.of(context)),
-      color: widget.control.getWidgetStateColor("color", Theme.of(context)),
+      shadowColor: shadowColor,
+      shape: shape,
+      color: color,
       pressElevation: widget.control.getDouble("elevation_on_click"),
-      side: widget.control.getBorderSide("border_side", Theme.of(context)),
-      clipBehavior: widget.control.getClipBehavior("clip_behavior", Clip.none)!,
-      visualDensity: widget.control.getVisualDensity("visual_density"),
-      avatarBoxConstraints:
-          widget.control.getBoxConstraints("leading_size_constraints"),
-      deleteIconBoxConstraints: parseBoxConstraints(
-          widget.control.get("delete_icon_size_constraints")),
-      chipAnimationStyle: ChipAnimationStyle(
-        enableAnimation:
-            widget.control.getAnimationStyle("enable_animation_style"),
-        selectAnimation:
-            widget.control.getAnimationStyle("select_animation_style"),
-        avatarDrawerAnimation: parseAnimationStyle(
-            widget.control.get("leading_drawer_animation_style")),
-        deleteDrawerAnimation: parseAnimationStyle(
-            widget.control.get("delete_drawer_animation_style")),
-      ),
+      side: side,
+      clipBehavior: clipBehavior,
+      visualDensity: visualDensity,
+      avatarBoxConstraints: avatarBoxConstraints,
+      deleteIconBoxConstraints: deleteIconBoxConstraints,
+      chipAnimationStyle: chipAnimationStyle,
       onPressed: onClick && !disabled
           ? () {
               widget.control.triggerEvent("click");

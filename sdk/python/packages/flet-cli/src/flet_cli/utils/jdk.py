@@ -49,7 +49,7 @@ def check_jdk_version(jdk_path):
 
     Returns:
         `True` when the detected major version equals `JDK_MAJOR_VER`,
-        otherwise `False`.
+            otherwise `False`.
     """
 
     try:

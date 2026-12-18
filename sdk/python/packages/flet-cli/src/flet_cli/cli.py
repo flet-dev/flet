@@ -183,7 +183,7 @@ def split_script_args(argv: list) -> tuple[list, Optional[list]]:
 
     Returns:
         A `(argv, script_args)` tuple, where `script_args` is `None` when no
-        `--` separator is present.
+            `--` separator is present.
     """
     try:
         index = argv.index("--")
@@ -203,11 +203,11 @@ def parse_command_line(argv: list) -> argparse.Namespace:
 
     Returns:
         The parsed arguments. For `flet run`, `script_args` holds the arguments
-        to forward to the app script, for `flet test`, `pytest_args` holds the
-        arguments to pass to pytest, for `flet build` and `flet debug`,
-        `flutter_build_args` holds the arguments to pass to Flutter, and for
-        `flet pack`, `pyinstaller_build_args` holds the arguments to pass to
-        PyInstaller.
+            to forward to the app script, for `flet test`, `pytest_args` holds the
+            arguments to pass to pytest, for `flet build` and `flet debug`,
+            `flutter_build_args` holds the arguments to pass to Flutter, and for
+            `flet pack`, `pyinstaller_build_args` holds the arguments to pass to
+            PyInstaller.
     """
 
     # pull off arguments meant for the program the command runs before parser sees them

@@ -221,7 +221,7 @@ class Observable:
 
         Returns:
             Observable collection for `list`/`dict` values, otherwise the
-            original value.
+                original value.
         """
 
         if (
