@@ -761,10 +761,6 @@ jobs:
 
           cp -R "build/web" "${FLET_WEB}"
 
-          # Safari mobile workaround: https://github.com/flutter/flutter/issues/145111#issuecomment-2714599139
-          FLUTTER_JS_DIR="$(dirname "$(command -v flutter)")/cache/flutter_web_sdk/flutter_js"
-          cp "$FLUTTER_JS_DIR/flutter.js.map" "${FLET_WEB}/web"
-
           # Download the Pyodide runtime (plus the micropip/packaging wheels
           # resolved from pyodide-lock.json) into the web build folder
           uv run --project "${SDK_PYTHON}" python -c "from pathlib import Path; from flet_cli.utils.pyodide import ensure_pyodide; ensure_pyodide('${PYODIDE_VERSION}', Path('${FLET_WEB}/web/pyodide'))"
