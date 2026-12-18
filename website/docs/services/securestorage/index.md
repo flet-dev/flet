@@ -94,13 +94,18 @@ its own instead.
 ### Android
 
 The encryption keys stay on the device, so values restored from a backup can't be decrypted.
-To leave the app's data out of Android's backups, set `allowBackup` to `false` in its
+To leave the app's data out of Android's cloud backups, set `allowBackup` to `false` in its
 [application attributes](../../publish/android.md#application-attributes):
 
 ```toml title="pyproject.toml"
 [tool.flet.android.manifest_application]
 allowBackup = "false"
 ```
+
+For apps that target Android 12 or later, some manufacturers' devices still copy the data to a
+new device in a
+[device-to-device transfer](https://developer.android.com/identity/data/autobackup#EnablingAutoBackup),
+where its values can't be decrypted.
 
 To ask for a fingerprint, a face or the screen lock before values can be used, set
 [`enforce_biometrics`][flet_secure_storage.AndroidOptions.enforce_biometrics] and the key cipher
@@ -117,8 +122,13 @@ storage = fss.SecureStorage(
 )
 ```
 
-This needs Android 9 (API 28) or later, a device with a screen lock, and the `USE_BIOMETRIC`
-[permission](../../publish/android.md#permissions):
+This needs Android 9 (API 28) or later. On Android 11 (API 30) and later, users unlock the
+values with a fingerprint, a face or the screen lock. On Android 9 and 10, the screen lock alone
+isn't accepted: users need a
+[strong (Class 3)](https://source.android.com/docs/security/features/biometric/measure#biometric-classes)
+fingerprint or face enrolled.
+
+It also needs the `USE_BIOMETRIC` [permission](../../publish/android.md#permissions):
 
 <Tabs groupId="flet-build--pyproject-toml">
 <TabItem value="flet-build" label="flet build">

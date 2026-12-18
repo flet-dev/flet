@@ -46,7 +46,7 @@ description: |
   A longer description of My App.
 license: MIT # (4)!
 contact: you@example.com
-icon: src/assets/icon.png # (5)!
+icon: src/assets/icon.svg # (5)!
 base: core24 # (6)!
 confinement: strict # (7)!
 grade: stable
@@ -74,7 +74,10 @@ parts:
 4. **Edit this and the next line.** Your app's license, as an
    [SPDX identifier](https://spdx.org/licenses/), or `Proprietary`, and an email
    address or URL where users can reach you.
-5. The icon on the store page. The app's launcher uses the icon in `build/linux`.
+5. **Edit this** if your icon is elsewhere:
+   [`flet create`](../../cli/flet-create.md) adds `src/assets/icon.svg`. The icon on
+   the store page, a PNG or SVG file. The app's launcher uses the icon that
+   [`flet build`](../index.md#icons) puts in `build/linux`.
 6. The Ubuntu release whose libraries the app runs on, here 24.04, whatever
    distribution the user has. Run `flet build linux` on this release or an older
    one: an app built on a newer release can need a newer glibc than the base has.
@@ -136,7 +139,10 @@ apps:
 
 ### Video
 
-[`Video`][flet_video.Video] needs `libmpv`, which the GNOME extension doesn't provide:
+[`Video`][flet_video.Video] needs `libmpv`, which the GNOME extension doesn't provide.
+Build the app on Ubuntu 24.04: the `libmpv2` package below provides `libmpv.so.2`,
+while an app built on an older release, such as Ubuntu 22.04, expects `libmpv.so.1`
+(see [Linux system libraries](../../reference/linux-system-libraries.md#libraries-by-extension)):
 
 ```yaml title="snap/snapcraft.yaml"
 apps:
