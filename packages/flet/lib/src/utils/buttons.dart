@@ -37,11 +37,16 @@ ButtonStyle? parseButtonStyle(dynamic value, ThemeData theme,
         defaultTextStyle: defaultTextStyle);
     if (ts == null) return null;
 
-    // Match Material button defaults to avoid TextStyle.lerp assertions when
-    // animating between states.
+    // A Material button's default text style is the theme's `labelLarge`,
+    // which carries the theme's font family. Merge the given style onto it,
+    // so that it only changes what it sets. `inherit: false` matches the
+    // Material defaults and avoids TextStyle.lerp assertions when animating
+    // between states.
+    final base = theme.textTheme.labelLarge;
     return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
       final resolved = ts.resolve(states);
-      return resolved?.copyWith(inherit: false);
+      if (resolved == null) return null;
+      return (base?.merge(resolved) ?? resolved).copyWith(inherit: false);
     });
   }
 
