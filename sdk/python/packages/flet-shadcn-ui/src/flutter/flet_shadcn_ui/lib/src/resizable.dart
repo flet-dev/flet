@@ -33,8 +33,13 @@ class _ShadResizablePanelGroupControlState
   /// What [_panels] declare, including the sizes the user last left them at.
   List<_PanelSpec> _specs = const [];
 
-  /// The sizes the app last set, which a double-tap on a divider goes back to.
-  List<double> _appSizes = const [];
+  /// The size each panel last had, by panel ID, whether the app or the user
+  /// set it. A size that differs from it was set by the app.
+  final Map<int, double> _lastSizes = {};
+
+  /// The sizes the app last set, by panel ID, which a double-tap on a divider
+  /// goes back to. They are kept while a panel is hidden.
+  final Map<int, double> _appSizes = {};
 
   /// Counts the app's changes to [_specs], each of which the group must show.
   int _revision = 0;
@@ -70,17 +75,20 @@ class _ShadResizablePanelGroupControlState
     ];
     if (listEquals(specs, _specs)) return;
 
+    for (final spec in specs) {
+      if (_lastSizes[spec.id] != spec.size) _appSizes[spec.id] = spec.size;
+      _lastSizes[spec.id] = spec.size;
+    }
     // New limits keep the sizes to go back to, unless those break them.
-    final onlyLimitsChanged =
-        specs.length == _specs.length &&
-        specs.indexed.every((e) {
-          final (i, spec) = e;
-          return spec.id == _specs[i].id &&
-              spec.size == _specs[i].size &&
-              _appSizes[i] >= spec.minSize &&
-              _appSizes[i] <= spec.maxSize;
-        });
-    if (!onlyLimitsChanged) _appSizes = [for (final spec in specs) spec.size];
+    final breaksLimits = specs.any((spec) {
+      final size = _appSizes[spec.id]!;
+      return size < spec.minSize || size > spec.maxSize;
+    });
+    if (breaksLimits) {
+      for (final spec in specs) {
+        _appSizes[spec.id] = spec.size;
+      }
+    }
     _specs = specs;
     _revision++;
   }
@@ -108,6 +116,7 @@ class _ShadResizablePanelGroupControlState
         ),
     ];
     for (final (i, panel) in _panels.indexed) {
+      _lastSizes[panel.id] = sizes[i];
       panel.updateProperties({"size": sizes[i]});
     }
     widget.control.triggerEvent("resize", {"sizes": sizes});
@@ -118,10 +127,12 @@ class _ShadResizablePanelGroupControlState
   /// shadcn would reset only the two panels next to the divider, and the sizes
   /// wouldn't add up to 1 if another divider had moved too.
   void _reset() {
-    final total = _total;
+    final sizes = [for (final spec in _specs) _appSizes[spec.id]!];
+    final sum = sizes.fold<double>(0, (sum, size) => sum + size);
+    final total = sum > 0 && sum < 0.99 ? sum : 1;
     setState(() {
       for (final (i, info) in _controller.panelsInfo.indexed) {
-        info.size = (_appSizes[i] / total).clamp(info.minSize, info.maxSize);
+        info.size = (sizes[i] / total).clamp(info.minSize, info.maxSize);
       }
     });
     _writeSizes();
@@ -208,6 +219,14 @@ class _PanelGroup extends ShadResizablePanelGroup {
 }
 
 class _PanelGroupState extends ShadResizablePanelGroupState {
+  /// Replaces the panels when a layout wrapper remounts the group: shadcn adds
+  /// them to the controller, which outlives this state.
+  @override
+  void registerPanels() {
+    controller.clear();
+    super.registerPanels();
+  }
+
   @override
   void didUpdateWidget(covariant _PanelGroup oldWidget) {
     final changed = (widget as _PanelGroup).revision != oldWidget.revision;

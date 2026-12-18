@@ -206,6 +206,46 @@ void main() {
     expect(group.sizes, _close([0.8, 0.2]));
   });
 
+  testWidgets('a tooltip added after a drag keeps the split and the reset', (
+    tester,
+  ) async {
+    final group = await _pump(tester, [
+      {'size': 0.5},
+      {'size': 0.5},
+    ]);
+    await group.drag(0, -0.1);
+    group.control.updateProperties(
+      {'tooltip': 'Panels'},
+      python: false,
+      notify: true,
+    );
+    await tester.pumpAndSettle();
+    expect(group.shown(0), closeTo(0.4, 0.005));
+    await group.doubleTap(0);
+    expect(tester.takeException(), isNull);
+    expect(group.shown(0), closeTo(0.5, 0.005));
+    expect(group.sizes, _close([0.5, 0.5]));
+  });
+
+  testWidgets('a double-tap after hiding a panel resets to the app\'s sizes', (
+    tester,
+  ) async {
+    final group = await _pump(tester, [
+      {'size': 0.35},
+      {'size': 0.65},
+    ]);
+    await group.drag(0, -0.1);
+    expect(group.sizes, _close([0.25, 0.75]));
+    group.set(0, {'visible': false});
+    await tester.pumpAndSettle();
+    group.set(0, {'visible': true});
+    await tester.pumpAndSettle();
+    expect(group.shown(0), closeTo(0.25, 0.005));
+    await group.doubleTap(0);
+    expect(group.sizes, _close([0.35, 0.65]));
+    expect(group.backend.events.last, _close([0.35, 0.65]));
+  });
+
   testWidgets('a double-tap never breaks limits set after the sizes', (
     tester,
   ) async {
