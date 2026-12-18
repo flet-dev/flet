@@ -437,6 +437,14 @@ class _DropdownControlState extends State<DropdownControl> {
       //
       // The theme is there for every field: adding it later would recreate the
       // menu, which closes it and discards the text typed in it.
+      // With `expandedInsets`, `DropdownMenu` takes its width from its parent,
+      // so a set width is applied around it, as when `expand` doesn't stretch
+      // the field across, such as in a `Column`. The box is there for every
+      // field, for the same reason as the theme below.
+      final field = SizedBox(
+          width: expandedInsets != null ? size.width : null,
+          child: dropdownMenu);
+
       var iconButtonTheme = IconButtonTheme.of(context);
       return IconButtonTheme(
         data: size.height != null || _isDense(theme)
@@ -446,19 +454,23 @@ class _DropdownControlState extends State<DropdownControl> {
                 shape: WidgetStatePropertyAll(CircleBorder()),
               ).merge(iconButtonTheme.style))
             : iconButtonTheme,
-        child: dropdownMenu,
+        child: field,
       );
     }
 
     // The generic size wrapper skips the width and height of this control, so
     // `animate_size` is applied here.
     final animation = widget.control.getAnimation("animate_size");
+    final _FieldSize target = (width: width, height: height);
     Widget dropdown = TweenAnimationBuilder<_FieldSize>(
       key: _menuKey,
-      tween: _FieldSizeTween(end: (width: width, height: height)),
+      tween: _FieldSizeTween(end: target),
       duration: animation?.duration ?? Duration.zero,
       curve: animation?.curve ?? Curves.linear,
-      builder: buildMenu,
+      // Without `animate_size`, the field takes its size at once, even when
+      // an animation started earlier is still running.
+      builder: (context, size, child) =>
+          buildMenu(context, animation == null ? target : size, child),
     );
     if (animation != null && width == null && height == null) {
       dropdown = AnimatedSize(

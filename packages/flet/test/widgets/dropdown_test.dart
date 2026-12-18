@@ -343,6 +343,71 @@ void main() {
       expect(_fieldRect(tester, dropdowns[0]).size, const Size(300, 80));
     });
 
+    testWidgets('turning animate_size off ends a running animation',
+        (tester) async {
+      final dropdowns = await _pumpDropdowns(tester, [
+        {'animate_size': 200, 'width': 200.0},
+      ]);
+
+      _controlOf(tester, dropdowns[0])
+          .updateProperties({'width': 300.0}, python: false, notify: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(_fieldRect(tester, dropdowns[0]).width, 250);
+
+      _controlOf(tester, dropdowns[0]).updateProperties({'animate_size': null},
+          python: false, notify: true);
+      await tester.pump();
+      expect(_fieldRect(tester, dropdowns[0]).width, 300);
+    });
+
+    testWidgets('expand in a Column keeps the width, and animates it',
+        (tester) async {
+      final backend = FletBackend(
+          pageUri: Uri.parse('http://localhost'),
+          assetsDir: '',
+          extensions: [FletCoreExtension()],
+          multiView: false);
+      final column = Control.fromMap({
+        '_c': 'Column',
+        '_i': 1,
+        'controls': [
+          {
+            '_c': 'Dropdown',
+            '_i': 2,
+            '_internals': {
+              'skip_properties': ['width', 'height']
+            },
+            'width': 200.0,
+            'expand': 1,
+            'animate_size': 200,
+            'options': [],
+          },
+        ],
+      }, backend);
+      await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+        value: backend,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(width: 400, child: ControlWidget(control: column)),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull);
+      double width() => tester.getSize(find.byType(TextField)).width;
+      expect(width(), 200);
+
+      column
+          .children('controls')
+          .first
+          .updateProperties({'width': 300.0}, python: false, notify: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(width(), 250);
+      await tester.pumpAndSettle();
+      expect(width(), 300);
+    });
+
     testWidgets('animate_size animates a field without width and height',
         (tester) async {
       final dropdowns = await _pumpDropdowns(tester, [
