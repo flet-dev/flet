@@ -97,6 +97,7 @@ docs:
       v1.2.0:
         "CupertinoBottomSheet: a picker needs a height": updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height.md
         "DataTable2 is now DataTable with scroll": updates/breaking-changes/v1-2-0/datatable2-merged-into-datatable.md
+        "DropdownM2: fit_parent_size and text_vertical_align are removed": updates/breaking-changes/v1-2-0/dropdownm2-text-field-properties.md
         "Extensions: properties sent from Dart must be declared": updates/breaking-changes/v1-2-0/client-writable-properties.md
         "SegmentedButton: selected property is a set": updates/breaking-changes/v1-2-0/segmented-button-selected-set.md
         "View: layout properties are deprecated": updates/breaking-changes/v1-2-0/view-layout-properties.md

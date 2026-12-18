@@ -548,7 +548,8 @@ class TextField(FormFieldControl, AdaptiveControl):
         - The parent must bound the field's height. For example, in a
           :class:`~flet.Column` without `expand` or `height`, the height is unbounded
           and the field can't be laid out.
-        - :attr:`min_lines` and :attr:`max_lines` are ignored while this is `True`.
+        - :attr:`min_lines` and :attr:`max_lines` are ignored for layout while this
+          is `True`, but their values must still be valid.
 
     Tip:
         With the default outlined border, the text and the label are centered
@@ -626,8 +627,15 @@ class TextField(FormFieldControl, AdaptiveControl):
     Either a :class:`~flet.VerticalAlignment` or a number from `-1.0` (top) to `1.0`
     (bottom).
 
-    If `None`, the text is centered when the field has an outlined border, and is at
-    the top otherwise.
+    If `None`, the default depends on how the field is rendered:
+
+    - Material: centered with an outlined border unless
+      :attr:`~flet.FormFieldControl.collapsed` is `True`, and at the top otherwise.
+    - :class:`~flet.CupertinoTextField`, and an :attr:`~flet.AdaptiveControl.adaptive`
+      `TextField` on iOS and macOS: centered when it shows a placeholder (or a text
+      :attr:`~flet.FormFieldControl.label`), a :attr:`~flet.FormFieldControl.prefix`,
+      a :attr:`~flet.FormFieldControl.suffix` or a clear button, and at the top
+      otherwise.
     """
 
     autofocus: bool = False
