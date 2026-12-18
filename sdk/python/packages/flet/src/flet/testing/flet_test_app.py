@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Optional, Union
 
 import numpy as np
 from PIL import Image, ImageSequence
-from skimage.metrics import structural_similarity as ssim
 
 import flet as ft
 from flet.controls.control import Control
@@ -935,6 +934,10 @@ class FletTestApp:
         Returns:
             Similarity percentage in the `0..100` range.
         """
+        # Imported here, so that importing `flet.testing` doesn't need
+        # scikit-image, which only screenshot comparison uses.
+        from skimage.metrics import structural_similarity as ssim
+
         if img1.size != img2.size:
             img2 = img2.resize(img1.size)
         arr1 = np.array(img1)
