@@ -139,7 +139,7 @@ For more details, see [this](https://developer.android.com/privacy-and-security/
 and [this](https://kinsta.com/blog/net-err_cleartext_not_permitted/).
 
 To fix it, your app's configuration
-(precisely, the [manifest application attributes](../../publish/android.md#application-attributes))
+(precisely, the [manifest application attributes](../../publish/android/index.md#application-attributes))
 needs to be modified as follows:
 
 <Tabs groupId="pyproject-toml">

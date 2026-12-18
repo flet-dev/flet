@@ -11,13 +11,13 @@ Instructions for packaging a Flet app into an
 Android APK and Android App Bundle (AAB).
 
 :::tip[Build in Flet Studio]
-Don't want to set up the Android SDK? [Flet Studio](../studio/publishing/android.md)
+Don't want to set up the Android SDK? [Flet Studio](../../studio/publishing/android.md)
 builds APKs and app bundles in the cloud and publishes them to Google Play.
 :::
 
 :::tip[Info]
 This guide provides detailed Android-specific information.
-Complementary and more general information is available [here](index.md).
+Complementary and more general information is available [here](../index.md).
 :::
 
 ## Prerequisites
@@ -27,7 +27,7 @@ Complementary and more general information is available [here](index.md).
 The build process requires both **Java** (JDK 21) and the **Android SDK**.
 
 If either component is missing or an incompatible version is detected, the required tools will be
-**automatically installed** during the first run of the [`flet build`](../cli/flet-build.md) command.
+**automatically installed** during the first run of the [`flet build`](../../cli/flet-build.md) command.
 
 - The JDK is installed in `$HOME/java/<version>` (for example, `21.0.13.1+2`).
 - If [**Android Studio**](https://developer.android.com/studio) is installed, Flet CLI will use its SDK:
@@ -47,7 +47,7 @@ are packages that are partially written in C, Rust, or other languages producing
 Example packages are `numpy`, `cryptography`, or `pydantic-core`.
 
 Make sure all non-pure (binary) packages used in your Flet app have
-[pre-built wheels for Android](../reference/binary-packages-android-ios.md).
+[pre-built wheels for Android](../../reference/binary-packages-android-ios.md).
 
 ## `flet build apk`
 
@@ -86,14 +86,14 @@ requires distributing the correct APK for each device.
 #### Supported target architectures
 
 The following target architectures are supported, for every
-[bundled Python version](index.md#choosing-a-python-version):
+[bundled Python version](../index.md#choosing-a-python-version):
 
 - [`arm64-v8a`](https://developer.android.com/ndk/guides/abis#arm64-v8a) (64-bit)
 - [`x86_64`](https://developer.android.com/ndk/guides/abis#x86-64) (64-bit)
 - [`armeabi-v7a`](https://developer.android.com/ndk/guides/abis#v7a) (32-bit)
 
 The 32-bit `x86` ABI is not supported — specifying it fails the build since Flet 0.86.0
-(see the [migration guide](../updates/breaking-changes/v0-86-0/android-x86-arch-removed.md)).
+(see the [migration guide](../../updates/breaking-changes/v0-86-0/android-x86-arch-removed.md)).
 
 :::note
 Flet bundles [its own CPython builds](https://github.com/flet-dev/python-build) for
@@ -107,13 +107,13 @@ supported architectures.
 
 Its value is determined in the following order of precedence:
 
-1. [`--split-per-abi`](../cli/flet-build.md#--split-per-abi)
+1. [`--split-per-abi`](../../cli/flet-build.md#--split-per-abi)
 2. `[tool.flet.android].split_per_abi`
 3. `false`
 
 When enabled, one APK is produced per ABI — by default, one for each
 architecture the bundled Python version supports (see above). These can be
-customized by setting [`target architectures`](index.md#target-architecture).
+customized by setting [`target architectures`](../index.md#target-architecture).
 
 #### Example
 
@@ -145,7 +145,7 @@ It is recommended to use this AAB format (instead of [APK](#flet-build-apk)) for
 Google Play Store due to its optimized app size.
 
 If you need to limit the ABIs included in the bundle, use
-[`--arch`](index.md#target-architecture) / `[tool.flet.android].target_arch`
+[`--arch`](../index.md#target-architecture) / `[tool.flet.android].target_arch`
 while `split_per_abi` is `false`.
 
 ## Native library packaging (modern vs legacy)
@@ -245,7 +245,7 @@ stored and loaded; it does not make an incompatible library usable.
 
 Its value is determined in the following order of precedence:
 
-1. [`--android-legacy-packaging`](../cli/flet-build.md#--android-legacy-packaging) /
+1. [`--android-legacy-packaging`](../../cli/flet-build.md#--android-legacy-packaging) /
    `--no-android-legacy-packaging`
 2. `[tool.flet.android].legacy_packaging`
 3. `false` (modern packaging)
@@ -268,7 +268,7 @@ legacy_packaging = true
 <details>
 <summary>Template translation</summary>
 
-In the [`android/app/build.gradle.kts`](index.md#build-template), enabling the option adds
+In the [`android/app/build.gradle.kts`](../index.md#build-template), enabling the option adds
 `useLegacyPackaging = true` to the native-library packaging block:
 
 ```kotlin
@@ -363,9 +363,9 @@ An alias name for the key within the keystore.
 
 Its value is determined in the following order of precedence:
 
-1. [`--android-signing-key-alias`](../cli/flet-build.md#--android-signing-key-alias)
+1. [`--android-signing-key-alias`](../../cli/flet-build.md#--android-signing-key-alias)
 2. `[tool.flet.android.signing].key_alias`
-3. [`FLET_ANDROID_SIGNING_KEY_ALIAS`](../reference/environment-variables.md#flet_android_signing_key_alias)
+3. [`FLET_ANDROID_SIGNING_KEY_ALIAS`](../../reference/environment-variables.md#flet_android_signing_key_alias)
 4. `"upload"`
 
 #### Example
@@ -400,9 +400,9 @@ or `C:\Users\<user name>\upload-keystore.jks` on Windows.
 
 Its value is determined in the following order of precedence:
 
-1. [`--android-signing-key-store`](../cli/flet-build.md#--android-signing-key-store)
+1. [`--android-signing-key-store`](../../cli/flet-build.md#--android-signing-key-store)
 2. `[tool.flet.android.signing].key_store`
-3. [`FLET_ANDROID_SIGNING_KEY_STORE`](../reference/environment-variables.md#flet_android_signing_key_store)
+3. [`FLET_ANDROID_SIGNING_KEY_STORE`](../../reference/environment-variables.md#flet_android_signing_key_store)
 
 #### Example
 
@@ -432,8 +432,8 @@ A password to unlock the keystore file (can contain multiple key entries).
 
 Its value is determined in the following order of precedence:
 
-1. [`--android-signing-key-store-password`](../cli/flet-build.md#--android-signing-key-store-password)
-2. [`FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD`](../reference/environment-variables.md#flet_android_signing_key_store_password)
+1. [`--android-signing-key-store-password`](../../cli/flet-build.md#--android-signing-key-store-password)
+2. [`FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD`](../../reference/environment-variables.md#flet_android_signing_key_store_password)
 3. [key password](#key-password)
 
 #### Example
@@ -462,8 +462,8 @@ A password used to access the private key inside the keystore.
 
 Its value is determined in the following order of precedence:
 
-1. [`--android-signing-key-password`](../cli/flet-build.md#--android-signing-key-password)
-2. [`FLET_ANDROID_SIGNING_KEY_PASSWORD`](../reference/environment-variables.md#flet_android_signing_key_password)
+1. [`--android-signing-key-password`](../../cli/flet-build.md#--android-signing-key-password)
+2. [`FLET_ANDROID_SIGNING_KEY_PASSWORD`](../../reference/environment-variables.md#flet_android_signing_key_password)
 3. [key store password](#key-store-password)
 
 #### Example
@@ -494,10 +494,10 @@ is `AndroidManifest.xml`, which gets populated with the information you provide.
 ### Application attributes
 
 You can add or override attributes on the `<application>` element of the
-`AndroidManifest.xml` file in the [build template](index.md#build-template).
+`AndroidManifest.xml` file in the [build template](../index.md#build-template).
 
 Flet always sets four of them itself: `label` to the app's
-[product name](index.md#product-name), `name` to `${applicationName}`,
+[product name](../index.md#product-name), `name` to `${applicationName}`,
 `enableOnBackInvokedCallback` to `true` and `icon` to `@mipmap/ic_launcher`.
 An entry with the same name replaces Flet's value.
 
@@ -528,7 +528,7 @@ allowBackup = "false"
 <details>
 <summary>Template translation</summary>
 
-In the [`AndroidManifest.xml`](index.md#build-template),
+In the [`AndroidManifest.xml`](../index.md#build-template),
 the `pyproject.toml` example above will be translated accordingly into this:
 
 ```xml
@@ -556,12 +556,12 @@ type, content shared from other apps, and more.
 
 Links, that is `VIEW` intents with a URL, arrive in your app as routes, in
 [`page.route`][flet.Page.route], as described in
-[Deep links](../cookbook/navigation-and-routing.md#deep-links). Any other intent,
+[Deep links](../../cookbook/navigation-and-routing.md#deep-links). Any other intent,
 such as opening a file or `SEND`, must be handled by your app or one of its
 native dependencies.
 
 For a single link scheme, with an optional host, on both Android and iOS,
-[deep linking](index.md#deep-linking) is simpler.
+[deep linking](../index.md#deep-linking) is simpler.
 
 See also:
 
@@ -593,7 +593,7 @@ Values must be strings, booleans, or numbers. Booleans are written as lowercase
 `true` or `false`, and XML attribute values are escaped.
 
 Flet always declares the launcher filter that opens the app from the home
-screen, and the [deep linking](index.md#deep-linking) filter when it is set.
+screen, and the [deep linking](../index.md#deep-linking) filter when it is set.
 Your filters are added after them.
 
 #### Example
@@ -617,7 +617,7 @@ data = { mimeType = "text/plain" }
 <details>
 <summary>Template translation</summary>
 
-In [`AndroidManifest.xml`](index.md#build-template),
+In [`AndroidManifest.xml`](../index.md#build-template),
 the `pyproject.toml` example above will be translated accordingly into this:
 
 ```xml
@@ -669,9 +669,9 @@ See also:
 
 Its value is determined in the following order of precedence:
 
-1. [`--android-meta-data`](../cli/flet-build.md#--android-meta-data)
+1. [`--android-meta-data`](../../cli/flet-build.md#--android-meta-data)
 2. `[tool.flet.android.meta_data]`
-3. `io.flutter.embedding.android.EnableImpeller = "false"`, when the app is built with [`--no-impeller`](index.md#renderer).
+3. `io.flutter.embedding.android.EnableImpeller = "false"`, when the app is built with [`--no-impeller`](../index.md#renderer).
 
 #### Example
 
@@ -694,7 +694,7 @@ flet build apk \
 <details>
 <summary>Template translation</summary>
 
-In the [`AndroidManifest.xml`](index.md#build-template),
+In the [`AndroidManifest.xml`](../index.md#build-template),
 the `pyproject.toml` example above will be translated accordingly into this:
 
 ```xml
@@ -775,7 +775,7 @@ grantUriPermissions = true
 <details>
 <summary>Template translation</summary>
 
-In the [`AndroidManifest.xml`](index.md#build-template),
+In the [`AndroidManifest.xml`](../index.md#build-template),
 the `pyproject.toml` example above will be translated accordingly into this:
 
 ```xml
@@ -810,7 +810,7 @@ the `pyproject.toml` example above will be translated accordingly into this:
 ### Receivers
 
 You can declare broadcast receivers inside the `<application>` element of
-[`AndroidManifest.xml`](index.md#build-template). The receiver classes must be
+[`AndroidManifest.xml`](../index.md#build-template). The receiver classes must be
 provided by your app or one of its native dependencies.
 
 See also:
@@ -869,7 +869,7 @@ process = ":sync"
 <details>
 <summary>Template translation</summary>
 
-In [`AndroidManifest.xml`](index.md#build-template),
+In [`AndroidManifest.xml`](../index.md#build-template),
 the `pyproject.toml` example above will be translated accordingly into this:
 
 ```xml
@@ -899,7 +899,7 @@ the `pyproject.toml` example above will be translated accordingly into this:
 ### Services
 
 You can declare services inside the `<application>` element of
-[`AndroidManifest.xml`](index.md#build-template). The service classes must be
+[`AndroidManifest.xml`](../index.md#build-template). The service classes must be
 provided by your app or one of its native dependencies.
 
 See also:
@@ -967,7 +967,7 @@ foregroundServiceType = "specialUse"
 <details>
 <summary>Template translation</summary>
 
-In [`AndroidManifest.xml`](index.md#build-template),
+In [`AndroidManifest.xml`](../index.md#build-template),
 the `pyproject.toml` example above will be translated accordingly into this:
 
 ```xml
@@ -999,7 +999,7 @@ the device. To check whether another app is installed, open it, or read its
 content provider, for example a payment app or apps that handle a URL scheme
 (such as with [`UrlLauncher.can_launch_url()`][flet.UrlLauncher.can_launch_url]),
 declare it in the `<queries>` element of
-[`AndroidManifest.xml`](index.md#build-template).
+[`AndroidManifest.xml`](../index.md#build-template).
 
 See also:
 
@@ -1063,7 +1063,7 @@ data = [{ scheme = "https" }, { host = "example.com" }]
 <details>
 <summary>Template translation</summary>
 
-In [`AndroidManifest.xml`](index.md#build-template),
+In [`AndroidManifest.xml`](../index.md#build-template),
 the `pyproject.toml` example above will be translated accordingly into this:
 
 ```xml
@@ -1117,9 +1117,9 @@ See also:
 
 Its value is determined in the following order of precedence:
 
-1. [`--android-features`](../cli/flet-build.md#--android-features)
+1. [`--android-features`](../../cli/flet-build.md#--android-features)
 2. `[tool.flet.android.feature]`
-3. Values injected by [cross-platform permission bundles](index.md#permissions), if any.
+3. Values injected by [cross-platform permission bundles](../index.md#permissions), if any.
 4. defaults: `android.software.leanback=false`, `android.hardware.touchscreen=false`
 
 #### Supported value forms
@@ -1154,7 +1154,7 @@ flet build apk \
 <details>
 <summary>Template translation</summary>
 
-In the [`AndroidManifest.xml`](index.md#build-template),
+In the [`AndroidManifest.xml`](../index.md#build-template),
 the example above will be translated accordingly into this:
 
 ```xml
@@ -1171,7 +1171,7 @@ the example above will be translated accordingly into this:
 
 ### Permissions
 
-Use cross-platform permissions from [Permissions](index.md#permissions) when possible,
+Use cross-platform permissions from [Permissions](../index.md#permissions) when possible,
 and add Android-specific permissions or features here.
 
 :::danger[Declare only what you use]
@@ -1182,9 +1182,9 @@ rejects apps targeting Android 13 (API 33) or higher that declare
 and a single active version code carrying them, including on internal and closed
 testing tracks, is enough to block a release.
 
-[`FilePicker`](../services/filepicker.md) uses the storage access framework and needs
+[`FilePicker`](../../services/filepicker.md) uses the storage access framework and needs
 no permission at all, and the app's own directories
-(see [`StoragePaths`](../services/storagepaths.md)) are always writable. Reach for
+(see [`StoragePaths`](../../services/storagepaths.md)) are always writable. Reach for
 `READ_MEDIA_*` or the legacy `*_EXTERNAL_STORAGE` permissions only when your app truly
 needs library-wide access, and bound the legacy ones with
 `{ maxSdkVersion = "32" }` so they are not requested on Android 13 or higher.
@@ -1199,9 +1199,9 @@ See also:
 
 Its value is determined in the following order of precedence:
 
-1. [`--android-permissions`](../cli/flet-build.md#--android-permissions)
+1. [`--android-permissions`](../../cli/flet-build.md#--android-permissions)
 2. `[tool.flet.android.permission]`
-3. Values injected by [cross-platform permission bundles](index.md#permissions), if any.
+3. Values injected by [cross-platform permission bundles](../index.md#permissions), if any.
 4. defaults: `android.permission.INTERNET=true`
 
 #### Supported value forms
@@ -1247,7 +1247,7 @@ flet build apk \
 <details>
 <summary>Template translation</summary>
 
-In the [`AndroidManifest.xml`](index.md#build-template),
+In the [`AndroidManifest.xml`](../index.md#build-template),
 the `pyproject.toml` example above will be translated accordingly into this:
 
 ```xml
@@ -1345,7 +1345,7 @@ min_sdk_version = 24
 <details>
 <summary>Template translation</summary>
 
-In the [`android/app/build.gradle.kts`](index.md#build-template),
+In the [`android/app/build.gradle.kts`](../index.md#build-template),
 the `pyproject.toml` example above will be translated accordingly into this:
 
 ```kotlin
@@ -1385,7 +1385,7 @@ target_sdk_version = 35
 <details>
 <summary>Template translation</summary>
 
-In the [`android/app/build.gradle.kts`](index.md#build-template),
+In the [`android/app/build.gradle.kts`](../index.md#build-template),
 the `pyproject.toml` example above will be translated accordingly into this:
 
 ```kotlin
@@ -1402,7 +1402,7 @@ The background color used for the Android adaptive launcher icon.
 
 This value is applied when app icons are generated for Android.
 
-Most apps do not need this key: [`icon_background`](index.md#background-colour)
+Most apps do not need this key: [`icon_background`](../index.md#background-colour)
 sets the colour behind the icon on every platform, Android included. Use this one
 only when Android should differ from the rest.
 
@@ -1410,11 +1410,11 @@ only when Android should differ from the rest.
 
 Its value is determined in the following order of precedence:
 
-1. [`--android-adaptive-icon-background`](../cli/flet-build.md#--android-adaptive-icon-background)
+1. [`--android-adaptive-icon-background`](../../cli/flet-build.md#--android-adaptive-icon-background)
 2. `[tool.flet.android].adaptive_icon_background`
 3. `[tool.flet.android].icon_background`
 4. `[tool.flet].icon_background`
-5. [Build template](index.md#build-template) default: `#ffffff`
+5. [Build template](../index.md#build-template) default: `#ffffff`
 
 #### Example
 
@@ -1435,7 +1435,7 @@ adaptive_icon_background = "#0B6BFF"
 ## Java compile options
 
 You can add or override properties in the Android `compileOptions` block of
-[`android/app/build.gradle.kts`](index.md#build-template).
+[`android/app/build.gradle.kts`](../index.md#build-template).
 
 See also:
 
@@ -1448,8 +1448,8 @@ Each property's value is determined in the following order of precedence:
 
 1. `[tool.flet.android.compile_options]`
 2. `[android.compile_options]` in the `flet-extension.toml` of the
-   [app's dependencies](index.md#app-dependencies)
-   (see [Build settings](../extend/build-settings.md))
+   [app's dependencies](../index.md#app-dependencies)
+   (see [Build settings](../../extend/build-settings.md))
 3. Flet's defaults:
 
    <AndroidCompileOptionsDefaults />
@@ -1485,7 +1485,7 @@ encoding = '"ISO-8859-1"'
 <details>
 <summary>Template translation</summary>
 
-In [`android/app/build.gradle.kts`](index.md#build-template),
+In [`android/app/build.gradle.kts`](../index.md#build-template),
 the `pyproject.toml` example above will be translated accordingly into this:
 
 <AndroidCompileOptionsExample />
@@ -1501,7 +1501,7 @@ when customizing your build template.
 ## Gradle dependencies
 
 You can add Kotlin declarations to the `dependencies` block in
-[`android/app/build.gradle.kts`](index.md#build-template).
+[`android/app/build.gradle.kts`](../index.md#build-template).
 
 See also:
 
@@ -1513,9 +1513,9 @@ Its value is determined in the following order of precedence:
 
 1. `[tool.flet.android].gradle_dependencies`
 2. `[android].gradle_dependencies` in the `flet-extension.toml` of the
-   [app's dependencies](index.md#app-dependencies), placed before yours, and left
+   [app's dependencies](../index.md#app-dependencies), placed before yours, and left
    out when yours already contain it
-   (see [Build settings](../extend/build-settings.md))
+   (see [Build settings](../../extend/build-settings.md))
 
 There are no default declarations. When neither the setting nor an extension
 provides declarations, no Gradle dependencies are added. Your declarations supplement any dependencies
@@ -1564,7 +1564,7 @@ testImplementation("junit:junit:4.13.2")
 <details>
 <summary>Template translation</summary>
 
-In [`android/app/build.gradle.kts`](index.md#build-template),
+In [`android/app/build.gradle.kts`](../index.md#build-template),
 the `gradle_dependencies` setting above will be translated accordingly into this:
 
 ```kotlin
@@ -1619,7 +1619,7 @@ A resource's name is its file name without the extension, so
 contain only lowercase letters, digits, and underscores, and must start with a
 letter. Hidden files, such as `.DS_Store`, are ignored.
 
-The files are copied into the [generated project](index.md#build-template) on every build. A file removed
+The files are copied into the [generated project](../index.md#build-template) on every build. A file removed
 from the directory is also removed from the next build.
 
 ### Reserved names
@@ -1632,10 +1632,10 @@ define Flet's drawable `splash`. Rename such files.
 
 | Type       | Reserved names                | Generated for                                                               |
 |------------|-------------------------------|-----------------------------------------------------------------------------|
-| `drawable` | `splash`, `launch_background` | [Splash screen](index.md#splash-screen)                                     |
-| `drawable` | `android12splash`             | [Android 12 splash icon](index.md#android-12-splash-icon)                   |
-| `drawable` | `ic_launcher_foreground`      | [App icon](index.md#icons), as the adaptive icon's foreground               |
-| `mipmap`   | `ic_launcher`                 | [App icon](index.md#icons)                                                  |
+| `drawable` | `splash`, `launch_background` | [Splash screen](../index.md#splash-screen)                                     |
+| `drawable` | `android12splash`             | [Android 12 splash icon](../index.md#android-12-splash-icon)                   |
+| `drawable` | `ic_launcher_foreground`      | [App icon](../index.md#icons), as the adaptive icon's foreground               |
+| `mipmap`   | `ic_launcher`                 | [App icon](../index.md#icons)                                                  |
 | `raw`      | `flet_res_keep`               | [Keeping resources in release builds](#keeping-resources-in-release-builds) |
 | `xml`      | `provider_paths`              | Flet's built-in [file provider](#providers)                                 |
 
@@ -1653,9 +1653,9 @@ names both files. The reserved names are:
 - the color `ic_launcher_background`, for the
   [adaptive icon background](#adaptive-icon-background);
 - the color `flet_splash_background`, for the
-  [splash background colors](index.md#splash-background-colors);
+  [splash background colors](../index.md#splash-background-colors);
 - the styles `LaunchTheme` and `NormalTheme`, for the
-  [splash screen](index.md#splash-screen) and the app's window.
+  [splash screen](../index.md#splash-screen) and the app's window.
 
 ### Keeping resources in release builds
 
@@ -1692,7 +1692,7 @@ res_dir = "android_res"
 </Tabs>
 
 The app can then refer to them by name, for example with the
-[notifications extension](../services/notifications/index.md):
+[notifications extension](../../services/notifications/index.md):
 
 ```python
 import flet_notifications as ftn
@@ -1798,7 +1798,7 @@ proguard_rules = [
 <details>
 <summary>Template translation</summary>
 
-In [`android/app/proguard-rules.pro`](index.md#build-template), the `pyproject.toml` example above
+In [`android/app/proguard-rules.pro`](../index.md#build-template), the `pyproject.toml` example above
 will be translated accordingly into this:
 
 ```
@@ -1850,7 +1850,7 @@ it can be added to the known packages list.
 
 ### Resolution order
 
-1. [`--android-extract-packages`](../cli/flet-build.md#--android-extract-packages)
+1. [`--android-extract-packages`](../../cli/flet-build.md#--android-extract-packages)
 2. `[tool.flet.android].extract_packages`
 3. `[tool.flet].extract_packages`
 
@@ -1935,7 +1935,7 @@ adb pull /data/user/0/<applicationId>/cache/console.log
 Prefer logcat — it needs no root and works on physical devices unchanged.
 
 To read the same output from *inside* your app — or to show it on screen — see
-[Console output](index.md#console-output).
+[Console output](../index.md#console-output).
 
 ## ADB Tips
 

@@ -63,9 +63,9 @@ and foreground services (see [`start_foreground_service()`][flet_notifications.N
 
 See also:
 
-- [Android publishing guide](../../publish/android.md)
-- [Android permissions](../../publish/android.md#permissions)
-- [Android Resources](../../publish/android.md#resources)
+- [Android publishing guide](../../publish/android/index.md)
+- [Android permissions](../../publish/android/index.md#permissions)
+- [Android Resources](../../publish/android/index.md#resources)
 
 ### Windows
 

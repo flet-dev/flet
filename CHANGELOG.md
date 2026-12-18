@@ -61,6 +61,7 @@
 * Desktop WebAuth uses a free ephemeral loopback port by default (`loopback_port` pins one), accepts only callbacks matching the redirect URL and expected parameters, and supports cancellation and stable `ft.WebAuthError.code` values. When the sign-in returns, the app window comes back in front of the browser. The browser tab a desktop sign-in returns to shows how it went: `WebAuthSession.finish(html=...)` or `finish(url=...)` answers it after the code exchange, and `page.login()` shows "You're signed in", `complete_page_html`, or "Sign-in didn't finish" ([#7133](https://github.com/flet-dev/flet/pull/7133), [#7184](https://github.com/flet-dev/flet/pull/7184)) by @gopalparashar421.
 * Control properties can hold a `set` or `frozenset`, sent to the client as a sorted list; a value the client sends back for a field typed as a set becomes a set ([#7185](https://github.com/flet-dev/flet/pull/7185)) by @ndonkoHenri.
 * `flet create --template extension` names the control without the project's `flet-` prefix, such as `CardSwiper` for `flet-card-swiper`, keeps the prefix when the rest doesn't start with a letter, such as `Flet3dViewer` for `flet-3d-viewer`, and prints the commands that build and run the example app by @ndonkoHenri.
+* `flet --version --json` includes `python_build`, the date of the python-build release whose Python runtimes `flet build` uses ([#7134](https://github.com/flet-dev/flet/issues/7134), [#7207](https://github.com/flet-dev/flet/pull/7207)) by @ndonkoHenri.
 
 ### Deprecations
 
@@ -69,6 +70,7 @@
 
 ### Bug fixes
 
+* Fix `flet build` failing with "could not find package sky_engine" when the Flutter SDK is a fresh git clone, such as F-Droid's, that no `flutter` command has prepared yet ([#7134](https://github.com/flet-dev/flet/issues/7134), [#7207](https://github.com/flet-dev/flet/pull/7207)) by @ndonkoHenri.
 * Fix the Windows desktop client, and Windows apps built with `flet-notifications`, failing to start with "icu.dll was not found" on Windows 10 1709 to 1809, Windows Server 2019 and Windows 10 LTSC 2019 ([#7193](https://github.com/flet-dev/flet/issues/7193)) by @ndonkoHenri.
 * Fix Back leaving an app on its loading screen when two views on the stack have the same `route`, as when a tab root's component also serves a child route: popping the top view hid every view with its route, and the view the app showed next stayed hidden. Now only the popped view is hidden, and `ViewPopEvent.view` is the top-most view with the route ([#7221](https://github.com/flet-dev/flet/pull/7221)) by @FeodorFitsner.
 * Fix a `Rive` control on the web downloading the Rive engine (`rive_native.js` and `rive_native.wasm`) from cdn.jsdelivr.net, including with `no_cdn=True`: web apps run with `flet run --web`, FastAPI or `flet publish`, and apps built with `flet build web`, now always load it from the app's own server ([#7071](https://github.com/flet-dev/flet/issues/7071)) by @WillyOwl.
@@ -111,6 +113,7 @@
 * Add a [Linux system libraries](https://flet.dev/docs/reference/linux-system-libraries) page listing the packages each extension needs to build and run on Linux, and the ones the full desktop client needs on each distribution ([#6530](https://github.com/flet-dev/flet/issues/6530), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 * Rewrite the [Create an extension](https://flet.dev/docs/extend/user-extensions) tutorial around a new example, a travel picker that wraps `flutter_card_swiper`, with properties, an event and methods, by @ndonkoHenri.
 * Add an installer package (`.pkg`) option to [Distributing](https://flet.dev/docs/publish/macos#distributing) a macOS app: build, sign, notarize and check a package that installs the app into Applications ([#7192](https://github.com/flet-dev/flet/pull/7192)) by @ndonkoHenri.
+* Add a [Publishing to F-Droid](https://flet.dev/docs/publish/android/f-droid) page with a build recipe that compiles the Python runtime from source, as F-Droid requires ([#7134](https://github.com/flet-dev/flet/issues/7134), [#7207](https://github.com/flet-dev/flet/pull/7207)) by @ndonkoHenri.
 
 ## 1.1.4
 

@@ -24,7 +24,7 @@ see [`flet pack`](using-pyinstaller.md).
 
 Use the following matrix to determine on which OS `flet build` can be run in order to target each platform:
 
-| Run on | [apk/aab](./android.md) | [ipa/ios-simulator](./ios.md) | [macos](./macos.md) | [linux](./linux.md) | [windows](./windows.md) | [web](./web/index.md) |
+| Run on | [apk/aab](./android/index.md) | [ipa/ios-simulator](./ios.md) | [macos](./macos.md) | [linux](./linux.md) | [windows](./windows.md) | [web](./web/index.md) |
 |--------|---------|-------------------|-------|-------|---------|-----|
 | macOS  | ✅      | ✅                | ✅    |       |         | ✅  |
 | Windows| ✅      |                   |       | ✅ (WSL) | ✅   | ✅  |
@@ -476,7 +476,7 @@ artifact = "My Awesome App"
 ### Organization name
 
 :::note[Platform support]
-[Android](android.md), [iOS](ios.md),
+[Android](android/index.md), [iOS](ios.md),
 [macOS](macos.md), and [Linux](linux.md) only.
 :::
 
@@ -512,7 +512,7 @@ org = "com.mycompany"
 ### Bundle ID
 
 :::note[Platform support]
-[Android](android.md), [iOS](ios.md),
+[Android](android/index.md), [iOS](ios.md),
 [macOS](macos.md), and [Linux](linux.md) only.
 :::
 
@@ -808,7 +808,7 @@ dependencies = [
 ### Source packages
 
 :::note[Platform support]
-[Android](android.md), [iOS](ios.md), and [Web](web/static-website/index.md#flet-build-web) only.
+[Android](android/index.md), [iOS](ios.md), and [Web](web/static-website/index.md#flet-build-web) only.
 :::
 
 By default, packaging for mobile and web only installs binary wheels. Use source packages
@@ -832,7 +832,7 @@ Such a package needs a wheel built for the target platform: see the
 :::
 
 On desktop targets, source installs are already allowed, so this setting is mainly useful for
-[Android](android.md), [iOS](ios.md), and [Web](web/static-website/index.md#flet-build-web)
+[Android](android/index.md), [iOS](ios.md), and [Web](web/static-website/index.md#flet-build-web)
 (`flet build web` only — [not `flet publish`](web/static-website/index.md#sdist-only-dependencies)).
 
 #### Resolution order
@@ -913,7 +913,7 @@ icon_background = "#000000"
 ```
 
 On Android, an explicit
-[`adaptive_icon_background`](android.md#adaptive-icon-background) takes precedence
+[`adaptive_icon_background`](android/index.md#adaptive-icon-background) takes precedence
 over `icon_background`. To show the background colour, keep your source artwork
 transparent; a fully opaque image covers it.
 
@@ -1065,7 +1065,7 @@ The faded area outside the circle may be hidden by the launcher's shape.
 ### Splash screen
 
 :::note[Platform support]
-[Android](android.md), [iOS](ios.md), and
+[Android](android/index.md), [iOS](ios.md), and
 [Web](web/static-website/index.md#flet-build-web) only.
 :::
 
@@ -1397,7 +1397,7 @@ hide_window_on_start = true
 ### Renderer
 
 :::note[Platform support]
-[macOS](macos.md), [Windows](windows.md), [Linux](linux.md) and [Android](android.md).
+[macOS](macos.md), [Windows](windows.md), [Linux](linux.md) and [Android](android/index.md).
 iOS apps always render with Impeller, and web apps with Skia.
 :::
 
@@ -1426,7 +1426,7 @@ Its value is determined in the following order of precedence:
 
 On macOS, `--no-impeller` sets `FLTEnableImpeller` to `false` in the app's
 [Info.plist](macos.md#infoplist), and on Android it adds the
-`io.flutter.embedding.android.EnableImpeller` [meta-data](android.md#meta-data)
+`io.flutter.embedding.android.EnableImpeller` [meta-data](android/index.md#meta-data)
 with the value `false`. An entry for the same key under
 `[tool.flet.macos.info]` or `[tool.flet.android.meta_data]` takes precedence.
 
@@ -1453,7 +1453,7 @@ impeller = false
 ### Deep linking
 
 :::note[Platform support]
-[Android](android.md) and [iOS](ios.md) only.
+[Android](android/index.md) and [iOS](ios.md) only.
 :::
 
 [Deep linking](https://en.wikipedia.org/wiki/Mobile_deep_linking) allows users
@@ -1475,7 +1475,7 @@ part of the route. See [Deep links](../cookbook/navigation-and-routing.md#deep-l
 for handling it in the app.
 
 On Android, more filters, such as several schemes, paths or verified App Links,
-can be added with [activity intent filters](android.md#activity-intent-filters).
+can be added with [activity intent filters](android/index.md#activity-intent-filters).
 
 On iOS, `https` links open the app only as
 [Universal Links](https://developer.apple.com/ios/universal-links/), which also
@@ -1524,7 +1524,7 @@ host = "pay"                # optional
 <details>
 <summary>Template translation</summary>
 
-In the Android [`AndroidManifest.xml`](android.md#android-manifest),
+In the Android [`AndroidManifest.xml`](android/index.md#android-manifest),
 the example above will be translated accordingly into this:
 
 ```xml
@@ -1633,7 +1633,7 @@ Auth0 Native + PKCE walkthrough:
 ### Target Architecture
 
 :::note[Platform support]
-[Android](android.md) and [macOS](macos.md) only.
+[Android](android/index.md) and [macOS](macos.md) only.
 :::
 
 A target platform can have different CPU architectures,
@@ -1644,7 +1644,7 @@ This is useful for reducing the size of the resulting binary or package,
 or for targeting specific devices.
 
 For more/complementary information, see the specific platform guides:
-[Android](android.md#supported-target-architectures), [macOS](macos.md#target-architecture).
+[Android](android/index.md#supported-target-architectures), [macOS](macos.md#target-architecture).
 
 #### Resolution order
 
@@ -1836,14 +1836,14 @@ package_files = ["**/*.pyi"]
 ### Permissions
 
 :::note[Platform support]
-[Android](android.md), [iOS](ios.md), and [macOS](macos.md) only.
+[Android](android/index.md), [iOS](ios.md), and [macOS](macos.md) only.
 :::
 
 `flet build` allows granular control over permissions, features, and entitlements
 embedded into `AndroidManifest.xml`, `Info.plist` and `.entitlements` files.
 
 See platform guides for setting specific [iOS](ios.md#permissions),
-[Android](android.md#permissions) and [macOS](macos.md) permissions.
+[Android](android/index.md#permissions) and [macOS](macos.md) permissions.
 
 #### Predefined cross-platform permission bundles
 
@@ -2131,7 +2131,7 @@ in development runs, output stays in your terminal.
 
 On Android, iOS and macOS the same output also goes to the platform log, which is usually
 the easier way to read it from your development machine — see "Reading your app's output"
-for [Android](android.md#reading-your-apps-output), [iOS](ios.md#reading-your-apps-output)
+for [Android](android/index.md#reading-your-apps-output), [iOS](ios.md#reading-your-apps-output)
 and [macOS](macos.md#reading-your-apps-output). This section is about reaching it from
 *inside* your app instead.
 

@@ -47,7 +47,9 @@ docs:
     Flet MCP server: cookbook/flet-mcp.md
   Publishing Flet app:
     _index: publish/index.md
-    Android: publish/android.md
+    Android:
+      _index: publish/android/index.md
+      F-Droid: publish/android/f-droid.md
     iOS: publish/ios.md
     Linux: publish/linux.md
     macOS: publish/macos.md

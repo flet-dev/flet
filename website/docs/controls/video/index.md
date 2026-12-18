@@ -87,7 +87,7 @@ Use [`PermissionHandler`](../../services/permissionhandler/index.md) to **reques
 
 See also:
 
-- [setting Android permissions](../../publish/android.md#permissions)
+- [setting Android permissions](../../publish/android/index.md#permissions)
 
 ### Linux
 
