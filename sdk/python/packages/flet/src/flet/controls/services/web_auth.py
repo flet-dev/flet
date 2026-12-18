@@ -132,9 +132,9 @@ class WebAuthSession:
 
         Returns:
             The full callback URL including query string
-            (e.g. `com.example.app.auth://oauth_callback?code=...&state=...`,
-            `https://app.example/web_auth_callback.html?code=...`, or
-            `http://127.0.0.1:<port>/oauth_callback?code=...`).
+                (e.g. `com.example.app.auth://oauth_callback?code=...&state=...`,
+                `https://app.example/web_auth_callback.html?code=...`, or
+                `http://127.0.0.1:<port>/oauth_callback?code=...`).
 
         Raises:
             WebAuthError: If the session was already used, was cancelled

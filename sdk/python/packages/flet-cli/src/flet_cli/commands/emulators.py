@@ -338,7 +338,7 @@ class Command(BaseFlutterCommand):
 
         Returns:
             A list of dictionaries with emulator metadata fields:
-            `id`, `name`, `platform`, `platform_label`, and `manufacturer`.
+                `id`, `name`, `platform`, `platform_label`, and `manufacturer`.
         """
 
         emulators = []
