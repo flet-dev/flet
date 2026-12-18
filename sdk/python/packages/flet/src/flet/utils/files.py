@@ -61,22 +61,117 @@ def _split_archive_path(name, *, allow_parent=False):
     return parts
 
 
-def _resolve_archive_path(parts, symlinks, *, follow_last=True):
+def _swap_ascii_case(name):
+    """Swaps ASCII letter case in `name`, leaving other characters unchanged."""
+    return "".join(
+        ch.swapcase() if ch.isascii() and ch.isalpha() else ch for ch in name
+    )
+
+
+def _is_case_insensitive_dir(path):
+    """
+    Checks whether an existing non-empty directory `path` is case-insensitive.
+
+    Args:
+        path: Real path of the directory to inspect.
+
+    Returns:
+        `True` if `path` exists, is non-empty, and resolves ASCII case variants
+            to the same directory entry, otherwise `False`.
+    """
+    empty = True
+    try:
+        with os.scandir(path) as entries:
+            for idx, entry in enumerate(entries):
+                empty = False
+                if idx >= 32:
+                    break
+                swapped = _swap_ascii_case(entry.name)
+                if swapped != entry.name:
+                    try:
+                        st = os.lstat(entry.path)
+                    except OSError:
+                        continue
+                    if not (stat.S_ISDIR(st.st_mode) or st.st_nlink == 1):
+                        continue
+                    try:
+                        return os.path.samestat(
+                            st, os.lstat(os.path.join(path, swapped))
+                        )
+                    except OSError:
+                        return False
+    except OSError:
+        return False
+
+    if empty:
+        return False
+
+    cur = path
+    while True:
+        parent, name = os.path.split(cur)
+        if not name or parent == cur:
+            return os.path.normcase("A") == os.path.normcase("a")
+        swapped = _swap_ascii_case(name)
+        if swapped != name:
+            try:
+                return os.path.samestat(
+                    os.lstat(cur), os.lstat(os.path.join(parent, swapped))
+                )
+            except OSError:
+                return False
+        cur = parent
+
+
+def _is_existing_link(dest_root, cur):
+    """
+    Checks whether an existing path `cur` under `dest_root` is a link.
+
+    Args:
+        dest_root: Real path of the extraction root directory.
+        cur: Candidate path under `dest_root`.
+
+    Returns:
+        `True` if `cur` is a symlink, junction, Windows reparse point, or
+            resolves outside `dest_root`, otherwise `False`.
+    """
+    is_junction = getattr(os.path, "isjunction", None)
+    reparse_flag = (
+        getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0) if is_junction is None else 0
+    )
+    if os.path.islink(cur) or (is_junction is not None and is_junction(cur)):
+        return True
+    if not os.path.lexists(cur):
+        return False
+    if reparse_flag and (
+        getattr(os.lstat(cur), "st_file_attributes", 0) & reparse_flag
+    ):
+        return True
+    return not is_within_directory(dest_root, cur)
+
+
+def _resolve_archive_path(parts, symlinks, *, follow_last=True, dest_root=None):
     """
     Resolves an archive path through the symlinks extracted before it.
 
     It walks `parts` as the OS would once the archive is extracted, replacing
-    each symlink by its target, relative to the symlink's own directory.
+    each symlink by its target, relative to the symlink's own directory. When
+    `dest_root` is given, every prefix visited on the way (including prefixes
+    reached through archive links) is checked for pre-existing destination
+    links before any `..` component can remove it.
 
     Args:
         parts: Path components, relative to the extraction root.
         symlinks: Resolved symlink location to target components, for the
             symlinks extracted so far.
         follow_last: Whether to follow a symlink in the last component.
+        dest_root: Optional real path of the destination directory; when given,
+            existing destination links along any visited prefix cause resolution
+            to fail.
 
     Returns:
         The resolved components, or `None` if the path leaves the extraction
-            root or follows more than `_MAX_SYMLINK_HOPS` symlinks.
+            root, visits a pre-existing destination link, or follows more than
+            `_MAX_SYMLINK_HOPS` symlinks.
     """
     resolved = []
     pending = collections.deque(parts)
@@ -89,6 +184,10 @@ def _resolve_archive_path(parts, symlinks, *, follow_last=True):
             resolved.pop()
             continue
         resolved.append(part)
+        if dest_root is not None and _is_existing_link(
+            dest_root, os.path.join(dest_root, *resolved)
+        ):
+            return None
         if not pending and not follow_last:
             break
         target = symlinks.get(tuple(resolved))
@@ -114,22 +213,12 @@ def _has_existing_link_on_path(dest_root, parts):
             `dest_root`, otherwise `False`.
     """
     cur = dest_root
-    is_junction = getattr(os.path, "isjunction", None)
-    reparse_flag = (
-        getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0) if is_junction is None else 0
-    )
     for part in parts:
         cur = os.path.join(cur, part)
-        if os.path.islink(cur) or (is_junction is not None and is_junction(cur)):
+        if _is_existing_link(dest_root, cur):
             return True
         if not os.path.lexists(cur):
             break
-        if reparse_flag and (
-            getattr(os.lstat(cur), "st_file_attributes", 0) & reparse_flag
-        ):
-            return True
-        if not is_within_directory(dest_root, cur):
-            return True
     return False
 
 
@@ -173,10 +262,8 @@ def _check_tar_members(members, *, fold_case, dest_root=None):
 
         # A file is written through a symlink at its own path, and a hardlink
         # that can't be created is extracted as such a file.
-        resolved = _resolve_archive_path(parts, symlinks)
-        if resolved is None or (
-            dest_root is not None and _has_existing_link_on_path(dest_root, resolved)
-        ):
+        resolved = _resolve_archive_path(parts, symlinks, dest_root=dest_root)
+        if resolved is None:
             raise unsafe(member)
         if member.isreg():
             regular_files.add(resolved)
@@ -184,7 +271,7 @@ def _check_tar_members(members, *, fold_case, dest_root=None):
         if member.isdir():
             continue
 
-        parent = _resolve_archive_path(parts[:-1], symlinks)
+        parent = _resolve_archive_path(parts[:-1], symlinks, dest_root=dest_root)
         if parent is None:
             raise unsafe(member)
         location = (*parent, parts[-1])
@@ -194,12 +281,11 @@ def _check_tar_members(members, *, fold_case, dest_root=None):
             target_resolved = (
                 None
                 if target is None
-                else _resolve_archive_path((*parent, *target), symlinks)
+                else _resolve_archive_path(
+                    (*parent, *target), symlinks, dest_root=dest_root
+                )
             )
-            if target_resolved is None or (
-                dest_root is not None
-                and _has_existing_link_on_path(dest_root, target_resolved)
-            ):
+            if target_resolved is None:
                 raise unsafe(member)
             symlinks[location] = target
             regular_files.discard(location)
@@ -210,8 +296,12 @@ def _check_tar_members(members, *, fold_case, dest_root=None):
             target = split(member.linkname)
             if not target:
                 raise unsafe(member)
-            target_raw = _resolve_archive_path(target, symlinks, follow_last=False)
-            target_resolved = _resolve_archive_path(target, symlinks)
+            target_raw = _resolve_archive_path(
+                target, symlinks, follow_last=False, dest_root=dest_root
+            )
+            target_resolved = _resolve_archive_path(
+                target, symlinks, dest_root=dest_root
+            )
             if (
                 target_raw is None
                 or target_resolved is None
@@ -219,21 +309,16 @@ def _check_tar_members(members, *, fold_case, dest_root=None):
                 or target_resolved not in regular_files
             ):
                 raise unsafe(member)
-            if dest_root is not None and (
-                _has_existing_link_on_path(dest_root, target)
-                or _has_existing_link_on_path(dest_root, target_resolved)
-            ):
-                raise unsafe(member)
             regular_files.add(resolved)
 
     # Recheck every symlink once the full symlink graph is known so forward
-    # references and multi-link cycles are rejected before extraction.
+    # references, multi-link cycles, and pre-existing links reached through
+    # archive symlinks are rejected before extraction.
     for member, parent, target in symlink_entries:
-        target_resolved = _resolve_archive_path((*parent, *target), symlinks)
-        if target_resolved is None or (
-            dest_root is not None
-            and _has_existing_link_on_path(dest_root, target_resolved)
-        ):
+        target_resolved = _resolve_archive_path(
+            (*parent, *target), symlinks, dest_root=dest_root
+        )
+        if target_resolved is None:
             raise unsafe(member)
 
 
@@ -276,11 +361,12 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
     """
     members = list(members) if members is not None else tar.getmembers()
     dest_root = os.path.realpath(path)
+    case_insensitive_dest = _is_case_insensitive_dir(dest_root)
     for fold_case in (False, True):
         _check_tar_members(
             members,
             fold_case=fold_case,
-            dest_root=None if fold_case else dest_root,
+            dest_root=dest_root if (not fold_case or case_insensitive_dest) else None,
         )
 
     try:
@@ -296,9 +382,9 @@ def safe_zip_extractall(zf, path="."):
     Extracts a zip archive after validating member paths.
 
     Every member name (including its raw `orig_filename`) must be relative,
-    without a drive, a NUL byte or a `..` component, `/` and `\\` both counting
-    as separators, and must not traverse a pre-existing link in `path`. Nothing
-    is written if a check fails.
+    without a drive, a NUL byte, a backslash, or a `..` component, and must
+    not traverse a pre-existing link in `path`. Nothing is written if a check
+    fails.
 
     Args:
         zf: Open `zipfile.ZipFile` object.
@@ -310,8 +396,8 @@ def safe_zip_extractall(zf, path="."):
     dest_root = os.path.realpath(path)
     for info in zf.infolist():
         orig_name = info.orig_filename
-        orig_parts = _split_archive_path(orig_name.replace("\\", "/"))
-        parts = _split_archive_path(info.filename.replace("\\", "/"))
+        orig_parts = _split_archive_path(orig_name)
+        parts = _split_archive_path(info.filename)
         if (
             orig_parts is None
             or parts is None

@@ -391,6 +391,76 @@ class TestSafeTarExtractall:
         assert not (dest / "benign.txt").exists()
         assert secret.read_bytes() == b"orig"
 
+    @pytest.mark.parametrize(
+        ("link_setup", "entries"),
+        [
+            pytest.param(
+                ("docs", "shared/docs"),
+                [_symlink("link", "docs/../notes")],
+                id="direct-parent-over-existing-link",
+            ),
+            pytest.param(
+                ("sub/docs", "shared/docs"),
+                [
+                    _symlink("alias", "sub"),
+                    _symlink("link", "alias/docs/../notes"),
+                ],
+                id="archive-link-then-existing-link-parent",
+            ),
+            pytest.param(
+                ("sub/docs", "shared/docs"),
+                [
+                    _symlink("link", "alias/docs/../notes"),
+                    _symlink("alias", "sub"),
+                ],
+                id="forward-ref-archive-link-to-existing-link-parent",
+            ),
+        ],
+    )
+    def test_rejects_symlink_target_parent_over_preexisting_internal_link(
+        self, tmp_path, link_setup, entries
+    ):
+        """Existing links in a symlink target reject before `..` collapses them."""
+        dest = tmp_path / "out"
+        link_rel, target_rel = link_setup
+        target_dir = dest / target_rel
+        target_dir.mkdir(parents=True)
+        link_path = dest / link_rel
+        link_path.parent.mkdir(parents=True, exist_ok=True)
+        link_path.symlink_to(target_dir)
+
+        with pytest.raises(RuntimeError):
+            self._extract(tmp_path, [_file("benign.txt", b"ok"), *entries])
+
+        assert not os.path.lexists(dest / "benign.txt")
+        assert not os.path.lexists(dest / "link")
+
+    def test_case_variant_alongside_preexisting_link(self, tmp_path):
+        """Distinct-case names extract on case-sensitive FS and reject otherwise."""
+        dest = tmp_path / "out"
+        target_dir = dest / "shared/docs"
+        target_dir.mkdir(parents=True)
+        (dest / "docs").symlink_to(target_dir)
+
+        if os.path.lexists(dest / "DOCS"):
+            sub_docs = dest / "Sub/Docs"
+            sub_docs.parent.mkdir(parents=True)
+            sub_docs.symlink_to(target_dir)
+            with pytest.raises(RuntimeError):
+                self._extract(
+                    tmp_path,
+                    [
+                        _file("benign.txt", b"ok"),
+                        _symlink("Alias", "Sub"),
+                        _symlink("link", "alias/docs/../notes"),
+                    ],
+                )
+            assert not os.path.lexists(dest / "benign.txt")
+            assert not os.path.lexists(dest / "link")
+        else:
+            self._extract(tmp_path, [_file("Docs/data.txt", b"ok")])
+            assert (dest / "Docs/data.txt").read_bytes() == b"ok"
+
     def test_corrupt_archive_is_not_reported_as_traversal(self, tmp_path):
         """A truncated archive raises a read error, not a traversal error."""
         arc = tmp_path / "test.tar.gz"
@@ -413,7 +483,9 @@ class TestSafeZipExtractall:
         arc = tmp_path / "test.zip"
         with zipfile.ZipFile(arc, "w") as zf:
             for name in names:
-                zf.writestr(name, "data")
+                zinfo = zipfile.ZipInfo(name)
+                zinfo.filename = name
+                zf.writestr(zinfo, "data")
         return arc
 
     def test_extracts_valid_archive(self, tmp_path):
@@ -431,6 +503,7 @@ class TestSafeZipExtractall:
             "../evil_dir/",
             "/abs.txt",
             "C:/drive.txt",
+            "folder\\notes.txt",
             "a\\..\\..\\pwn.txt",
         ],
     )
@@ -478,6 +551,25 @@ class TestSafeZipExtractall:
         (dest / "leaf.txt").symlink_to(secret)
         arc2 = self._zip(tmp_path, ["benign.txt", "leaf.txt"])
         with zipfile.ZipFile(arc2) as zf, pytest.raises(RuntimeError):
+            safe_zip_extractall(zf, dest)
+
+        assert not (dest / "benign.txt").exists()
+        assert secret.read_text() == "orig"
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="needs symlink privileges")
+    def test_rejects_backslash_entry_matching_preexisting_literal_symlink(
+        self, tmp_path
+    ):
+        """A POSIX backslash entry matching a pre-existing symlink rejects upfront."""
+        dest = tmp_path / "out"
+        shared = dest / "shared"
+        shared.mkdir(parents=True)
+        secret = shared / "notes.txt"
+        secret.write_text("orig")
+        (dest / "folder\\notes.txt").symlink_to(secret)
+
+        arc = self._zip(tmp_path, ["benign.txt", "folder\\notes.txt"])
+        with zipfile.ZipFile(arc) as zf, pytest.raises(RuntimeError):
             safe_zip_extractall(zf, dest)
 
         assert not (dest / "benign.txt").exists()
