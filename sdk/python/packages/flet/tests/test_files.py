@@ -291,6 +291,41 @@ class TestSafeTarExtractall:
                 [_symlink("Up", "."), _symlink("l", "up/../escaped.txt")],
                 id="symlink-in-other-case",
             ),
+            pytest.param(
+                [
+                    _dir("a/b/c"),
+                    _symlink("a/b/c/top", "../../.."),
+                    _symlink("l", "a/b/c/top/../escaped.txt"),
+                ],
+                id="parent-after-symlink-in-target",
+            ),
+            pytest.param(
+                [
+                    _dir("a/b/c"),
+                    _symlink("a/b/c/top", "../../.."),
+                    _symlink("l", "a/b/c/top/../escaped"),
+                    _file("l/pwn.txt"),
+                ],
+                id="parent-after-symlink-in-member-path",
+            ),
+            pytest.param(
+                [
+                    _dir("sub/docs"),
+                    _symlink("sub/docs/up", "../.."),
+                    _symlink("alias", "sub"),
+                    _symlink("l", "alias/docs/up/../escaped.txt"),
+                ],
+                id="parent-after-symlink-reached-through-symlink",
+            ),
+            pytest.param(
+                [
+                    _dir("sub/docs"),
+                    _symlink("l", "alias/docs/up/../escaped.txt"),
+                    _symlink("sub/docs/up", "../.."),
+                    _symlink("alias", "sub"),
+                ],
+                id="parent-after-forward-reference-symlinks",
+            ),
             pytest.param([_hardlink("hard", "../escaped.txt")], id="hardlink-escape"),
             pytest.param(
                 [_symlink("s", "a"), _hardlink("hard", "s")], id="hardlink-to-symlink"
@@ -362,104 +397,64 @@ class TestSafeTarExtractall:
             )
         assert list((tmp_path / "out").iterdir()) == []
 
-    def test_rejects_preexisting_destination_symlink_without_writing(self, tmp_path):
-        """Pre-existing directory or leaf symlinks in destination reject upfront."""
-        outside = tmp_path / "outside"
-        outside.mkdir()
+    def test_extracts_into_missing_destination(self, tmp_path):
+        """A destination that doesn't exist yet is created."""
+        arc = tmp_path / "test.tar"
+        _make_tar(arc, [_file("pkg/hello.txt", b"ok")])
+        with tarfile.open(arc) as tf:
+            safe_tar_extractall(tf, tmp_path / "new")
+
+        assert (tmp_path / "new/pkg/hello.txt").read_bytes() == b"ok"
+
+    def test_rejects_non_empty_destination_without_writing(self, tmp_path):
+        """A destination that already holds an entry is refused."""
         dest = tmp_path / "out"
         dest.mkdir()
-        (dest / "sub").symlink_to(outside)
+        (dest / "existing.txt").write_bytes(b"orig")
 
-        with pytest.raises(RuntimeError):
+        with pytest.raises(FileExistsError):
+            self._extract(tmp_path, [_file("benign.txt", b"ok")])
+
+        assert sorted(p.name for p in dest.iterdir()) == ["existing.txt"]
+
+    def test_rejects_destination_symlink_before_parent_component(self, tmp_path):
+        """A `..` after a symlink already in the destination can't redirect writes."""
+        outside = tmp_path / "outside"
+        (outside / "deep/dir").mkdir(parents=True)
+        (outside / "deep/x").mkdir()
+        dest = tmp_path / "out"
+        dest.mkdir()
+        (dest / "docs").symlink_to(outside / "deep/dir")
+
+        with pytest.raises(FileExistsError):
             self._extract(
                 tmp_path,
-                [_file("benign.txt", b"ok"), _file("sub/pwn.txt", b"pwn")],
+                [
+                    _file("benign.txt", b"ok"),
+                    _symlink("l", "docs/../x"),
+                    _file("l/pwn.txt", b"pwn"),
+                ],
             )
 
         assert not (dest / "benign.txt").exists()
-        assert not (outside / "pwn.txt").exists()
+        assert not (dest / "l").exists()
+        assert not (outside / "deep/x/pwn.txt").exists()
 
-        secret = outside / "secret.txt"
+    def test_rejects_destination_leaf_symlink_without_writing(self, tmp_path):
+        """A symlink already in the destination can't redirect a file write."""
+        secret = tmp_path / "secret.txt"
         secret.write_bytes(b"orig")
+        dest = tmp_path / "out"
+        dest.mkdir()
         (dest / "leaf.txt").symlink_to(secret)
-        with pytest.raises(RuntimeError):
+
+        with pytest.raises(FileExistsError):
             self._extract(
-                tmp_path,
-                [_file("benign.txt", b"ok"), _file("leaf.txt", b"pwn")],
+                tmp_path, [_file("benign.txt", b"ok"), _file("leaf.txt", b"pwn")]
             )
 
         assert not (dest / "benign.txt").exists()
         assert secret.read_bytes() == b"orig"
-
-    @pytest.mark.parametrize(
-        ("link_setup", "entries"),
-        [
-            pytest.param(
-                ("docs", "shared/docs"),
-                [_symlink("link", "docs/../notes")],
-                id="direct-parent-over-existing-link",
-            ),
-            pytest.param(
-                ("sub/docs", "shared/docs"),
-                [
-                    _symlink("alias", "sub"),
-                    _symlink("link", "alias/docs/../notes"),
-                ],
-                id="archive-link-then-existing-link-parent",
-            ),
-            pytest.param(
-                ("sub/docs", "shared/docs"),
-                [
-                    _symlink("link", "alias/docs/../notes"),
-                    _symlink("alias", "sub"),
-                ],
-                id="forward-ref-archive-link-to-existing-link-parent",
-            ),
-        ],
-    )
-    def test_rejects_symlink_target_parent_over_preexisting_internal_link(
-        self, tmp_path, link_setup, entries
-    ):
-        """Existing links in a symlink target reject before `..` collapses them."""
-        dest = tmp_path / "out"
-        link_rel, target_rel = link_setup
-        target_dir = dest / target_rel
-        target_dir.mkdir(parents=True)
-        link_path = dest / link_rel
-        link_path.parent.mkdir(parents=True, exist_ok=True)
-        link_path.symlink_to(target_dir)
-
-        with pytest.raises(RuntimeError):
-            self._extract(tmp_path, [_file("benign.txt", b"ok"), *entries])
-
-        assert not os.path.lexists(dest / "benign.txt")
-        assert not os.path.lexists(dest / "link")
-
-    def test_case_variant_alongside_preexisting_link(self, tmp_path):
-        """Distinct-case names extract on case-sensitive FS and reject otherwise."""
-        dest = tmp_path / "out"
-        target_dir = dest / "shared/docs"
-        target_dir.mkdir(parents=True)
-        (dest / "docs").symlink_to(target_dir)
-
-        if os.path.lexists(dest / "DOCS"):
-            sub_docs = dest / "Sub/Docs"
-            sub_docs.parent.mkdir(parents=True)
-            sub_docs.symlink_to(target_dir)
-            with pytest.raises(RuntimeError):
-                self._extract(
-                    tmp_path,
-                    [
-                        _file("benign.txt", b"ok"),
-                        _symlink("Alias", "Sub"),
-                        _symlink("link", "alias/docs/../notes"),
-                    ],
-                )
-            assert not os.path.lexists(dest / "benign.txt")
-            assert not os.path.lexists(dest / "link")
-        else:
-            self._extract(tmp_path, [_file("Docs/data.txt", b"ok")])
-            assert (dest / "Docs/data.txt").read_bytes() == b"ok"
 
     def test_corrupt_archive_is_not_reported_as_traversal(self, tmp_path):
         """A truncated archive raises a read error, not a traversal error."""
@@ -483,9 +478,7 @@ class TestSafeZipExtractall:
         arc = tmp_path / "test.zip"
         with zipfile.ZipFile(arc, "w") as zf:
             for name in names:
-                zinfo = zipfile.ZipInfo(name)
-                zinfo.filename = name
-                zf.writestr(zinfo, "data")
+                zf.writestr(name, "data")
         return arc
 
     def test_extracts_valid_archive(self, tmp_path):
@@ -503,7 +496,6 @@ class TestSafeZipExtractall:
             "../evil_dir/",
             "/abs.txt",
             "C:/drive.txt",
-            "folder\\notes.txt",
             "a\\..\\..\\pwn.txt",
         ],
     )
@@ -530,165 +522,135 @@ class TestSafeZipExtractall:
 
         assert not dest.exists()
 
-    @pytest.mark.skipif(sys.platform == "win32", reason="needs symlink privileges")
-    def test_rejects_preexisting_destination_symlink_without_writing(self, tmp_path):
-        """Pre-existing directory or leaf symlinks in destination reject upfront."""
-        outside = tmp_path / "outside"
-        outside.mkdir()
+    def test_rejects_non_empty_destination_without_writing(self, tmp_path):
+        """A destination that already holds an entry is refused."""
         dest = tmp_path / "out"
         dest.mkdir()
-        (dest / "sub").symlink_to(outside)
+        (dest / "existing.txt").write_text("orig")
+        arc = self._zip(tmp_path, ["benign.txt"])
 
-        arc = self._zip(tmp_path, ["benign.txt", "sub/pwn.txt"])
+        with zipfile.ZipFile(arc) as zf, pytest.raises(FileExistsError):
+            safe_zip_extractall(zf, dest)
+
+        assert sorted(p.name for p in dest.iterdir()) == ["existing.txt"]
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="`\\` is a separator")
+    def test_rejects_backslash_in_name_without_writing(self, tmp_path):
+        """A `\\` in a name, a literal character outside Windows, is refused."""
+        arc = self._zip(tmp_path, ["benign.txt", "folder\\notes.txt"])
+
         with zipfile.ZipFile(arc) as zf, pytest.raises(RuntimeError):
-            safe_zip_extractall(zf, dest)
+            safe_zip_extractall(zf, tmp_path / "out")
 
-        assert not (dest / "benign.txt").exists()
-        assert not (outside / "pwn.txt").exists()
-
-        secret = outside / "secret.txt"
-        secret.write_text("orig")
-        (dest / "leaf.txt").symlink_to(secret)
-        arc2 = self._zip(tmp_path, ["benign.txt", "leaf.txt"])
-        with zipfile.ZipFile(arc2) as zf, pytest.raises(RuntimeError):
-            safe_zip_extractall(zf, dest)
-
-        assert not (dest / "benign.txt").exists()
-        assert secret.read_text() == "orig"
+        assert not (tmp_path / "out").exists()
 
     @pytest.mark.skipif(sys.platform == "win32", reason="needs symlink privileges")
-    def test_rejects_backslash_entry_matching_preexisting_literal_symlink(
+    def test_rejects_destination_symlink_at_literal_name_without_writing(
         self, tmp_path
     ):
-        """A POSIX backslash entry matching a pre-existing symlink rejects upfront."""
-        dest = tmp_path / "out"
-        shared = dest / "shared"
-        shared.mkdir(parents=True)
-        secret = shared / "notes.txt"
+        """A symlink named like a `\\` member can't redirect its write."""
+        secret = tmp_path / "secret.txt"
         secret.write_text("orig")
+        dest = tmp_path / "out"
+        dest.mkdir()
         (dest / "folder\\notes.txt").symlink_to(secret)
-
         arc = self._zip(tmp_path, ["benign.txt", "folder\\notes.txt"])
-        with zipfile.ZipFile(arc) as zf, pytest.raises(RuntimeError):
+
+        with zipfile.ZipFile(arc) as zf, pytest.raises(FileExistsError):
             safe_zip_extractall(zf, dest)
 
         assert not (dest / "benign.txt").exists()
         assert secret.read_text() == "orig"
+
+    @pytest.mark.skipif(sys.platform != "win32", reason="`\\` is a separator")
+    def test_extracts_backslash_separated_name_on_windows(self, tmp_path):
+        """On Windows, a `\\` in a name separates folders, as in `zipfile`."""
+        arc = self._zip(tmp_path, ["folder\\notes.txt"])
+
+        with zipfile.ZipFile(arc) as zf:
+            safe_zip_extractall(zf, tmp_path / "out")
+
+        assert (tmp_path / "out/folder/notes.txt").read_text() == "data"
 
     @pytest.mark.parametrize(
         "name",
         [
             "report?.txt",
-            "sub./notes.txt",
-            "sub /notes.txt",
-            "foo:bar.txt",
-            "a*b.txt",
-            "sub/.../notes.txt",
-            "sub/   /notes.txt",
+            "a:b.txt",
+            "file.txt:stream",
+            'q"<>|*.txt',
+            "notes.txt.",
+            "notes.txt ",
+            "dir./notes.txt",
+            "dir /notes.txt",
+            "dir.../",
+            "dir/   /notes.txt",
         ],
     )
-    def test_rejects_windows_sanitized_names_without_writing(self, tmp_path, name):
-        """Names that Windows `zipfile` would rewrite reject before writing."""
+    def test_rejects_name_rewritten_on_windows(self, tmp_path, name):
+        """With Windows name rewriting, a name `zipfile` would change is refused."""
         arc = self._zip(tmp_path, ["benign.txt", name])
-        dest = tmp_path / "out"
         with (
-            patch.object(files, "_is_windows_zip_target", return_value=True),
+            patch.object(files, "_ZIP_RENAMES_WINDOWS_NAMES", True),
             zipfile.ZipFile(arc) as zf,
             pytest.raises(RuntimeError),
         ):
-            safe_zip_extractall(zf, dest)
+            safe_zip_extractall(zf, tmp_path / "out")
 
-        assert not os.path.lexists(dest)
+        assert not (tmp_path / "out").exists()
+
+    @pytest.mark.parametrize(
+        "name", ["report_.txt", ".hidden", "dir.d/notes.txt", "a b/c.txt"]
+    )
+    def test_extracts_name_kept_on_windows(self, tmp_path, name):
+        """With Windows name rewriting, a name `zipfile` keeps is extracted."""
+        arc = self._zip(tmp_path, [name])
+        with (
+            patch.object(files, "_ZIP_RENAMES_WINDOWS_NAMES", True),
+            zipfile.ZipFile(arc) as zf,
+        ):
+            safe_zip_extractall(zf, tmp_path / "out")
+
+        assert (tmp_path / "out" / name).read_text() == "data"
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="`?` is a valid name here")
+    def test_extracts_name_with_windows_illegal_characters(self, tmp_path):
+        """Outside Windows, `zipfile` keeps `?` in a name, so it is extracted."""
+        arc = self._zip(tmp_path, ["report?.txt"])
+        with zipfile.ZipFile(arc) as zf:
+            safe_zip_extractall(zf, tmp_path / "out")
+
+        assert (tmp_path / "out/report?.txt").read_text() == "data"
 
     @pytest.mark.skipif(sys.platform == "win32", reason="needs symlink privileges")
-    @pytest.mark.parametrize(
-        ("entry_name", "rewritten_link"),
-        [
-            ("report?.txt", "report_.txt"),
-            ("sub./notes.txt", "sub"),
-            ("sub /notes.txt", "sub"),
-        ],
-    )
-    def test_rejects_windows_sanitized_entry_matching_preexisting_link(
-        self, tmp_path, entry_name, rewritten_link
+    def test_rejects_destination_symlink_at_rewritten_name_without_writing(
+        self, tmp_path
     ):
-        """A Windows-rewritten name matching a pre-existing link rejects upfront."""
-        dest = tmp_path / "out"
-        shared = dest / "shared"
-        shared.mkdir(parents=True)
-        secret = shared / "notes.txt"
+        """A symlink at the name Windows writes can't redirect the write."""
+        secret = tmp_path / "secret.txt"
         secret.write_text("orig")
-        link_target = shared if rewritten_link == "sub" else secret
-        (dest / rewritten_link).symlink_to(link_target)
+        dest = tmp_path / "out"
+        dest.mkdir()
+        (dest / "report_.txt").symlink_to(secret)
+        arc = self._zip(tmp_path, ["benign.txt", "report?.txt"])
 
-        arc = self._zip(tmp_path, ["benign.txt", entry_name])
         with (
-            patch.object(files, "_is_windows_zip_target", return_value=True),
+            patch.object(files, "_ZIP_RENAMES_WINDOWS_NAMES", True),
             zipfile.ZipFile(arc) as zf,
-            pytest.raises(RuntimeError),
+            pytest.raises(FileExistsError),
         ):
             safe_zip_extractall(zf, dest)
 
-        assert not os.path.lexists(dest / "benign.txt")
+        assert not (dest / "benign.txt").exists()
         assert secret.read_text() == "orig"
 
-    def test_rejects_preexisting_destination_junction_without_writing(self, tmp_path):
-        """A Windows junction in the destination rejects the zip before writing."""
-        dest = tmp_path / "out"
-        junction = dest / "sub"
-        junction.mkdir(parents=True)
-        arc = self._zip(tmp_path, ["benign.txt", "sub/pwn.txt"])
+    @pytest.mark.skipif(sys.platform != "win32", reason="Windows-only rewriting")
+    def test_rejects_rewritten_name_on_windows_without_writing(self, tmp_path):
+        """On Windows, a name `zipfile` would write as `report_.txt` is refused."""
+        arc = self._zip(tmp_path, ["benign.txt", "report?.txt"])
+        with zipfile.ZipFile(arc) as zf:
+            assert zf.extract("report?.txt", tmp_path / "plain").endswith("report_.txt")
+            with pytest.raises(RuntimeError):
+                safe_zip_extractall(zf, tmp_path / "out")
 
-        target = os.path.realpath(junction)
-        with (
-            patch.object(
-                os.path,
-                "isjunction",
-                side_effect=lambda p: os.path.realpath(p) == target,
-                create=True,
-            ),
-            zipfile.ZipFile(arc) as zf,
-            pytest.raises(RuntimeError),
-        ):
-            safe_zip_extractall(zf, dest)
-
-        assert not (dest / "benign.txt").exists()
-        assert not (junction / "pwn.txt").exists()
-
-    def test_rejects_reparse_point_fallback_without_isjunction(self, tmp_path):
-        """When `os.path.isjunction` is absent, reparse-point lstat fallback blocks."""
-        dest = tmp_path / "out"
-        junction = dest / "sub"
-        junction.mkdir(parents=True)
-        arc = self._zip(tmp_path, ["benign.txt", "sub/pwn.txt"])
-
-        target = os.path.normpath(os.path.realpath(junction))
-        real_lstat = os.lstat
-        reparse_bit = 0x0400
-        matched = False
-
-        class _FakeStat:
-            st_mode = stat.S_IFDIR | 0o755
-            st_file_attributes = reparse_bit
-
-        def _fake_lstat(p):
-            nonlocal matched
-            if os.path.normpath(os.fspath(p)) == target:
-                matched = True
-                return _FakeStat()
-            return real_lstat(p)
-
-        with (
-            patch.object(os.path, "isjunction", None, create=True),
-            patch.object(
-                stat, "FILE_ATTRIBUTE_REPARSE_POINT", reparse_bit, create=True
-            ),
-            patch("os.lstat", side_effect=_fake_lstat),
-            zipfile.ZipFile(arc) as zf,
-            pytest.raises(RuntimeError, match="Attempted Path Traversal"),
-        ):
-            safe_zip_extractall(zf, dest)
-
-        assert matched is True
-        assert not (dest / "benign.txt").exists()
-        assert not (junction / "pwn.txt").exists()
+        assert not (tmp_path / "out").exists()
