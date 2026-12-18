@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:flet/flet.dart';
@@ -18,8 +19,8 @@ Iterable<StreamSubscription> listenToTracks(
     Player player, Control control) sync* {
   final stream = player.stream;
   if (control.hasEventHandler('subtitle_change')) {
-    yield stream.subtitle.listen((lines) =>
-        control.triggerEvent('subtitle_change', {'lines': _nonEmpty(lines)}));
+    yield stream.subtitle.listen((lines) => control
+        .triggerEvent('subtitle_change', {'lines': _subtitleLines(lines)}));
   }
   if (kIsWeb) return;
   if (control.hasEventHandler('media_tracks_change')) {
@@ -50,6 +51,32 @@ Iterable<StreamSubscription> listenToTracks(
   }
 }
 
+/// Subscribes [control]'s `playlist_index_change` event, and its deprecated
+/// `track_change` name, to [player]'s playlist stream.
+///
+/// The stream also fires when items are added or removed, and reports index 0
+/// for an empty playlist. `playlist_index_change` fires only when an item at
+/// another index starts playing; `track_change` fires on every update.
+/// Returns `null` when [control] handles neither event.
+StreamSubscription<Playlist>? listenToPlaylistIndex(
+    Player player, Control control) {
+  final sendIndex = control.hasEventHandler('playlist_index_change');
+  final sendTrack = control.hasEventHandler('track_change');
+  if (!sendIndex && !sendTrack) return null;
+  int? sent;
+  return player.stream.playlist.listen((playlist) {
+    final index = playlist.index;
+    if (sendTrack) control.triggerEvent('track_change', index);
+    if (!sendIndex) return;
+    if (playlist.medias.isEmpty) {
+      sent = null;
+    } else if (index >= 0 && index < playlist.medias.length && index != sent) {
+      sent = index;
+      control.triggerEvent('playlist_index_change', {'index': index});
+    }
+  });
+}
+
 /// Runs a track, subtitle or audio output method of the `Video` control.
 ///
 /// Track IDs are the player's own. The `auto`, `no`, URI and data entries
@@ -57,7 +84,9 @@ Iterable<StreamSubscription> listenToTracks(
 /// never listed or selectable.
 Future<dynamic> invokeTrackMethod(
     Player player, String name, dynamic args) async {
-  if (name == 'get_subtitle_lines') return _nonEmpty(player.state.subtitle);
+  if (name == 'get_subtitle_lines') {
+    return _subtitleLines(player.state.subtitle);
+  }
   if (kIsWeb) return name.startsWith('get_') ? [] : false;
 
   switch (name) {
@@ -155,33 +184,40 @@ Iterable<dynamic> _selectableTracks(Player player, String kind) {
 
 /// The ID of the selected track of [kind].
 ///
-/// media_kit keeps `auto`, or the URI of an external track, as the selection
-/// after mpv has picked a track with a numeric ID, so mpv is asked for it then.
+/// A native player asks mpv, because media_kit's selection can be stale: it
+/// keeps `auto`, or the URI of an external track, after mpv has picked a track
+/// with a numeric ID, and keeps a numeric ID after the playlist moves to an
+/// item where mpv picked another track. Other players report media_kit's
+/// selection.
 Future<String?> _selectedTrackId(Player player, String kind) async {
-  final track = player.state.track;
-  final dynamic current = switch (kind) {
-    'audio' => track.audio,
-    'video' => track.video,
-    _ => track.subtitle,
-  };
   final platform = player.platform;
-  final unresolved = current.id == 'auto' ||
-      (current is AudioTrack && current.uri) ||
-      (current is SubtitleTrack && (current.uri || current.data));
-  if (!unresolved || platform is! NativePlayer) return current.id;
+  if (platform is! NativePlayer) {
+    final track = player.state.track;
+    return switch (kind) {
+      'audio' => track.audio.id,
+      'video' => track.video.id,
+      _ => track.subtitle.id,
+    };
+  }
   final mpvKind = kind == 'subtitle' ? 'sub' : kind;
   try {
     // Called through `dynamic` because the web build's `NativePlayer` stub
     // has no `getProperty`.
     final String id =
         await (platform as dynamic).getProperty('current-tracks/$mpvKind/id');
-    return id;
+    // mpv has no such property when no track of this kind is playing.
+    return id.isEmpty ? null : id;
   } catch (_) {
-    // No track of this kind is playing.
+    // The player has been disposed.
     return null;
   }
 }
 
-/// [lines] without the empty ones media_kit pads the subtitle with.
-List<String> _nonEmpty(List<String> lines) =>
-    lines.where((line) => line.isNotEmpty).toList();
+/// The lines of the subtitle media_kit reports as [lines], without the empty
+/// ones it pads the subtitle with.
+///
+/// An entry of media_kit's can hold several lines of a cue.
+List<String> _subtitleLines(List<String> lines) => [
+      for (final line in lines)
+        ...const LineSplitter().convert(line).where((line) => line.isNotEmpty)
+    ];

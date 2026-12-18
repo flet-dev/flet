@@ -202,21 +202,7 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
       });
     }
 
-    // `track_change` is the deprecated name of `playlist_index_change`.
-    final indexEvents = ["playlist_index_change", "track_change"]
-        .where(control.hasEventHandler)
-        .toList();
-    if (indexEvents.isNotEmpty) {
-      _playlistSub = _player.stream.playlist.listen((playlist) {
-        final index = playlist.index;
-        if (indexEvents.contains("playlist_index_change")) {
-          control.triggerEvent("playlist_index_change", {"index": index});
-        }
-        if (indexEvents.contains("track_change")) {
-          control.triggerEvent("track_change", index);
-        }
-      });
-    }
+    _playlistSub = listenToPlaylistIndex(_player, control);
 
     _trackSubscriptions.addAll(listenToTracks(_player, control));
 
