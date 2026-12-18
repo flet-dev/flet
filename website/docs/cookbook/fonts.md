@@ -39,9 +39,11 @@ Fonts can be `.ttf`, `.otf` or `.ttc` files.
 
 :::note[WOFF2 fonts]
 `.woff2` fonts are smaller to download and load on web, macOS and iOS.
-Windows, Linux and Android can't read them, and text in that font family uses
-the default font instead. If your app also runs on those platforms, give them
-a `.ttf` or `.otf` file:
+Windows, Linux and Android can't read them. Text in that font family then uses
+the families in
+[`TextStyle.font_family_fallback`][flet.TextStyle.font_family_fallback], or the
+platform's default font, such as Segoe UI on Windows and Roboto on Android.
+If your app also runs on those platforms, give them a `.ttf` or `.otf` file:
 
 ```python
 page.fonts = {

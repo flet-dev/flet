@@ -728,8 +728,9 @@ class Page(BasePage):
         local asset.
 
     Supported font file formats are `.ttf`, `.otf` and `.ttc` on every platform.
-    `.woff2` fonts load on web, macOS and iOS only: Windows, Linux and Android
-    ignore them, and text in that family uses the default font.
+    `.woff2` fonts load on web, macOS and iOS only. Windows, Linux and Android
+    ignore them, and text in that family uses the families in
+    :attr:`flet.TextStyle.font_family_fallback`, or the platform's default font.
 
     Usage example [here](https://flet.dev/docs/cookbook/fonts#importing-fonts).
     """
