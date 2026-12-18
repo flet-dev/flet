@@ -25,8 +25,9 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
   String? _properties;
   Object? _widthKey;
 
-  /// The width the parent gives the ad, once it is laid out: infinite if
-  /// unbounded. Ads that aren't made for their width must still fit it.
+  /// The width the parent gives the ad, once it is laid out without a
+  /// [LayoutBuilder]: infinite if unbounded. The ad is requested for no more
+  /// than this width, even if the control's `width` is larger.
   double? _parentWidth;
 
   /// Identifies the last call of [_loadAd].
@@ -202,6 +203,8 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
     super.build(context);
     final screenWidth = MediaQuery.sizeOf(context).width;
     if (usesWidth && _controlWidth == null) {
+      // A width reported by an earlier layout would be stale by the next one.
+      _parentWidth = null;
       return LayoutControl(
         control: control,
         child: _reserveSpace(
@@ -222,14 +225,11 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
       usesWidth ? _controlWidth! : control.getDouble("max_width", screenWidth)!,
       screenWidth,
     );
-    final parentWidth = _parentWidth;
-    if (usesWidth) {
-      _requestAd(width.floor());
-    } else if (parentWidth != null) {
-      // Waits for the parent's width, so as not to request an ad that can't
-      // be shown in it.
-      _requestAd(math.min(width, parentWidth).floor());
-    }
+    // Waits for the parent's width, so as not to request an ad that can't be
+    // shown in it, and requests another one when that width changes.
+    void requestAd(double parentWidth) =>
+        _requestAd(math.min(width, parentWidth).floor());
+    if (_parentWidth != null) requestAd(_parentWidth!);
     return LayoutControl(
       control: control,
       child: _reserveSpace(
@@ -238,9 +238,7 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
           onWidth: (parentWidth) {
             // What is drawn doesn't depend on it, so it needs no rebuild.
             _parentWidth = parentWidth;
-            if (mounted && !usesWidth) {
-              _requestAd(math.min(width, parentWidth).floor());
-            }
+            if (mounted) requestAd(parentWidth);
           },
           child: _buildContent(),
         ),

@@ -97,12 +97,13 @@ class AdPreloaderService extends FletService {
         // A polled ad leaves the buffer, so take the slot first: another
         // show() can't take an ad then, which it couldn't show.
         reserveFullScreenAd();
+        final preloadId = _preloadId;
         final AdWithoutView? ad;
         try {
           ad = await switch (_format) {
-            "rewarded" => RewardedAdPreloader.pollAd(_preloadId),
-            "appOpen" => AppOpenAdPreloader.pollAd(_preloadId),
-            _ => InterstitialAdPreloader.pollAd(_preloadId),
+            "rewarded" => RewardedAdPreloader.pollAd(preloadId),
+            "appOpen" => AppOpenAdPreloader.pollAd(preloadId),
+            _ => InterstitialAdPreloader.pollAd(preloadId),
           };
         } catch (_) {
           releaseFullScreenAd();
@@ -111,6 +112,14 @@ class AdPreloaderService extends FletService {
         if (ad == null) {
           releaseFullScreenAd();
           throw StateError("No ad is loaded. Wait for on_load before show().");
+        }
+        // The service was disposed, or the preloader replaced, while the ad
+        // was polled: its ad belongs to a preloader that no longer exists.
+        if (preloadId != _preloadId) {
+          releaseFullScreenAd();
+          ad.dispose();
+          throw StateError(
+              "The preloader was stopped before its ad was shown.");
         }
         await showFullScreenAd(ad, control, reserved: true);
       default:

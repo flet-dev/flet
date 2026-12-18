@@ -41,9 +41,10 @@ class BannerAd(ft.LayoutControl, BaseAd):
     """
     The size of the ad.
 
-    The adaptive sizes fit :attr:`~flet.LayoutControl.width` if it is set, and the
-    available width otherwise. When it changes, for example because the device is
-    rotated, the ad is replaced with one that fits. In a dialog, set `width`.
+    The adaptive sizes fit :attr:`~flet.LayoutControl.width` if it is set, or the
+    parent's width if that is smaller, and the available width otherwise. When it
+    changes, for example because the device is rotated, the ad is replaced with one
+    that fits. In a dialog, set `width`.
 
     :attr:`~flet.LayoutControl.max_height` limits the height of
     :attr:`flet_ads.BannerAdSize.INLINE_ADAPTIVE` ads. It must be at least 32, and

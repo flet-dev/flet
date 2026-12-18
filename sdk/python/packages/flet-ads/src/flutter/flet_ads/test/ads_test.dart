@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flet/flet.dart';
 import 'package:flet_ads/flet_ads.dart';
 import 'package:flet_ads/utils/full_screen.dart';
@@ -300,6 +302,47 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  testWidgets("Ad Manager banners with a width request what fits their parent",
+      (
+    tester,
+  ) async {
+    final control = create("AdManagerBannerAd", {
+      "width": 360,
+      "sizes": ["inlineAdaptive", "banner"],
+    });
+    Future<void> show(double width) => tester.pumpWidget(
+          MaterialApp(
+            home: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: width,
+                child: Extension().createWidget(null, control),
+              ),
+            ),
+          ),
+        );
+    List<int> requestedWidths() => [
+          for (final AdSize size
+              in argumentsOf("loadAdManagerBannerAd").last["sizes"] as List)
+            size.width,
+        ];
+
+    await show(280);
+    await tester.pump(const Duration(seconds: 1));
+    expect(argumentsOf("loadAdManagerBannerAd"), hasLength(1));
+    expect(requestedWidths(), [280]);
+
+    await show(400);
+    await tester.pump(const Duration(seconds: 1));
+    expect(argumentsOf("loadAdManagerBannerAd"), hasLength(2));
+    expect(requestedWidths(), [360, 320]);
+
+    await show(380);
+    await tester.pump(const Duration(seconds: 1));
+    expect(argumentsOf("loadAdManagerBannerAd"), hasLength(2));
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets("ads can be used in dialogs", (tester) async {
     for (final (type, size) in [
       ("BannerAd", {"size": "mediumRectangle"}),
@@ -428,6 +471,52 @@ void main() {
     service.dispose();
   });
 
+  group("AdPreloader drops an ad polled while it was stopped", () {
+    for (final (name, stop) in [
+      ("disposed", (FletService service, Control control) => service.dispose()),
+      (
+        "replaced",
+        (FletService service, Control control) {
+          control.properties["unit_id"] = "other";
+          service.update();
+        },
+      ),
+    ]) {
+      test(name, () async {
+        final poll = Completer<Map>();
+        messenger.setMockMethodCallHandler(instanceManager.channel, (
+          call,
+        ) async {
+          calls.add(call);
+          return call.method == "MobileAds#pollAd" ? poll.future : null;
+        });
+        final control = create("AdPreloader", {});
+        final service = Extension().createService(control)!..init();
+        final shown = control
+            .invokeMethod("show", null, const Duration(seconds: 1))
+            .then((_) => "shown", onError: (e) => e.runtimeType.toString());
+        await Future.delayed(Duration.zero);
+        final adId = argumentsOf("MobileAds#pollAd").single["adId"];
+
+        stop(service, control);
+        poll.complete({"adUnitId": "unit"});
+        expect(await shown, "StateError");
+        expect(argumentsOf("showAdWithoutView"), isEmpty);
+        expect(argumentsOf("disposeAd").single["adId"], adId);
+
+        // The full-screen slot is free for another ad.
+        final other = create("InterstitialAd", {});
+        final otherService = Extension().createService(other)!..init();
+        final otherId = argumentsOf("loadInterstitialAd").single["adId"];
+        await send(otherId, "onAdLoaded");
+        await other.invokeMethod("show", null, const Duration(seconds: 1));
+        await send(otherId, "adDidDismissFullScreenContent");
+        otherService.dispose();
+        if (name == "replaced") service.dispose();
+      });
+    }
+  });
+
   test("AppOpenAd services share the app's state", () async {
     const methods = MethodChannel(
       "plugins.flutter.io/google_mobile_ads/app_state_method",
@@ -456,6 +545,9 @@ void main() {
     await Future.delayed(Duration.zero);
     expect(argumentsOf("showAdWithoutView").single["adId"], 0);
     first.dispose();
+    // The ad stays on screen after its service is disposed, and frees the
+    // full-screen slot when it is closed.
+    await send(0, "adDidDismissFullScreenContent");
   });
 
   test("native templates are tall enough for their image on iOS", () {

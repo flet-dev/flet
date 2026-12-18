@@ -16,7 +16,8 @@ class AdManagerBannerAd(ft.LayoutControl, BaseAd):
 
     :attr:`~flet.LayoutControl.width` and :attr:`~flet.LayoutControl.height` reserve
     space for the ad, without resizing it. The adaptive sizes and :attr:`fluid` ads also
-    use `width` as the width to fill.
+    use `width` as the width to fill, or the parent's width if that is smaller, so the
+    ad is never cut off.
 
     Example: Test IDs
         Ad Manager [provides](https://developers.google.com/ad-manager/mobile-ads-sdk/flutter/banner#always_test_with_test_ads)
@@ -37,9 +38,10 @@ class AdManagerBannerAd(ft.LayoutControl, BaseAd):
     """
     The sizes the ad may have: standard ones, or your own as :class:`~flet.Size`.
 
-    The control takes the size of the ad that is served. Fixed sizes wider than the
-    control's parent, the screen or :attr:`~flet.LayoutControl.max_width`, or
-    higher than :attr:`~flet.LayoutControl.max_height`, are left out of the request.
+    The control takes the size of the ad that is served. Fixed sizes wider than
+    :attr:`~flet.LayoutControl.width`, the control's parent, the screen or
+    :attr:`~flet.LayoutControl.max_width`, or higher than
+    :attr:`~flet.LayoutControl.max_height`, are left out of the request.
     `max_height` also limits :attr:`flet_ads.BannerAdSize.INLINE_ADAPTIVE` ads.
 
     In a dialog, set :attr:`~flet.LayoutControl.width` to use an adaptive size. Ignored
