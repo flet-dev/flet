@@ -9,6 +9,9 @@ import tarfile
 _MAX_SYMLINK_HOPS = 40
 """Symlinks followed while resolving one archive path before it counts as a loop."""
 
+_WINDOWS_ZIP_ILLEGAL_CHARS = frozenset(':<>|"?*')
+"""Characters `zipfile` replaces with `_` when extracting on Windows."""
+
 
 def is_within_directory(directory, target):
     """
@@ -377,12 +380,33 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
         raise RuntimeError(f"Attempted Path Traversal in Tar File: {e}") from e
 
 
+def _is_windows_zip_target():
+    """Returns whether `zipfile` applies Windows filename sanitization."""
+    return os.path.sep == "\\"
+
+
+def _has_windows_zip_rewrite(parts):
+    """
+    Checks whether Windows `zipfile` extraction would rewrite any component.
+
+    On Windows (`os.path.sep == "\\\\"`), `zipfile.ZipFile._extract_member`
+    replaces `:<>|"?*` with `_`, strips trailing dots and spaces from each
+    component, and drops components that become empty.
+    """
+    return any(
+        part.endswith((".", " "))
+        or any(ch in _WINDOWS_ZIP_ILLEGAL_CHARS for ch in part)
+        for part in parts
+    )
+
+
 def safe_zip_extractall(zf, path="."):
     """
     Extracts a zip archive after validating member paths.
 
     Every member name (including its raw `orig_filename`) must be relative,
-    without a drive, a NUL byte, a backslash, or a `..` component, and must
+    without a drive, a NUL byte, a backslash, or a `..` component, must not be
+    rewritten by Windows `zipfile` filename sanitization on Windows, and must
     not traverse a pre-existing link in `path`. Nothing is written if a check
     fails.
 
@@ -394,6 +418,7 @@ def safe_zip_extractall(zf, path="."):
         RuntimeError: If a member attempts to escape the destination directory.
     """
     dest_root = os.path.realpath(path)
+    check_windows_rewrite = _is_windows_zip_target()
     for info in zf.infolist():
         orig_name = info.orig_filename
         orig_parts = _split_archive_path(orig_name)
@@ -402,6 +427,13 @@ def safe_zip_extractall(zf, path="."):
             orig_parts is None
             or parts is None
             or (not parts and not info.is_dir())
+            or (
+                check_windows_rewrite
+                and (
+                    _has_windows_zip_rewrite(orig_parts)
+                    or _has_windows_zip_rewrite(parts)
+                )
+            )
             or _has_existing_link_on_path(dest_root, parts)
         ):
             raise RuntimeError(f"Attempted Path Traversal in Zip File: {orig_name!r}")

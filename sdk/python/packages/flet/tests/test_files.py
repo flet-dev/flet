@@ -575,6 +575,63 @@ class TestSafeZipExtractall:
         assert not (dest / "benign.txt").exists()
         assert secret.read_text() == "orig"
 
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "report?.txt",
+            "sub./notes.txt",
+            "sub /notes.txt",
+            "foo:bar.txt",
+            "a*b.txt",
+            "sub/.../notes.txt",
+            "sub/   /notes.txt",
+        ],
+    )
+    def test_rejects_windows_sanitized_names_without_writing(self, tmp_path, name):
+        """Names that Windows `zipfile` would rewrite reject before writing."""
+        arc = self._zip(tmp_path, ["benign.txt", name])
+        dest = tmp_path / "out"
+        with (
+            patch.object(files, "_is_windows_zip_target", return_value=True),
+            zipfile.ZipFile(arc) as zf,
+            pytest.raises(RuntimeError),
+        ):
+            safe_zip_extractall(zf, dest)
+
+        assert not os.path.lexists(dest)
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="needs symlink privileges")
+    @pytest.mark.parametrize(
+        ("entry_name", "rewritten_link"),
+        [
+            ("report?.txt", "report_.txt"),
+            ("sub./notes.txt", "sub"),
+            ("sub /notes.txt", "sub"),
+        ],
+    )
+    def test_rejects_windows_sanitized_entry_matching_preexisting_link(
+        self, tmp_path, entry_name, rewritten_link
+    ):
+        """A Windows-rewritten name matching a pre-existing link rejects upfront."""
+        dest = tmp_path / "out"
+        shared = dest / "shared"
+        shared.mkdir(parents=True)
+        secret = shared / "notes.txt"
+        secret.write_text("orig")
+        link_target = shared if rewritten_link == "sub" else secret
+        (dest / rewritten_link).symlink_to(link_target)
+
+        arc = self._zip(tmp_path, ["benign.txt", entry_name])
+        with (
+            patch.object(files, "_is_windows_zip_target", return_value=True),
+            zipfile.ZipFile(arc) as zf,
+            pytest.raises(RuntimeError),
+        ):
+            safe_zip_extractall(zf, dest)
+
+        assert not os.path.lexists(dest / "benign.txt")
+        assert secret.read_text() == "orig"
+
     def test_rejects_preexisting_destination_junction_without_writing(self, tmp_path):
         """A Windows junction in the destination rejects the zip before writing."""
         dest = tmp_path / "out"
