@@ -429,7 +429,9 @@ class Dropdown(LayoutControl):
     over it.
 
     Note:
-        Will not be visible if :attr:`filled` is `False`.
+        In Material 3, it's visible only when :attr:`filled` is `True`. In
+        Material 2 (:attr:`flet.Theme.use_material3` set to `False`), it also
+        tints the border of an unfilled field.
     """
 
     hint_text: Optional[str] = None

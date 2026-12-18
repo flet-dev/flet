@@ -105,46 +105,19 @@ class _ChipControlState extends State<ChipControl> {
           widget.control.get("delete_drawer_animation_style")),
     );
 
-    // InputChip draws a chip without click, select or delete handlers as
-    // disabled. A display-only chip is built as a Chip instead, which looks
-    // enabled. Only an InputChip draws the selected state, so a selected
-    // chip stays one.
-    if (!onClick && !onSelect && !onDelete && !disabled && !_selected) {
-      final chip = Chip(
-        autofocus: autofocus,
-        focusNode: _focusNode,
-        label: label,
-        mouseCursor: mouseCursor,
-        avatar: avatar,
-        backgroundColor: backgroundColor,
-        deleteButtonTooltipMessage: deleteButtonTooltipMessage,
-        deleteIcon: deleteIcon,
-        deleteIconColor: deleteIconColor,
-        elevation: elevation,
-        padding: padding,
-        labelPadding: labelPadding,
-        labelStyle: labelStyle,
-        shadowColor: shadowColor,
-        shape: shape,
-        color: color,
-        side: side,
-        clipBehavior: clipBehavior,
-        visualDensity: visualDensity,
-        avatarBoxConstraints: avatarBoxConstraints,
-        deleteIconBoxConstraints: deleteIconBoxConstraints,
-        chipAnimationStyle: chipAnimationStyle,
-        // Material 3 colors a Chip's leading icon with the primary color and
-        // an InputChip's with onSurfaceVariant: keep the InputChip's, unless
-        // the chip theme sets one.
-        iconTheme: theme.useMaterial3 && ChipTheme.of(context).iconTheme == null
-            ? IconThemeData(
-                color: theme.colorScheme.onSurfaceVariant, size: 18.0)
-            : null,
-      );
-      return LayoutControl(control: widget.control, child: chip);
-    }
-
-    final chip = InputChip(
+    // A RawChip rather than an InputChip, which turns itself off without
+    // handlers, so that a chip without handlers looks enabled, and the chip
+    // stays one widget, with its animations, as its handlers change.
+    // InputChip's defaults are private: they're taken from the RawChip an
+    // InputChip builds.
+    final inputChip = InputChip(
+      label: label,
+      isEnabled: !disabled,
+      selected: _selected,
+    ).build(context);
+    final inputChipDefaults = inputChip is RawChip ? inputChip : null;
+    final chip = RawChip(
+      defaultProperties: inputChipDefaults?.defaultProperties,
       autofocus: autofocus,
       focusNode: _focusNode,
       label: label,
@@ -155,11 +128,12 @@ class _ChipControlState extends State<ChipControl> {
       selected: _selected,
       showCheckmark: widget.control.getBool("show_checkmark", true)!,
       deleteButtonTooltipMessage: deleteButtonTooltipMessage,
-      deleteIcon: deleteIcon,
+      deleteIcon: deleteIcon ?? inputChipDefaults?.deleteIcon,
       deleteIconColor: deleteIconColor,
       disabledColor: widget.control.getColor("disabled_color", context),
       elevation: elevation,
       isEnabled: !disabled,
+      tapEnabled: onClick || onSelect,
       padding: padding,
       labelPadding: labelPadding,
       labelStyle: labelStyle,

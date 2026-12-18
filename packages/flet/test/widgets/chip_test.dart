@@ -15,8 +15,9 @@ class _TestBackend extends FletBackend {
             multiView: false);
 }
 
-/// Builds a Chip control with a `Text` leading control and [properties].
-Future<void> _pumpChip(WidgetTester tester, Map<String, dynamic> properties,
+/// Builds a Chip control with a `Text` leading control and [properties], and
+/// returns it.
+Future<Control> _pumpChip(WidgetTester tester, Map<String, dynamic> properties,
     {ThemeData? theme}) async {
   final backend = _TestBackend();
   final chip = Control.fromMap({
@@ -34,6 +35,7 @@ Future<void> _pumpChip(WidgetTester tester, Map<String, dynamic> properties,
     ),
   ));
   expect(tester.takeException(), isNull);
+  return chip;
 }
 
 /// The RawChip that the Chip control built.
@@ -41,17 +43,15 @@ RawChip _rawChip(WidgetTester tester) =>
     tester.widget<RawChip>(find.byType(RawChip));
 
 void main() {
-  testWidgets('Chip without handlers is display-only and looks enabled',
+  testWidgets('Chip without handlers looks enabled and ignores taps',
       (tester) async {
     await _pumpChip(tester, {});
 
-    expect(find.byType(InputChip), findsNothing);
-    expect(find.byType(Chip), findsOneWidget);
     expect(_rawChip(tester).isEnabled, isTrue);
     expect(_rawChip(tester).tapEnabled, isFalse);
   });
 
-  testWidgets('display-only Chip keeps InputChip\'s leading icon color',
+  testWidgets('Chip without handlers has InputChip\'s leading icon color',
       (tester) async {
     await _pumpChip(tester, {});
 
@@ -60,7 +60,7 @@ void main() {
     expect(iconColor, Theme.of(context).colorScheme.onSurfaceVariant);
   });
 
-  testWidgets('display-only Chip takes the leading icon color from the theme',
+  testWidgets('Chip takes the leading icon color from the chip theme',
       (tester) async {
     await _pumpChip(tester, {},
         theme: ThemeData(
@@ -71,27 +71,53 @@ void main() {
     expect(iconColor, const Color(0xFF00FF00));
   });
 
-  for (final event in ['on_click', 'on_select', 'on_delete']) {
-    testWidgets('Chip with $event is an enabled InputChip', (tester) async {
+  for (final event in ['on_click', 'on_select']) {
+    testWidgets('Chip with $event is enabled and tappable', (tester) async {
       await _pumpChip(tester, {event: true});
 
-      expect(find.byType(InputChip), findsOneWidget);
       expect(_rawChip(tester).isEnabled, isTrue);
+      expect(_rawChip(tester).tapEnabled, isTrue);
     });
   }
 
-  testWidgets('disabled Chip is a disabled InputChip', (tester) async {
+  testWidgets('Chip with on_delete is enabled and has a delete button',
+      (tester) async {
+    await _pumpChip(tester, {'on_delete': true});
+
+    expect(_rawChip(tester).isEnabled, isTrue);
+    expect(_rawChip(tester).onDeleted, isNotNull);
+    expect(find.byIcon(Icons.clear), findsOneWidget);
+  });
+
+  testWidgets('disabled Chip is disabled', (tester) async {
     await _pumpChip(tester, {'disabled': true, 'on_click': true});
 
-    expect(find.byType(InputChip), findsOneWidget);
     expect(_rawChip(tester).isEnabled, isFalse);
   });
 
-  testWidgets('selected Chip without handlers stays an InputChip',
+  testWidgets('selected Chip without handlers looks enabled and selected',
       (tester) async {
     await _pumpChip(tester, {'selected': true});
 
-    expect(find.byType(InputChip), findsOneWidget);
+    expect(_rawChip(tester).isEnabled, isTrue);
     expect(_rawChip(tester).selected, isTrue);
+  });
+
+  testWidgets('adding on_delete animates the delete button in', (tester) async {
+    final chip = await _pumpChip(tester, {
+      'delete_drawer_animation_style': {'duration': 1000},
+    });
+    final before = tester.getSize(find.byType(RawChip)).width;
+
+    chip.update({'on_delete': true}, shouldNotify: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final during = tester.getSize(find.byType(RawChip)).width;
+    await tester.pumpAndSettle();
+    final after = tester.getSize(find.byType(RawChip)).width;
+
+    expect(after, greaterThan(before));
+    expect(during, greaterThan(before));
+    expect(during, lessThan(after));
   });
 }
