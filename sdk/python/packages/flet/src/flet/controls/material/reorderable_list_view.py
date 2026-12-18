@@ -49,6 +49,9 @@ class ReorderableListView(ListView):
         :class:`~flet.ReorderableDragHandle` to define your own drag handle or
         region.
 
+    Note:
+        :attr:`semantic_child_count` has no effect on this control.
+
     Example:
     ```python
     ft.ReorderableListView(

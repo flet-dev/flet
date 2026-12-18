@@ -27,19 +27,46 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
   late final ScrollController _controller;
   List<Control> _controls = [];
 
-  Widget _buildItem(int index) {
+  /// Builds the item at [index], keyed by its control's `key` (or id).
+  ///
+  /// When [spacing] is greater than `0`, every item but the last carries a
+  /// gap (or a divider of [dividerThickness]) on the side that faces the next
+  /// item, so the gap moves with the item while it is dragged and the
+  /// reorder indexes stay the indexes of the controls.
+  Widget _buildItem(int index,
+      {required double spacing,
+      required double dividerThickness,
+      required bool horizontal,
+      required bool reverse}) {
     final control = _controls[index];
     final keyValue = control.getKey("key")?.value ?? control.id;
+    Widget child = ControlWidget(
+      key: ValueKey(keyValue),
+      control: control,
+    );
+    if (spacing > 0 && index < _controls.length - 1) {
+      final separator = horizontal
+          ? dividerThickness == 0
+              ? SizedBox(width: spacing)
+              : VerticalDivider(width: spacing, thickness: dividerThickness)
+          : dividerThickness == 0
+              ? SizedBox(height: spacing)
+              : Divider(height: spacing, thickness: dividerThickness);
+      child = Flex(
+        direction: horizontal ? Axis.horizontal : Axis.vertical,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: reverse ? [separator, child] : [child, separator],
+      );
+    }
     return ReorderableItemScope(
       key: ValueKey(keyValue),
       index: index,
-      child: ControlWidget(
-        key: ValueKey(keyValue),
-        control: control,
-      ),
+      child: child,
     );
   }
 
+  /// Builds the first control as the prototype that sizes every item.
   Widget _buildPrototypeItem() {
     final control = _controls[0];
     return ReorderableItemScope(
@@ -77,6 +104,8 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
     var horizontal = widget.control.getBool("horizontal", false)!;
     var buildControlsOnDemand =
         widget.control.getBool("build_controls_on_demand", true)!;
+    var spacing = widget.control.getDouble("spacing", 0)!;
+    var dividerThickness = widget.control.getDouble("divider_thickness", 0)!;
     var itemExtent = widget.control.getDouble("item_extent");
     var cacheExtent = widget.control.getDouble("cache_extent");
     var firstItemPrototype =
@@ -91,18 +120,25 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
     var scrollDirection = horizontal ? Axis.horizontal : Axis.vertical;
     var header = widget.control.buildWidget("header");
     var footer = widget.control.buildWidget("footer");
-    var prototypeItem = firstItemPrototype && _controls.isNotEmpty
-        ? _buildPrototypeItem()
-        : null;
+    var prototypeItem = widget.control.buildWidget("prototype_item") ??
+        (firstItemPrototype && _controls.isNotEmpty
+            ? _buildPrototypeItem()
+            : null);
+    // Items with a trailing gap are taller (or wider) than the last one, so a
+    // fixed extent can't describe them. Flutter accepts only one of
+    // `itemExtent` and `prototypeItem`; `itemExtent` takes precedence.
+    if (spacing > 0) {
+      itemExtent = null;
+      prototypeItem = null;
+    } else if (itemExtent != null) {
+      prototypeItem = null;
+    }
     var autoScrollerVelocityScalar =
         widget.control.getDouble("auto_scroller_velocity_scalar");
     var mouseCursor = widget.control.getMouseCursor("mouse_cursor");
 
-    void onReorder(int oldIndex, int newIndex) {
+    void onReorderItem(int oldIndex, int newIndex) {
       setState(() {
-        if (oldIndex < newIndex) {
-          newIndex -= 1;
-        }
         final item = _controls.removeAt(oldIndex);
         _controls.insert(newIndex, item);
       });
@@ -117,6 +153,12 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
     void onReorderStart(int oldIndex) {
       widget.control.triggerEvent("reorder_start", {"old_index": oldIndex});
     }
+
+    Widget buildItem(int index) => _buildItem(index,
+        spacing: spacing,
+        dividerThickness: dividerThickness,
+        horizontal: horizontal,
+        reverse: reverse);
 
     Widget result = LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -142,12 +184,10 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
                 footer: footer,
                 prototypeItem: prototypeItem,
                 autoScrollerVelocityScalar: autoScrollerVelocityScalar,
-                onReorder: onReorder,
+                onReorderItem: onReorderItem,
                 onReorderEnd: onReorderEnd,
                 onReorderStart: onReorderStart,
-                itemBuilder: (context, index) {
-                  return _buildItem(index);
-                },
+                itemBuilder: (context, index) => buildItem(index),
               )
             : ReorderableListView(
                 scrollController: _controller,
@@ -165,10 +205,10 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
                 mouseCursor: mouseCursor,
                 prototypeItem: prototypeItem,
                 autoScrollerVelocityScalar: autoScrollerVelocityScalar,
-                onReorder: onReorder,
+                onReorderItem: onReorderItem,
                 onReorderEnd: onReorderEnd,
                 onReorderStart: onReorderStart,
-                children: List.generate(_controls.length, _buildItem),
+                children: List.generate(_controls.length, buildItem),
               );
 
         child = ScrollableControl(

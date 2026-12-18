@@ -63,8 +63,7 @@ class ListView(LayoutControl, ScrollableControl, AdaptiveControl):
     rendering.
 
     Note:
-        This property has effect only when :attr:`build_controls_on_demand`
-        is `True` or :attr:`spacing` is `0`.
+        This property has no effect when :attr:`spacing` is greater than `0`.
     """
 
     first_item_prototype: bool = False
@@ -73,6 +72,9 @@ class ListView(LayoutControl, ScrollableControl, AdaptiveControl):
     other items.
 
     If `True`, their `height` or `width` will be the same as the first item.
+
+    Note:
+        This property has no effect when :attr:`spacing` is greater than `0`.
     """
 
     prototype_item: Optional[Control] = None
@@ -81,8 +83,7 @@ class ListView(LayoutControl, ScrollableControl, AdaptiveControl):
     `width` will be the same as the `prototype_item`.
 
     Note:
-        This property has effect only when :attr:`build_controls_on_demand`
-        is `True` or :attr:`spacing` is `0`.
+        This property has no effect when :attr:`spacing` is greater than `0`.
     """
 
     divider_thickness: Number = 0
