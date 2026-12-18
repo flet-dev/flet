@@ -282,9 +282,7 @@ class TestSafeTarExtractall:
             pytest.param(
                 [_symlink("loop", "loop/x"), _file("loop/f")], id="symlink-loop"
             ),
-            pytest.param(
-                [_symlink("a", "b"), _symlink("b", "a")], id="two-link-cycle"
-            ),
+            pytest.param([_symlink("a", "b"), _symlink("b", "a")], id="two-link-cycle"),
             pytest.param(
                 [_symlink("sub/a", "b/../../escaped"), _symlink("sub/b", "..")],
                 id="forward-reference-symlink-escape",
