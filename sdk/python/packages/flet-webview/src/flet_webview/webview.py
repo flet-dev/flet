@@ -33,8 +33,8 @@ class WebView(ft.LayoutControl):
           or skew transform hides it entirely. Rectangular clips and the rounded
           corners of a `Card` apply to it, but other clips, such as a `Container`
           with `border_radius` or a circular `shape`, hide it entirely.
-        - On iOS a video plays within the page when its `<video>` element has the
-          `playsinline` attribute, and opens fullscreen otherwise, as in Safari.
+        - On iOS, add the `playsinline` attribute to the `<video>` element to
+          keep videos and camera previews within the page.
         - On web the page is shown in an `<iframe>`. Pages that forbid being
           embedded, and pages from another origin that do not allow embedding
           under the `Cross-Origin-Embedder-Policy: require-corp` header Flet's

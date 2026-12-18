@@ -49,12 +49,16 @@ platforms:
 |----------------|----------------------------------------------------------------------------------|
 | iOS, macOS     | The app needs the permissions below, then the user is asked for access.          |
 | Windows        | The user is asked for access. The app needs no configuration.                    |
-| Web            | The browser asks the user for access, for pages from the same origin as the app. |
+| Web            | The page must share the app's origin and run in a secure context.                |
 | Android, Linux | Not supported: the page's request is refused, whatever the app's permissions.    |
 
-On iOS, give the `<video>` element that shows the camera preview the
+On web, use HTTPS or `localhost`. When the app is embedded with [`FletApp`][flet.FletApp]
+or `window.flet.storagePrefix` is nonempty, Flet sandboxes the iframe. The browser
+then blocks camera and microphone access even for pages from the app's own origin.
+
+On iOS, add the
 [`playsinline`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/video#playsinline)
-attribute: without it, the preview opens fullscreen.
+attribute to the `<video>` element to keep the camera preview within the page.
 
 For iOS and macOS, add the `camera` and, if the page records sound, `microphone`
 [permission bundles](../../publish/index.md#predefined-cross-platform-permission-bundles):
