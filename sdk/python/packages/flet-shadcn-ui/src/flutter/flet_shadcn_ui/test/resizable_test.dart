@@ -1,5 +1,6 @@
 import 'package:flet/flet.dart';
 import 'package:flet_shadcn_ui/flet_shadcn_ui.dart' as shadcn;
+import 'package:flet_shadcn_ui/src/resizable.dart' show fitSizes;
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -206,6 +207,49 @@ void main() {
     expect(group.sizes, _close([0.8, 0.2]));
   });
 
+  testWidgets('a double-tap resets to the whole split the app last set', (
+    tester,
+  ) async {
+    final group = await _pump(tester, [
+      {'size': 0.3},
+      {'size': 0.4},
+      {'size': 0.3},
+    ]);
+    await group.drag(0, -0.1);
+    expect(group.sizes, _close([0.2, 0.5, 0.3]));
+    // The first panel keeps the size the user gave it.
+    group.set(1, {'size': 0.4});
+    group.set(2, {'size': 0.4});
+    await tester.pumpAndSettle();
+    await group.drag(1, 0.05);
+    expect(group.sizes, _close([0.2, 0.45, 0.35]));
+    await group.doubleTap(0);
+    expect(group.sizes, _close([0.2, 0.4, 0.4]));
+    expect(group.backend.events.last, _close([0.2, 0.4, 0.4]));
+  });
+
+  testWidgets(
+    'a double-tap gives the space a limit frees to the other panels',
+    (tester) async {
+      final group = await _pump(tester, [
+        {'size': 0.3, 'min_size': 0.3},
+        {'size': 0.4},
+        {'size': 0.3},
+      ]);
+      await group.drag(1, -0.1);
+      expect(group.sizes, _close([0.3, 0.3, 0.4]));
+      group.set(2, {'visible': false});
+      await tester.pumpAndSettle();
+      await group.drag(0, 0.1);
+      expect(group.sizes, _close([0.36, 0.24, 0.4]));
+      // The app's sizes, 0.3 and 0.4, scaled to the 0.6 the visible panels
+      // share, would put the first panel under its limit.
+      await group.doubleTap(0);
+      expect(group.backend.events.last, _close([0.3, 0.3]));
+      expect(group.sizes, _close([0.3, 0.3, 0.4]));
+    },
+  );
+
   testWidgets('a tooltip added after a drag keeps the split and the reset', (
     tester,
   ) async {
@@ -407,5 +451,61 @@ void main() {
     expect(group.sizes, [null, null]);
     await group.drag(0, -0.2);
     expect(group.sizes, _close([0.6, 0.4]));
+  });
+
+  group('fitSizes', () {
+    test('scales the weights to the total', () {
+      final sizes = fitSizes(
+        [0.3, 0.4, 0.3],
+        0.5,
+        minSizes: [0, 0, 0],
+        maxSizes: [1, 1, 1],
+      );
+      expect(sizes, _close([0.15, 0.2, 0.15]));
+    });
+
+    test('gives the space a minimum takes from the other sizes', () {
+      final sizes = fitSizes(
+        [0.3, 0.4],
+        0.6,
+        minSizes: [0.3, 0],
+        maxSizes: [1, 1],
+      );
+      expect(sizes, _close([0.3, 0.3]));
+    });
+
+    test('shares the space a maximum frees in the weights\' ratio', () {
+      final sizes = fitSizes(
+        [0.6, 0.1, 0.3],
+        1,
+        minSizes: [0, 0, 0],
+        maxSizes: [0.4, 1, 1],
+      );
+      expect(sizes, _close([0.4, 0.15, 0.45]));
+    });
+
+    test('keeps every size within its limits when both bind', () {
+      final sizes = fitSizes(
+        [0.05, 0.9, 0.05],
+        1,
+        minSizes: [0.2, 0, 0.1],
+        maxSizes: [1, 0.6, 1],
+      )!;
+      expect(sizes.reduce((a, b) => a + b), closeTo(1, 1e-9));
+      expect(sizes[0], greaterThanOrEqualTo(0.2));
+      expect(sizes[1], lessThanOrEqualTo(0.6));
+      expect(sizes[2], greaterThanOrEqualTo(0.1));
+    });
+
+    test('returns null when the limits can\'t fill the total', () {
+      expect(
+        fitSizes([0.5, 0.5], 1, minSizes: [0, 0], maxSizes: [0.3, 0.3]),
+        isNull,
+      );
+      expect(
+        fitSizes([0.5, 0.5], 0.5, minSizes: [0.3, 0.3], maxSizes: [1, 1]),
+        isNull,
+      );
+    });
   });
 }

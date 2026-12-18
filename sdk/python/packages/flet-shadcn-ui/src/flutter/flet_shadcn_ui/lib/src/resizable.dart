@@ -33,12 +33,17 @@ class _ShadResizablePanelGroupControlState
   /// What [_panels] declare, including the sizes the user last left them at.
   List<_PanelSpec> _specs = const [];
 
-  /// The size each panel last had, by panel ID, whether the app or the user
-  /// set it. A size that differs from it was set by the app.
+  /// The size each panel, hidden ones included, last had, by panel ID, whether
+  /// the app or the user set it. A size that differs from it was set by the
+  /// app.
   final Map<int, double> _lastSizes = {};
 
-  /// The sizes the app last set, by panel ID, which a double-tap on a divider
-  /// goes back to. They are kept while a panel is hidden.
+  /// The split the app last set, by panel ID, which a double-tap on a divider
+  /// goes back to.
+  ///
+  /// It holds the size of every panel, hidden ones included, when the app
+  /// changed any of them, so it adds up to 1. Hiding or showing a panel
+  /// keeps it.
   final Map<int, double> _appSizes = {};
 
   /// Counts the app's changes to [_specs], each of which the group must show.
@@ -63,35 +68,50 @@ class _ShadResizablePanelGroupControlState
   /// Reads the panels, and tells the app's changes from the user's: [_specs]
   /// already has the sizes the user set.
   void _readPanels() {
-    _panels = widget.control.children("panels");
+    final all = widget.control.children("panels", visibleOnly: false);
+    _panels = [
+      for (final panel in all)
+        if (panel.visible) panel,
+    ];
+
+    final sizes = {for (final panel in all) panel.id: _sizeOf(panel)};
+    if (sizes.entries.any((e) => _lastSizes[e.key] != e.value)) {
+      _appSizes
+        ..clear()
+        ..addAll(sizes);
+    }
+    _lastSizes
+      ..clear()
+      ..addAll(sizes);
+
     final specs = [
       for (final panel in _panels)
         (
           id: panel.id,
-          size: panel.getDouble("size") ?? panel.getDouble("default_size", 0)!,
+          size: sizes[panel.id]!,
           minSize: panel.getDouble("min_size", 0)!,
           maxSize: panel.getDouble("max_size", 1)!,
         ),
     ];
     if (listEquals(specs, _specs)) return;
 
-    for (final spec in specs) {
-      if (_lastSizes[spec.id] != spec.size) _appSizes[spec.id] = spec.size;
-      _lastSizes[spec.id] = spec.size;
-    }
-    // New limits keep the sizes to go back to, unless those break them.
+    // New limits keep the split to go back to, unless it breaks them.
     final breaksLimits = specs.any((spec) {
       final size = _appSizes[spec.id]!;
       return size < spec.minSize || size > spec.maxSize;
     });
     if (breaksLimits) {
-      for (final spec in specs) {
-        _appSizes[spec.id] = spec.size;
-      }
+      _appSizes
+        ..clear()
+        ..addAll(sizes);
     }
     _specs = specs;
     _revision++;
   }
+
+  /// The size [panel] declares.
+  static double _sizeOf(Control panel) =>
+      panel.getDouble("size") ?? panel.getDouble("default_size", 0)!;
 
   /// Writes the sizes on screen to the panels after the user changed them.
   void _writeSizes() {
@@ -122,17 +142,25 @@ class _ShadResizablePanelGroupControlState
     widget.control.triggerEvent("resize", {"sizes": sizes});
   }
 
-  /// Goes back to the sizes the app last set.
+  /// Goes back to the split the app last set.
   ///
   /// shadcn would reset only the two panels next to the divider, and the sizes
-  /// wouldn't add up to 1 if another divider had moved too.
+  /// wouldn't add up to 1 if another divider had moved too. Hidden panels keep
+  /// their sizes, so the visible ones share what those leave in the ratio the
+  /// app set, within their limits.
   void _reset() {
-    final sizes = [for (final spec in _specs) _appSizes[spec.id]!];
-    final sum = sizes.fold<double>(0, (sum, size) => sum + size);
-    final total = sum > 0 && sum < 0.99 ? sum : 1;
+    final total = _total;
+    final sizes = fitSizes(
+      [for (final spec in _specs) _appSizes[spec.id] ?? spec.size],
+      total,
+      minSizes: [for (final spec in _specs) spec.minSize],
+      maxSizes: [for (final spec in _specs) spec.maxSize],
+    );
+    // The limits leave no split that fills the group.
+    if (sizes == null) return;
     setState(() {
       for (final (i, info) in _controller.panelsInfo.indexed) {
-        info.size = (sizes[i] / total).clamp(info.minSize, info.maxSize);
+        info.size = sizes[i] / total;
       }
     });
     _writeSizes();
@@ -191,6 +219,64 @@ class _ShadResizablePanelGroupControlState
     panel.notifyParent = true;
     return panel.buildWidget("content") ?? const SizedBox.shrink();
   }
+}
+
+/// Scales [weights] so they add up to [total], keeping each size between its
+/// [minSizes] and [maxSizes] entries.
+///
+/// A size held at a limit gives the space it can't take, or takes the space it
+/// needs, from the sizes that can still change, which share it in the ratio of
+/// their weights. Returns `null` when the limits leave no sizes that add up to
+/// [total].
+@visibleForTesting
+List<double>? fitSizes(
+  List<double> weights,
+  double total, {
+  required List<double> minSizes,
+  required List<double> maxSizes,
+}) {
+  final sizes = List<double?>.filled(weights.length, null);
+  while (true) {
+    final free = [
+      for (final (i, size) in sizes.indexed)
+        if (size == null) i,
+    ];
+    if (free.isEmpty) break;
+    final fixed = sizes.fold<double>(0, (sum, size) => sum + (size ?? 0));
+    final remaining = total - fixed;
+    final weight = free.fold<double>(0, (sum, i) => sum + weights[i]);
+    final scaled = {
+      for (final i in free)
+        i: weight > 0
+            ? weights[i] / weight * remaining
+            : remaining / free.length,
+    };
+    final clamped = {
+      for (final i in free)
+        i: scaled[i]!.clamp(minSizes[i], maxSizes[i]).toDouble(),
+    };
+    final excess =
+        clamped.values.fold<double>(0, (sum, size) => sum + size) - remaining;
+    if (excess.abs() < 1e-9) {
+      for (final i in free) {
+        sizes[i] = clamped[i];
+      }
+      break;
+    }
+    // Holds the sizes whose limits push the sum away from the remaining
+    // space; the others share what is left in the next round.
+    for (final i in free) {
+      if (excess > 0 ? clamped[i]! > scaled[i]! : clamped[i]! < scaled[i]!) {
+        sizes[i] = clamped[i];
+      }
+    }
+  }
+  final result = sizes.cast<double>();
+  final sum = result.fold<double>(0, (sum, size) => sum + size);
+  final withinLimits = result.indexed.every(
+    (e) => e.$2 >= minSizes[e.$1] - 1e-9 && e.$2 <= maxSizes[e.$1] + 1e-9,
+  );
+  return (sum - total).abs() < 1e-6 && withinLimits ? result : null;
 }
 
 /// A [ShadResizablePanelGroup] whose panels can be given new sizes and limits,
