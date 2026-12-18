@@ -68,6 +68,7 @@
 
 ### Bug fixes
 
+* Fix a property set in Python but not sent yet, such as `page.window.maximized = True`, being reverted by the state the client reports, such as the window state it sends after a window event ([#6101](https://github.com/flet-dev/flet/issues/6101)) by @ndonkoHenri.
 * Fix the Windows desktop client, and Windows apps built with `flet-notifications`, failing to start with "icu.dll was not found" on Windows 10 1709 to 1809, Windows Server 2019 and Windows 10 LTSC 2019 ([#7193](https://github.com/flet-dev/flet/issues/7193)) by @ndonkoHenri.
 * Fix a `Rive` control on the web downloading the Rive engine (`rive_native.js` and `rive_native.wasm`) from cdn.jsdelivr.net, including with `no_cdn=True`: web apps run with `flet run --web`, FastAPI or `flet publish`, and apps built with `flet build web`, now always load it from the app's own server ([#7071](https://github.com/flet-dev/flet/issues/7071)) by @WillyOwl.
 * Fix `ft.run()` serving the app in a browser instead of opening the desktop window in a Linux Wayland session without XWayland, where only `WAYLAND_DISPLAY` is set ([#7175](https://github.com/flet-dev/flet/pull/7175)) by @ndonkoHenri.
