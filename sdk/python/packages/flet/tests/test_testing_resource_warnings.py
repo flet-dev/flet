@@ -1,5 +1,5 @@
-"""`flet.testing` closes what it opens, so tests that turn warnings into errors
-don't fail with `ResourceWarning`."""
+"""Flet closes the sockets it opens, so tests that turn warnings into errors don't
+fail with `ResourceWarning`."""
 
 import asyncio
 import gc
@@ -19,7 +19,7 @@ def _resource_warnings(caught: list[warnings.WarningMessage]) -> list[str]:
 
 
 class TestResourceWarnings:
-    """Resources `flet.testing` opens are closed once they're no longer used."""
+    """Sockets are closed once they're no longer used."""
 
     def test_get_free_tcp_port_closes_its_socket(self):
         """The socket that finds a free port is closed before the port is
