@@ -9,7 +9,7 @@ import flet as ft
 from flet.controls.base_control import control
 from flet.controls.context import _context_page
 from flet.messaging.connection import Connection
-from flet.messaging.protocol import configure_encode_object_for_msgpack
+from flet.messaging.protocol import MessageAction, configure_encode_object_for_msgpack
 from flet.messaging.session import Session
 from flet.pubsub.pubsub_hub import PubSubHub
 
@@ -22,19 +22,27 @@ def _encode(message):
 
 
 class _RecordingConnection(Connection):
-    """A connection that encodes messages like a real one and keeps the patches."""
+    """A connection that encodes messages like a real one and keeps them."""
 
     def __init__(self):
-        """Start with no patches."""
+        """Start with no messages."""
         super().__init__()
         self.pubsubhub = PubSubHub()
         self.patches = []
+        self.crashes = []
+        """Messages of the `SESSION_CRASHED` messages sent, which cover the app."""
+        self.fail = False
+        """Whether sending raises before the message is encoded."""
 
     def send_message(self, message):
-        """Encode a message and record the patch in it."""
+        """Encode a message and record the patch or crash report in it."""
+        if self.fail:
+            raise ConnectionError("connection lost")
         _encode([message.action, message.body])
         if hasattr(message.body, "patch"):
             self.patches.append(message.body.patch)
+        if message.action == MessageAction.SESSION_CRASHED:
+            self.crashes.append(message.body.message)
 
     def take_ops(self):
         """Return `(property or index, value)` of every operation sent so far."""
@@ -48,8 +56,6 @@ def _render(*controls) -> Session:
     session = Session(_RecordingConnection())
     session.page.controls = list(controls)
     _encode(session.get_page_patch())
-    session.errors = []
-    session.error = session.errors.append
     return session
 
 
@@ -82,6 +88,18 @@ class _Tracked(ft.Control):
     def will_unmount(self):
         """Record the call."""
         self.log.append("unmount")
+
+
+@control("Adopting")
+class _Adopting(ft.Control):
+    """A control whose `build()` moves another control into it."""
+
+    controls: list[ft.Control] = field(default_factory=list)
+    adopt: Any = field(default=None, metadata={"skip": True})
+
+    def build(self):
+        """Take the control to adopt."""
+        self.controls.append(self.adopt)
 
 
 class TestHeldBackControl:
@@ -188,7 +206,7 @@ class TestHeldBackControl:
         for _ in range(3):
             asyncio.run(trigger(slider, "change", None))
         assert done == ["a!!", "a!!!"]
-        assert len(session.errors) == 1
+        assert len(session.connection.crashes) == 1
 
     @pytest.mark.parametrize("nested", [False, True])
     def test_child_moved_out_of_it_stays_mounted(self, nested):
@@ -209,6 +227,36 @@ class TestHeldBackControl:
         session.page.update()
         assert session.index[child._i] is child
         assert "unmount" not in child.log
+
+    def test_child_moved_by_build_stays_mounted(self):
+        """A move that `build()` of an added control makes waits for the control."""
+        child = _Tracked()
+        held = _Tracked(controls=[child])
+        session = _render(held)
+
+        held.fail = True
+        held.controls.remove(child)
+        session.page.controls.append(_Adopting(adopt=child))
+        with pytest.raises(ValueError, match="tracked failed"):
+            session.page.update()
+        assert session.connection.take_ops() == []
+        assert child.parent is held
+
+        held.fail = False
+        session.page.update()
+        assert session.index[child._i] is child
+        assert "unmount" not in child.log
+
+    @pytest.mark.parametrize("invalid_first", [True, False])
+    def test_controls_given_to_update_are_all_sent(self, invalid_first):
+        """`page.update(*controls)` sends the valid ones whatever their order."""
+        text, slider = ft.Text("a"), _slider()
+        session = _render(text, slider)
+        text.value, slider.value = "changed", 50
+        controls = (slider, text) if invalid_first else (text, slider)
+        with pytest.raises(ValueError, match="value \\(50\\)"):
+            session.page.update(*controls)
+        assert session.connection.take_ops() == [("value", "changed")]
 
     def test_child_moved_into_it_stays_mounted(self):
         """The move waits for the control, so the child isn't removed meanwhile."""
@@ -376,6 +424,38 @@ class TestDroppedUpdate:
         assert added.log == ["build", "mount", "unmount", "build", "mount"]
 
 
+class TestFailedSend:
+    """An update whose patch can't be sent."""
+
+    def test_changes_are_sent_again(self):
+        """The changes stay pending, so the next update sends them."""
+        text = ft.Text("a")
+        session = _render(text)
+        text.value = "b"
+        session.connection.fail = True
+        with pytest.raises(ConnectionError):
+            session.page.update()
+        session.connection.fail = False
+        session.page.update()
+        assert session.connection.take_ops() == [("value", "b")]
+
+    def test_inserted_control_is_taken_back(self):
+        """The control isn't on the page, and nothing is removed from the client."""
+        text, added = ft.Text("a"), ft.Text("b")
+        session = _render(text)
+        session.connection.fail = True
+        with pytest.raises(ConnectionError):
+            session.page.insert(0, added)
+        assert session.page.controls == [text]
+        assert added.parent is None
+
+        session.connection.fail = False
+        session.page.update()
+        assert session.connection.take_ops() == []
+        session.page.insert(0, added)
+        assert session.connection.take_ops() == [(0, "b")]
+
+
 class TestFailedAddition:
     """Page methods given an invalid control."""
 
@@ -389,6 +469,7 @@ class TestFailedAddition:
         with pytest.raises(ValueError):
             page.add(*args) if method == "add" else page.insert(0, *args)
         assert page.controls == [text]
+        assert all(control.parent is None for control in args)
         page.add(ft.Text("fallback"))
         assert session.connection.take_ops() == [(1, "fallback")]
 
@@ -425,15 +506,19 @@ class TestFailedAddition:
         session.page.show_dialog(dialog)
         assert len(session.connection.patches) == 2
 
-    def test_use_dialog_drops_it(self):
+    @pytest.mark.parametrize("closed_first", [True, False])
+    def test_use_dialog_drops_it(self, closed_first, caplog):
         """A dialog that never opened doesn't stop the hook's later ones."""
 
         async def main():
-            """Render an invalid dialog, none, then a valid one."""
+            """Render an invalid dialog, then a valid one of another type."""
             session = _render()
             _context_page.set(session.page)
             session.connection.loop = asyncio.get_running_loop()
-            dialogs = [None, ft.AlertDialog(), None, ft.AlertDialog(title="ok")]
+            dialogs = [None, ft.AlertDialog()]
+            if closed_first:
+                dialogs.append(None)
+            dialogs.append(ft.SnackBar("ok"))
             select = []
 
             @ft.component
@@ -449,9 +534,10 @@ class TestFailedAddition:
                 await asyncio.sleep(0.01)
                 select[0](index)
             await asyncio.sleep(0.01)
-            assert len(session.errors) == 1
-            assert session.page._dialogs.controls == [dialogs[3]]
-            assert dialogs[3]._i in session.index
+            assert session.connection.crashes == []
+            assert len(caplog.records) == 1
+            assert session.page._dialogs.controls == [dialogs[-1]]
+            assert dialogs[-1]._i in session.index
             session._Session__updates_task.cancel()
 
         asyncio.run(main())
@@ -466,28 +552,52 @@ class TestFailedAddition:
         assert session.page.controls[-1] is added
 
 
-def test_scheduler_survives_a_failed_update():
-    """A failed background update is reported, and later ones still run."""
+class TestBackgroundUpdate:
+    """An update that the updates scheduler runs, such as a component's."""
 
-    async def main():
-        """Schedule an invalid change, then a valid one."""
-        text, slider = ft.Text("a"), _slider()
-        session = _render(text, slider)
-        session.connection.loop = asyncio.get_running_loop()
-        session.start_updates_scheduler()
-        task = session._Session__updates_task
-        slider.value = 50
-        session.schedule_update(slider)
-        await asyncio.sleep(0.01)
-        text.value = "b"
-        session.schedule_update(text)
-        await asyncio.sleep(0.01)
-        assert len(session.errors) == 1
-        assert session.connection.take_ops() == [("value", "b")]
-        assert not task.done()
-        task.cancel()
+    def test_invalid_control_is_logged_and_the_app_kept(self, caplog):
+        """The app isn't covered with the error screen, and later updates run."""
 
-    asyncio.run(main())
+        async def main():
+            """Schedule an invalid change, then a valid one."""
+            text, slider = ft.Text("a"), _slider()
+            session = _render(text, slider)
+            session.connection.loop = asyncio.get_running_loop()
+            session.start_updates_scheduler()
+            task = session._Session__updates_task
+            slider.value = 50
+            session.schedule_update(slider)
+            await asyncio.sleep(0.01)
+            text.value = "b"
+            session.schedule_update(text)
+            await asyncio.sleep(0.01)
+            assert session.connection.crashes == []
+            assert [r.exc_info[0] for r in caplog.records] == [ValueError]
+            assert session.connection.take_ops() == [("value", "b")]
+            assert not task.done()
+            task.cancel()
+
+        asyncio.run(main())
+
+    def test_other_error_is_reported(self):
+        """An error that isn't a failed validation shows the error screen."""
+
+        async def main():
+            """Schedule an update of a control that can't be updated."""
+            text = _Tracked()
+            session = _render(text)
+            session.connection.loop = asyncio.get_running_loop()
+            session.start_updates_scheduler()
+            task = session._Session__updates_task
+            object.__setattr__(text, "before_update", lambda: 1 / 0)
+            text.fail = True
+            session.schedule_update(text)
+            await asyncio.sleep(0.01)
+            assert len(session.connection.crashes) == 1
+            assert not task.done()
+            task.cancel()
+
+        asyncio.run(main())
 
 
 def test_frozen_marker_survives_a_failure():

@@ -35,21 +35,31 @@ def _dialogs_snapshot(dialogs):
     return prev_lists.get("controls") if prev_lists is not None else None
 
 
-def _dismiss(page, dialog):
-    """Close a dialog, or just drop it if the client never saw it.
+def _drop_unsent(page, dialog) -> bool:
+    """Remove a dialog from the list if the client never saw it.
 
     The client has nothing to dismiss in that case, so it would never report the
     dialog as dismissed and the dialog would stay in the list. If it's there
     because it failed validation, it would also stop every later dialog.
+
+    Returns:
+        Whether the dialog was unsent and is dropped.
     """
-    dialog.open = False
     snapshot = _dialogs_snapshot(page._dialogs)
-    if snapshot is not None and _index_of(snapshot, dialog) < 0:
-        index = _find_dialog_index(page._dialogs, dialog)
-        if index >= 0:
-            del page._dialogs.controls[index]
-        return
-    page.session.patch_control(dialog)
+    if snapshot is None or _index_of(snapshot, dialog) >= 0:
+        return False
+    dialog.open = False
+    index = _find_dialog_index(page._dialogs, dialog)
+    if index >= 0:
+        del page._dialogs.controls[index]
+    return True
+
+
+def _dismiss(page, dialog):
+    """Close a dialog, or just drop it if the client never saw it."""
+    if not _drop_unsent(page, dialog):
+        dialog.open = False
+        page.session.patch_control(dialog)
 
 
 def _bind_dialog_subtree(value, parent):
@@ -176,6 +186,10 @@ def use_dialog(dialog: DialogControl | None = None):
                 page.session.schedule_update(page._dialogs)
             ref.current = dialog
         else:
+            if prev is not None and prev_idx >= 0:
+                # A dialog of another type replaces `prev`, which the hook stops
+                # tracking: one the client never saw goes with it.
+                _drop_unsent(page, prev)
             dialog.open = True
             page._prepare_dialog(dialog)
             _bind_dialog_subtree(dialog, page._dialogs)

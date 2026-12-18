@@ -37,7 +37,7 @@ from flet.utils.object_model import (
     restore_fields,
 )
 from flet.utils.strings import random_string
-from flet.utils.validation import failing_rules, has_rules
+from flet.utils.validation import combine_errors, failing_rules, has_rules
 
 if TYPE_CHECKING:
     # Annotation-only (quoted at use site): deferred so a Session doesn't eagerly
@@ -424,6 +424,9 @@ class Session:
         children, and its changes stay pending until it's valid. Its error is raised
         once, after the rest was sent.
 
+        If the patch can't be sent, the changes stay pending too, so the next update
+        sends them.
+
         Args:
             control: Current control state to patch from.
             prev_control: Previous control snapshot. If `None`, `control` is used.
@@ -440,6 +443,7 @@ class Session:
             added_controls,
             removed_controls,
             held_back,
+            undo,
         ) = self.__get_update_control_patch(
             control=control,
             prev_control=prev_control or control,
@@ -453,12 +457,16 @@ class Session:
             patch_logger.debug("   %s", c)
 
         if len(patch) > 1:
-            self.__send_message(
-                Message(
-                    MessageAction.PATCH_CONTROL,
-                    PatchControlBody(parent._i if parent else control._i, patch),
+            try:
+                self.__send_message(
+                    Message(
+                        MessageAction.PATCH_CONTROL,
+                        PatchControlBody(parent._i if parent else control._i, patch),
+                    )
                 )
-            )
+            except BaseException:
+                undo.restore()
+                raise
 
         patch_logger.debug("\npatch added_controls: (%s)", len(added_controls))
         for ac in added_controls:
@@ -518,11 +526,7 @@ class Session:
             object.__setattr__(control, "_reported_error", signature)
             errors.append(error)
         held_back.clear()
-        if len(errors) < 2:
-            return errors[0] if errors else None
-        combined = ValueError("\n".join(str(error) for error in errors))
-        combined.__cause__ = errors[0]
-        return combined
+        return combine_errors(errors)
 
     def apply_patch(self, control_id: int, patch: dict[str, Any]):
         """
@@ -726,7 +730,7 @@ class Session:
         Returns:
             Serialized page patch payload suitable for register-client responses.
         """
-        patch, added_controls, _, _ = self.__get_update_control_patch(
+        patch, added_controls, _, _, _ = self.__get_update_control_patch(
             self.__page, prev_control=None
         )
 
@@ -1183,9 +1187,12 @@ class Session:
             frozen: Whether diff generation should treat controls as frozen.
 
         Returns:
-            Tuple of `(patch_message, added_controls, removed_controls, held_back)`,
+            Tuple of
+                `(patch_message, added_controls, removed_controls, held_back, undo)`,
                 where `held_back` are the controls left out of the patch because
-                they failed validation, each with its error.
+                they failed validation, each with its error, and `undo` the
+                :class:`~flet.controls.object_patch.TrackingUndo` to restore if the
+                patch can't be sent.
         """
         # start_time = datetime.now()
 
@@ -1213,6 +1220,7 @@ class Session:
             added_controls,
             removed_controls,
             patch.held_back,
+            patch.undo,
         )
 
     def schedule_update(self, control: BaseControl):
@@ -1348,8 +1356,11 @@ class Session:
         Background loop that drains queued updates and effect operations.
 
         The scheduler waits for work signals, updates pending controls, then executes
-        pending effect hook setup/cleanup callbacks. An error in an update or effect is
-        reported to the client via :meth:`error` and doesn't stop the others.
+        pending effect hook setup/cleanup callbacks. An error in an update or effect
+        doesn't stop the others. It's reported to the client via :meth:`error`, except
+        a `ValueError`, how a control fails validation, which is only logged: the
+        update sent the rest of its changes, or none so that the next one sends them
+        all, so the app keeps working and the error screen mustn't cover it.
         """
         # The task copies the context of whoever started it, often an event
         # handler. Its updates must not count as that handler's `.update()`.
@@ -1367,6 +1378,8 @@ class Session:
                 for control in pending_updates:
                     try:
                         control.update()
+                    except ValueError:
+                        logger.error("A control failed validation", exc_info=True)
                     except Exception as ex:
                         logger.error("Unhandled error in an update", exc_info=True)
                         self.error(f"{ex}\n{traceback.format_exc()}")

@@ -309,6 +309,42 @@ class MoveOperation(PatchOperation):
         return key
 
 
+class TrackingUndo:
+    """
+    What a diff changed in change logs, snapshots and parent links, to undo it if
+    its patch isn't built or sent.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing to undo."""
+        self.log: list[tuple[dict[Any, Any], Any, Any]] = []
+        """
+        Changes, oldest first, as `(dict, key, previous value)`. A cleared dict has
+        `_CLEARED` as its key. A parent link is the `_parent` key of the object's
+        `__dict__`.
+        """
+        self.built: list[Any] = []
+        """Added controls whose `build()` ran during the diff."""
+
+    def restore(self) -> None:
+        """Undo the changes, latest first, so the next diff makes them again."""
+        for target, key, previous in reversed(self.log):
+            if key is _CLEARED:
+                # Changes recorded since then are still pending too. A field in
+                # both keeps its first entry, which has the client's value.
+                later = target.copy()
+                target.clear()
+                target.update({**later, **previous})
+            elif previous is _MISSING:
+                target.pop(key, None)
+            else:
+                target[key] = previous
+        self.log.clear()
+        for item in self.built:
+            object.__setattr__(item, "_built", True)
+        self.built = []
+
+
 class ObjectPatch:
     """An Object Patch is a list of Patch Operations."""
 
@@ -316,6 +352,7 @@ class ObjectPatch:
         self,
         patch: list[dict[str, Any]],
         held_back: Optional[list[tuple[Any, ValueError]]] = None,
+        undo: Optional[TrackingUndo] = None,
     ) -> None:
         """Initialize an object patch.
 
@@ -323,10 +360,17 @@ class ObjectPatch:
             patch: Ordered list of patch operation dictionaries.
             held_back: Controls left out of `patch`, each with the error that
                 made it invalid.
+            undo: What the diff changed in change tracking, to undo it if the
+                patch can't be sent.
         """
         self.patch = patch
         self.held_back = held_back or []
         """Controls left out of the patch, each with the error of its validation."""
+        self.undo = undo or TrackingUndo()
+        """
+        What the diff changed in change tracking. :meth:`TrackingUndo.restore`
+        undoes it if the patch can't be sent, so the next update sends it all.
+        """
 
     def __str__(self) -> str:
         """Return the patch operations as a string."""
@@ -349,7 +393,8 @@ class ObjectPatch:
         stay pending, so they are sent by the first update after it becomes valid.
 
         If building the patch raises, the change tracking it consumed is restored,
-        so no change is lost and the next update sends them all.
+        so no change is lost and the next update sends them all. The caller does the
+        same with `undo` of the patch if it can't send it.
 
         Args:
             src: Previous object tree.
@@ -374,7 +419,6 @@ class ObjectPatch:
         )
         try:
             builder._compare_values(parent, path or [], None, src, dst, frozen=frozen)
-            builder.check_held_back()
 
             ops = list(builder.execute())
             # Collect removed controls BEFORE configuring added ones: configuring
@@ -382,10 +426,17 @@ class ObjectPatch:
             # place, replacing its body, and the removed walk would then miss the
             # old body's controls and report the freshly rendered ones as removed.
             removed = list(builder.get_removed_controls())
+            if builder.held_back:
+                # Before building, so a move that fails builds nothing, and again
+                # after, as `build()` can move a control too.
+                removed_ids = builder.removed_ids()
+                builder.check_held_back(removed_ids)
             added = list(builder.get_added_controls())
-            patch = cls(ops, builder.held_back)
+            if builder.held_back:
+                builder.check_held_back(removed_ids)
+            patch = cls(ops, builder.held_back, builder.undo)
         except BaseException:
-            builder.restore_tracking()
+            builder.undo.restore()
             raise
         finally:
             builder.teardown()
@@ -475,13 +526,8 @@ class DiffBuilder:
         self.control_cls = control_cls
         self.held_back: list[tuple[Any, ValueError]] = []
         """Controls left out of the patch, each with the error of its validation."""
-        self._undo_log: list[tuple[dict[Any, Any], Any, Any]] = []
-        """
-        Changes the diff made to change logs and snapshots, oldest first, as
-        `(dict, key, previous value)`. A cleared dict has `_CLEARED` as its key.
-        """
-        self._built: list[Any] = []
-        """Added controls whose `build()` ran during this diff."""
+        self.undo = TrackingUndo()
+        """What the diff changed in change logs, snapshots and parent links."""
         self._added_dataclasses = {}
         self._removed_dataclasses = {}
         self.index_storage = [{}, {}]
@@ -498,7 +544,7 @@ class DiffBuilder:
         The previous snapshot is never changed in place, so the undo log can
         refer to it without copying it.
         """
-        self._undo_log.append((snapshots, key, snapshots.get(key, _MISSING)))
+        self.undo.log.append((snapshots, key, snapshots.get(key, _MISSING)))
         snapshots[key] = value
 
     def _pop_snapshot(
@@ -508,59 +554,58 @@ class DiffBuilder:
         if key not in snapshots:
             return default
         value = snapshots.pop(key)
-        self._undo_log.append((snapshots, key, value))
+        self.undo.log.append((snapshots, key, value))
         return value
 
     def _clear_changes(self, changes: Optional[dict[Any, Any]]) -> None:
         """Clear the change log of an object, if it has recorded changes."""
         if changes:
-            self._undo_log.append((changes, _CLEARED, changes.copy()))
+            self.undo.log.append((changes, _CLEARED, changes.copy()))
             changes.clear()
 
-    def restore_tracking(self) -> None:
-        """Undo what the diff did to change logs and snapshots, latest first."""
-        for target, key, previous in reversed(self._undo_log):
-            if key is _CLEARED:
-                # Changes recorded since then are still pending too. A field in
-                # both keeps its first entry, which has the client's value.
-                later = target.copy()
-                target.clear()
-                target.update({**later, **previous})
-            elif previous is _MISSING:
-                target.pop(key, None)
-            else:
-                target[key] = previous
-        self._undo_log.clear()
-        for item in self._built:
-            object.__setattr__(item, "_built", True)
+    def _set_parent(self, item: Any, parent: Any) -> None:
+        """Make `parent` the parent of `item`, and log the previous one."""
+        attrs = getattr(item, "__dict__", None)
+        if attrs is not None:
+            self.undo.log.append((attrs, "_parent", attrs.get("_parent", _MISSING)))
+        item._parent = weakref.ref(parent)
 
-    def check_held_back(self) -> None:
+    def removed_ids(self) -> set[int]:
         """
-        Check that no control moves between a held-back control and the patch.
+        Return the IDs of the controls the patch removes, with their children as
+        the client has them.
 
-        One half of such a move would be in the patch and the other held back, so
-        the client would hold the control twice or lose it. It's checked before the
-        added controls are built, since a move doesn't rebuild a control.
-
-        Raises:
-            ValueError: The validation error of the held-back control.
+        Called before the added controls are built, which can render a moved
+        component again over its old children.
         """
-        if not self.held_back:
-            return
-        added = {
-            control._i
-            for item in self._added_dataclasses.values()
-            for control in self._current_controls(item)
-        }
-        removed = {
+        return {
             control._i
             for item in self._removed_dataclasses.values()
             for control in self._removed_controls(item, True)
         }
+
+    def check_held_back(self, removed_ids: set[int]) -> None:
+        """
+        Check that no control moves between a held-back control and the patch.
+
+        One half of such a move would be in the patch and the other held back, so
+        the client would hold the control twice or lose it.
+
+        Args:
+            removed_ids: What :meth:`removed_ids` returned.
+
+        Raises:
+            ValueError: The validation error of the held-back control.
+        """
+        added_ids = {
+            control._i
+            for item in self._added_dataclasses.values()
+            for control in self._current_controls(item)
+        }
         for control, error in self.held_back:
             on_client = self._removed_controls(control, False)
-            if any(child._i in added for child in on_client) or any(
-                child._i in removed for child in self._current_controls(control)
+            if any(child._i in added_ids for child in on_client) or any(
+                child._i in removed_ids for child in self._current_controls(control)
             ):
                 raise error
 
@@ -581,8 +626,7 @@ class DiffBuilder:
 
     def teardown(self) -> None:
         """Break cycles and release strong references to allow GC."""
-        self._undo_log.clear()
-        self._built = []
+        self.undo = TrackingUndo()
         self.held_back = []
         # clear indexes
         self.index_storage = [{}, {}]
@@ -1256,7 +1300,7 @@ class DiffBuilder:
             # In particular, a Component must not migrate state to itself or
             # render over its old body before that body can be diffed.
             if parent is not None and parent is not dst:
-                dst._parent = weakref.ref(parent)
+                self._set_parent(dst, parent)
             return
 
         if (
@@ -1290,7 +1334,7 @@ class DiffBuilder:
                 #      did_mount/will_unmount (the logical control wasn't
                 #      added or removed, only reconciled).
                 if parent is not None and parent is not dst and src is not dst:
-                    dst._parent = weakref.ref(parent)
+                    self._set_parent(dst, parent)
                     # Queue both sides so session dedupes lifecycle hooks.
                     self._dataclass_added(dst, parent, frozen)
                     self._dataclass_removed(src)
@@ -1695,7 +1739,7 @@ class DiffBuilder:
         if control_cls is None:
             return
         if isinstance(value, control_cls):
-            value._parent = weakref.ref(parent)
+            self._set_parent(value, parent)
         elif isinstance(value, (list, tuple)):
             for item in value:
                 self._set_retained_parent(item, parent)
@@ -1727,7 +1771,7 @@ class DiffBuilder:
                 logger.debug("\n\nAdding parent %s to item: %s", parent, item)
                 if parent is item:
                     raise ObjectPatchException(f"Parent is the same as item: {item}")
-                item._parent = weakref.ref(parent)
+                self._set_parent(item, parent)
             else:
                 logger.debug("\n\nSkip adding parent to item: %s", item)
             if frozen:
@@ -1813,7 +1857,7 @@ class DiffBuilder:
             if parent:
                 if parent is item:
                     raise ObjectPatchException(f"Parent is the same as item: {item}")
-                item._parent = weakref.ref(parent)
+                self._set_parent(item, parent)
 
             if hasattr(item, "_frozen"):
                 frozen = item._frozen
@@ -1843,7 +1887,7 @@ class DiffBuilder:
                         object.__delattr__(item, "_built")
                     else:
                         item._build_safe()
-                    self._built.append(item)
+                    self.undo.built.append(item)
                     item._before_update_safe()
                     if item._reported_error is not None:
                         object.__setattr__(item, "_reported_error", None)

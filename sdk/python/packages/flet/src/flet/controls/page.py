@@ -75,6 +75,7 @@ from flet.utils import is_pyodide
 from flet.utils.from_dict import from_dict
 from flet.utils.object_model import callable_name
 from flet.utils.strings import random_string
+from flet.utils.validation import combine_errors
 
 if TYPE_CHECKING:
     from flet.auth.authorization import Authorization
@@ -1032,12 +1033,27 @@ class Page(BasePage):
         """
         Send control patches for the provided controls.
 
+        A control that fails validation doesn't stop the others from being sent:
+        the errors are raised together at the end.
+
         Args:
             *controls: Controls whose updates should be sent to the client.
-        """
 
+        Raises:
+            ValueError: If a control fails validation.
+        """
+        errors = []
         for c in controls:
-            self.session.patch_control(c)
+            try:
+                self.session.patch_control(c)
+            except ValueError as ex:
+                errors.append(ex)
+        error = combine_errors(errors)
+        if error is not None:
+            try:
+                raise error
+            finally:
+                del error, errors  # The traceback holds this frame.
 
     def error(self, message: str) -> None:
         """

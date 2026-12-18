@@ -1814,6 +1814,24 @@ def failing_rules(instance: Any) -> set[tuple[str, int]]:
     return failing
 
 
+def combine_errors(errors: list[ValueError]) -> Optional[ValueError]:
+    """
+    Return one error for the validation errors of several controls.
+
+    Args:
+        errors: The errors.
+
+    Returns:
+        The error if there is one, one that lists them all with the first as its
+            cause if there are several, or `None` if there are none.
+    """
+    if len(errors) < 2:
+        return errors[0] if errors else None
+    combined = ValueError("\n".join(str(error) for error in errors))
+    combined.__cause__ = errors[0]
+    return combined
+
+
 def validate(instance: Any) -> None:
     """
     Run all compiled validators for one instance.
