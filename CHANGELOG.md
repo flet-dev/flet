@@ -39,6 +39,7 @@
 * An app embedded with `FletApp` can't use `WebAuth` on the web, Android or iOS, where the host owns the sign-in callback: `WebAuth.start()`, and `page.login()` when it would use WebAuth, raise `FletUnsupportedPlatformException`. It can ask its host to sign in for it with `page.request_host()`. On desktop it signs in through its own loopback port as before ([#7179](https://github.com/flet-dev/flet/pull/7179)) by @FeodorFitsner.
 * `flet clean --cache` deletes the files Flet downloads as it builds and runs apps (build cache, desktop clients), and `flet clean --sdks` the Flutter SDKs, JDKs and Android SDK Flet installed, with `--unused` to keep what the installed Flet version uses and `--dry-run` to list them with their sizes first. See [`flet clean`](https://flet.dev/docs/cli/flet-clean) ([#7167](https://github.com/flet-dev/flet/pull/7167)) by @ndonkoHenri.
 * Add `extend_body_behind_appbar` and `extend_body_behind_bottom_bar` to `View`, `Page` and `Pagelet`, so the body shows through a translucent app bar, navigation bar or bottom app bar ([#7197](https://github.com/flet-dev/flet/pull/7197)) by @daniel111509.
+* Add `move_focus_on_up_down_keys` to `TextField` to move focus to the neighbouring control with Arrow Up and Arrow Down, for D-pad and arrow-key navigation ([#7206](https://github.com/flet-dev/flet/pull/7206)) by @bl1nch.
 
 ### Improvements
 
