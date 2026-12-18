@@ -32,7 +32,7 @@ typedef _FieldSize = ({double? width, double? height});
 /// Animates between two sizes of the field. A dimension that is set or unset
 /// changes at once, as there is no number to animate from or to.
 class _FieldSizeTween extends Tween<_FieldSize> {
-  _FieldSizeTween({super.end});
+  _FieldSizeTween({super.begin, super.end});
 
   /// Interpolates one dimension.
   double? _lerp(double? a, double? b, double t) =>
@@ -43,6 +43,65 @@ class _FieldSizeTween extends Tween<_FieldSize> {
         width: _lerp(begin!.width, end!.width, t),
         height: _lerp(begin!.height, end!.height, t),
       );
+}
+
+/// Builds the field at [size], animated over [animation] when it is set.
+///
+/// Without [animation], the field takes [size] at once and an animation that
+/// is still running ends there, so turning [animation] on again later
+/// animates only from the size shown.
+class _AnimatedFieldSize extends ImplicitlyAnimatedWidget {
+  /// The size the field takes, or animates to.
+  final _FieldSize size;
+
+  /// Whether a change of [size] is animated.
+  final bool animate;
+
+  /// Builds the field at the size of the current frame.
+  final Widget Function(BuildContext context, _FieldSize size) builder;
+
+  _AnimatedFieldSize({
+    super.key,
+    required this.size,
+    required this.builder,
+    ImplicitAnimationDetails? animation,
+  })  : animate = animation != null,
+        super(
+            duration: animation?.duration ?? Duration.zero,
+            curve: animation?.curve ?? Curves.linear);
+
+  @override
+  AnimatedWidgetBaseState<_AnimatedFieldSize> createState() =>
+      _AnimatedFieldSizeState();
+}
+
+/// Keeps the tween of [_AnimatedFieldSize] between builds.
+class _AnimatedFieldSizeState
+    extends AnimatedWidgetBaseState<_AnimatedFieldSize> {
+  /// The tween from the size shown to the target size.
+  _FieldSizeTween? _size;
+
+  @override
+  void forEachTween(TweenVisitor<dynamic> visitor) {
+    _size = visitor(_size, widget.size,
+            (value) => _FieldSizeTween(begin: value as _FieldSize))
+        as _FieldSizeTween?;
+  }
+
+  @override
+  void didUpdateWidget(_AnimatedFieldSize oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A zero duration doesn't end an animation whose target is unchanged, so
+    // without `animate_size` the tween is set to the target and stopped.
+    if (!widget.animate) {
+      _size = _FieldSizeTween(begin: widget.size, end: widget.size);
+      controller.value = 1.0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, _size!.evaluate(animation));
 }
 
 /// Replaces the given dimensions of [size] in every widget state, and keeps
@@ -393,7 +452,7 @@ class _DropdownControlState extends State<DropdownControl> {
       });
     }
 
-    Widget buildMenu(BuildContext context, _FieldSize size, Widget? _) {
+    Widget buildMenu(BuildContext context, _FieldSize size) {
       final dropdownMenu = DropdownMenu<String>(
         key: dropdownMenuKey,
         enabled: !widget.control.disabled,
@@ -461,16 +520,11 @@ class _DropdownControlState extends State<DropdownControl> {
     // The generic size wrapper skips the width and height of this control, so
     // `animate_size` is applied here.
     final animation = widget.control.getAnimation("animate_size");
-    final _FieldSize target = (width: width, height: height);
-    Widget dropdown = TweenAnimationBuilder<_FieldSize>(
+    Widget dropdown = _AnimatedFieldSize(
       key: _menuKey,
-      tween: _FieldSizeTween(end: target),
-      duration: animation?.duration ?? Duration.zero,
-      curve: animation?.curve ?? Curves.linear,
-      // Without `animate_size`, the field takes its size at once, even when
-      // an animation started earlier is still running.
-      builder: (context, size, child) =>
-          buildMenu(context, animation == null ? target : size, child),
+      size: (width: width, height: height),
+      animation: animation,
+      builder: buildMenu,
     );
     if (animation != null && width == null && height == null) {
       dropdown = AnimatedSize(

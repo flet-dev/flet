@@ -359,6 +359,25 @@ void main() {
           python: false, notify: true);
       await tester.pump();
       expect(_fieldRect(tester, dropdowns[0]).width, 300);
+
+      // Turned back on before the first animation would have ended, it
+      // doesn't resume that animation.
+      await tester.pump(const Duration(milliseconds: 25));
+      _controlOf(tester, dropdowns[0])
+          .updateProperties({'animate_size': 200}, python: false, notify: true);
+      await tester.pump();
+      expect(_fieldRect(tester, dropdowns[0]).width, 300);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(_fieldRect(tester, dropdowns[0]).width, 300);
+
+      // A later change animates from the size shown.
+      _controlOf(tester, dropdowns[0])
+          .updateProperties({'width': 400.0}, python: false, notify: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(_fieldRect(tester, dropdowns[0]).width, 350);
+      await tester.pumpAndSettle();
+      expect(_fieldRect(tester, dropdowns[0]).width, 400);
     });
 
     testWidgets('expand in a Column keeps the width, and animates it',
