@@ -99,6 +99,7 @@
 * Fix `flet build` failing on every later run after a proxy answered the build template download with a web page, and waiting forever when the template download stops receiving data ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 * Fix `FilePicker` failing with `ENTITLEMENT_NOT_FOUND` in macOS apps made with `flet pack`, whose desktop client lost its entitlements when re-signed ([#7169](https://github.com/flet-dev/flet/issues/7169), [#7189](https://github.com/flet-dev/flet/pull/7189)) by @ndonkoHenri.
 * Fix `flet create --template extension` leaving out the project's `.gitignore`, so git picked up `build/` and `*.egg-info` folders; in a folder that already has a `.gitignore`, `flet create` keeps its rules and adds the template's, by @ndonkoHenri.
+* Fix dynamic `CupertinoColors`, such as `SYSTEM_BACKGROUND` and `LABEL`, always painting their light variant in dark mode, and `SYSTEM_GREY2` to `SYSTEM_GREY6` painting as `SYSTEM_GREY` ([#5640](https://github.com/flet-dev/flet/issues/5640)) by @ndonkoHenri.
 
 ### Documentation
 
