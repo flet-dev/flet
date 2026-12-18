@@ -507,9 +507,13 @@ CurrentVersionCode: 1
 
 With one build entry per ABI, add the [`VercodeOperation`](https://f-droid.org/docs/Build_Metadata_Reference/#vercodeoperation)
 list too, one line per ABI, so that the bot adds one build entry for each ABI and
-computes its version code from `build_number`:
+computes its version code from `build_number`. Set `CurrentVersionCode` to the
+highest version code of your build entries, `13` in the recipe for three ABIs,
+because `fdroid lint` rejects a `CurrentVersionCode` lower than the lowest one.
+The bot then sets it to the highest version code of each new version:
 
 ```yaml
+CurrentVersionCode: 13
 VercodeOperation:
   - '%c * 10 + 1'
   - '%c * 10 + 2'
