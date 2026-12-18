@@ -77,6 +77,9 @@ class RemoteTester:
             await self._reader_task
         finally:
             self._cleanup_connection()
+            writer.close()
+            with contextlib.suppress(Exception):
+                await writer.wait_closed()
 
     async def _read_loop(self):
         assert self._reader is not None

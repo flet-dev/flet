@@ -1048,8 +1048,10 @@ class Page(BasePage):
             self.__last_route = e.route
 
         elif isinstance(e, ViewPopEvent | ViewsPopUntilEvent):
+            # From the top: a pop takes the top-most view with the route, and two
+            # views on the stack may share one.
             e.view = None
-            for v in unwrap_component(self.views):
+            for v in reversed(unwrap_component(self.views)):
                 v = unwrap_component(v)
                 if v.route == e.route:
                     e.view = v
