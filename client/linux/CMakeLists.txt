@@ -74,7 +74,7 @@ apply_standard_settings(${BINARY_NAME})
 # unwinder in Flutter 3.50 (https://github.com/flutter/flutter/issues/196402).
 # Otherwise an exception that a plugin throws and catches aborts the app.
 target_link_options(${BINARY_NAME} PRIVATE
-  "LINKER:--no-as-needed" "-lgcc_s" "LINKER:--as-needed")
+  "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
 
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
