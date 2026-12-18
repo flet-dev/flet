@@ -111,6 +111,8 @@
 * Add a [Linux system libraries](https://flet.dev/docs/reference/linux-system-libraries) page listing the packages each extension needs to build and run on Linux, and the ones the full desktop client needs on each distribution ([#6530](https://github.com/flet-dev/flet/issues/6530), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 * Rewrite the [Create an extension](https://flet.dev/docs/extend/user-extensions) tutorial around a new example, a travel picker that wraps `flutter_card_swiper`, with properties, an event and methods, by @ndonkoHenri.
 * Add an installer package (`.pkg`) option to [Distributing](https://flet.dev/docs/publish/macos#distributing) a macOS app: build, sign, notarize and check a package that installs the app into Applications ([#7192](https://github.com/flet-dev/flet/pull/7192)) by @ndonkoHenri.
+* Add a [Snap Store](https://flet.dev/docs/publish/linux/snap-store) guide for Linux apps: create, test and publish a snap, with the settings that `flet-audio`, `flet-secure-storage`, `flet-video` and `flet-webview` need ([#7213](https://github.com/flet-dev/flet/pull/7213)) by @ndonkoHenri.
+* List what [`SecureStorage`](https://flet.dev/docs/services/securestorage#requirements) needs on each platform, such as the keychain setting for macOS apps without a provisioning profile and the permission for biometrics on Android ([#7213](https://github.com/flet-dev/flet/pull/7213)) by @ndonkoHenri.
 
 ## 1.1.4
 

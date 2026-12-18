@@ -387,7 +387,12 @@ class MacOsOptions(AppleOptions):
 
     uses_data_protection_keychain: bool = True
     """
-    Indicates whether the macOS data protection keychain is used.
+    Whether to store values in the data protection keychain instead of the login
+    keychain.
+
+    The data protection keychain is available only to apps signed with a provisioning
+    profile, such as Mac App Store builds. In other apps, reading and writing fail with
+    error `-34018`: set this to `False` in them.
     """
 
 

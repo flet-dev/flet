@@ -164,7 +164,7 @@ sed -i 's|^Exec=.*|Exec="/opt/my-app/my-app"|' ~/.local/share/applications/com.e
 :::
 
 :::tip[Or let `flet build` package it]
-[`flet build linux`](linux.md) compiles a runner per app, so the identity is
+[`flet build linux`](linux/index.md) compiles a runner per app, so the identity is
 built in rather than applied at launch. Reach for it if you would rather have
 packaging handled than assemble it yourself.
 :::
