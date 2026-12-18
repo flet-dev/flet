@@ -50,9 +50,10 @@ class BannerAd(ft.LayoutControl, BaseAd):
     Google recommends 50 or more. It has no effect on
     :attr:`flet_ads.BannerAdSize.ANCHORED_ADAPTIVE` ads.
 
-    The other sizes are fixed. An ad larger than the screen's width,
-    :attr:`~flet.LayoutControl.max_width` or `max_height` is not requested, because it
-    would be cut off: :attr:`~flet_ads.BaseAd.on_error` is called instead.
+    The other sizes are fixed. An ad wider than its parent, the screen or
+    :attr:`~flet.LayoutControl.max_width`, or higher than `max_height`, is not
+    requested, because it would be cut off: :attr:`~flet_ads.BaseAd.on_error` is
+    called instead, and the ad is requested once the parent is wide enough.
     """
 
     collapsible: Optional[CollapsiblePlacement] = None

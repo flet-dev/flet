@@ -94,17 +94,25 @@ class AdPreloaderService extends FletService {
       case "get_available_count":
         return _getAvailableCount();
       case "show":
-        // A polled ad leaves the buffer, so don't take one that can't be shown.
-        ensureNoFullScreenAd();
-        final AdWithoutView? ad = await switch (_format) {
-          "rewarded" => RewardedAdPreloader.pollAd(_preloadId),
-          "appOpen" => AppOpenAdPreloader.pollAd(_preloadId),
-          _ => InterstitialAdPreloader.pollAd(_preloadId),
-        };
+        // A polled ad leaves the buffer, so take the slot first: another
+        // show() can't take an ad then, which it couldn't show.
+        reserveFullScreenAd();
+        final AdWithoutView? ad;
+        try {
+          ad = await switch (_format) {
+            "rewarded" => RewardedAdPreloader.pollAd(_preloadId),
+            "appOpen" => AppOpenAdPreloader.pollAd(_preloadId),
+            _ => InterstitialAdPreloader.pollAd(_preloadId),
+          };
+        } catch (_) {
+          releaseFullScreenAd();
+          rethrow;
+        }
         if (ad == null) {
+          releaseFullScreenAd();
           throw StateError("No ad is loaded. Wait for on_load before show().");
         }
-        await showFullScreenAd(ad, control);
+        await showFullScreenAd(ad, control, reserved: true);
       default:
         throw Exception("Unknown AdPreloader method: $name");
     }

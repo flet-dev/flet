@@ -1,5 +1,6 @@
 import 'package:flet/flet.dart';
 import 'package:flet_ads/flet_ads.dart';
+import 'package:flet_ads/utils/full_screen.dart';
 import 'package:flet_ads/utils/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -42,7 +43,11 @@ void main() {
     instanceManager = AdInstanceManager("plugins.flutter.io/google_mobile_ads");
     messenger.setMockMethodCallHandler(instanceManager.channel, (call) async {
       calls.add(call);
-      return call.method == "getAdSize" ? AdSize.banner : null;
+      return switch (call.method) {
+        "getAdSize" => AdSize.banner,
+        "MobileAds#pollAd" => {"adUnitId": "unit"},
+        _ => null,
+      };
     });
     messenger.setMockMethodCallHandler(
       SystemChannels.platform_views,
@@ -253,6 +258,46 @@ void main() {
       expect(size.width, 391);
       debugDefaultTargetPlatformOverride = null;
     });
+
+    testWidgets("with a fixed size is requested only if it fits its parent", (
+      tester,
+    ) async {
+      final control = create("BannerAd", {});
+      await show(tester, control, width: 280);
+      await tester.pumpAndSettle();
+      expect(argumentsOf("loadBannerAd"), isEmpty);
+      expect(backend.events, ["error"]);
+
+      await show(tester, control, width: 320);
+      await tester.pump(const Duration(seconds: 1));
+      expect(argumentsOf("loadBannerAd"), hasLength(1));
+      debugDefaultTargetPlatformOverride = null;
+    });
+  });
+
+  testWidgets("Ad Manager banners request the sizes that fit their parent", (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 400,
+            child: Extension().createWidget(
+              null,
+              create("AdManagerBannerAd", {
+                "sizes": ["banner", "fullBanner"],
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final sizes = argumentsOf("loadAdManagerBannerAd").single["sizes"] as List;
+    expect([for (final AdSize size in sizes) size.width], [320]);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets("ads can be used in dialogs", (tester) async {
@@ -314,6 +359,103 @@ void main() {
         service.dispose();
       }
     });
+  });
+
+  group("RewardedAd", () {
+    final reward = {"rewardItem": RewardItem(10, "coins")};
+
+    setUp(() => lateRewardTimeout = const Duration(milliseconds: 50));
+    tearDown(() => lateRewardTimeout = const Duration(seconds: 30));
+
+    /// Shows a loaded rewarded ad, then sends [events] for it.
+    Future<FletService> showWith(List<String> events) async {
+      final control = create("RewardedAd", {"on_reward": true});
+      final service = Extension().createService(control)!..init();
+      await send(0, "onAdLoaded");
+      await control.invokeMethod("show", null, const Duration(seconds: 1));
+      for (final event in events) {
+        await send(
+          0,
+          event,
+          event == "onRewardedAdUserEarnedReward" ? reward : null,
+        );
+      }
+      return service;
+    }
+
+    for (final order in [
+      ["onRewardedAdUserEarnedReward", "adDidDismissFullScreenContent"],
+      ["adDidDismissFullScreenContent", "onRewardedAdUserEarnedReward"],
+    ]) {
+      test("reports its reward and closing in any order: ${order.first}",
+          () async {
+        final service = await showWith(order);
+        expect(backend.events, containsAll(["reward", "close"]));
+        expect(argumentsOf("disposeAd"), hasLength(1));
+        service.dispose();
+      });
+    }
+
+    test("is disposed in time when closed without a reward", () async {
+      final service = await showWith(["adDidDismissFullScreenContent"]);
+      expect(argumentsOf("disposeAd"), isEmpty);
+      await Future.delayed(const Duration(milliseconds: 100));
+      expect(argumentsOf("disposeAd"), hasLength(1));
+      service.dispose();
+    });
+  });
+
+  test("AdPreloader takes one ad when shown twice at once", () async {
+    final control = create("AdPreloader", {});
+    final service = Extension().createService(control)!..init();
+    Future<dynamic> show() =>
+        control.invokeMethod("show", null, const Duration(seconds: 1));
+
+    final results = await Future.wait([
+      show().then((_) => "shown"),
+      show().then((_) => "shown", onError: (e) => e.runtimeType.toString()),
+    ]);
+    expect(results, ["shown", "StateError"]);
+    expect(argumentsOf("MobileAds#pollAd"), hasLength(1));
+
+    final adId = argumentsOf("MobileAds#pollAd").single["adId"] as int;
+    await send(adId, "adDidDismissFullScreenContent");
+    expect(argumentsOf("disposeAd"), hasLength(1));
+    await show();
+    expect(argumentsOf("MobileAds#pollAd"), hasLength(2));
+    await send(argumentsOf("MobileAds#pollAd").last["adId"] as int,
+        "adDidDismissFullScreenContent");
+    service.dispose();
+  });
+
+  test("AppOpenAd services share the app's state", () async {
+    const methods = MethodChannel(
+      "plugins.flutter.io/google_mobile_ads/app_state_method",
+    );
+    const states = EventChannel(
+      "plugins.flutter.io/google_mobile_ads/app_state_event",
+    );
+    messenger.setMockMethodCallHandler(methods, (call) async => null);
+    late MockStreamHandlerEventSink sink;
+    messenger.setMockStreamHandler(
+      states,
+      MockStreamHandler.inline(onListen: (_, events) => sink = events),
+    );
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(methods, null);
+      messenger.setMockStreamHandler(states, null);
+    });
+
+    final first = Extension().createService(create("AppOpenAd", {}))!..init();
+    final second = Extension().createService(create("AppOpenAd", {}))!..init();
+    await send(0, "onAdLoaded");
+    second.dispose();
+
+    sink.success("background");
+    sink.success("foreground");
+    await Future.delayed(Duration.zero);
+    expect(argumentsOf("showAdWithoutView").single["adId"], 0);
+    first.dispose();
   });
 
   test("native templates are tall enough for their image on iOS", () {

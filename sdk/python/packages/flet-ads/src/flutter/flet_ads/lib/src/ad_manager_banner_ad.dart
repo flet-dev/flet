@@ -44,6 +44,10 @@ class _AdManagerBannerAdControlState
       _fluid ? null : getAdSizesKey(_sizes, width, maxHeight: maxHeight);
 
   @override
+  int? getPreferredWidth(int width) =>
+      _fluid ? null : widestFixedAdWidth(_sizes, width, maxHeight: maxHeight);
+
+  @override
   Future<AdWithView?> createAd(int width) async {
     final unitId = control.getString("unit_id")!;
     final request = parseAdManagerAdRequest(control.get("request"));

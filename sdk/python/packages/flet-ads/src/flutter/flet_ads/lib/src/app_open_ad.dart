@@ -11,11 +11,16 @@ import 'full_screen_ad.dart';
 class AppOpenAdService extends FullScreenAdService {
   AppOpenAdService({required super.control});
 
-  /// The number of services that need the app state. The plugin's notifier is
-  /// global, so it is stopped only when the last one is gone.
-  static int _listeners = 0;
+  /// The services that follow the app state.
+  ///
+  /// The plugin's notifier is global, and every `appStateStream` is a new
+  /// listener on one event channel, which replaces the previous one. So one
+  /// subscription serves every service, and ends with the last one.
+  static final Set<AppOpenAdService> _services = {};
 
-  StreamSubscription<AppState>? _appState;
+  /// The subscription to the app state, shared by [_services].
+  static StreamSubscription<AppState>? _appState;
+
   bool _inBackground = false;
 
   @override
@@ -24,10 +29,18 @@ class AppOpenAdService extends FullScreenAdService {
   @override
   void init() {
     super.init();
-    if (_listeners++ == 0) AppStateEventNotifier.startListening();
-    _appState = AppStateEventNotifier.appStateStream.listen(_onAppState);
+    if (_services.isEmpty) {
+      AppStateEventNotifier.startListening();
+      _appState = AppStateEventNotifier.appStateStream.listen((state) {
+        for (final service in _services.toList()) {
+          service._onAppState(state);
+        }
+      });
+    }
+    _services.add(this);
   }
 
+  /// Shows the ad, or loads one, when the app returns from the background.
   Future<void> _onAppState(AppState state) async {
     if (state == AppState.background) {
       _inBackground = true;
@@ -47,14 +60,16 @@ class AppOpenAdService extends FullScreenAdService {
 
   @override
   void onDone() {
-    if (_appState != null) load();
+    if (_services.contains(this)) load();
   }
 
   @override
   void dispose() {
-    _appState?.cancel();
-    _appState = null;
-    if (--_listeners == 0) AppStateEventNotifier.stopListening();
+    if (_services.remove(this) && _services.isEmpty) {
+      _appState?.cancel();
+      _appState = null;
+      AppStateEventNotifier.stopListening();
+    }
     super.dispose();
   }
 }

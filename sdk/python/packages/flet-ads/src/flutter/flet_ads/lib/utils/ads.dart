@@ -93,6 +93,20 @@ Future<AdSize?> parseAdSize(
   return _fits(fixed, width, maxHeight) ? fixed : null;
 }
 
+/// The width of the widest fixed size of [sizes] that fits [width] and
+/// [maxHeight], or null if there is none.
+int? widestFixedAdWidth(List sizes, int width, {double? maxHeight}) {
+  int? widest;
+  for (final size in sizes) {
+    if (isAdaptiveSize(size)) continue;
+    final fixed = _parseFixedAdSize(size);
+    if (_fits(fixed, width, maxHeight) && fixed.width > (widest ?? 0)) {
+      widest = fixed.width;
+    }
+  }
+  return widest;
+}
+
 /// What [parseAdSize] depends on for [sizes]: the part of [width] and
 /// [maxHeight] that changes the ads they can be.
 Object getAdSizesKey(List sizes, int width, {double? maxHeight}) => (

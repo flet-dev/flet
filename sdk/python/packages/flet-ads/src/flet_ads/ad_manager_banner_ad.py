@@ -37,10 +37,10 @@ class AdManagerBannerAd(ft.LayoutControl, BaseAd):
     """
     The sizes the ad may have: standard ones, or your own as :class:`~flet.Size`.
 
-    The control takes the size of the ad that is served. Fixed sizes larger than the
-    screen's width, :attr:`~flet.LayoutControl.max_width` or
-    :attr:`~flet.LayoutControl.max_height` are left out of the request. `max_height`
-    also limits :attr:`flet_ads.BannerAdSize.INLINE_ADAPTIVE` ads.
+    The control takes the size of the ad that is served. Fixed sizes wider than the
+    control's parent, the screen or :attr:`~flet.LayoutControl.max_width`, or
+    higher than :attr:`~flet.LayoutControl.max_height`, are left out of the request.
+    `max_height` also limits :attr:`flet_ads.BannerAdSize.INLINE_ADAPTIVE` ads.
 
     In a dialog, set :attr:`~flet.LayoutControl.width` to use an adaptive size. Ignored
     if :attr:`fluid` is `True`.

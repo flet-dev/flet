@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flet/flet.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
@@ -23,6 +24,10 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
   bool _loaded = false;
   String? _properties;
   Object? _widthKey;
+
+  /// The width the parent gives the ad, once it is laid out: infinite if
+  /// unbounded. Ads that aren't made for their width must still fit it.
+  double? _parentWidth;
 
   /// Identifies the last call of [_loadAd].
   Object? _request;
@@ -51,6 +56,10 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
     if (width == null || maxWidth == null) return width;
     return math.min(width, maxWidth);
   }
+
+  /// The width that the ad would like to have, given [width], so that parents
+  /// that measure their children, such as dialogs, leave room for it.
+  int? getPreferredWidth(int width) => null;
 
   /// Whether the ad is exactly as wide as the control's `width`, if it is set.
   bool get fillsWidth => usesWidth;
@@ -192,25 +201,114 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
   Widget build(BuildContext context) {
     super.build(context);
     final screenWidth = MediaQuery.sizeOf(context).width;
+    if (usesWidth && _controlWidth == null) {
+      return LayoutControl(
+        control: control,
+        child: _reserveSpace(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.hasBoundedWidth
+                  ? constraints.maxWidth
+                  : screenWidth;
+              if (width >= 1) _requestAd(width.floor());
+              return _buildContent();
+            },
+          ),
+        ),
+      );
+    }
     // A `LayoutBuilder` can't be used in dialogs: they measure their content.
-    final width =
-        usesWidth ? _controlWidth : control.getDouble("max_width", screenWidth);
-    if (width != null) _requestAd(math.min(width, screenWidth).floor());
+    final width = math.min(
+      usesWidth ? _controlWidth! : control.getDouble("max_width", screenWidth)!,
+      screenWidth,
+    );
+    final parentWidth = _parentWidth;
+    if (usesWidth) {
+      _requestAd(width.floor());
+    } else if (parentWidth != null) {
+      // Waits for the parent's width, so as not to request an ad that can't
+      // be shown in it.
+      _requestAd(math.min(width, parentWidth).floor());
+    }
     return LayoutControl(
       control: control,
       child: _reserveSpace(
-        width == null
-            ? LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.hasBoundedWidth
-                      ? constraints.maxWidth
-                      : screenWidth;
-                  if (width >= 1) _requestAd(width.floor());
-                  return _buildContent();
-                },
-              )
-            : _buildContent(),
+        _ParentWidthReporter(
+          preferredWidth: getPreferredWidth(width.floor())?.toDouble(),
+          onWidth: (parentWidth) {
+            // What is drawn doesn't depend on it, so it needs no rebuild.
+            _parentWidth = parentWidth;
+            if (mounted && !usesWidth) {
+              _requestAd(math.min(width, parentWidth).floor());
+            }
+          },
+          child: _buildContent(),
+        ),
       ),
     );
+  }
+}
+
+/// Reports the width its parent allows, after each layout that changes it,
+/// and asks intrinsic-sizing parents for at least [preferredWidth].
+///
+/// Unlike a [LayoutBuilder], it can be measured, so it works in dialogs.
+class _ParentWidthReporter extends SingleChildRenderObjectWidget {
+  const _ParentWidthReporter({
+    required this.preferredWidth,
+    required this.onWidth,
+    super.child,
+  });
+
+  /// The width to ask intrinsic-sizing parents for.
+  final double? preferredWidth;
+
+  /// Called with the parent's maximum width, infinite if unbounded.
+  final ValueChanged<double> onWidth;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderParentWidthReporter(preferredWidth, onWidth);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderParentWidthReporter renderObject,
+  ) {
+    renderObject
+      ..preferredWidth = preferredWidth
+      ..onWidth = onWidth;
+  }
+}
+
+/// The render object of [_ParentWidthReporter].
+class _RenderParentWidthReporter extends RenderProxyBox {
+  _RenderParentWidthReporter(this._preferredWidth, this.onWidth);
+
+  /// Called with the parent's maximum width after a layout that changes it.
+  ValueChanged<double> onWidth;
+
+  double? _reportedWidth;
+
+  /// The width to ask intrinsic-sizing parents for.
+  double? get preferredWidth => _preferredWidth;
+  double? _preferredWidth;
+  set preferredWidth(double? value) {
+    if (value == _preferredWidth) return;
+    _preferredWidth = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      math.max(super.computeMaxIntrinsicWidth(height), _preferredWidth ?? 0);
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final width = constraints.maxWidth;
+    if (width == _reportedWidth) return;
+    _reportedWidth = width;
+    WidgetsBinding.instance.addPostFrameCallback((_) => onWidth(width));
   }
 }

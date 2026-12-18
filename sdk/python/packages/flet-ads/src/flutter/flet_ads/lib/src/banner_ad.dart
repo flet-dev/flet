@@ -35,6 +35,10 @@ class _BannerAdControlState extends InlineAdState<BannerAdControl> {
       getAdSizesKey([control.get("size")], width, maxHeight: maxHeight);
 
   @override
+  int? getPreferredWidth(int width) =>
+      widestFixedAdWidth([control.get("size")], width, maxHeight: maxHeight);
+
+  @override
   Future<AdWithView?> createAd(int width) async {
     final size = await parseAdSize(
       control.get("size"),
