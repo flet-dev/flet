@@ -59,6 +59,7 @@ abstract class FletBackendChannel {
       required bool forcePyodide,
       bool isolated = false,
       bool allowAppPackageProxy = false,
+      String storagePrefix = "",
       bool embedded = false,
       required FletBackendChannelOnDisconnectCallback onDisconnect,
       required FletBackendChannelOnPacketCallback onPacket}) {
@@ -69,6 +70,7 @@ abstract class FletBackendChannel {
           args: args,
           isolated: isolated,
           allowAppPackageProxy: allowAppPackageProxy,
+          storagePrefix: storagePrefix,
           onDisconnect: onDisconnect,
           onPacket: onPacket);
     } else if (address.startsWith("http://") ||

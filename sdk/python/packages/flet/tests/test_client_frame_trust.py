@@ -1399,6 +1399,19 @@ class TestClientEvents:
         assert calls == [None]
 
     @pytest.mark.asyncio
+    async def test_view_pop_names_the_top_view_of_a_shared_route(self, session):
+        """Two views may share a route; a pop takes the top one, so `e.view` is it."""
+        page = session.page
+        under, top = ft.View(route="/"), ft.View(route="/")
+        page.views.append(under)
+        page.views.append(top)
+        _encode(session.get_page_patch())
+        calls = []
+        page.on_view_pop = lambda e: calls.append(e.view)
+        await session.dispatch_event(page._i, "view_pop", {"route": "/"})
+        assert len(calls) == 1 and calls[0] is top
+
+    @pytest.mark.asyncio
     async def test_drag_source_must_be_a_draggable(self, session):
         """A drag event resolves `src` only to a `Draggable`, otherwise to `None`."""
         secret = ft.TextField(data={"api_key": "secret"})

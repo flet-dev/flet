@@ -24,7 +24,7 @@ class CustomArgumentDefaultsHelpFormatter(argparse.HelpFormatter):
 
         Returns:
             The action help string, optionally suffixed with
-            `"(default: %(default)s)"` when the default is meaningful.
+                `"(default: %(default)s)"` when the default is meaningful.
         """
 
         help_text = action.help or ""

@@ -45,7 +45,7 @@ def rive_native_wasm_version(flutter_dir: Path) -> str | None:
 
     Returns:
         The version of `@rive-app/flutter-native-wasm`, or `None` if the
-        project doesn't depend on `rive_native` or its packages aren't resolved.
+            project doesn't depend on `rive_native` or its packages aren't resolved.
     """
     config = Path(flutter_dir) / ".dart_tool" / "package_config.json"
     if not config.is_file():
