@@ -2573,13 +2573,16 @@ class BaseBuildCommand(BaseFlutterCommand):
         archive, downloads `sky_engine` and its other packages the first time a
         `flutter` command needs them. `dart run` can't download them and fails
         to resolve the app's `flutter` dependency, so `flutter pub get` runs
-        first when they are missing.
+        first when they are missing. The check follows a `flutter` that is a
+        symlink, such as one on `PATH`, to the SDK it belongs to.
         """
 
         assert self.flutter_exe
         assert self.flutter_dir
 
-        sky_engine = Path(self.flutter_exe).parent / "cache" / "pkg" / "sky_engine"
+        sky_engine = (
+            Path(self.flutter_exe).resolve().parent / "cache" / "pkg" / "sky_engine"
+        )
         if sky_engine.exists():
             return
 
