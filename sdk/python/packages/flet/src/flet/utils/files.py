@@ -25,8 +25,8 @@ def is_within_directory(directory, target):
         `True` if `target` resolves to `directory` or a path under it, otherwise
             `False`, also when the two are on different Windows drives.
     """
-    real_directory = os.path.realpath(os.path.abspath(directory))
-    real_target = os.path.realpath(os.path.abspath(target))
+    real_directory = os.path.realpath(directory)
+    real_target = os.path.realpath(target)
 
     try:
         return os.path.commonpath([real_directory, real_target]) == real_directory
@@ -101,7 +101,39 @@ def _resolve_archive_path(parts, symlinks, *, follow_last=True):
     return tuple(resolved)
 
 
-def _check_tar_members(members, *, fold_case):
+def _has_existing_link_on_path(dest_root, parts):
+    """
+    Checks whether any existing component of `parts` under `dest_root` is a link.
+
+    Args:
+        dest_root: Real path of the extraction root directory.
+        parts: Relative path components under `dest_root`.
+
+    Returns:
+        `True` if an existing prefix is a symlink, junction, or resolves outside
+            `dest_root`, otherwise `False`.
+    """
+    cur = dest_root
+    is_junction = getattr(os.path, "isjunction", None)
+    reparse_flag = (
+        getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0) if is_junction is None else 0
+    )
+    for part in parts:
+        cur = os.path.join(cur, part)
+        if os.path.islink(cur) or (is_junction is not None and is_junction(cur)):
+            return True
+        if not os.path.lexists(cur):
+            break
+        if reparse_flag and (
+            getattr(os.lstat(cur), "st_file_attributes", 0) & reparse_flag
+        ):
+            return True
+        if not is_within_directory(dest_root, cur):
+            return True
+    return False
+
+
+def _check_tar_members(members, *, fold_case, dest_root=None):
     """
     Checks that extracting `members` in order writes only inside the root.
 
@@ -109,10 +141,13 @@ def _check_tar_members(members, *, fold_case):
         members: `tarfile.TarInfo` objects, in extraction order.
         fold_case: Whether to compare names case-insensitively, as a
             case-insensitive file system would.
+        dest_root: Optional real path of the destination directory; when given,
+            existing destination components along member and link paths are
+            rejected if they contain links.
 
     Raises:
-        RuntimeError: If a member or link target escapes the root, or a member
-            is neither a file, a directory nor a link.
+        RuntimeError: If a member or link target escapes the root, targets an
+            existing destination link, or has an unsupported type.
     """
 
     def split(name, **kwargs):
@@ -124,6 +159,8 @@ def _check_tar_members(members, *, fold_case):
         return RuntimeError(f"Attempted Path Traversal in Tar File: {member.name!r}")
 
     symlinks = {}
+    symlink_entries = []
+    regular_files = set()
     for member in members:
         if not (member.isreg() or member.isdir() or member.issym() or member.islnk()):
             raise RuntimeError(f"Unsupported tar member type: {member.name!r}")
@@ -131,12 +168,20 @@ def _check_tar_members(members, *, fold_case):
         parts = split(member.name)
         if parts is None or (not parts and not member.isdir()):
             raise unsafe(member)
+        if dest_root is not None and _has_existing_link_on_path(dest_root, parts):
+            raise unsafe(member)
 
         # A file is written through a symlink at its own path, and a hardlink
         # that can't be created is extracted as such a file.
-        if _resolve_archive_path(parts, symlinks) is None:
+        resolved = _resolve_archive_path(parts, symlinks)
+        if resolved is None or (
+            dest_root is not None and _has_existing_link_on_path(dest_root, resolved)
+        ):
             raise unsafe(member)
-        if not (member.issym() or member.islnk()):
+        if member.isreg():
+            regular_files.add(resolved)
+            continue
+        if member.isdir():
             continue
 
         parent = _resolve_archive_path(parts[:-1], symlinks)
@@ -146,22 +191,50 @@ def _check_tar_members(members, *, fold_case):
 
         if member.issym():
             target = split(member.linkname, allow_parent=True)
-            if target is None or (
-                _resolve_archive_path((*parent, *target), symlinks) is None
+            target_resolved = (
+                None
+                if target is None
+                else _resolve_archive_path((*parent, *target), symlinks)
+            )
+            if target_resolved is None or (
+                dest_root is not None
+                and _has_existing_link_on_path(dest_root, target_resolved)
             ):
                 raise unsafe(member)
             symlinks[location] = target
+            regular_files.discard(location)
+            symlink_entries.append((member, parent, target))
         else:
-            # A hardlink target is relative to the root. A hardlink to a symlink
-            # would copy the symlink, with its target read from a new place.
+            # A hardlink target is relative to the root and must refer to a
+            # previously validated regular file in the selected member set.
             target = split(member.linkname)
+            if not target:
+                raise unsafe(member)
+            target_raw = _resolve_archive_path(target, symlinks, follow_last=False)
+            target_resolved = _resolve_archive_path(target, symlinks)
             if (
-                not target
-                or _resolve_archive_path(target, symlinks) is None
-                or _resolve_archive_path(target, symlinks, follow_last=False)
-                in symlinks
+                target_raw is None
+                or target_resolved is None
+                or target_raw in symlinks
+                or target_resolved not in regular_files
             ):
                 raise unsafe(member)
+            if dest_root is not None and (
+                _has_existing_link_on_path(dest_root, target)
+                or _has_existing_link_on_path(dest_root, target_resolved)
+            ):
+                raise unsafe(member)
+            regular_files.add(resolved)
+
+    # Recheck every symlink once the full symlink graph is known so forward
+    # references and multi-link cycles are rejected before extraction.
+    for member, parent, target in symlink_entries:
+        target_resolved = _resolve_archive_path((*parent, *target), symlinks)
+        if target_resolved is None or (
+            dest_root is not None
+            and _has_existing_link_on_path(dest_root, target_resolved)
+        ):
+            raise unsafe(member)
 
 
 def _tar_filter_kwargs():
@@ -180,10 +253,12 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
     Extracts a tar archive after checking that it writes only inside `path`.
 
     Every member must be a regular file, a directory, a symlink or a hardlink,
-    with a relative name. The members are checked in order, following the
-    symlinks extracted before them, both case-sensitively and case-insensitively:
-    no member, symlink target or hardlink target may lead outside `path`, and
-    no hardlink may point to a symlink. Nothing is written if a check fails.
+    with a relative name. The members are checked in order and again against
+    the completed link graph, both case-sensitively and case-insensitively:
+    no member, symlink target or hardlink target may lead outside `path` or
+    traverse a pre-existing link in `path`, and every hardlink must resolve to
+    a previously validated regular file in the selected members. Nothing is
+    written if a check fails.
 
     Where Python supports extraction filters, the `"data"` filter also runs
     while extracting.
@@ -200,8 +275,13 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
         tarfile.TarError: If the archive can't be read.
     """
     members = list(members) if members is not None else tar.getmembers()
+    dest_root = os.path.realpath(path)
     for fold_case in (False, True):
-        _check_tar_members(members, fold_case=fold_case)
+        _check_tar_members(
+            members,
+            fold_case=fold_case,
+            dest_root=None if fold_case else dest_root,
+        )
 
     try:
         tar.extractall(
@@ -215,9 +295,10 @@ def safe_zip_extractall(zf, path="."):
     """
     Extracts a zip archive after validating member paths.
 
-    Every member name must be relative, without a drive, a NUL byte or a `..`
-    component, `/` and `\\` both counting as separators. Nothing is written if a
-    name fails.
+    Every member name (including its raw `orig_filename`) must be relative,
+    without a drive, a NUL byte or a `..` component, `/` and `\\` both counting
+    as separators, and must not traverse a pre-existing link in `path`. Nothing
+    is written if a check fails.
 
     Args:
         zf: Open `zipfile.ZipFile` object.
@@ -226,9 +307,18 @@ def safe_zip_extractall(zf, path="."):
     Raises:
         RuntimeError: If a member attempts to escape the destination directory.
     """
-    for member in zf.namelist():
-        if _split_archive_path(member.replace("\\", "/")) is None:
-            raise RuntimeError(f"Attempted Path Traversal in Zip File: {member!r}")
+    dest_root = os.path.realpath(path)
+    for info in zf.infolist():
+        orig_name = info.orig_filename
+        orig_parts = _split_archive_path(orig_name.replace("\\", "/"))
+        parts = _split_archive_path(info.filename.replace("\\", "/"))
+        if (
+            orig_parts is None
+            or parts is None
+            or (not parts and not info.is_dir())
+            or _has_existing_link_on_path(dest_root, parts)
+        ):
+            raise RuntimeError(f"Attempted Path Traversal in Zip File: {orig_name!r}")
 
     zf.extractall(path)
 

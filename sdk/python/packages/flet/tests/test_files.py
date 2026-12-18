@@ -116,6 +116,17 @@ class TestIsWithinDirectory:
 
         assert is_within_directory(base, base / "escape" / "secret.txt") is False
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="needs symlink privileges")
+    def test_resolves_symlink_before_parent_component(self, tmp_path):
+        """A `..` after a symlink resolves against the link target, not lexically."""
+        base = tmp_path / "app"
+        shared_docs = tmp_path / "shared" / "docs"
+        base.mkdir()
+        shared_docs.mkdir(parents=True)
+        (base / "docs").symlink_to(shared_docs)
+
+        assert is_within_directory(base, base / "docs" / ".." / "notes") is False
+
 
 def _file(name, data=b"x"):
     """Returns a regular-file tar entry named `name` holding `data`."""
@@ -227,6 +238,20 @@ class TestSafeTarExtractall:
 
         assert (dest / "real/f.txt").read_bytes() == b"ok"
 
+    def test_extracts_internal_forward_reference_symlink(self, tmp_path):
+        """A forward-referencing symlink that resolves inside root is allowed."""
+        dest = self._extract(
+            tmp_path,
+            [
+                _dir("Framework"),
+                _symlink("Framework/lib.dylib", "Versions/Current/lib.dylib"),
+                _symlink("Framework/Versions/Current", "A"),
+                _file("Framework/Versions/A/lib.dylib", b"dylib"),
+            ],
+        )
+
+        assert (dest / "Framework/lib.dylib").read_bytes() == b"dylib"
+
     @pytest.mark.parametrize(
         "entries",
         [
@@ -256,6 +281,13 @@ class TestSafeTarExtractall:
             ),
             pytest.param(
                 [_symlink("loop", "loop/x"), _file("loop/f")], id="symlink-loop"
+            ),
+            pytest.param(
+                [_symlink("a", "b"), _symlink("b", "a")], id="two-link-cycle"
+            ),
+            pytest.param(
+                [_symlink("sub/a", "b/../../escaped"), _symlink("sub/b", "..")],
+                id="forward-reference-symlink-escape",
             ),
             pytest.param(
                 [_symlink("Up", "."), _symlink("l", "up/../escaped.txt")],
@@ -300,6 +332,67 @@ class TestSafeTarExtractall:
                 members=lambda tf: tf.getmembers(),
             )
 
+    def test_rejects_hardlink_to_omitted_symlink_in_member_subset(self, tmp_path):
+        """A hardlink whose target was omitted from `members` is rejected."""
+        with pytest.raises(RuntimeError):
+            self._extract(
+                tmp_path,
+                [
+                    _file("target.txt", b"ok"),
+                    _symlink("link", "target.txt"),
+                    _hardlink("hard", "link"),
+                ],
+                members=lambda tf: [tf.getmember("target.txt"), tf.getmember("hard")],
+            )
+
+        assert list((tmp_path / "out").iterdir()) == []
+
+    def test_rejects_hardlink_to_omitted_or_later_regular_file(self, tmp_path):
+        """Hardlinks require a previously validated regular file in `members`."""
+        with pytest.raises(RuntimeError):
+            self._extract(
+                tmp_path,
+                [_file("target.txt", b"ok"), _hardlink("hard", "target.txt")],
+                members=lambda tf: [tf.getmember("hard")],
+            )
+        assert list((tmp_path / "out").iterdir()) == []
+
+        with pytest.raises(RuntimeError):
+            self._extract(
+                tmp_path,
+                [_hardlink("hard", "target.txt"), _file("target.txt", b"ok")],
+            )
+        assert list((tmp_path / "out").iterdir()) == []
+
+    def test_rejects_preexisting_destination_symlink_without_writing(self, tmp_path):
+        """Pre-existing directory or leaf symlinks in destination reject upfront."""
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        dest = tmp_path / "out"
+        dest.mkdir()
+        (dest / "sub").symlink_to(outside)
+
+        with pytest.raises(RuntimeError):
+            self._extract(
+                tmp_path,
+                [_file("benign.txt", b"ok"), _file("sub/pwn.txt", b"pwn")],
+            )
+
+        assert not (dest / "benign.txt").exists()
+        assert not (outside / "pwn.txt").exists()
+
+        secret = outside / "secret.txt"
+        secret.write_bytes(b"orig")
+        (dest / "leaf.txt").symlink_to(secret)
+        with pytest.raises(RuntimeError):
+            self._extract(
+                tmp_path,
+                [_file("benign.txt", b"ok"), _file("leaf.txt", b"pwn")],
+            )
+
+        assert not (dest / "benign.txt").exists()
+        assert secret.read_bytes() == b"orig"
+
     def test_corrupt_archive_is_not_reported_as_traversal(self, tmp_path):
         """A truncated archive raises a read error, not a traversal error."""
         arc = tmp_path / "test.tar.gz"
@@ -326,8 +419,8 @@ class TestSafeZipExtractall:
         return arc
 
     def test_extracts_valid_archive(self, tmp_path):
-        """A zip of relative paths is extracted."""
-        arc = self._zip(tmp_path, ["pkg/hello.txt"])
+        """A zip of relative paths and directory entries is extracted."""
+        arc = self._zip(tmp_path, ["./", "pkg/", "pkg/hello.txt"])
         with zipfile.ZipFile(arc) as zf:
             safe_zip_extractall(zf, tmp_path / "out")
 
@@ -337,6 +430,7 @@ class TestSafeZipExtractall:
         "name",
         [
             "../out_evil/pwn.txt",
+            "../evil_dir/",
             "/abs.txt",
             "C:/drive.txt",
             "a\\..\\..\\pwn.txt",
@@ -349,3 +443,105 @@ class TestSafeZipExtractall:
             safe_zip_extractall(zf, tmp_path / "out")
 
         assert not (tmp_path / "out").exists()
+
+    def test_rejects_embedded_nul_in_orig_filename_without_writing(self, tmp_path):
+        """An embedded NUL in `orig_filename` rejects the archive before writing."""
+        arc = tmp_path / "nul.zip"
+        with zipfile.ZipFile(arc, "w") as zf:
+            zf.writestr("benign.txt", "ok")
+            zinfo = zipfile.ZipInfo("good.txt")
+            zinfo.filename = "good.txt\x00../evil.txt"
+            zf.writestr(zinfo, "data")
+
+        dest = tmp_path / "out"
+        with zipfile.ZipFile(arc) as zf, pytest.raises(RuntimeError):
+            safe_zip_extractall(zf, dest)
+
+        assert not dest.exists()
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="needs symlink privileges")
+    def test_rejects_preexisting_destination_symlink_without_writing(self, tmp_path):
+        """Pre-existing directory or leaf symlinks in destination reject upfront."""
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        dest = tmp_path / "out"
+        dest.mkdir()
+        (dest / "sub").symlink_to(outside)
+
+        arc = self._zip(tmp_path, ["benign.txt", "sub/pwn.txt"])
+        with zipfile.ZipFile(arc) as zf, pytest.raises(RuntimeError):
+            safe_zip_extractall(zf, dest)
+
+        assert not (dest / "benign.txt").exists()
+        assert not (outside / "pwn.txt").exists()
+
+        secret = outside / "secret.txt"
+        secret.write_text("orig")
+        (dest / "leaf.txt").symlink_to(secret)
+        arc2 = self._zip(tmp_path, ["benign.txt", "leaf.txt"])
+        with zipfile.ZipFile(arc2) as zf, pytest.raises(RuntimeError):
+            safe_zip_extractall(zf, dest)
+
+        assert not (dest / "benign.txt").exists()
+        assert secret.read_text() == "orig"
+
+    def test_rejects_preexisting_destination_junction_without_writing(self, tmp_path):
+        """A Windows junction in the destination rejects the zip before writing."""
+        dest = tmp_path / "out"
+        junction = dest / "sub"
+        junction.mkdir(parents=True)
+        arc = self._zip(tmp_path, ["benign.txt", "sub/pwn.txt"])
+
+        target = os.path.realpath(junction)
+        with (
+            patch.object(
+                os.path,
+                "isjunction",
+                side_effect=lambda p: os.path.realpath(p) == target,
+                create=True,
+            ),
+            zipfile.ZipFile(arc) as zf,
+            pytest.raises(RuntimeError),
+        ):
+            safe_zip_extractall(zf, dest)
+
+        assert not (dest / "benign.txt").exists()
+        assert not (junction / "pwn.txt").exists()
+
+    def test_rejects_reparse_point_fallback_without_isjunction(self, tmp_path):
+        """When `os.path.isjunction` is absent, reparse-point lstat fallback blocks."""
+        dest = tmp_path / "out"
+        junction = dest / "sub"
+        junction.mkdir(parents=True)
+        arc = self._zip(tmp_path, ["benign.txt", "sub/pwn.txt"])
+
+        target = os.path.normpath(os.path.realpath(junction))
+        real_lstat = os.lstat
+        reparse_bit = 0x0400
+        matched = False
+
+        class _FakeStat:
+            st_mode = stat.S_IFDIR | 0o755
+            st_file_attributes = reparse_bit
+
+        def _fake_lstat(p):
+            nonlocal matched
+            if os.path.normpath(os.fspath(p)) == target:
+                matched = True
+                return _FakeStat()
+            return real_lstat(p)
+
+        with (
+            patch.object(os.path, "isjunction", None, create=True),
+            patch.object(
+                stat, "FILE_ATTRIBUTE_REPARSE_POINT", reparse_bit, create=True
+            ),
+            patch("os.lstat", side_effect=_fake_lstat),
+            zipfile.ZipFile(arc) as zf,
+            pytest.raises(RuntimeError, match="Attempted Path Traversal"),
+        ):
+            safe_zip_extractall(zf, dest)
+
+        assert matched is True
+        assert not (dest / "benign.txt").exists()
+        assert not (junction / "pwn.txt").exists()
