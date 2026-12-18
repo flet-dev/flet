@@ -40,6 +40,56 @@ pip install flet-webview  # (1)!
 
 ## Requirements
 
+### Camera and microphone
+
+A page can use the camera and microphone, for example to scan a QR code, on these
+platforms:
+
+| Platform       | Camera and microphone                                                            |
+|----------------|----------------------------------------------------------------------------------|
+| iOS, macOS     | The app needs the permissions below, then the user is asked for access.          |
+| Windows        | The user is asked for access. The app needs no configuration.                    |
+| Web            | The page must share the app's origin and run in a secure context.                |
+| Android, Linux | Not supported: the page's request is refused, whatever the app's permissions.    |
+
+On web, use HTTPS or `localhost`. When the app is embedded with [`FletApp`][flet.FletApp]
+or `window.flet.storagePrefix` is nonempty, Flet sandboxes the iframe. The browser
+then blocks camera and microphone access even for pages from the app's own origin.
+
+On iOS, add the
+[`playsinline`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/video#playsinline)
+attribute to the `<video>` element to keep the camera preview within the page.
+
+For iOS and macOS, add the `camera` and, if the page records sound, `microphone`
+[permission bundles](../../publish/index.md#predefined-cross-platform-permission-bundles):
+
+<Tabs groupId="flet-build--pyproject-toml">
+<TabItem value="flet-build" label="flet build">
+```bash
+flet build <target_platform> --permissions camera microphone
+```
+</TabItem>
+<TabItem value="pyproject-toml" label="pyproject.toml">
+```toml
+[tool.flet]
+permissions = ["camera", "microphone"]
+```
+</TabItem>
+</Tabs>
+
+The bundles add everything needed, with a generic message in the access prompt. To
+write your own message, set these entries directly:
+
+- [`NSCameraUsageDescription`](https://developer.apple.com/documentation/BundleResources/Information-Property-List/NSCameraUsageDescription)
+  and [`NSMicrophoneUsageDescription`](https://developer.apple.com/documentation/BundleResources/Information-Property-List/NSMicrophoneUsageDescription),
+  in the `Info.plist` on [iOS](../../publish/ios.md#permissions) and [macOS](../../publish/macos.md#infoplist).
+- [`com.apple.security.device.camera`](https://developer.apple.com/documentation/BundleResources/Entitlements/com.apple.security.device.camera)
+  and [`com.apple.security.device.audio-input`](https://developer.apple.com/documentation/BundleResources/Entitlements/com.apple.security.device.audio-input),
+  in the [macOS entitlements](../../publish/macos.md#entitlements). The bundles add these too.
+
+For an example of setting them, see the `AudioRecorder` requirements on
+[iOS](../../services/audiorecorder/index.md#ios) and [macOS](../../services/audiorecorder/index.md#macos).
+
 ### Windows
 
 The [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
