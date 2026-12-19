@@ -1,6 +1,6 @@
 from dataclasses import field
 from enum import Enum
-from typing import Optional
+from typing import Optional, Union
 
 from flet.controls.base_control import control
 from flet.controls.box import BoxShadowValue, DecorationImage
@@ -10,7 +10,7 @@ from flet.controls.material.form_field_control import InputBorder
 from flet.controls.material.textfield import TextField
 from flet.controls.padding import Padding, PaddingValue
 from flet.controls.text_style import TextStyle
-from flet.controls.types import BlendMode
+from flet.controls.types import BlendMode, Number, VerticalAlignment
 
 __all__ = ["CupertinoTextField", "OverlayVisibilityMode"]
 
@@ -136,6 +136,21 @@ class CupertinoTextField(TextField):
     and :attr:`flet.FormFieldControl.suffix`
     or the clear button when :attr:`clear_button_visibility_mode`
     is not :attr:`flet.OverlayVisibilityMode.NEVER`.
+    """
+
+    text_vertical_align: Optional[Union[VerticalAlignment, Number]] = field(
+        default=None, kw_only=True
+    )
+    """
+    How the text should be aligned vertically.
+
+    Either a :class:`~flet.VerticalAlignment` or a number from `-1.0` (top) to `1.0`
+    (bottom).
+
+    If `None`, the text is centered when the field shows a :attr:`placeholder_text`,
+    a :attr:`~flet.FormFieldControl.prefix`, a :attr:`~flet.FormFieldControl.suffix`
+    or a clear button (see :attr:`clear_button_visibility_mode`), and at the top
+    otherwise.
     """
 
     border: Optional[ControlStateValue[InputBorder]] = field(default=None, kw_only=True)

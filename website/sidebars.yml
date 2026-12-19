@@ -51,7 +51,9 @@ docs:
       _index: publish/android/index.md
       F-Droid: publish/android/f-droid.md
     iOS: publish/ios.md
-    Linux: publish/linux.md
+    Linux:
+      _index: publish/linux/index.md
+      Snap Store: publish/linux/snap-store.md
     macOS: publish/macos.md
     Windows: publish/windows.md
     Web:
@@ -99,8 +101,11 @@ docs:
       v1.2.0:
         "CupertinoBottomSheet: a picker needs a height": updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height.md
         "DataTable2 is now DataTable with scroll": updates/breaking-changes/v1-2-0/datatable2-merged-into-datatable.md
+        "DropdownM2: fit_parent_size and text_vertical_align are removed": updates/breaking-changes/v1-2-0/dropdownm2-text-field-properties.md
         "Extensions: properties sent from Dart must be declared": updates/breaking-changes/v1-2-0/client-writable-properties.md
+        "ResizablePanel: default_size is deprecated": updates/breaking-changes/v1-2-0/resizable-panel-default-size.md
         "SegmentedButton: selected property is a set": updates/breaking-changes/v1-2-0/segmented-button-selected-set.md
+        "Video: on_track_change is now on_playlist_index_change": updates/breaking-changes/v1-2-0/video-on-track-change.md
         "View: layout properties are deprecated": updates/breaking-changes/v1-2-0/view-layout-properties.md
       v1.1.0:
         "Android: every Audio now plays together by default": updates/breaking-changes/v1-1-0/android-audio-focus-default.md
@@ -443,10 +448,19 @@ docs:
           description: Controls from Flet extension packages that wrap third-party Flutter packages.
         Ads:
           _index: controls/ads/index.md
+          AdManagerBannerAd: controls/ads/admanagerbannerad.md
+          AdManagerInterstitialAd: controls/ads/admanagerinterstitialad.md
+          AdPreloader: controls/ads/adpreloader.md
+          AppOpenAd: controls/ads/appopenad.md
           BannerAd: controls/ads/bannerad.md
           BaseAd: controls/ads/basead.md
           ConsentManager: controls/ads/consentmanager.md
+          FullScreenAd: controls/ads/fullscreenad.md
           InterstitialAd: controls/ads/interstitialad.md
+          MobileAds: controls/ads/mobileads.md
+          NativeAd: controls/ads/nativead.md
+          RewardedAd: controls/ads/rewardedad.md
+          RewardedInterstitialAd: controls/ads/rewardedinterstitialad.md
         Camera: controls/camera/index.md
         Charts:
           _index: controls/charts/index.md
@@ -605,9 +619,15 @@ docs:
       - types/window.md
       Classes:
       - Ads:
+        - controls/ads/types/adapterstatus.md
+        - controls/ads/types/admanageradrequest.md
         - controls/ads/types/adrequest.md
         - controls/ads/types/consentdebugsettings.md
         - controls/ads/types/consentrequestparameters.md
+        - controls/ads/types/nativeadtemplatestyle.md
+        - controls/ads/types/nativeadtemplatetextstyle.md
+        - controls/ads/types/requestconfiguration.md
+        - controls/ads/types/serversideverificationoptions.md
       - types/alignment.md
       - types/androidbuildversion.md
       - types/animation.md
@@ -919,6 +939,7 @@ docs:
         - controls/shadcnui/types/buttonvariant.md
         - controls/shadcnui/types/colorscheme.md
         - controls/shadcnui/types/dialogvariant.md
+        - controls/shadcnui/types/resizablepanelgroupresizeevent.md
         - controls/shadcnui/types/sheetside.md
         - controls/shadcnui/types/toastvariant.md
         - controls/shadcnui/types/lucideicons.md
@@ -1000,19 +1021,25 @@ docs:
         - controls/video/types/materialdesktopvideocontrols.md
         - controls/video/types/materialvideocontrols.md
         - controls/video/types/playlistmode.md
+        - controls/video/types/videoaudiodevice.md
+        - controls/video/types/videoaudiodeviceschangeevent.md
         - controls/video/types/videobaritem.md
         - controls/video/types/videoconfiguration.md
         - controls/video/types/videocontrols.md
         - controls/video/types/videocontrolsmode.md
         - controls/video/types/videofullscreenbutton.md
         - controls/video/types/videomedia.md
+        - controls/video/types/videomediatrackschangeevent.md
         - controls/video/types/videoplayorpausebutton.md
+        - controls/video/types/videoplaylistindexchangeevent.md
         - controls/video/types/videopositionindicator.md
         - controls/video/types/videoskipnextbutton.md
         - controls/video/types/videoskippreviousbutton.md
         - controls/video/types/videospacer.md
+        - controls/video/types/videosubtitlechangeevent.md
         - controls/video/types/videosubtitleconfiguration.md
         - controls/video/types/videosubtitletrack.md
+        - controls/video/types/videotrackinfo.md
         - controls/video/types/videovolumebutton.md
       - WebView:
         - controls/webview/types/requestmethod.md
@@ -1028,9 +1055,19 @@ docs:
       - types/value.md
       Enums:
       - Ads:
+        - controls/ads/types/adapterstate.md
+        - controls/ads/types/adchoicesplacement.md
+        - controls/ads/types/agerestrictedtreatment.md
+        - controls/ads/types/banneradsize.md
+        - controls/ads/types/collapsibleplacement.md
         - controls/ads/types/consentstatus.md
         - controls/ads/types/debuggeography.md
+        - controls/ads/types/maxadcontentrating.md
+        - controls/ads/types/nativeadmediaaspectratio.md
+        - controls/ads/types/nativeadtemplatefontstyle.md
+        - controls/ads/types/nativeadtemplatetype.md
         - controls/ads/types/precisiontype.md
+        - controls/ads/types/preloadadformat.md
         - controls/ads/types/privacyoptionsrequirementstatus.md
       - types/animatedswitchertransition.md
       - types/animationcurve.md
@@ -1137,6 +1174,10 @@ docs:
       Events:
       - types/accelerometerreadingevent.md
       - Ads:
+        - controls/ads/types/aderrorevent.md
+        - controls/ads/types/adloadevent.md
+        - controls/ads/types/admanagerappevent.md
+        - controls/ads/types/adrewardevent.md
         - controls/ads/types/paidadevent.md
       - types/applifecyclestatechangeevent.md
       - types/autocompleteselectevent.md

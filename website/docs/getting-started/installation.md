@@ -37,7 +37,7 @@ The prebuilt Flet desktop client requires glibc 2.31 or newer on x86-64 (Ubuntu
 20.04 or Debian 11 and later) and glibc 2.35 or newer on ARM64 (Ubuntu 22.04
 or Debian 12 and later).
 
-For local builds on ARM64, [`flet build linux`](../publish/linux.md#prerequisites)
+For local builds on ARM64, [`flet build linux`](../publish/linux/index.md#prerequisites)
 uses Flutter 3.50, whose Dart SDK requires glibc 2.34 or newer. ARM64 hosts
 running Ubuntu 20.04 or Debian 11 have glibc 2.31 and need an OS upgrade to
 build locally.
