@@ -1,0 +1,39 @@
+[project]
+name = "page-extend-body-behind-bars"
+version = "1.0.0"
+description = "Toggles whether the page body extends behind a translucent app bar and navigation bar, so a scrolling list shows through them."
+requires-python = ">=3.10"
+keywords = ["page", "app bar", "navigation bar", "translucent", "switch", "list view"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Utility/Page"]
+
+[tool.flet.metadata]
+title = "Extend the body behind translucent bars"
+docs_intro = "Turn on [`Page.extend_body_behind_appbar`][flet.BasePage.extend_body_behind_appbar] and [`Page.extend_body_behind_bottom_bar`][flet.BasePage.extend_body_behind_bottom_bar], then scroll: the list shows through the translucent app bar and navigation bar instead of stopping at their edges. Because the `ListView` has no `padding` of its own, its first and last items still start clear of the bars."
+controls = [
+  "Page",
+  "AppBar",
+  "NavigationBar",
+  "NavigationBarDestination",
+  "ListView",
+  "Card",
+  "Switch",
+  "Container",
+  "Icon",
+  "Column",
+  "Text",
+]
+layout_pattern = "app-shell"
+complexity = "basic"
+features = ["translucent bars", "edge-to-edge scrolling", "toggle settings"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"

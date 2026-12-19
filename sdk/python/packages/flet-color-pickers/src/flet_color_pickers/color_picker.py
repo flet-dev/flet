@@ -92,7 +92,7 @@ class ColorPicker(ft.LayoutControl):
     history.
     """
 
-    color: Optional[ft.ColorValue] = None
+    color: Annotated[Optional[ft.ColorValue], ft.ClientPolicy.WRITABLE] = None
     """
     The currently selected color.
     """

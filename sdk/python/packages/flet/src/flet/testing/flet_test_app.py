@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Optional, Union
 
 import numpy as np
 from PIL import Image, ImageSequence
-from skimage.metrics import structural_similarity as ssim
 
 import flet as ft
 from flet.controls.control import Control
@@ -280,7 +279,7 @@ class FletTestApp:
                 self.__page = page
                 self.__tester = Tester()
                 page.theme_mode = ft.ThemeMode.LIGHT
-                page.update()
+                page._internal_update()
 
                 # In device mode the app under test runs on-device (embedded
                 # Python over dart_bridge); this session is tester-only and
@@ -292,6 +291,8 @@ class FletTestApp:
                     elif callable(self.__flet_app_main):
                         self.__flet_app_main(page)
                 if not self.__skip_pump_and_settle:
+                    # Settle the frame containing the host app's initial changes.
+                    await page.session._auto_update_if_needed(page)
                     await self.__pump_and_settle_with_timeout("start")
             except Exception as e:
                 main_error = e
@@ -910,7 +911,7 @@ class FletTestApp:
 
         Returns:
             `True` if sizes differ or more than `max_changed_ratio` of pixels
-            differ by more than `channel_tolerance` in any channel.
+                differ by more than `channel_tolerance` in any channel.
         """
         if img1.size != img2.size:
             return True
@@ -933,6 +934,10 @@ class FletTestApp:
         Returns:
             Similarity percentage in the `0..100` range.
         """
+        # Imported here, so that importing `flet.testing` doesn't need
+        # scikit-image, which only screenshot comparison uses.
+        from skimage.metrics import structural_similarity as ssim
+
         if img1.size != img2.size:
             img2 = img2.resize(img1.size)
         arr1 = np.array(img1)

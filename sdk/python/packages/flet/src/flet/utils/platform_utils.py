@@ -14,7 +14,7 @@ def get_bool_env_var(name: str):
 
     Returns:
         `True` when the variable value is `true`, `1`, or `yes` (case-insensitive);
-        `False` for any other defined value; `None` when the variable is not set.
+            `False` for any other defined value; `None` when the variable is not set.
     """
     v = os.getenv(name)
     return v.lower() in ["true", "1", "yes"] if v is not None else None
@@ -29,7 +29,7 @@ def is_asyncio():
 
     Returns:
         `True` when an asyncio task is active or when running on Pyodide, otherwise
-        `False`.
+            `False`.
     """
     try:
         return asyncio.current_task() is not None or sys.platform == "emscripten"
@@ -118,7 +118,10 @@ def is_linux_server():
     The environment is considered a Linux server when:
     - the host platform is Linux and not mobile;
     - it is not Windows Subsystem for Linux (WSL);
-    - the `DISPLAY` environment variable is not set.
+    - neither the `DISPLAY` (X11) nor the `WAYLAND_DISPLAY` (Wayland)
+      environment variable has a non-empty value, so there is no display to open
+      a window on. A Wayland session without XWayland sets only
+      `WAYLAND_DISPLAY`.
 
     Returns:
         `True` for headless Linux server environments, otherwise `False`.
@@ -130,7 +133,7 @@ def is_linux_server():
             with open(p, encoding="utf-8") as file:
                 if "microsoft" in file.read():
                     return False  # it's WSL, not a server
-        return os.environ.get("DISPLAY") is None
+        return not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY")
     return False
 
 

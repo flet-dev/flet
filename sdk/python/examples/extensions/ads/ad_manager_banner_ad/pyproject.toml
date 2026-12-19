@@ -1,0 +1,37 @@
+[project]
+name = "ads-ad-manager-banner-ad"
+version = "1.0.0"
+description = "Google Ad Manager banner that accepts several sizes and targets a section of the app."
+requires-python = ">=3.10"
+keywords = ["ads", "ad manager banner ad", "ad manager", "mobile"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet", "flet-ads"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Marketing/Ads"]
+platforms = ["ios", "android"]
+
+[tool.flet.metadata]
+title = "Ad Manager banner"
+docs_intro = """
+A banner that accepts several sizes, for an ad unit that targets a section of the app.
+"""
+controls = ["SafeArea", "Column", "Text", "AdManagerBannerAd"]
+layout_pattern = "single-panel"
+complexity = "basic"
+features = ["banner ad", "several ad sizes", "custom targeting"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"
+
+# AdMob test app ID — replace with your own for production.
+[tool.flet.android.meta_data]
+"com.google.android.gms.ads.APPLICATION_ID" = "ca-app-pub-3940256099942544~3347511713"
+
+[tool.flet.ios.info]
+GADApplicationIdentifier = "ca-app-pub-3940256099942544~3347511713"

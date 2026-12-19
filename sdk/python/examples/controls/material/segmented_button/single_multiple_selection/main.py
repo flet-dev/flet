@@ -12,7 +12,7 @@ def main(page: ft.Page):
                     ft.SegmentedButton(
                         on_change=handle_selection_change,
                         selected_icon=ft.Icon(ft.Icons.CHECK_SHARP),
-                        selected=["1", "4"],
+                        selected={"1", "4"},
                         allow_empty_selection=True,
                         allow_multiple_selection=True,
                         segments=[
@@ -41,7 +41,7 @@ def main(page: ft.Page):
                     ft.SegmentedButton(
                         on_change=handle_selection_change,
                         selected_icon=ft.Icon(ft.Icons.CHECK_SHARP),
-                        selected=["2"],
+                        selected={"2"},
                         allow_multiple_selection=False,
                         segments=[
                             ft.Segment(

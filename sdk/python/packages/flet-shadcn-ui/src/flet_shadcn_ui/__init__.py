@@ -17,7 +17,11 @@ from flet_shadcn_ui.overlays import Dialog, Sheet, Sonner, Toast
 from flet_shadcn_ui.popover import Popover
 from flet_shadcn_ui.progress import Progress
 from flet_shadcn_ui.radio_group import Radio, RadioGroup
-from flet_shadcn_ui.resizable import ResizablePanel, ResizablePanelGroup
+from flet_shadcn_ui.resizable import (
+    ResizablePanel,
+    ResizablePanelGroup,
+    ResizablePanelGroupResizeEvent,
+)
 from flet_shadcn_ui.select import Select, SelectOption
 from flet_shadcn_ui.separator import Separator
 from flet_shadcn_ui.slider import Slider
@@ -75,6 +79,7 @@ __all__ = [
     "RadioGroup",
     "ResizablePanel",
     "ResizablePanelGroup",
+    "ResizablePanelGroupResizeEvent",
     "Select",
     "SelectOption",
     "Separator",

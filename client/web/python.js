@@ -27,7 +27,9 @@ globalThis.jsConnect = async function (appId, args, dartOnMessage, options) {
         documentUrl: _documentUrl,
         appPackageUrl: flet.appPackageUrl,
         micropipIncludePre: flet.micropipIncludePre,
-        pythonModuleName: flet.pythonModuleName
+        pythonModuleName: flet.pythonModuleName,
+        // FLET_APP_STORAGE_PREFIX: Flet's, beside `isolated`, not the host's args.
+        storagePrefix: (options && options.storagePrefix) || ""
     };
 
     try {

@@ -1,0 +1,37 @@
+[project]
+name = "ads-banner-ad"
+version = "1.0.0"
+description = "Banner ad that fills the width and stays at the bottom of the page, below a list."
+requires-python = ">=3.10"
+keywords = ["ads", "banner ad", "admob", "mobile"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet", "flet-ads"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Marketing/Ads"]
+platforms = ["ios", "android"]
+
+[tool.flet.metadata]
+title = "Anchored banner"
+docs_intro = """
+A banner that fills the width and stays visible at the bottom of the page while the list scrolls.
+"""
+controls = ["SafeArea", "Column", "ListView", "ListTile", "BannerAd"]
+layout_pattern = "list-detail"
+complexity = "basic"
+features = ["banner ad", "adaptive size"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"
+
+# AdMob test app ID — replace with your own for production.
+[tool.flet.android.meta_data]
+"com.google.android.gms.ads.APPLICATION_ID" = "ca-app-pub-3940256099942544~3347511713"
+
+[tool.flet.ios.info]
+GADApplicationIdentifier = "ca-app-pub-3940256099942544~3347511713"

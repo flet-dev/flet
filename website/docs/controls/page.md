@@ -15,6 +15,8 @@ import {ClassMembers, ClassSummary, CodeExample} from '@site/src/components/croc
 
 <CodeExample path={frontMatter.examples + '/device_orientation/main.py'} language="python" />
 
+<CodeExample path={frontMatter.examples + '/extend_body_behind_bars/main.py'} language="python" />
+
 <CodeExample path={frontMatter.examples + '/app_exit_confirm_dialog/main.py'} language="python" />
 
 <CodeExample path={frontMatter.examples + '/window_hidden_on_start/main.py'} language="python" />

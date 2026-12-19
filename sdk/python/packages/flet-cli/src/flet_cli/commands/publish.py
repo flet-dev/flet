@@ -156,7 +156,8 @@ class Command(BaseCommand):
             action="store_true",
             default=False,
             help="Disable loading of CanvasKit, Pyodide, and fonts from CDNs. "
-            "Use this for full offline deployments or air-gapped environments "
+            "Use this for full offline deployments or air-gapped environments. "
+            "The Rive engine is always served by the app "
             "[env: FLET_WEB_NO_CDN=]",
         )
 
@@ -264,7 +265,7 @@ class Command(BaseCommand):
 
         if no_cdn:
             # Drop in the Pyodide runtime that matches the resolved Python
-            # version (cached under ~/.flet/pyodide/<version>/).
+            # version (cached under <Flet cache>/pyodide/<version>/).
             print(f"Preparing Pyodide {python_release.pyodide} runtime...")
             ensure_pyodide(python_release.pyodide, Path(dist_dir) / "pyodide")
         else:

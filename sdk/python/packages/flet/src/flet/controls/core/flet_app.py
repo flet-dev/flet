@@ -202,7 +202,8 @@ class FletApp(LayoutControl):
     The embedded app runs in the host's process (on web, the host's browser
     origin), so without a prefix the two would share one store, and see and
     overwrite each other's keys. The prefix is applied on the client; the app
-    itself uses plain key names and never sees it.
+    itself uses plain key names. On web its Python can read the effective
+    prefix from the `FLET_APP_STORAGE_PREFIX` environment variable.
 
     - `None` (default): the embedded app is isolated under a prefix derived
       from its [`url`][(c).] (or [`assets_dir`][(c).] when `url` is empty),
@@ -460,7 +461,7 @@ class FletApp(LayoutControl):
                     if inspect.isawaitable(result):
                         result = await result
             finally:
-                await session.after_event(session.index.get(self._i))
+                await session.after_event(self)
             if result is HostRequest.UNHANDLED:
                 return _unhandled_request(e)
             return {"result": result}
@@ -506,12 +507,12 @@ class FletApp(LayoutControl):
 
         Returns:
             A dict with `status` and `error`. `status` is `"idle"` once the
-            app sent at least one UI update, then none for `idle_ms`, and
-            that update is on screen; `"error"` if the app failed to start
-            or crashed (`error` holds the message; `on_error` fires as
-            well); `"timeout"` if it didn't settle within `timeout_ms`, for
-            example an app that updates continuously. A new call supersedes
-            a pending one, which returns `"timeout"`.
+                app sent at least one UI update, then none for `idle_ms`, and
+                that update is on screen; `"error"` if the app failed to start
+                or crashed (`error` holds the message; `on_error` fires as
+                well); `"timeout"` if it didn't settle within `timeout_ms`, for
+                example an app that updates continuously. A new call supersedes
+                a pending one, which returns `"timeout"`.
         """
         return await self._invoke_method(
             "wait_idle",
@@ -529,7 +530,8 @@ class FletApp(LayoutControl):
         Only controls a person can see or use are listed: text, inputs, and
         controls with event handlers, a `key` or a tooltip. Layout controls
         (`Row`, `Column`, `Container` without events) are left out, and so is
-        anything off screen or behind an opaque route.
+        anything off screen or behind an opaque route: `scrollables` says
+        where there's more to scroll to.
 
         Args:
             max_items: The most controls to return.
@@ -547,7 +549,13 @@ class FletApp(LayoutControl):
                 and snack bars). Keys without a value are left out. Text drawn by
                 a control without a `Text` control of its own, such as a
                 navigation bar's labels, is listed with `type` `"label"` and `in`,
-                the id of the control around it.
+                the id of the control around it. `scrollables` lists the
+                scrolling areas with more content than they show: the control
+                that scrolls (`id`, `type`, `key`), `axis` (`"vertical"` or
+                `"horizontal"`), its visible `rect`, and the logical pixels of
+                content `before` (above or left of) and `after` (below or right
+                of) what it shows, and `covered` when something such as a modal
+                dialog is on top of it. A lazy list's extents are estimates.
         """
         return await self._invoke_method("describe", arguments={"max_items": max_items})
 
@@ -569,6 +577,26 @@ class FletApp(LayoutControl):
           the field is then submitted, as when pressing Enter.
         - `{"action": "tap_at", "x": 120, "y": 300}` taps a point, in the
           embedded page's logical pixels. For games and drawing.
+        - `{"action": "scroll", "dy": 400}` scrolls the largest scrolling area
+          that scrolls vertically, so a positive `dy` shows what's below (`dx`
+          for horizontal ones, positive shows what's to the right). Add a
+          `"target"` to scroll that control, or the one around it. The result
+          has `scrolled` (the pixels it moved, less at an end), `before` and
+          `after` (content left to see).
+        - `{"action": "scroll", "to": {"text": "Item 80"}}` scrolls until the
+          target is in the middle of its scrolling area. A lazy list builds
+          only what's near the screen, so the list (or `"target"`) is paged
+          through until the target is built, with exactly that text if any
+          control has it; if it never is, the list is left where it was and
+          the step fails with `not_found`. The paging sends no `on_scroll`
+          events: the app gets one scroll, to where the target is.
+          A scrolling area under something else, such as a modal dialog,
+          fails the step as `covered`, as a tap would.
+        - `{"action": "drag", "target": ..., "dx": 200, "dy": 0}` presses on
+          the target's centre (or `"x"`, `"y"`), moves the pointer by `dx`,
+          `dy` over 300 ms and lifts it after a pause, so nothing flings. For
+          sliders, swipes and reordering; Flutter lists don't scroll by mouse
+          drag, so use `scroll` to scroll.
         - `{"action": "wait", "ms": 500}`.
 
         A target picks a control the way :meth:`describe`
@@ -599,7 +627,8 @@ class FletApp(LayoutControl):
                 one result per step that ran, with `action`, `status` (`"ok"`,
                 `"not_found"`, `"covered"`, `"disabled"`, `"read_only"`,
                 `"not_a_text_field"` or `"error"`), the `target` used, the tap
-                `point` and, when nothing matched, a few `candidates`.
+                `point` (and a drag's end, `to`) and, when nothing matched, a few
+                `candidates`.
         """
         # A step can wait up to 10 seconds, or wait for a target and then
         # long-press it. Allow for every step before the separate idle wait.

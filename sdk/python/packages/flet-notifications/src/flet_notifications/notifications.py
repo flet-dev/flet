@@ -1092,7 +1092,7 @@ class Notifications(ft.Service):
 
         Returns:
             Whether Android reports access after the request, or `False` on other
-            platforms. The user can decline the request.
+                platforms. The user can decline the request.
 
         Raises:
             NotificationException: If the bridge reports initialization or operation
