@@ -34,5 +34,6 @@ Nothing changes on screen or for screen readers, since the value was ignored.
 ## References
 
 - Issue: [#6439](https://github.com/flet-dev/flet/issues/6439)
+- Pull request: [#7227](https://github.com/flet-dev/flet/pull/7227)
 - Docs: [`ReorderableListView`][flet.ReorderableListView]
 - Release notes: [Flet 1.2.0](../../release-notes.md)
