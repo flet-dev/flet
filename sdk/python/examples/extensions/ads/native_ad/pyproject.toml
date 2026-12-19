@@ -1,9 +1,9 @@
 [project]
-name = "ads-banner-ad-and-interstitial-ad"
+name = "ads-native-ad"
 version = "1.0.0"
-description = "Mobile ads example with BannerAd and InterstitialAd."
+description = "Native ad in a list of articles, styled with the colors of the app theme."
 requires-python = ">=3.10"
-keywords = ["ads", "banner ad", "interstitial ad", "admob", "mobile"]
+keywords = ["ads", "native ad", "admob", "mobile"]
 authors = [{ name = "Flet team", email = "hello@flet.dev" }]
 dependencies = ["flet", "flet-ads"]
 
@@ -15,11 +15,11 @@ categories = ["Marketing/Ads"]
 platforms = ["ios", "android"]
 
 [tool.flet.metadata]
-title = "BannerAd and InterstitialAd"
-controls = ["SafeArea", "Column", "OutlinedButton", "AppBar", "BannerAd", "InterstitialAd"]
+title = "NativeAd"
+controls = ["SafeArea", "ListView", "ListTile", "NativeAd"]
 layout_pattern = "inline-actions"
 complexity = "basic"
-features = ["banner ad loading", "interstitial ad loading", "ad lifecycle callbacks", "platform-specific ad units"]
+features = ["native ad template", "theme colors", "ad in a scrollable list"]
 
 [tool.flet]
 org = "dev.flet"

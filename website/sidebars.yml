@@ -444,10 +444,19 @@ docs:
           description: Controls from Flet extension packages that wrap third-party Flutter packages.
         Ads:
           _index: controls/ads/index.md
+          AdManagerBannerAd: controls/ads/admanagerbannerad.md
+          AdManagerInterstitialAd: controls/ads/admanagerinterstitialad.md
+          AdPreloader: controls/ads/adpreloader.md
+          AppOpenAd: controls/ads/appopenad.md
           BannerAd: controls/ads/bannerad.md
           BaseAd: controls/ads/basead.md
           ConsentManager: controls/ads/consentmanager.md
+          FullScreenAd: controls/ads/fullscreenad.md
           InterstitialAd: controls/ads/interstitialad.md
+          MobileAds: controls/ads/mobileads.md
+          NativeAd: controls/ads/nativead.md
+          RewardedAd: controls/ads/rewardedad.md
+          RewardedInterstitialAd: controls/ads/rewardedinterstitialad.md
         Camera: controls/camera/index.md
         Charts:
           _index: controls/charts/index.md
@@ -606,9 +615,15 @@ docs:
       - types/window.md
       Classes:
       - Ads:
+        - controls/ads/types/adapterstatus.md
+        - controls/ads/types/admanageradrequest.md
         - controls/ads/types/adrequest.md
         - controls/ads/types/consentdebugsettings.md
         - controls/ads/types/consentrequestparameters.md
+        - controls/ads/types/nativeadtemplatestyle.md
+        - controls/ads/types/nativeadtemplatetextstyle.md
+        - controls/ads/types/requestconfiguration.md
+        - controls/ads/types/serversideverificationoptions.md
       - types/alignment.md
       - types/androidbuildversion.md
       - types/animation.md
@@ -1030,9 +1045,19 @@ docs:
       - types/value.md
       Enums:
       - Ads:
+        - controls/ads/types/adapterstate.md
+        - controls/ads/types/adchoicesplacement.md
+        - controls/ads/types/agerestrictedtreatment.md
+        - controls/ads/types/banneradsize.md
+        - controls/ads/types/collapsibleplacement.md
         - controls/ads/types/consentstatus.md
         - controls/ads/types/debuggeography.md
+        - controls/ads/types/maxadcontentrating.md
+        - controls/ads/types/nativeadmediaaspectratio.md
+        - controls/ads/types/nativeadtemplatefontstyle.md
+        - controls/ads/types/nativeadtemplatetype.md
         - controls/ads/types/precisiontype.md
+        - controls/ads/types/preloadadformat.md
         - controls/ads/types/privacyoptionsrequirementstatus.md
       - types/animatedswitchertransition.md
       - types/animationcurve.md
@@ -1139,6 +1164,10 @@ docs:
       Events:
       - types/accelerometerreadingevent.md
       - Ads:
+        - controls/ads/types/aderrorevent.md
+        - controls/ads/types/adloadevent.md
+        - controls/ads/types/admanagerappevent.md
+        - controls/ads/types/adrewardevent.md
         - controls/ads/types/paidadevent.md
       - types/applifecyclestatechangeevent.md
       - types/autocompleteselectevent.md
