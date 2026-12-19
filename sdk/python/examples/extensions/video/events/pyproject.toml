@@ -1,9 +1,9 @@
 [project]
 name = "video-events"
 version = "1.0.0"
-description = "React to video events: load, complete, track change, error, etc."
+description = "React to video events: load, complete, playlist item change, error, etc."
 requires-python = ">=3.10"
-keywords = ["video", "events", "load", "complete", "track change"]
+keywords = ["video", "events", "load", "complete", "playlist"]
 authors = [{ name = "Flet team", email = "hello@flet.dev" }]
 dependencies = ["flet", "flet-video"]
 
@@ -15,7 +15,7 @@ categories = ["Media/Video"]
 
 [tool.flet.metadata]
 title = "Events"
-docs_intro = "Listen for player [events](#flet_video.Video-events) like [`on_load`][flet_video.Video.on_load], [`on_complete`][flet_video.Video.on_complete], [`on_track_change`][flet_video.Video.on_track_change], etc."
+docs_intro = "Listen for player [events](#flet_video.Video-events) like [`on_load`][flet_video.Video.on_load], [`on_complete`][flet_video.Video.on_complete], [`on_playlist_index_change`][flet_video.Video.on_playlist_index_change], etc."
 controls = ["SafeArea", "Video"]
 layout_pattern = "dashboard"
 complexity = "basic"

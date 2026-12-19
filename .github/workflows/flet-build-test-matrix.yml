@@ -42,6 +42,7 @@ jobs:
             artifact_name: linux-build-artifact
             artifact_path: build/linux
             needs_linux_deps: true
+            launch_check: linux
 
           - name: macos
             runner: macos-26
@@ -49,6 +50,7 @@ jobs:
             artifact_name: macos-build-artifact
             artifact_path: build/macos
             needs_linux_deps: false
+            launch_check: macos
 
           - name: windows
             runner: windows-2025-vs2026
@@ -56,6 +58,7 @@ jobs:
             artifact_name: windows-build-artifact
             artifact_path: build/windows
             needs_linux_deps: false
+            launch_check: windows
 
           # -------- Android --------
           - name: aab-ubuntu
@@ -85,6 +88,7 @@ jobs:
             artifact_name: apk-build-ubuntu-artifact
             artifact_path: build/apk
             needs_linux_deps: false
+            launch_check: android
 
           - name: apk-macos
             runner: macos-26
@@ -114,6 +118,7 @@ jobs:
             artifact_name: ios-simulator-build-artifact
             artifact_path: build/ios-simulator
             needs_linux_deps: false
+            launch_check: ios-simulator
 
           # -------- Web --------
           - name: web-ubuntu
@@ -122,6 +127,7 @@ jobs:
             artifact_name: web-build-ubuntu-artifact
             artifact_path: build/web
             needs_linux_deps: false
+            launch_check: web
 
           - name: web-macos
             runner: macos-26
@@ -190,3 +196,82 @@ jobs:
           path: sdk/python/examples/apps/flet_build_test/${{ matrix.artifact_path }}
           if-no-files-found: error
           overwrite: false
+
+      # -------- Launch check --------
+      # Starts the built app and waits for it to print FLET_BUILD_TEST_READY,
+      # so a build that compiles but crashes on launch fails here. Only one
+      # build per output kind runs it: the APKs and web builds from the other
+      # runners match these, and AABs and IPAs can't be started.
+
+      - name: Install launch check dependencies
+        if: matrix.launch_check == 'linux'
+        shell: bash
+        run: |
+          # xvfb has no GPU; the Flutter GTK app needs Mesa's software GL
+          # (llvmpipe) or it crashes on GL context creation.
+          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri
+          sudo apt-get clean
+
+      - name: Boot iOS simulator
+        if: matrix.launch_check == 'ios-simulator'
+        shell: bash
+        run: |
+          RUNTIME=$(xcrun simctl list runtimes -j | jq -r '
+            [.runtimes[] | select(.isAvailable and
+              (.identifier | startswith("com.apple.CoreSimulator.SimRuntime.iOS-")))]
+            | sort_by(.version | split(".") | map(tonumber))
+            | last | .identifier // empty')
+          if [ -z "$RUNTIME" ]; then
+            echo "No available iOS simulator runtime found" >&2
+            xcrun simctl list runtimes
+            exit 1
+          fi
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r --arg runtime "$RUNTIME" \
+              '[.devices[$runtime][]? | select(.name | startswith("iPhone"))][0].udid // empty')
+          if [ -z "$UDID" ]; then
+            echo "No available iPhone simulator found for $RUNTIME" >&2
+            xcrun simctl list devices available
+            exit 1
+          fi
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          echo "IOS_UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Enable KVM
+        if: matrix.launch_check == 'android'
+        shell: bash
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Check that the app launches
+        if: matrix.launch_check && matrix.launch_check != 'android'
+        shell: bash
+        working-directory: sdk/python/examples/apps/flet_build_test
+        run: |
+          CHECK=(uv run --no-project python "$SCRIPTS/check_app_launch.py"
+            "${{ matrix.launch_check }}" "${{ matrix.artifact_path }}")
+          case "${{ matrix.launch_check }}" in
+            linux) xvfb-run -a "${CHECK[@]}" ;;
+            ios-simulator) "${CHECK[@]}" --udid "$IOS_UDID" ;;
+            *) "${CHECK[@]}" ;;
+          esac
+
+      - name: Check that the app launches (android)
+        if: matrix.launch_check == 'android'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          # Emulator 37.2.13, the same pin as flet-test.yml: with 37.3.10 the
+          # device drops right after an app starts.
+          emulator-build: 16740729
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          working-directory: sdk/python/examples/apps/flet_build_test
+          script: uv run --no-project python "$SCRIPTS/check_app_launch.py" android build/apk

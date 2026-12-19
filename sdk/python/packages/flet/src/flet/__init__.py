@@ -264,6 +264,7 @@ if TYPE_CHECKING:
     from flet.controls.cupertino.cupertino_segmented_button import (
         CupertinoSegmentedButton,
     )
+    from flet.controls.cupertino.cupertino_sheet import CupertinoSheet
     from flet.controls.cupertino.cupertino_slider import CupertinoSlider
     from flet.controls.cupertino.cupertino_sliding_segmented_button import (
         CupertinoSlidingSegmentedButton,
@@ -639,6 +640,7 @@ if TYPE_CHECKING:
         UserAccelerometerReadingEvent,
     )
     from flet.controls.services.wakelock import Wakelock
+    from flet.controls.services.web_auth import WebAuth, WebAuthError, WebAuthSession
     from flet.controls.template_route import TemplateRoute
     from flet.controls.text_style import (
         StrutStyle,
@@ -891,6 +893,7 @@ __all__ = [
     "CupertinoPicker",
     "CupertinoRadio",
     "CupertinoSegmentedButton",
+    "CupertinoSheet",
     "CupertinoSlider",
     "CupertinoSlidingSegmentedButton",
     "CupertinoSwitch",
@@ -1271,6 +1274,9 @@ __all__ = [
     "ViewsPopUntilEvent",
     "VisualDensity",
     "Wakelock",
+    "WebAuth",
+    "WebAuthError",
+    "WebAuthSession",
     "WebBrowserName",
     "WebDeviceInfo",
     "WebRenderer",
@@ -1454,6 +1460,7 @@ _LAZY = {
     "CupertinoPicker": "flet.controls.cupertino.cupertino_picker",
     "CupertinoRadio": "flet.controls.cupertino.cupertino_radio",
     "CupertinoSegmentedButton": "flet.controls.cupertino.cupertino_segmented_button",
+    "CupertinoSheet": "flet.controls.cupertino.cupertino_sheet",
     "CupertinoSlider": "flet.controls.cupertino.cupertino_slider",
     "CupertinoSlidingSegmentedButton": "flet.controls.cupertino.cupertino_sliding_segmented_button",  # noqa: E501
     "CupertinoSwitch": "flet.controls.cupertino.cupertino_switch",
@@ -1824,6 +1831,9 @@ _LAZY = {
     "UrlTarget": "flet.controls.types",
     "UserAccelerometer": "flet.controls.services.user_accelerometer",
     "UserAccelerometerReadingEvent": "flet.controls.services.user_accelerometer",
+    "WebAuth": "flet.controls.services.web_auth",
+    "WebAuthError": "flet.controls.services.web_auth",
+    "WebAuthSession": "flet.controls.services.web_auth",
     "Value": "flet.controls.base_control",
     "ValueKey": "flet.controls.keys",
     "VerticalAlignment": "flet.controls.types",

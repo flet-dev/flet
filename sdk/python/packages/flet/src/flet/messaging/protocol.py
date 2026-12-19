@@ -1,4 +1,5 @@
 import datetime
+from collections.abc import Iterable
 from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from typing import Any
@@ -7,6 +8,8 @@ import msgpack
 
 from flet.controls.duration import Duration
 from flet.controls.value_types import _UNSET, Value
+from flet.utils.sets import find_dataclass, sorted_set_items
+from flet.utils.snapshots import copy_containers
 
 
 def _get_root_dataclass_field(cls, field_name):
@@ -27,6 +30,28 @@ class MsgpackEncodeError(RuntimeError):
     """A value cannot be encoded by the Flet MessagePack encoder."""
 
 
+def check_set_items(items: Iterable[Any]) -> None:
+    """
+    Checks that a set can be sent to the client.
+
+    A set can hold scalars, enum members, and tuples and frozensets of them. A
+    dataclass, and so a control, is refused even inside a tuple: the diff engine
+    tracks and mounts the dataclasses it finds in lists, dicts and fields only, so
+    one in a set would be sent but never updated or mounted.
+
+    Args:
+        items: The set or frozenset to check.
+
+    Raises:
+        MsgpackEncodeError: If `items` holds a dataclass or a control, at any depth.
+    """
+    item = find_dataclass(items)
+    if item is not None:
+        raise MsgpackEncodeError(
+            f"Cannot send a dataclass or control in a set: {item}. Use a list instead."
+        ) from None
+
+
 def configure_encode_object_for_msgpack(control_cls):
     """
     Builds an object encoder callback for Flet's MessagePack transport.
@@ -40,6 +65,8 @@ def configure_encode_object_for_msgpack(control_cls):
     - event handler fields (`on_*`) are serialized as booleans (`True` when set);
     - list/dict/dataclass snapshots are captured into `__prev_*` attributes for patch
       diffing unless the object is frozen (`_frozen`);
+    - sets and frozensets are sent as lists in a stable order (see
+      `sorted_set_items()`), their snapshots kept with those of lists;
     - datetime/date/time and duration values are encoded as MsgPack extension types;
     - callables are rejected to prevent accidental method serialization.
 
@@ -50,6 +77,11 @@ def configure_encode_object_for_msgpack(control_cls):
     Returns:
         Callable that serializes unsupported objects for MsgPack packing.
     """
+
+    def _encode_set(value):
+        """Returns a set as the list sent to the client, after `check_set_items()`."""
+        check_set_items(value)
+        return sorted_set_items(value)
 
     def encode_object_for_msgpack(obj):
         """Encode object for MessagePack."""
@@ -93,18 +125,22 @@ def configure_encode_object_for_msgpack(control_cls):
                         r[fname] = v
                         prev_classes[fname] = v
                     elif isinstance(v, list):
-                        v = v[:]
+                        v = copy_containers(v)
                         # Values stored in _values were assigned explicitly, so
                         # an empty list is a meaningful override, not a default
                         # structural field to omit.
                         r[fname] = v
                         prev_lists[fname] = v
                     elif isinstance(v, dict):
-                        v = v.copy()
+                        v = copy_containers(v)
                         # Same reasoning as lists above: preserve explicit empty
                         # dictionaries while keeping structural defaults sparse.
                         r[fname] = v
                         prev_dicts[fname] = v
+                    elif isinstance(v, (set, frozenset)):
+                        v = _encode_set(v)
+                        r[fname] = v
+                        prev_lists[fname] = v
                     else:
                         r[fname] = True if fname in _event_fields else v
 
@@ -120,15 +156,20 @@ def configure_encode_object_for_msgpack(control_cls):
                 for fname in _structural_fields:
                     v = getattr(obj, fname)
                     if isinstance(v, list):
-                        v = v[:]
+                        v = copy_containers(v)
                         if len(v) > 0:
                             r[fname] = v
                         prev_lists[fname] = v
                     elif isinstance(v, dict):
-                        v = v.copy()
+                        v = copy_containers(v)
                         if len(v) > 0:
                             r[fname] = v
                         prev_dicts[fname] = v
+                    elif isinstance(v, (set, frozenset)):
+                        v = _encode_set(v)
+                        if len(v) > 0:
+                            r[fname] = v
+                        prev_lists[fname] = v
                     elif is_dataclass(v):
                         # Emitted unconditionally, even when equal to the
                         # field's default_factory product: the differ patches
@@ -154,15 +195,20 @@ def configure_encode_object_for_msgpack(control_cls):
                         continue
                     v = getattr(obj, field.name)
                     if isinstance(v, list):
-                        v = v[:]
+                        v = copy_containers(v)
                         if len(v) > 0:
                             r[field.name] = v
                         prev_lists[field.name] = v
                     elif isinstance(v, dict):
-                        v = v.copy()
+                        v = copy_containers(v)
                         if len(v) > 0:
                             r[field.name] = v
                         prev_dicts[field.name] = v
+                    elif isinstance(v, (set, frozenset)):
+                        v = _encode_set(v)
+                        if len(v) > 0:
+                            r[field.name] = v
+                        prev_lists[field.name] = v
                     elif field.name.startswith("on_") and field.metadata.get(
                         "event", True
                     ):
@@ -212,6 +258,8 @@ def configure_encode_object_for_msgpack(control_cls):
             return msgpack.ExtType(2, obj.strftime("%H:%M").encode("utf-8"))
         elif isinstance(obj, Duration):
             return msgpack.ExtType(3, obj.in_microseconds)
+        elif isinstance(obj, (set, frozenset)):
+            return _encode_set(obj)
         elif callable(obj):
             raise MsgpackEncodeError(f"Cannot serialize method: {obj}") from None
         return obj

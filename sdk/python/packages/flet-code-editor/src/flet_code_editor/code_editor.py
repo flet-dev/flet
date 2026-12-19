@@ -34,7 +34,10 @@ class CodeEditor(ft.LayoutControl):
     """Padding around the editor."""
 
     value: Annotated[
-        Optional[str], ft.ClientPolicy.WRITABLE, ft.ClientPolicy.ENABLED_ONLY
+        Optional[str],
+        ft.ClientPolicy.WRITABLE,
+        ft.ClientPolicy.ENABLED_ONLY,
+        ft.ClientPolicy.EDITABLE_ONLY,
     ] = None
     """Full text including folded sections and service comments."""
 
@@ -65,7 +68,9 @@ class CodeEditor(ft.LayoutControl):
     """Whether this editor should focus itself if nothing else is focused."""
 
     on_change: Annotated[
-        Optional[ft.ControlEventHandler["CodeEditor"]], ft.ClientPolicy.ENABLED_ONLY
+        Optional[ft.ControlEventHandler["CodeEditor"]],
+        ft.ClientPolicy.ENABLED_ONLY,
+        ft.ClientPolicy.EDITABLE_ONLY,
     ] = None
     """Called when the editor text changes."""
 

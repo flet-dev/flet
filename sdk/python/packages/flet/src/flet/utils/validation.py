@@ -160,7 +160,7 @@ def _get_warned_deprecated_fields(instance: Any) -> Optional[set[str]]:
 
     Returns:
         A mutable set attached to `instance`, or `None` when the instance does
-        not allow attaching the private cache attribute.
+            not allow attaching the private cache attribute.
     """
 
     warned = getattr(instance, _DEPRECATED_WARNINGS_KEY, None)
@@ -273,7 +273,7 @@ def _format_allowed_values(values: tuple[Any, ...]) -> str:
 
     Returns:
         A human-readable value list such as `'a'`, `'a' or 'b'`, or
-        `'a', 'b', or 'c'`.
+            `'a', 'b', or 'c'`.
     """
     value_names = [repr(value) for value in values]
     if len(value_names) == 1:
@@ -1380,7 +1380,7 @@ class V:
 
         Returns:
             A field rule that compares one field against another field value on
-            the same instance.
+                the same instance.
         """
 
         def _check(instance: Any, field_name: str, value: Any) -> None:
@@ -1430,7 +1430,7 @@ class V:
 
         Returns:
             A field rule that compares one field against another field value on
-            the same instance.
+                the same instance.
         """
 
         def _check(instance: Any, field_name: str, value: Any) -> None:
@@ -1480,7 +1480,7 @@ class V:
 
         Returns:
             A field rule that compares one field against another field value on
-            the same instance.
+                the same instance.
         """
 
         def _check(instance: Any, field_name: str, value: Any) -> None:
@@ -1530,7 +1530,7 @@ class V:
 
         Returns:
             A field rule that compares one field against another field value on
-            the same instance.
+                the same instance.
         """
 
         def _check(instance: Any, field_name: str, value: Any) -> None:
@@ -1572,7 +1572,7 @@ def _get_declared_type_hints(cls: type[Any]) -> dict[str, Any]:
 
     Returns:
         A mapping of field names to resolved type hints for annotations declared
-        directly on `cls`.
+            directly on `cls`.
     """
 
     annotations = getattr(cls, "__annotations__", {})
@@ -1729,7 +1729,7 @@ def _prepare_field_comparison_values(
 
     Returns:
         A tuple of `(other_value, skip_validation)`. Validation is skipped when
-        either side is `None` and that side is optional.
+            either side is `None` and that side is optional.
 
     Raises:
         ValueError: If comparison cannot proceed because a required side is `None`.
@@ -1802,6 +1802,46 @@ def _compile_class_spec(model_cls: type[Any]) -> _ClassValidationSpec:
                     class_rules.append(rule)
 
     return _ClassValidationSpec(tuple(field_rules), tuple(class_rules))
+
+
+def has_rules(model_cls: type[Any]) -> bool:
+    """Whether `model_cls` has any field-level or class-level validation rule."""
+    spec = _compile_class_spec(model_cls)
+    return bool(spec.field_rules or spec.class_rules)
+
+
+def failing_rules(instance: Any) -> set[tuple[str, int]]:
+    """
+    Runs every field-level and class-level rule of one instance, and reports each
+    rule that rejects its current state.
+
+    Unlike :func:`validate`, a failure doesn't stop the run. A rule that raises any
+    exception counts as failing, since the values may come from an untrusted client.
+    All rules run because a rule declared on one field can read others.
+
+    Args:
+        instance: Instance whose current state to check.
+
+    Returns:
+        A `(field name, position)` pair for each failing field rule, where position
+            counts the rules of that field, and an `("", position)` pair for each
+            failing class rule.
+    """
+    spec = _compile_class_spec(instance.__class__)
+    failing = set()
+    positions: dict[str, int] = {}
+    for field_name, rule in spec.field_rules:
+        position = positions[field_name] = positions.get(field_name, -1) + 1
+        try:
+            rule.validate(instance, field_name, getattr(instance, field_name))
+        except Exception:
+            failing.add((field_name, position))
+    for position, rule in enumerate(spec.class_rules):
+        try:
+            rule.validate(instance)
+        except Exception:
+            failing.add(("", position))
+    return failing
 
 
 def validate(instance: Any, *, suppress_repeated_errors: bool = False) -> None:

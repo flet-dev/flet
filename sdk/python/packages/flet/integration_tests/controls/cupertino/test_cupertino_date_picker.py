@@ -21,10 +21,11 @@ async def test_basic(flet_app: ftt.FletTestApp, request):
 
     flet_app.page.show_dialog(
         ft.CupertinoBottomSheet(
+            height=220,
             content=ft.CupertinoDatePicker(
                 value=datetime.datetime(year=2024, month=8, day=15),
                 date_picker_mode=ft.CupertinoDatePickerMode.DATE_AND_TIME,
-            )
+            ),
         )
     )
 
@@ -45,11 +46,12 @@ async def test_locale(flet_app: ftt.FletTestApp, request):
 
     flet_app.page.show_dialog(
         ft.CupertinoBottomSheet(
+            height=220,
             content=ft.CupertinoDatePicker(
                 locale=ft.Locale("zh", "Hans"),
                 value=datetime.datetime(year=2024, month=8, day=15),
                 date_picker_mode=ft.CupertinoDatePickerMode.DATE_AND_TIME,
-            )
+            ),
         )
     )
 

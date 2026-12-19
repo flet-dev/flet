@@ -1,3 +1,5 @@
+from typing import Optional
+
 from flet.auth.oauth_provider import OAuthProvider
 
 __all__ = ["GoogleOAuthProvider"]
@@ -11,7 +13,12 @@ class GoogleOAuthProvider(OAuthProvider):
     Connect userinfo endpoint, using `sub` as the user id.
     """
 
-    def __init__(self, client_id: str, client_secret: str, redirect_url: str) -> None:
+    def __init__(
+        self,
+        client_id: str,
+        client_secret: str,
+        redirect_url: Optional[str] = None,
+    ) -> None:
         super().__init__(
             client_id=client_id,
             client_secret=client_secret,

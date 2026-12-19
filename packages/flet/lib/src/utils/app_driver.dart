@@ -77,6 +77,15 @@ class AppDriver {
 
   static const _maxText = 80;
 
+  /// At most this many scrolling areas are listed.
+  static const _maxAreas = 10;
+
+  /// A text field scrolls its own text: that's not a scrolling area to list.
+  static const _fieldTypes = {"TextField", "CupertinoTextField"};
+
+  /// How long a scroll or a drag takes, so it looks like a person's.
+  static const _gestureTime = Duration(milliseconds: 300);
+
   /// Returns the controls on screen, in tree order.
   ///
   /// Each item: `id`, `type`, `key`, `text`, `value`, `tooltip`, `disabled`,
@@ -86,6 +95,13 @@ class AppDriver {
   /// control that has no control of its own (a navigation bar's labels, a
   /// date picker's days) is listed with `type` `"label"` and `in`, the id of
   /// the control around it. Password field values are never returned.
+  ///
+  /// `scrollables` lists the scrolling areas that have more to show: the
+  /// control that scrolls (`id`, `type`, `key`), its `axis` (`vertical` or
+  /// `horizontal`), its visible `rect`, and how many logical pixels of
+  /// content are `before` (above or left of) and `after` (below or right
+  /// of) what it shows, and `covered` when something else is on top of it.
+  /// A lazy list's extents are estimates.
   Map<String, dynamic> describe({int maxItems = 100}) {
     final items = _collect();
     return {
@@ -93,6 +109,10 @@ class AppDriver {
       "height": _rootBox?.size.height,
       "controls": [for (final i in items.take(maxItems)) i.toMap()],
       "truncated": items.length > maxItems,
+      "scrollables": [
+        for (final a in _areas().where((a) => a.scrolls).take(_maxAreas))
+          a.toMap(),
+      ],
     };
   }
 
@@ -104,6 +124,20 @@ class AppDriver {
   /// - `enter_text`: `target` (a text field), `text`, optional `submit`
   ///   (then the field's submit action runs, as when pressing Enter).
   /// - `tap_at`: `x`, `y` in the app's logical pixels.
+  /// - `scroll`: `dy` (positive shows what's below) or `dx` (positive shows
+  ///   what's to the right), in logical pixels, of the largest scrolling
+  ///   area on screen that scrolls that way, or of `target` (the scrolling
+  ///   control, or a control inside it). Or `to`, a target to bring into
+  ///   view: it's scrolled to the middle of its scrolling area, and a lazy
+  ///   list (or `target`) is paged through until the target is built
+  ///   (`text` matches exactly while paging; the paging sends no `on_scroll`
+  ///   events). The result has `scrolled` (pixels moved), `before` and
+  ///   `after` (content left to see). A scrolling area under something
+  ///   else, such as a modal dialog, is `covered`, as a tap would be.
+  /// - `drag`: `dx`, `dy` in logical pixels, from `target`'s centre or
+  ///   from `x`, `y`; the pointer moves over 300 ms and stops before it
+  ///   lifts, so nothing flings. For sliders, swiping and reordering:
+  ///   scroll with `scroll` (a mouse drag doesn't scroll Flutter lists).
   /// - `wait`: `ms`.
   ///
   /// A target is a map with one of `id`, `key`, `text` (exact, then
@@ -154,59 +188,22 @@ class AppDriver {
         await Future.delayed(Duration(milliseconds: ms.clamp(0, 10000)));
         return {"status": "ok"};
       case "tap_at":
-        final box = _rootBox;
-        if (box == null) {
-          return {"status": "error", "error": "The app isn't on screen."};
-        }
-        final x = (step["x"] as num?)?.toDouble();
-        final y = (step["y"] as num?)?.toDouble();
-        if (x == null || y == null) {
-          return {"status": "error", "error": "tap_at needs x and y."};
-        }
-        final point = Offset(x, y);
-        if (!(Offset.zero & box.size).contains(point)) {
-          return {
-            "status": "error",
-            "error": "($x, $y) is outside the app (${box.size.width.round()}"
-                "x${box.size.height.round()}).",
-          };
-        }
-        final global = box.localToGlobal(point);
-        if (!_hits(box, global, guest: box)) {
-          return {
-            "status": "covered",
-            "point": [x, y]
-          };
-        }
-        await _tap(global, kind);
-        return {
-          "status": "ok",
-          "point": [x, y],
-        };
       case "tap":
       case "long_press":
       case "enter_text":
-        var found = _find(step["target"]);
-        if (found.failure?["status"] == "not_found" &&
-            targetTimeout > Duration.zero) {
-          found = await _waitForTarget(step["target"], found, targetTimeout);
-        }
-        if (found.item == null) return found.failure!;
-        final item = found.item!;
-        if (item.disabled) {
-          return {"status": "disabled", "target": item.summary()};
-        }
-        final local = item.rect.center;
-        final guest = _rootBox!;
-        final global = guest.localToGlobal(local);
-        if (!_hits(item.hitBox, global, guest: guest)) {
-          return {"status": "covered", "target": item.summary()};
-        }
+      case "drag":
+        final spot = await _locate(step, targetTimeout);
+        if (spot.failure != null) return spot.failure!;
         if (action == "enter_text") {
-          return _enterText(item, step);
+          return _enterText(spot.item!, step);
+        }
+        final local = spot.local!;
+        final point = [_round(local.dx), _round(local.dy)];
+        if (action == "drag") {
+          return _dragFrom(spot, step, kind);
         }
         await _tap(
-          global,
+          spot.global!,
           kind,
           hold: action == "long_press"
               ? kLongPressTimeout + const Duration(milliseconds: 100)
@@ -214,12 +211,385 @@ class AppDriver {
         );
         return {
           "status": "ok",
-          "target": item.summary(),
-          "point": [_round(local.dx), _round(local.dy)],
+          if (spot.item != null) "target": spot.item!.summary(),
+          "point": point,
         };
+      case "scroll":
+        return step["to"] != null
+            ? _scrollTo(step, targetTimeout)
+            : _scrollBy(step);
       default:
         return {"status": "error", "error": "Unknown action: $action"};
     }
+  }
+
+  /// Where a step acts: [step]'s `target` (found, enabled, not covered),
+  /// or its `x`, `y` for `tap_at` and a `drag` without a target.
+  Future<_Spot> _locate(
+    Map<String, dynamic> step,
+    Duration targetTimeout,
+  ) async {
+    final action = step["action"];
+    const offScreen = {"status": "error", "error": "The app isn't on screen."};
+    if (action == "tap_at" || (action == "drag" && step["target"] == null)) {
+      final box = _rootBox;
+      if (box == null) return _Spot.fail(offScreen);
+      final x = (step["x"] as num?)?.toDouble();
+      final y = (step["y"] as num?)?.toDouble();
+      if (x == null || y == null) {
+        return _Spot.fail({
+          "status": "error",
+          "error": action == "drag"
+              ? "drag needs a target, or x and y."
+              : "tap_at needs x and y.",
+        });
+      }
+      final point = Offset(x, y);
+      if (!(Offset.zero & box.size).contains(point)) {
+        return _Spot.fail({
+          "status": "error",
+          "error": "($x, $y) is outside the app (${box.size.width.round()}"
+              "x${box.size.height.round()}).",
+        });
+      }
+      final global = box.localToGlobal(point);
+      if (!_hits(box, global, guest: box)) {
+        return _Spot.fail({
+          "status": "covered",
+          "point": [x, y]
+        });
+      }
+      return _Spot(null, point, global);
+    }
+    var found = _find(step["target"]);
+    if (found.failure?["status"] == "not_found" &&
+        targetTimeout > Duration.zero) {
+      found = await _waitForTarget(step["target"], found, targetTimeout);
+    }
+    if (found.item == null) return _Spot.fail(found.failure!);
+    // Read after the wait: the app's root may have been replaced meanwhile.
+    final box = _rootBox;
+    if (box == null) return _Spot.fail(offScreen);
+    final item = found.item!;
+    if (item.disabled) {
+      return _Spot.fail({"status": "disabled", "target": item.summary()});
+    }
+    final local = item.rect.center;
+    final global = box.localToGlobal(local);
+    if (!_hits(item.hitBox, global, guest: box)) {
+      return _Spot.fail({"status": "covered", "target": item.summary()});
+    }
+    return _Spot(item, local, global);
+  }
+
+  Future<Map<String, dynamic>> _dragFrom(
+    _Spot spot,
+    Map<String, dynamic> step,
+    PointerDeviceKind kind,
+  ) async {
+    final dx = (step["dx"] as num?)?.toDouble() ?? 0;
+    final dy = (step["dy"] as num?)?.toDouble() ?? 0;
+    if (dx == 0 && dy == 0) {
+      return {"status": "error", "error": "drag needs dx or dy."};
+    }
+    final box = _rootBox!;
+    final from = spot.local!;
+    // Stay inside the app: past its edge the pointer would reach the host.
+    final to = Offset(
+      (from.dx + dx).clamp(0.0, box.size.width - 1),
+      (from.dy + dy).clamp(0.0, box.size.height - 1),
+    );
+    await _drag(spot.global!, box.localToGlobal(to), kind);
+    return {
+      "status": "ok",
+      if (spot.item != null) "target": spot.item!.summary(),
+      "point": [_round(from.dx), _round(from.dy)],
+      "to": [_round(to.dx), _round(to.dy)],
+    };
+  }
+
+  // ---------------------------------------------------------------------
+  // Scrolling
+
+  Future<Map<String, dynamic>> _scrollBy(Map<String, dynamic> step) async {
+    final dx = (step["dx"] as num?)?.toDouble() ?? 0;
+    final dy = (step["dy"] as num?)?.toDouble() ?? 0;
+    if (dx != 0 && dy != 0) {
+      return {"status": "error", "error": "scroll takes dy or dx, not both."};
+    }
+    if (dx == 0 && dy == 0) {
+      return {
+        "status": "error",
+        "error": "scroll needs to (a target), dy or dx."
+      };
+    }
+    final axis = dy != 0 ? Axis.vertical : Axis.horizontal;
+    final way = axis == Axis.vertical ? "vertically" : "horizontally";
+    final areas = _areas();
+    final area = step["target"] != null
+        ? _areaFor(step["target"], areas, axis)
+        : _defaultArea(areas, axis);
+    if (area == null) {
+      return {
+        "status": "not_found",
+        "error": step["target"] != null
+            ? "Nothing there scrolls $way."
+            : "Nothing on screen scrolls $way.",
+      };
+    }
+    if (area.covered) return {"status": "covered", "target": area.summary()};
+    final position = area.position;
+    final from = position.pixels;
+    final delta = (dy != 0 ? dy : dx) * (area.reversed ? -1 : 1);
+    final to = (from + delta)
+        .clamp(position.minScrollExtent, position.maxScrollExtent)
+        .toDouble();
+    if (to != from) {
+      await position.animateTo(to,
+          duration: _gestureTime, curve: Curves.easeOut);
+    }
+    await _frame();
+    return {
+      "status": "ok",
+      "target": area.summary(),
+      "scrolled": _round((position.pixels - from) * (area.reversed ? -1 : 1)),
+      "before": _round(area.before),
+      "after": _round(area.after),
+    };
+  }
+
+  Future<Map<String, dynamic>> _scrollTo(
+    Map<String, dynamic> step,
+    Duration targetTimeout,
+  ) async {
+    final to = step["to"];
+    // Exact text first, while there's a list to page through: "Item 8"
+    // mustn't stop at an "Item 80" that's built when "Item 8" isn't.
+    var found = _find(to, offscreen: true, exact: true);
+    // A previous step may be adding it: give the app a moment, not the
+    // whole timeout, as a lazy list's far items are never built anyway.
+    if (found.failure?["status"] == "not_found" &&
+        targetTimeout > Duration.zero &&
+        _find(to, offscreen: true).item == null) {
+      found = await _waitForTarget(
+          to,
+          found,
+          targetTimeout < const Duration(seconds: 1)
+              ? targetTimeout
+              : const Duration(seconds: 1),
+          offscreen: true,
+          exact: true);
+    }
+    if (found.item == null && found.failure?["status"] != "not_found") {
+      return found.failure!;
+    }
+    _Area? area;
+    if (found.item == null) {
+      final areas = _areas();
+      area = step["target"] != null
+          ? _areaFor(step["target"], areas, null)
+          : _defaultArea(areas, null);
+      if (area != null) {
+        if (area.covered) {
+          return {"status": "covered", "target": area.summary()};
+        }
+        final paged = await _pageUntil(area, to);
+        if (paged != null) found = paged;
+      }
+      // Then a containing match, as tap takes.
+      if (found.item == null) found = _find(to, offscreen: true);
+    }
+    final item = found.item;
+    if (item == null) {
+      return {
+        ...found.failure!,
+        if (area != null) "searched": area.summary(),
+      };
+    }
+    if (!item.whole) {
+      final around = _areaAround(item.element, _areas(), null);
+      if (around != null && around.covered) {
+        return {"status": "covered", "target": around.summary()};
+      }
+      await Scrollable.ensureVisible(
+        item.element,
+        alignment: 0.5,
+        duration: _gestureTime,
+        curve: Curves.easeInOut,
+      );
+      await _frame();
+    }
+    return {"status": "ok", "target": item.summary()};
+  }
+
+  /// Pages [area] forward, then back from where it was, until [target] is
+  /// built (a lazy list builds only what's near the screen) with exactly its
+  /// `text`; failing that, takes the first page with a containing match.
+  /// Leaves it where it was if the target never shows up.
+  ///
+  /// Pages quietly: the app's `on_scroll` would get a burst of events, and
+  /// one that loads more on scroll would load on every page. Once the page
+  /// is chosen, the list goes back and scrolls there for real.
+  Future<_FoundItem?> _pageUntil(_Area area, dynamic target) async {
+    final position = area.position;
+    if (position is ScrollPositionWithSingleContext) position.goIdle();
+    final start = position.pixels;
+    Future<void> move(double to) async {
+      // Moves without scroll notifications; listeners (such as a
+      // scrollbar or auto_scroll's controller) still hear of it.
+      // ignore: invalid_use_of_protected_member
+      position.forcePixels(to);
+      await _frame();
+    }
+
+    double? containing =
+        _find(target, offscreen: true).item != null ? start : null;
+    double? exact;
+    search:
+    for (final forward in [true, false]) {
+      if (!forward) await move(start);
+      for (var i = 0; i < 100; i++) {
+        final page = position.viewportDimension * 0.8;
+        final next = forward
+            ? (position.pixels + page)
+                .clamp(position.minScrollExtent, position.maxScrollExtent)
+            : (position.pixels - page)
+                .clamp(position.minScrollExtent, position.maxScrollExtent);
+        if ((next - position.pixels).abs() < 0.5) break;
+        await move(next.toDouble());
+        if (_find(target, offscreen: true, exact: true).item != null) {
+          exact = position.pixels;
+          break search;
+        }
+        if (containing == null && _find(target, offscreen: true).item != null) {
+          containing = position.pixels;
+        }
+      }
+    }
+    final at = exact ?? containing;
+    await move(start);
+    if (at == null) return null;
+    if (at != start) {
+      // One scroll, from where the list was, that the app hears of.
+      await position.animateTo(at,
+          duration: _gestureTime, curve: Curves.easeInOut);
+      await _frame();
+    }
+    final found = _find(target, offscreen: true, exact: exact != null);
+    return found.item != null ? found : null;
+  }
+
+  /// The scrolling areas on screen, in tree order.
+  List<_Area> _areas() {
+    final rootBox = _rootBox;
+    if (rootBox == null) return [];
+    final view = _viewOf(rootBox);
+    final bounds = Offset.zero & rootBox.size;
+    final areas = <_Area>[];
+
+    void visit(Element e, Control? owner) {
+      final widget = e.widget;
+      if (widget is ControlWidget) owner = widget.control;
+      if (e is StatefulElement &&
+          e.state is ScrollableState &&
+          owner != null &&
+          !_fieldTypes.contains(owner.type)) {
+        final state = e.state as ScrollableState;
+        final position = state.position;
+        final r = e.findRenderObject();
+        if (r is RenderBox &&
+            r.attached &&
+            r.hasSize &&
+            position.hasPixels &&
+            position.hasContentDimensions &&
+            position.hasViewportDimension) {
+          final rect = _clipped(r, rootBox, bounds);
+          if (!_empty(rect)) {
+            areas.add(_Area(
+              owner,
+              state,
+              rect,
+              _inDialog(owner) ? "dialog" : "page",
+              covered: !_reachable(r, rect, rootBox, view),
+            ));
+          }
+        }
+      }
+      e.debugVisitOnstageChildren((child) => visit(child, owner));
+    }
+
+    root.debugVisitOnstageChildren((child) => visit(child, null));
+    return areas;
+  }
+
+  /// Whether a pointer can reach [r] somewhere in [rect] (its visible part,
+  /// in [rootBox]'s coordinates): its centre or halfway to a corner. A
+  /// person scrolls wherever it isn't covered.
+  bool _reachable(RenderBox r, Rect rect, RenderBox rootBox, _View? view) {
+    final c = rect.center;
+    final w = rect.width / 4, h = rect.height / 4;
+    return [
+      c,
+      c.translate(-w, -h),
+      c.translate(w, -h),
+      c.translate(-w, h),
+      c.translate(w, h),
+    ].any(
+        (p) => _hits(r, rootBox.localToGlobal(p), guest: rootBox, view: view));
+  }
+
+  /// The area [target] names: the scrolling control itself (by `id`, `key`
+  /// or `type`), or the nearest one around a control it finds, that scrolls
+  /// along [axis].
+  _Area? _areaFor(dynamic target, List<_Area> areas, Axis? axis) {
+    if (target is! Map) return null;
+    bool fits(_Area a) => axis == null || a.axis == axis;
+    final id = (target["id"] as num?)?.toInt();
+    final key = target["key"]?.toString();
+    final type = target["type"]?.toString();
+    final own = areas
+        .where((a) =>
+            fits(a) &&
+            ((id != null && a.owner.id == id) ||
+                (key != null &&
+                    a.owner.getKey("key")?.value.toString() == key) ||
+                (type != null && a.owner.type == type)))
+        .toList();
+    if (own.isNotEmpty) return own.first;
+    final found = _find(target);
+    if (found.item == null) return null;
+    return _areaAround(found.item!.element, areas, axis);
+  }
+
+  /// The nearest area around [e] that scrolls along [axis].
+  _Area? _areaAround(Element e, List<_Area> areas, Axis? axis) {
+    var state = e.findAncestorStateOfType<ScrollableState>();
+    while (state != null) {
+      final s = state;
+      final area = areas
+          .where((a) => a.state == s && (axis == null || a.axis == axis))
+          .firstOrNull;
+      if (area != null) return area;
+      state = s.context.findAncestorStateOfType<ScrollableState>();
+    }
+    return null;
+  }
+
+  /// The area a person would scroll: in an open dialog if there is one,
+  /// else the largest that has more to show along [axis]; one that isn't
+  /// covered first (a covered one makes the step fail as `covered`).
+  _Area? _defaultArea(List<_Area> areas, Axis? axis) {
+    var candidates = areas
+        .where((a) => a.scrolls && (axis == null || a.axis == axis))
+        .toList();
+    final inDialog = candidates.where((a) => a.layer == "dialog").toList();
+    if (inDialog.isNotEmpty) candidates = inDialog;
+    if (candidates.isEmpty) return null;
+    candidates.sort((a, b) => a.covered != b.covered
+        ? (a.covered ? 1 : -1)
+        : (b.rect.width * b.rect.height)
+            .compareTo(a.rect.width * a.rect.height));
+    return candidates.first;
   }
 
   Future<Map<String, dynamic>> _enterText(
@@ -261,7 +631,10 @@ class AppDriver {
     return r is RenderBox && r.attached && r.hasSize ? r : null;
   }
 
-  List<_Item> _collect() {
+  /// The controls on screen; with [offscreen], also those a scrolling area
+  /// has built but doesn't show (a lazy list builds a little past its edges,
+  /// a scrolling column builds everything), marked not [_Item.visible].
+  List<_Item> _collect({bool offscreen = false}) {
     final rootBox = _rootBox;
     if (rootBox == null) return [];
     final view = _viewOf(rootBox);
@@ -283,7 +656,8 @@ class AppDriver {
             reported.text != null &&
             reported.text == _clip(_textOf(control));
         if (_interesting(control) && !repeats) {
-          final item = _measure(e, control, rootBox, bounds, view);
+          final item =
+              _measure(e, control, rootBox, bounds, view, offscreen: offscreen);
           if (item != null) {
             items.add(item);
             reported = item;
@@ -310,13 +684,19 @@ class AppDriver {
             text: text,
             around: around,
             aroundBox: aroundBox,
+            offscreen: offscreen,
           );
           if (item != null) items.add(item);
         }
         return; // a Text's subtree is a RichText
       }
-      e.debugVisitOnstageChildren(
-          (child) => visit(child, around, aroundBox, reported));
+      void child(Element c) => visit(c, around, aroundBox, reported);
+      // A lazy list's onstage children are only those in its viewport.
+      if (offscreen && e is SliverMultiBoxAdaptorElement) {
+        e.visitChildElements(child);
+      } else {
+        e.debugVisitOnstageChildren(child);
+      }
     }
 
     root.debugVisitOnstageChildren((child) => visit(child, null, null, null));
@@ -342,14 +722,47 @@ class AppDriver {
     String? text,
     Control? around,
     RenderBox? aroundBox,
+    bool offscreen = false,
   }) {
     final r = e.findRenderObject();
     if (r is! RenderBox || !r.attached || !r.hasSize) return null;
+    final full = MatrixUtils.transformRect(
+      r.getTransformTo(rootBox),
+      Offset.zero & r.size,
+    );
+    final rect = _clipped(r, rootBox, bounds);
+    final visible = !_empty(rect);
+    if (!visible && (!offscreen || _empty(full))) return null;
+    final owner = control ?? around!;
+    final item = _Item(
+      control: control,
+      element: e,
+      box: r,
+      rect: visible ? rect : full,
+      visible: visible,
+      whole: visible &&
+          rect.width >= full.width - 0.5 &&
+          rect.height >= full.height - 0.5,
+      text: _clip(text ?? (control != null ? _textOf(control) : null)),
+      around: control == null ? around?.id : null,
+      layer: _inDialog(owner) ? "dialog" : "page",
+      // Text inside a control (a field's hint, a tab's label) often isn't
+      // hit-testable itself: it's covered when its control is.
+      hitBox: control == null ? aroundBox ?? r : r,
+    );
+    item.covered = visible &&
+        !_hits(item.hitBox, rootBox.localToGlobal(rect.center),
+            guest: rootBox, view: view);
+    return item;
+  }
+
+  /// [r]'s box in [rootBox]'s coordinates, cut to what shows: the part
+  /// inside every scrolling viewport around it and inside [bounds].
+  static Rect _clipped(RenderBox r, RenderBox rootBox, Rect bounds) {
     var rect = MatrixUtils.transformRect(
       r.getTransformTo(rootBox),
       Offset.zero & r.size,
     );
-    // Only the part inside every scrolling viewport around it is visible.
     RenderObject? p = r.parent;
     while (p != null && p != rootBox) {
       if (p is RenderBox && p.hasSize && p is RenderAbstractViewport) {
@@ -362,25 +775,10 @@ class AppDriver {
       }
       p = p.parent;
     }
-    rect = rect.intersect(bounds);
-    if (rect.isEmpty || rect.width < 1 || rect.height < 1) return null;
-    final owner = control ?? around!;
-    final item = _Item(
-      control: control,
-      element: e,
-      box: r,
-      rect: rect,
-      text: _clip(text ?? (control != null ? _textOf(control) : null)),
-      around: control == null ? around?.id : null,
-      layer: _inDialog(owner) ? "dialog" : "page",
-      // Text inside a control (a field's hint, a tab's label) often isn't
-      // hit-testable itself: it's covered when its control is.
-      hitBox: control == null ? aroundBox ?? r : r,
-    );
-    item.covered = !_hits(item.hitBox, rootBox.localToGlobal(rect.center),
-        guest: rootBox, view: view);
-    return item;
+    return rect.intersect(bounds);
   }
+
+  static bool _empty(Rect r) => r.isEmpty || r.width < 1 || r.height < 1;
 
   bool _hits(RenderBox box, Offset global,
       {required RenderBox guest, _View? view}) {
@@ -410,14 +808,17 @@ class AppDriver {
     return current == ancestor;
   }
 
-  _FoundItem _find(dynamic target) {
+  /// The control [target] names; with [exact], `text` must equal its text or
+  /// value (no containing match).
+  _FoundItem _find(dynamic target,
+      {bool offscreen = false, bool exact = false}) {
     if (target is! Map) {
       return _FoundItem.fail({
         "status": "error",
         "error": "A target is needed, e.g. {\"text\": \"Save\"}.",
       });
     }
-    final items = _collect();
+    final items = _collect(offscreen: offscreen);
     List<_Item> matches;
     if (target["id"] != null) {
       final id = (target["id"] as num).toInt();
@@ -431,7 +832,7 @@ class AppDriver {
     } else if (target["text"] != null) {
       final t = target["text"].toString();
       matches = items.where((i) => i.text == t || i.value == t).toList();
-      if (matches.isEmpty) {
+      if (matches.isEmpty && !exact) {
         final low = t.toLowerCase();
         matches = items
             .where((i) => (i.text ?? "").toLowerCase().contains(low))
@@ -471,13 +872,16 @@ class AppDriver {
   // A previous step's Python handler can add the target after the next frame.
   // Inspect frames the guest actually renders, even if the first arrives late.
   Future<_FoundItem> _waitForTarget(
-      dynamic target, _FoundItem last, Duration timeout) {
+      dynamic target, _FoundItem last, Duration timeout,
+      {bool offscreen = false, bool exact = false}) {
     final result = Completer<_FoundItem>();
     final timer = Timer(timeout, () => result.complete(last));
     void afterFrame(Duration _) {
       if (result.isCompleted) return;
       try {
-        if (root.mounted) last = _find(target);
+        if (root.mounted) {
+          last = _find(target, offscreen: offscreen, exact: exact);
+        }
         if (root.mounted && last.failure?["status"] == "not_found") {
           SchedulerBinding.instance.addPostFrameCallback(afterFrame);
         } else {
@@ -603,6 +1007,72 @@ class AppDriver {
     }
   }
 
+  /// Presses at [from], moves to [to] over [_gestureTime], holds still a
+  /// moment (so a list doesn't fling), and lifts.
+  Future<void> _drag(Offset from, Offset to, PointerDeviceKind kind) async {
+    final view = _viewOf(_rootBox!);
+    final viewId = view?.id ?? 0;
+    final binding = GestureBinding.instance;
+    final pointer = _nextPointer++;
+    final device = pointer;
+    Duration now() => _clock.elapsed;
+    const moves = 18;
+    final pause = Duration(microseconds: _gestureTime.inMicroseconds ~/ moves);
+    if (kind == PointerDeviceKind.mouse) {
+      binding.handlePointerEvent(PointerAddedEvent(
+          viewId: viewId,
+          timeStamp: now(),
+          kind: kind,
+          device: device,
+          position: from));
+      binding.handlePointerEvent(PointerHoverEvent(
+          viewId: viewId,
+          timeStamp: now(),
+          kind: kind,
+          device: device,
+          position: from));
+    }
+    binding.handlePointerEvent(PointerDownEvent(
+        viewId: viewId,
+        timeStamp: now(),
+        pointer: pointer,
+        kind: kind,
+        device: device,
+        position: from,
+        buttons: kPrimaryButton));
+    var last = from;
+    for (var i = 1; i <= moves; i++) {
+      await Future.delayed(pause);
+      final next = Offset.lerp(from, to, i / moves)!;
+      binding.handlePointerEvent(PointerMoveEvent(
+          viewId: viewId,
+          timeStamp: now(),
+          pointer: pointer,
+          kind: kind,
+          device: device,
+          position: next,
+          delta: next - last,
+          buttons: kPrimaryButton));
+      last = next;
+    }
+    await Future.delayed(const Duration(milliseconds: 120));
+    binding.handlePointerEvent(PointerUpEvent(
+        viewId: viewId,
+        timeStamp: now(),
+        pointer: pointer,
+        kind: kind,
+        device: device,
+        position: to));
+    if (kind == PointerDeviceKind.mouse) {
+      binding.handlePointerEvent(PointerRemovedEvent(
+          viewId: viewId,
+          timeStamp: now(),
+          kind: kind,
+          device: device,
+          position: to));
+    }
+  }
+
   static Future<void> _frame() {
     SchedulerBinding.instance.scheduleFrame();
     return SchedulerBinding.instance.endOfFrame;
@@ -689,6 +1159,75 @@ class _View {
   final int id;
 }
 
+/// Where a step acts: a control ([item], null for a point) at [local] (the
+/// app's pixels) and [global], or why it can't.
+class _Spot {
+  _Spot(this.item, this.local, this.global) : failure = null;
+  _Spot.fail(this.failure)
+      : item = null,
+        local = null,
+        global = null;
+  final _Item? item;
+  final Offset? local;
+  final Offset? global;
+  final Map<String, dynamic>? failure;
+}
+
+/// A scrolling area on screen: the [owner] control that scrolls, and its
+/// [Scrollable]'s state.
+class _Area {
+  _Area(this.owner, this.state, this.rect, this.layer, {this.covered = false});
+
+  final Control owner;
+  final ScrollableState state;
+  final Rect rect; // the visible part
+  final String layer;
+
+  /// Something else (a modal barrier, a host overlay) is on top of all of it.
+  final bool covered;
+
+  ScrollPosition get position => state.position;
+
+  Axis get axis => axisDirectionToAxis(state.axisDirection);
+
+  /// A reversed list scrolls up (or left) as its offset grows.
+  bool get reversed =>
+      state.axisDirection == AxisDirection.up ||
+      state.axisDirection == AxisDirection.left;
+
+  /// Content above (or left of) what shows, in logical pixels.
+  double get before => reversed ? position.extentAfter : position.extentBefore;
+
+  /// Content below (or right of) what shows.
+  double get after => reversed ? position.extentBefore : position.extentAfter;
+
+  bool get scrolls => before >= 1 || after >= 1;
+
+  Map<String, dynamic> summary() {
+    final key = owner.getKey("key")?.value.toString();
+    return {
+      "id": owner.id,
+      "type": owner.type,
+      if (key != null) "key": key,
+    };
+  }
+
+  Map<String, dynamic> toMap() => {
+        ...summary(),
+        "axis": axis == Axis.vertical ? "vertical" : "horizontal",
+        "rect": [
+          AppDriver._round(rect.left),
+          AppDriver._round(rect.top),
+          AppDriver._round(rect.width),
+          AppDriver._round(rect.height),
+        ],
+        "before": AppDriver._round(before),
+        "after": AppDriver._round(after),
+        if (covered) "covered": true,
+        if (layer != "page") "layer": layer,
+      };
+}
+
 class _FoundItem {
   _FoundItem(this.item) : failure = null;
   _FoundItem.fail(this.failure) : item = null;
@@ -702,6 +1241,8 @@ class _Item {
     required this.element,
     required this.box,
     required this.rect,
+    this.visible = true,
+    this.whole = true,
     required this.text,
     required this.around,
     required this.layer,
@@ -712,6 +1253,12 @@ class _Item {
   final Element element;
   final RenderBox box;
   final Rect rect;
+
+  /// Some of it shows; [whole]: all of it does. A control a scrolling area
+  /// built but doesn't show (only listed with `offscreen`) is neither, and
+  /// its [rect] is where it would be.
+  final bool visible;
+  final bool whole;
   final String? text;
   final int? around;
   final String layer;

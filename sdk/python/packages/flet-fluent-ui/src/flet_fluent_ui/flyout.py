@@ -36,7 +36,7 @@ class Flyout(ft.LayoutControl):
     The control shown in the popup.
     """
 
-    open: Annotated[bool, ft.ClientPolicy.WRITABLE] = False
+    open: Annotated[bool, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.CLOSE_ONLY] = False
     """
     Whether the flyout is shown.
 
@@ -119,7 +119,7 @@ class TeachingTip(ft.LayoutControl):
     It is not shown when the tip has :attr:`buttons`.
     """
 
-    open: Annotated[bool, ft.ClientPolicy.WRITABLE] = False
+    open: Annotated[bool, ft.ClientPolicy.WRITABLE, ft.ClientPolicy.CLOSE_ONLY] = False
     """
     Whether the tip is shown.
 

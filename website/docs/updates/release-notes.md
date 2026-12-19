@@ -14,6 +14,10 @@ This page links release announcements, changelogs, and migration notes for Flet 
 
 ### 1.1.x
 
+- 1.1.4: [Changelog](https://github.com/flet-dev/flet/blob/main/CHANGELOG.md#114)
+- 1.1.3: [Changelog](https://github.com/flet-dev/flet/blob/main/CHANGELOG.md#113)
+- 1.1.2: [Changelog](https://github.com/flet-dev/flet/blob/main/CHANGELOG.md#112)
+- 1.1.1: [Changelog](https://github.com/flet-dev/flet/blob/main/CHANGELOG.md#111)
 - 1.1.0: [Changelog](https://github.com/flet-dev/flet/blob/main/CHANGELOG.md#110), [Breaking changes and deprecations](breaking-changes/index.md#released-in-flet-110)
 
 ### 1.0.x
