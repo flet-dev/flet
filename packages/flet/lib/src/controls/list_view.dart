@@ -57,10 +57,13 @@ class _ListViewControlState extends State<ListViewControl> {
     var firstItemPrototype =
         widget.control.getBool("first_item_prototype", false)!;
     var controls = widget.control.children("controls");
-    var prototypeItem = widget.control.buildWidget("prototype_item") ??
-        (firstItemPrototype && controls.isNotEmpty
-            ? ControlWidget(control: controls.first)
-            : null);
+    // Flutter accepts only one of `itemExtent` and `prototypeItem`.
+    var prototypeItem = itemExtent != null
+        ? null
+        : widget.control.buildWidget("prototype_item") ??
+            (firstItemPrototype && controls.isNotEmpty
+                ? ControlWidget(control: controls.first)
+                : null);
 
     Widget listView = LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {

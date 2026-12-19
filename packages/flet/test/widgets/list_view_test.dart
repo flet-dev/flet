@@ -32,13 +32,15 @@ Map<String, dynamic> _item(int n, {double height = 50}) => {
       'content': {'_c': 'Text', '_i': 101 + n * 2, 'value': 'Item $n'},
     };
 
-/// Shows a `ReorderableListView` of three 50-pixel items with the extra
-/// [props], and returns the backend that records its events.
+/// Shows a list control of [type], `ReorderableListView` unless given, with
+/// three 50-pixel items and the extra [props], and returns the backend that
+/// records its events.
 Future<_EventBackend> _pumpList(WidgetTester tester,
-    {Map<String, dynamic> props = const {}}) async {
+    {String type = 'ReorderableListView',
+    Map<String, dynamic> props = const {}}) async {
   final backend = _EventBackend();
   final list = Control.fromMap({
-    '_c': 'ReorderableListView',
+    '_c': type,
     '_i': 1,
     'on_reorder': true,
     'controls': [_item(0), _item(1), _item(2)],
@@ -56,6 +58,23 @@ double _top(WidgetTester tester, int n) =>
     tester.getTopLeft(find.text('Item $n')).dy;
 
 void main() {
+  for (final type in ['ListView', 'ReorderableListView']) {
+    for (final onDemand in [true, false]) {
+      testWidgets(
+          '$type: item_extent wins over prototype_item '
+          '(build_controls_on_demand=$onDemand)', (tester) async {
+        await _pumpList(tester, type: type, props: {
+          'item_extent': 60,
+          'prototype_item': _item(9, height: 80),
+          'build_controls_on_demand': onDemand,
+        });
+
+        expect(_top(tester, 1) - _top(tester, 0), 60);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   group('ReorderableListView', () {
     for (final onDemand in [true, false]) {
       group('build_controls_on_demand=$onDemand', () {
@@ -108,16 +127,6 @@ void main() {
         });
       });
     }
-
-    testWidgets('item_extent wins over prototype_item', (tester) async {
-      await _pumpList(tester, props: {
-        'item_extent': 60,
-        'prototype_item': _item(9, height: 80),
-      });
-
-      expect(_top(tester, 1) - _top(tester, 0), 60);
-      expect(tester.takeException(), isNull);
-    });
 
     testWidgets('reports item indexes when reordering items with spacing',
         (tester) async {
