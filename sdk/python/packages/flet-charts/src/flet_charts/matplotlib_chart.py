@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import logging
 import math
+import weakref
 from dataclasses import dataclass, field
 from io import BytesIO
 from typing import Annotated, Any, Optional
@@ -41,6 +42,34 @@ figure_cursors = {
     "ew-resize": ft.MouseCursor.RESIZE_LEFT_RIGHT,
     "ns-resize": ft.MouseCursor.RESIZE_UP_DOWN,
 }
+
+
+_figure_sizes: weakref.WeakKeyDictionary[Figure, tuple[float, float]] = (
+    weakref.WeakKeyDictionary()
+)
+"""
+Initial size of each displayed figure, in logical pixels. A figure takes the size
+of its canvas once displayed, so its initial size can't be read later.
+"""
+
+
+def _initial_size(figure: Figure) -> tuple[float, float]:
+    """
+    Get the size a figure had when it was first displayed.
+
+    Args:
+        figure: A Matplotlib figure.
+
+    Returns:
+        Its width and height in logical pixels.
+    """
+
+    size = _figure_sizes.get(figure)
+    if size is None:
+        dpr = getattr(figure.canvas, "device_pixel_ratio", 1)
+        size = (float(figure.bbox.width / dpr), float(figure.bbox.height / dpr))
+        _figure_sizes[figure] = size
+    return size
 
 
 def _require_matplotlib() -> None:
@@ -174,6 +203,10 @@ class _MatplotlibChartEngine:
         """
         Display another figure in the same canvas.
 
+        On a displayed chart, the canvas is sent again with the new figure's size
+        once the current update is done: the chart is isolated, so the update
+        that switched the figure doesn't send it.
+
         Args:
             figure: The figure to display.
         """
@@ -191,6 +224,7 @@ class _MatplotlibChartEngine:
             )
             self._attach()
             self._send_resize()
+            self._main_loop.call_soon(self._update_canvas)
 
     def dispose(self) -> None:
         """
@@ -207,17 +241,25 @@ class _MatplotlibChartEngine:
 
     def _set_figure_size(self) -> None:
         """
-        Tell the canvas the figure's size, in logical pixels.
+        Tell the canvas the figure's initial size, in logical pixels.
 
         The canvas derives a dimension its parent leaves unbounded, such as the
         height in a scrolling `Column`, from the figure's aspect ratio.
         """
 
-        dpr = self.figure.canvas.device_pixel_ratio
+        width, height = _initial_size(self.figure)
         self.mpl_canvas._internals["figure_size"] = {
-            "width": self.figure.bbox.width / dpr,
-            "height": self.figure.bbox.height / dpr,
+            "width": width,
+            "height": height,
         }
+
+    def _update_canvas(self) -> None:
+        """
+        Send the canvas, with the current figure's size, to the client.
+        """
+
+        if not self._disposed:
+            self.mpl_canvas.update()
 
     def _attach(self) -> None:
         """
@@ -431,8 +473,8 @@ class _MatplotlibChartEngine:
         manager, and requests initial image state. On every call, stores current
         dimensions and sends a resize message to backend.
 
-        A size with a non-finite width or height, which Matplotlib cannot size
-        a figure to, is logged and ignored.
+        A size with a width or height that is zero or not finite, which
+        Matplotlib can't draw a figure at, is ignored.
 
         Args:
             e: Canvas resize event.
@@ -442,10 +484,9 @@ class _MatplotlibChartEngine:
 
         if self._disposed:
             return
-        if not (math.isfinite(e.width) and math.isfinite(e.height)):
-            logger.warning(
-                "Ignoring non-finite MatplotlibChart size %s x %s; place the chart "
-                "in a parent with a bounded size or set its `width` and `height`.",
+        if not all(math.isfinite(v) and v > 0 for v in (e.width, e.height)):
+            logger.debug(
+                "Ignoring MatplotlibChart size %s x %s, which can't be drawn.",
                 e.width,
                 e.height,
             )

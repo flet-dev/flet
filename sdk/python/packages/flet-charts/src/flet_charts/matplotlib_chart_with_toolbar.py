@@ -1,10 +1,9 @@
-import weakref
 from dataclasses import field
 from typing import Any, Optional
 
 import flet as ft
 import flet_charts
-from flet_charts.matplotlib_chart import _forget_children
+from flet_charts.matplotlib_chart import _forget_children, _initial_size
 
 _MATPLOTLIB_IMPORT_ERROR: Optional[Exception] = None
 
@@ -26,32 +25,6 @@ _download_formats = [
     "tif",
     "webp",
 ]
-
-
-# Initial size of each displayed figure, in logical pixels. A figure takes the
-# size of its canvas once displayed, so its initial size can't be read later.
-_figure_sizes: weakref.WeakKeyDictionary[Figure, tuple[float, float]] = (
-    weakref.WeakKeyDictionary()
-)
-
-
-def _initial_size(figure: Figure) -> tuple[float, float]:
-    """
-    Get the size a figure had when it was first displayed with a toolbar.
-
-    Args:
-        figure: A Matplotlib figure.
-
-    Returns:
-        Its width and height in logical pixels.
-    """
-
-    size = _figure_sizes.get(figure)
-    if size is None:
-        dpr = getattr(figure.canvas, "device_pixel_ratio", 1)
-        size = (figure.bbox.width / dpr, figure.bbox.height / dpr)
-        _figure_sizes[figure] = size
-    return size
 
 
 def _require_matplotlib() -> None:

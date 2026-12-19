@@ -250,6 +250,52 @@ async def test_rerender_with_another_figure(figures, monkeypatch, chart_cls):
         assert sockets(second) == set()
 
 
+def sent_figure_sizes(patches):
+    """The `figure_size` values the patches send, as `(width, height)`."""
+    sizes = []
+    for message in patches:
+        tree, *ops = message["patch"]
+        index = None
+        stack = [tree]
+        while stack:
+            node = stack.pop()
+            if len(node) > 1:
+                for key, child in node[1].items():
+                    if key == "figure_size":
+                        index = child[0]
+                    else:
+                        stack.append(child)
+        if index is not None:
+            values = {op[2]: op[3] for op in ops if op[1] == index}
+            sizes.append((values["width"], values["height"]))
+    return sizes
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("chart_cls", CHARTS)
+async def test_rerender_with_another_figure_sends_its_size(figures, chart_cls):
+    """
+    Each figure switch sends the new figure's initial size, also for a figure
+    that was displayed before and has taken the size of the canvas since.
+    """
+
+    first, second = figures(), figures()
+    first.set_size_inches(6, 3)
+    second.set_size_inches(4, 4)
+    charts = {"a": first, "b": second}
+
+    async with run_app(
+        lambda state: chart_cls(figure=charts[state["figure"]]), figure="a"
+    ) as app:
+        await app.show(400, 400)
+
+        await app.rerender(figure="b")
+        assert sent_figure_sizes(app.conn.patches) == [(400.0, 400.0)]
+
+        await app.rerender(figure="a")
+        assert sent_figure_sizes(app.conn.patches) == [(600.0, 300.0)]
+
+
 @pytest.mark.asyncio
 async def test_messages_of_the_previous_figure_are_dropped(figures):
     first, second = figures(), figures()
