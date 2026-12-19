@@ -371,6 +371,10 @@ class ObjectPatch:
         What the diff changed in change tracking. :meth:`TrackingUndo.restore`
         undoes it if the patch can't be sent, so the next update sends it all.
         """
+        self.held_back_client_ids: set[int] = set()
+        """IDs of the held-back controls and their children, as the client has them."""
+        self.held_back_current_ids: set[int] = set()
+        """IDs of the held-back controls and the children they hold now."""
 
     def __str__(self) -> str:
         """Return the patch operations as a string."""
@@ -435,6 +439,13 @@ class ObjectPatch:
             if builder.held_back:
                 builder.check_held_back(removed_ids)
             patch = cls(ops, builder.held_back, builder.undo)
+            for control, _ in builder.held_back:
+                patch.held_back_client_ids.update(
+                    c._i for c in builder._removed_controls(control, False)
+                )
+                patch.held_back_current_ids.update(
+                    c._i for c in builder._current_controls(control)
+                )
         except BaseException:
             builder.undo.restore()
             raise
@@ -1316,6 +1327,7 @@ class DiffBuilder:
 
         if self.control_cls and isinstance(dst, self.control_cls):
             if frozen and hasattr(src, "_i"):
+                self.undo.log.extend(dst._migration_undo(src))
                 dst._migrate_state_safe(src)
                 if not hasattr(dst, "_initialized"):
                     dst._build_safe()

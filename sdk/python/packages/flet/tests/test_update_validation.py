@@ -1,4 +1,5 @@
 import asyncio
+import gc
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -12,6 +13,7 @@ from flet.messaging.connection import Connection
 from flet.messaging.protocol import MessageAction, configure_encode_object_for_msgpack
 from flet.messaging.session import Session
 from flet.pubsub.pubsub_hub import PubSubHub
+from flet.utils.validation import validate
 
 
 def _encode(message):
@@ -258,6 +260,41 @@ class TestHeldBackControl:
             session.page.update(*controls)
         assert session.connection.take_ops() == [("value", "changed")]
 
+    @pytest.mark.parametrize("source_first", [True, False])
+    def test_child_moved_to_another_target_waits(self, source_first):
+        """`page.update(*controls)` holds back the move whole, like a page update."""
+        child = _Tracked()
+        held = _Tracked(controls=[child])
+        other = ft.Column(controls=[ft.Text("x")])
+        session = _render(held, other)
+
+        held.fail = True
+        held.controls.remove(child)
+        other.controls.append(child)
+        targets = (held, other) if source_first else (other, held)
+        with pytest.raises(ValueError, match="tracked failed"):
+            session.page.update(*targets)
+        assert session.connection.take_ops() == []
+
+        held.fail = False
+        session.page.update()
+        assert session.index[child._i] is child
+        assert "unmount" not in child.log
+
+    @pytest.mark.parametrize("source_first", [True, False])
+    def test_child_moved_between_valid_targets_stays_mounted(self, source_first):
+        """A move between two controls given to `page.update()` keeps the child."""
+        child = _Tracked()
+        source = ft.Column(controls=[child])
+        target = ft.Column(controls=[ft.Text("x")])
+        session = _render(source, target)
+
+        source.controls.remove(child)
+        target.controls.append(child)
+        session.page.update(*((source, target) if source_first else (target, source)))
+        assert session.index[child._i] is child
+        assert "unmount" not in child.log
+
     def test_child_moved_into_it_stays_mounted(self):
         """The move waits for the control, so the child isn't removed meanwhile."""
         child = _Tracked()
@@ -424,6 +461,64 @@ class TestDroppedUpdate:
         assert added.log == ["build", "mount", "unmount", "build", "mount"]
 
 
+_clicks = []
+"""The count `_counter` rendered last."""
+
+
+@ft.component
+def _counter():
+    """A button that counts its clicks."""
+    count, set_count = ft.use_state(0)
+    _clicks[:] = [count]
+    return ft.Button(str(count), on_click=lambda: set_count(count + 1))
+
+
+class TestFailedRender:
+    """A component that renders an invalid control again."""
+
+    def test_child_component_keeps_its_state(self):
+        """A child component still updates after its parent's render failed."""
+
+        async def main():
+            """Make the parent render an invalid slider, then click the child."""
+            session = _render()
+            _context_page.set(session.page)
+            session.connection.loop = asyncio.get_running_loop()
+            setters = []
+
+            @ft.component
+            def app():
+                """A counter, then a slider."""
+                value, set_value = ft.use_state(5)
+                setters[:] = [set_value]
+                return ft.Column([_counter(), _slider(value)])
+
+            session.page.render(app)
+            await asyncio.sleep(0.01)
+            session.connection.take_ops()
+            setters[0](50)
+            await asyncio.sleep(0.01)
+            gc.collect()
+            assert session.connection.take_ops() == []
+
+            counter = next(
+                c
+                for c in session.index.values()
+                if isinstance(c, ft.Component) and c.fn is _counter.__wrapped__
+            )
+            assert not counter._stale
+            assert all(hook.component is counter for hook in counter._state.hooks)
+
+            button = next(c for c in session.index.values() if isinstance(c, ft.Button))
+            await session._Session__trigger_event(button, "click", None)
+            await asyncio.sleep(0.01)
+            assert _clicks == [1]
+            assert session.connection.take_ops() == [("content", "1")]
+            session._Session__updates_task.cancel()
+
+        asyncio.run(main())
+
+
 class TestFailedSend:
     """An update whose patch can't be sent."""
 
@@ -500,6 +595,7 @@ class TestFailedAddition:
             session.page.show_dialog(dialog)
         assert not dialog.open
         assert dialog.on_dismiss is handler
+        assert dialog.parent is None
 
         session.page.show_dialog(ft.SnackBar("hi"))
         dialog.title = "Fixed"
@@ -575,6 +671,32 @@ class TestBackgroundUpdate:
             assert [r.exc_info[0] for r in caplog.records] == [ValueError]
             assert session.connection.take_ops() == [("value", "b")]
             assert not task.done()
+            task.cancel()
+
+        asyncio.run(main())
+
+    def test_error_of_a_validated_part_is_logged(self, caplog):
+        """A control that validates its own parts in `before_update()` is held back."""
+
+        async def main():
+            """Make a part invalid, then fix it."""
+            part = _slider()
+            holder = _Tracked()
+            object.__setattr__(holder, "before_update", lambda: validate(part))
+            session = _render(holder)
+            session.connection.loop = asyncio.get_running_loop()
+            session.start_updates_scheduler()
+            task = session._Session__updates_task
+            part.value = 50
+            holder.fail = True
+            session.schedule_update(holder)
+            await asyncio.sleep(0.01)
+            assert session.connection.crashes == []
+            assert [r.exc_info[0] for r in caplog.records] == [ValueError]
+            part.value = 7
+            session.schedule_update(holder)
+            await asyncio.sleep(0.01)
+            assert session.connection.take_ops() == [("fail", True)]
             task.cancel()
 
         asyncio.run(main())

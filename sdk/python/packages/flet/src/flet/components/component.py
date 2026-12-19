@@ -113,6 +113,22 @@ class Component(BaseControl):
         self._state.change_owner(self)
         other._stale = True
 
+    def _migration_undo(self, other: BaseControl) -> list[tuple[dict, str, Any]]:
+        """
+        Return the owner of each hook and subscription of `other`, and its `_stale`
+        flag, which `_migrate_state(other)` changes.
+        """
+        entries = super()._migration_undo(other)
+        if not isinstance(other, Component) or self.fn is not other.fn:
+            return entries
+        entries.append((other.__dict__, "_stale", other._stale))
+        state = other._state
+        for owned in (*state.hooks, *state.observable_subscriptions):
+            attrs = getattr(owned, "__dict__", None)
+            if attrs is not None and "_component" in attrs:
+                entries.append((attrs, "_component", attrs["_component"]))
+        return entries
+
     def update(self):
         """
         Render component body and patch changed output to the session.

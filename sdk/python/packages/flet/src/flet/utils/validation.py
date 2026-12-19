@@ -1836,7 +1836,8 @@ def combine_errors(errors: list[ValueError]) -> Optional[ValueError]:
 
 def mark_control_validation_error(error: ValueError) -> ValueError:
     """
-    Mark an error as raised because a control failed validation.
+    Mark an error as raised because a control or another validated object failed
+    its validation rules.
 
     Args:
         error: The error to mark.
@@ -1867,7 +1868,9 @@ def validate(instance: Any) -> None:
     Run all compiled validators for one instance.
 
     Field rules are evaluated first, then class-level rules.
-    Validation stops at the first raised exception.
+    Validation stops at the first raised exception, which
+    :func:`mark_control_validation_error` marks, so an update tells it apart from
+    an error of the app's own code.
 
     Args:
         instance: Instance to validate.
@@ -1877,7 +1880,11 @@ def validate(instance: Any) -> None:
     """
 
     spec = _compile_class_spec(instance.__class__)
-    for field_name, rule in spec.field_rules:
-        rule.validate(instance, field_name, getattr(instance, field_name))
-    for rule in spec.class_rules:
-        rule.validate(instance)
+    try:
+        for field_name, rule in spec.field_rules:
+            rule.validate(instance, field_name, getattr(instance, field_name))
+        for rule in spec.class_rules:
+            rule.validate(instance)
+    except ValueError as error:
+        mark_control_validation_error(error)
+        raise

@@ -473,6 +473,7 @@ class BasePage(AdaptiveControl):
         if dialog in self._dialogs.controls:
             raise RuntimeError("Dialog is already opened")
 
+        previous_parent = dialog.__dict__.get("_parent")
         dialog.open = True
         self._prepare_dialog(dialog)
 
@@ -484,6 +485,7 @@ class BasePage(AdaptiveControl):
             if not any(item is dialog for item in self._dialogs.controls):
                 dialog.open = False
                 self._restore_dialog_on_dismiss(dialog)
+                dialog._parent = previous_parent
             raise
 
     def pop_dialog(self) -> Optional[DialogControl]:

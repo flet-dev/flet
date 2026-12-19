@@ -32,7 +32,7 @@ from flet.controls.value_types import (
 from flet.utils.from_dict import from_dict
 from flet.utils.object_model import get_param_count, is_coroutine_result
 from flet.utils.typing_utils import field_annotation
-from flet.utils.validation import mark_control_validation_error, validate
+from flet.utils.validation import validate
 
 logger = logging.getLogger("flet")
 controls_log = logging.getLogger("flet_controls")
@@ -543,11 +543,7 @@ class BaseControl:
 
         try:
             self.before_update()
-            try:
-                validate(self)
-            except ValueError as error:
-                mark_control_validation_error(error)
-                raise
+            validate(self)
         finally:
             if frozen is not None:
                 self._frozen = frozen
@@ -767,6 +763,20 @@ class BaseControl:
                 await session.after_event(self)
             finally:
                 context._restore_auto_update(auto_update_token)
+
+    def _migration_undo(self, other: "BaseControl") -> list[tuple[dict, str, Any]]:
+        """
+        Return what `_migrate_state(other)` changes outside this control, so a diff
+        that fails can undo it.
+
+        Override along with `_migrate_state()` when it changes `other` or objects
+        they share.
+
+        Returns:
+            Entries for :attr:`flet.controls.object_patch.TrackingUndo.log`, as
+                `(dict, key, value before the migration)`.
+        """
+        return []
 
     def _migrate_state(self, other: "BaseControl"):
         """
