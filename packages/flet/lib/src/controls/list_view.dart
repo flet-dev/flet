@@ -57,6 +57,7 @@ class _ListViewControlState extends State<ListViewControl> {
     var firstItemPrototype =
         widget.control.getBool("first_item_prototype", false)!;
     var controls = widget.control.children("controls");
+    // setting both `prototypeItem` and `itemExtent` is not allowed
     var prototypeItem = itemExtent != null
         ? null
         : widget.control.buildWidget("prototype_item") ??
