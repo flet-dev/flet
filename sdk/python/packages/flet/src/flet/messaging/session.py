@@ -37,7 +37,12 @@ from flet.utils.object_model import (
     restore_fields,
 )
 from flet.utils.strings import random_string
-from flet.utils.validation import combine_errors, failing_rules, has_rules
+from flet.utils.validation import (
+    combine_errors,
+    failing_rules,
+    has_rules,
+    is_control_validation_error,
+)
 
 if TYPE_CHECKING:
     # Annotation-only (quoted at use site): deferred so a Session doesn't eagerly
@@ -1358,9 +1363,11 @@ class Session:
         The scheduler waits for work signals, updates pending controls, then executes
         pending effect hook setup/cleanup callbacks. An error in an update or effect
         doesn't stop the others. It's reported to the client via :meth:`error`, except
-        a `ValueError`, how a control fails validation, which is only logged: the
+        the error of a control that fails validation, which is only logged: the
         update sent the rest of its changes, or none so that the next one sends them
-        all, so the app keeps working and the error screen mustn't cover it.
+        all, so the app keeps working and the error screen mustn't cover it. A
+        `ValueError` raised by the app's own code, such as a component's render, is
+        reported.
         """
         # The task copies the context of whoever started it, often an event
         # handler. Its updates must not count as that handler's `.update()`.
@@ -1378,11 +1385,12 @@ class Session:
                 for control in pending_updates:
                     try:
                         control.update()
-                    except ValueError:
-                        logger.error("A control failed validation", exc_info=True)
                     except Exception as ex:
-                        logger.error("Unhandled error in an update", exc_info=True)
-                        self.error(f"{ex}\n{traceback.format_exc()}")
+                        if is_control_validation_error(ex):
+                            logger.error("A control failed validation", exc_info=True)
+                        else:
+                            logger.error("Unhandled error in an update", exc_info=True)
+                            self.error(f"{ex}\n{traceback.format_exc()}")
 
                 # Process pending effects
                 with self.__updates_lock:

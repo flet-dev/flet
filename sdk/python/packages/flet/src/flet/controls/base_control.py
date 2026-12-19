@@ -32,7 +32,7 @@ from flet.controls.value_types import (
 from flet.utils.from_dict import from_dict
 from flet.utils.object_model import get_param_count, is_coroutine_result
 from flet.utils.typing_utils import field_annotation
-from flet.utils.validation import validate
+from flet.utils.validation import mark_control_validation_error, validate
 
 logger = logging.getLogger("flet")
 controls_log = logging.getLogger("flet_controls")
@@ -543,7 +543,11 @@ class BaseControl:
 
         try:
             self.before_update()
-            validate(self)
+            try:
+                validate(self)
+            except ValueError as error:
+                mark_control_validation_error(error)
+                raise
         finally:
             if frozen is not None:
                 self._frozen = frozen

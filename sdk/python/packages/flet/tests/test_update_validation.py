@@ -579,8 +579,13 @@ class TestBackgroundUpdate:
 
         asyncio.run(main())
 
-    def test_other_error_is_reported(self):
+    @pytest.mark.parametrize("error", [ZeroDivisionError, ValueError])
+    def test_other_error_is_reported(self, error):
         """An error that isn't a failed validation shows the error screen."""
+
+        def fail():
+            """Raise the error, as the app's own code would."""
+            raise error("app error")
 
         async def main():
             """Schedule an update of a control that can't be updated."""
@@ -589,7 +594,7 @@ class TestBackgroundUpdate:
             session.connection.loop = asyncio.get_running_loop()
             session.start_updates_scheduler()
             task = session._Session__updates_task
-            object.__setattr__(text, "before_update", lambda: 1 / 0)
+            object.__setattr__(text, "before_update", fail)
             text.fail = True
             session.schedule_update(text)
             await asyncio.sleep(0.01)

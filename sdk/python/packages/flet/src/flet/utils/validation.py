@@ -1829,7 +1829,37 @@ def combine_errors(errors: list[ValueError]) -> Optional[ValueError]:
         return errors[0] if errors else None
     combined = ValueError("\n".join(str(error) for error in errors))
     combined.__cause__ = errors[0]
+    if all(is_control_validation_error(error) for error in errors):
+        mark_control_validation_error(combined)
     return combined
+
+
+def mark_control_validation_error(error: ValueError) -> ValueError:
+    """
+    Mark an error as raised because a control failed validation.
+
+    Args:
+        error: The error to mark.
+
+    Returns:
+        The same error.
+    """
+    error._flet_control_validation = True
+    return error
+
+
+def is_control_validation_error(error: BaseException) -> bool:
+    """
+    Tell whether an error was raised because a control failed validation, and not
+    by the app's own code.
+
+    Args:
+        error: The error to check.
+
+    Returns:
+        `True` if :func:`mark_control_validation_error` marked it.
+    """
+    return getattr(error, "_flet_control_validation", False)
 
 
 def validate(instance: Any) -> None:
