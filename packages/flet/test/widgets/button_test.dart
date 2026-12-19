@@ -2,15 +2,19 @@ import 'package:flet/src/controls/control_widget.dart';
 import 'package:flet/src/flet_backend.dart';
 import 'package:flet/src/flet_core_extension.dart';
 import 'package:flet/src/models/control.dart';
+import 'package:flet/src/utils/theme.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Shows a `Button` with [style] and the label `Label` in an app whose theme
-/// uses the `Consolas` font, and returns the label's text style.
+/// is parsed by Flet from [theme], and returns the label's text style.
+///
+/// The default [theme] only sets the `Consolas` font.
 Future<TextStyle> _labelStyle(WidgetTester tester,
-    {Map<String, dynamic>? style}) async {
+    {Map<String, dynamic>? style,
+    Map<String, dynamic> theme = const {'font_family': 'Consolas'}}) async {
   final backend = FletBackend(
       pageUri: Uri.parse('http://localhost'),
       assetsDir: '',
@@ -25,9 +29,11 @@ Future<TextStyle> _labelStyle(WidgetTester tester,
   await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
       value: backend,
       child: MaterialApp(
-          theme: ThemeData(fontFamily: 'Consolas'),
-          home:
-              Scaffold(body: Center(child: ControlWidget(control: button))))));
+          home: Builder(
+              builder: (context) => Theme(
+                  data: parseTheme(theme, context, Brightness.light),
+                  child: Scaffold(
+                      body: Center(child: ControlWidget(control: button))))))));
   await tester.pumpAndSettle();
   final paragraph = tester.renderObject<RenderParagraph>(find.text('Label'));
   return paragraph.text.style!;
@@ -57,6 +63,72 @@ void main() {
       final style = await _labelStyle(tester);
       expect(style.fontFamily, 'Consolas');
       expect(style.fontSize, 14);
+    });
+
+    testWidgets('an explicit NONE decoration removes the theme underline',
+        (tester) async {
+      const theme = {
+        'text_theme': {
+          'label_large': {'decoration': 1}
+        }
+      };
+      final underlined = await _labelStyle(tester, theme: theme, style: {
+        'text_style': {'size': 20}
+      });
+      expect(underlined.decoration, TextDecoration.underline);
+
+      final plain = await _labelStyle(tester, theme: theme, style: {
+        'text_style': {'size': 20, 'decoration': 0}
+      });
+      expect(plain.decoration, TextDecoration.none);
+    });
+  });
+
+  group('Button theme text_style', () {
+    testWidgets('keeps the theme label font when only the size is set',
+        (tester) async {
+      final style = await _labelStyle(tester, theme: {
+        'font_family': 'PageFont',
+        'text_theme': {
+          'label_large': {'font_family': 'LabelFont'}
+        },
+        'button_theme': {
+          'style': {
+            'text_style': {'size': 20}
+          }
+        },
+      });
+      expect(style.fontFamily, 'LabelFont');
+      expect(style.fontSize, 20);
+    });
+
+    testWidgets('keeps the default label weight and letter spacing',
+        (tester) async {
+      final style = await _labelStyle(tester, theme: {
+        'button_theme': {
+          'style': {
+            'text_style': {'size': 20}
+          }
+        },
+      });
+      expect(style.fontSize, 20);
+      expect(style.fontWeight, FontWeight.w500);
+      expect(style.letterSpacing, 0.1);
+    });
+
+    testWidgets('a button style changes only what it sets', (tester) async {
+      final style = await _labelStyle(tester, theme: {
+        'font_family': 'PageFont',
+        'button_theme': {
+          'style': {
+            'text_style': {'font_family': 'ButtonFont'}
+          }
+        },
+      }, style: {
+        'text_style': {'size': 20}
+      });
+      expect(style.fontFamily, 'ButtonFont');
+      expect(style.fontSize, 20);
     });
   });
 }

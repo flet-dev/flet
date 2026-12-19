@@ -37,16 +37,11 @@ ButtonStyle? parseButtonStyle(dynamic value, ThemeData theme,
         defaultTextStyle: defaultTextStyle);
     if (ts == null) return null;
 
-    // A Material button's default text style is the theme's `labelLarge`,
-    // which carries the theme's font family. Merge the given style onto it,
-    // so that it only changes what it sets. `inherit: false` matches the
-    // Material defaults and avoids TextStyle.lerp assertions when animating
-    // between states.
-    final base = theme.textTheme.labelLarge;
+    // Match Material button defaults to avoid TextStyle.lerp assertions when
+    // animating between states.
     return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
       final resolved = ts.resolve(states);
-      if (resolved == null) return null;
-      return (base?.merge(resolved) ?? resolved).copyWith(inherit: false);
+      return resolved?.copyWith(inherit: false);
     });
   }
 
@@ -84,6 +79,40 @@ ButtonStyle? parseButtonStyle(dynamic value, ThemeData theme,
     maximumSize: parseWidgetStateSize(value["maximum_size"]),
     minimumSize: parseWidgetStateSize(value["minimum_size"]),
   );
+}
+
+/// Returns [style] with a text style that, in every widget state, starts from
+/// the [theme]'s `labelLarge`, applies [themeStyle]'s text style on top, then
+/// [style]'s own, so each of them changes only the properties it sets.
+///
+/// A Material button's default text style is `labelLarge`, and Material uses
+/// the first text style it finds (the button's, then its theme's, then the
+/// default) as a whole. [theme] is the `Theme.of(context)` of the button, whose
+/// text theme is complete and localized. [themeStyle] is the style of the
+/// button's component theme, such as `theme.elevatedButtonTheme.style`.
+/// When neither [style] nor [themeStyle] has a text style, [style] is returned
+/// as is.
+ButtonStyle? withInheritedTextStyle(
+    ButtonStyle? style, ButtonStyle? themeStyle, ThemeData theme) {
+  final local = style?.textStyle;
+  final fromTheme = themeStyle?.textStyle;
+  if (local == null && fromTheme == null) return style;
+
+  final base = theme.textTheme.labelLarge;
+  final textStyle =
+      WidgetStateProperty.resolveWith<TextStyle?>((Set<WidgetState> states) {
+    TextStyle? result = base;
+    for (final layer in [fromTheme?.resolve(states), local?.resolve(states)]) {
+      if (layer == null) continue;
+      // `merge()` returns a style with `inherit: false` as is.
+      final inheriting = layer.copyWith(inherit: true);
+      result = result?.merge(inheriting) ?? inheriting;
+    }
+    // `inherit: false` matches the Material defaults and avoids TextStyle.lerp
+    // assertions when animating between states.
+    return result?.copyWith(inherit: false);
+  });
+  return (style ?? const ButtonStyle()).copyWith(textStyle: textStyle);
 }
 
 FloatingActionButtonLocation? parseFloatingActionButtonLocation(dynamic value,

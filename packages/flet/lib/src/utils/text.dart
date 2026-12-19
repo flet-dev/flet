@@ -176,8 +176,9 @@ TextStyle? parseTextStyle(dynamic value, ThemeData theme,
         parseList(value["font_family_fallback"], (e) => e.toString()),
     fontVariations: variations,
     height: parseDouble(value["height"]),
-    decoration:
-        decorations.isNotEmpty ? TextDecoration.combine(decorations) : null,
+    decoration: value["decoration"] == null
+        ? null
+        : TextDecoration.combine(decorations),
     decorationStyle: parseTextDecorationStyle(value["decoration_style"]),
     decorationColor: parseColor(value["decoration_color"], theme),
     decorationThickness: parseDouble(value["decoration_thickness"]),
