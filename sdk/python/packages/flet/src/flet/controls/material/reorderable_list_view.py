@@ -49,9 +49,6 @@ class ReorderableListView(ListView):
         :class:`~flet.ReorderableDragHandle` to define your own drag handle or
         region.
 
-    Note:
-        :attr:`semantic_child_count` has no effect on this control.
-
     Example:
     ```python
     ft.ReorderableListView(
@@ -76,6 +73,12 @@ class ReorderableListView(ListView):
         fired, but it doesn't reorder the `controls` list automatically. So, to keep
         `controls` list in sync with the UI, reorder this list inside your
         :attr:`on_reorder` event handler. See :attr:`on_reorder` for an example.
+    """
+
+    semantic_child_count: Optional[int] = field(default=None, init=False)
+    """
+    Not available: the list can't set the number of children that contribute
+    semantic information.
     """
 
     anchor: Number = 0.0
