@@ -15,25 +15,26 @@ The [breaking changes and deprecations index](../index.md) lists the guides crea
 
 [`Video.on_track_change`][flet_video.Video.on_track_change] is deprecated. Use
 [`Video.on_playlist_index_change`][flet_video.Video.on_playlist_index_change]
-instead. It fires at the same moments, and its
-[`VideoPlaylistIndexChangeEvent`][flet_video.VideoPlaylistIndexChangeEvent] has
-the index of the playlist item in its `index` field, as an `int`.
+instead. The new event fires when the player first reports a valid index and
+when that index changes. Appending an item while the index stays the same
+doesn't trigger it. Clearing the playlist resets the index without firing the
+event, so the next valid index triggers it again.
 
-Setting `on_track_change` logs a deprecation warning. It still fires, with the
-index in `e.data`.
+Setting `on_track_change` logs a deprecation warning. It still fires on every
+playlist update, even when the index stays the same or the playlist is empty.
 
 ## Context
 
-`on_track_change` fires when another item of the playlist plays. `Video` can now
-also list and switch the audio, video and subtitle tracks of an item, and reports
-changes to those with
-[`on_media_tracks_change`][flet_video.Video.on_media_tracks_change]. With both
-events, "track" would mean two different things, so the playlist event is named
-after what it reports.
+`Video` now reports changes to an item's audio, video and subtitle tracks with
+[`on_media_tracks_change`][flet_video.Video.on_media_tracks_change]. The name
+`on_playlist_index_change` distinguishes playlist navigation from switching
+tracks within the same item.
 
 ## Migration guide
 
-Rename the handler, and read the index from `e.index` instead of `e.data`.
+Switch to `on_playlist_index_change`. Its
+[`VideoPlaylistIndexChangeEvent`][flet_video.VideoPlaylistIndexChangeEvent]
+provides the integer index in `e.index` instead of `e.data`.
 
 Before:
 
