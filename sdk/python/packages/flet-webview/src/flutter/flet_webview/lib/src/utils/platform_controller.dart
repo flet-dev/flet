@@ -4,6 +4,7 @@ import 'package:webview_all/webview_all.dart';
 import 'package:webview_all_android/webview_all_android.dart';
 import 'package:webview_all_linux/webview_all_linux.dart';
 import 'package:webview_all_windows/webview_all_windows.dart';
+import 'package:webview_all_wkwebview/webview_all_wkwebview.dart';
 
 /// Creation params for the registered platform implementation.
 ///
@@ -15,10 +16,19 @@ import 'package:webview_all_windows/webview_all_windows.dart';
 /// `allowUniversalAccessFromFileUrls` stays off: it would give local pages
 /// access to every origin.
 ///
+/// WebKit reads `allowsInlineMediaPlayback` when the webview is created.
+/// Enable it so iOS can play videos marked `playsinline` and camera previews
+/// within the page. The plugin ignores this setting on macOS.
+///
 /// [sandboxed] applies to the web only.
 PlatformWebViewControllerCreationParams createPlatformCreationParams({
   bool sandboxed = false,
 }) {
+  if (WebViewPlatform.instance is WebKitWebViewPlatform) {
+    return WebKitWebViewControllerCreationParams(
+      allowsInlineMediaPlayback: true,
+    );
+  }
   if (WebViewPlatform.instance is LinuxWebViewPlatform) {
     return const LinuxWebViewControllerCreationParams(
       allowFileAccessFromFileUrls: true,

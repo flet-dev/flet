@@ -67,7 +67,7 @@ def find_default_excludes(
 
     Returns:
         Sorted relative paths joined with `os.sep`, the form serious_python
-        compares its exclude list against.
+            compares its exclude list against.
     """
 
     keep = _normalize(include)

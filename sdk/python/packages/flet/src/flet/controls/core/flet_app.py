@@ -202,7 +202,8 @@ class FletApp(LayoutControl):
     The embedded app runs in the host's process (on web, the host's browser
     origin), so without a prefix the two would share one store, and see and
     overwrite each other's keys. The prefix is applied on the client; the app
-    itself uses plain key names and never sees it.
+    itself uses plain key names. On web its Python can read the effective
+    prefix from the `FLET_APP_STORAGE_PREFIX` environment variable.
 
     - `None` (default): the embedded app is isolated under a prefix derived
       from its [`url`][(c).] (or [`assets_dir`][(c).] when `url` is empty),
@@ -506,12 +507,12 @@ class FletApp(LayoutControl):
 
         Returns:
             A dict with `status` and `error`. `status` is `"idle"` once the
-            app sent at least one UI update, then none for `idle_ms`, and
-            that update is on screen; `"error"` if the app failed to start
-            or crashed (`error` holds the message; `on_error` fires as
-            well); `"timeout"` if it didn't settle within `timeout_ms`, for
-            example an app that updates continuously. A new call supersedes
-            a pending one, which returns `"timeout"`.
+                app sent at least one UI update, then none for `idle_ms`, and
+                that update is on screen; `"error"` if the app failed to start
+                or crashed (`error` holds the message; `on_error` fires as
+                well); `"timeout"` if it didn't settle within `timeout_ms`, for
+                example an app that updates continuously. A new call supersedes
+                a pending one, which returns `"timeout"`.
         """
         return await self._invoke_method(
             "wait_idle",

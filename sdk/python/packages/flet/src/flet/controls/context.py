@@ -192,7 +192,7 @@ class Context:
 
         Returns:
             A token that `_restore_auto_update()` takes to bring back the state
-            this call replaced.
+                this call replaced.
         """
         new = UpdateBehavior()
         new._auto_update_enabled = self.__update_behavior()._auto_update_enabled

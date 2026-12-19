@@ -159,7 +159,7 @@ def _get_warned_deprecated_fields(instance: Any) -> Optional[set[str]]:
 
     Returns:
         A mutable set attached to `instance`, or `None` when the instance does
-        not allow attaching the private cache attribute.
+            not allow attaching the private cache attribute.
     """
 
     warned = getattr(instance, _DEPRECATED_WARNINGS_KEY, None)
@@ -243,7 +243,7 @@ def _format_allowed_values(values: tuple[Any, ...]) -> str:
 
     Returns:
         A human-readable value list such as `'a'`, `'a' or 'b'`, or
-        `'a', 'b', or 'c'`.
+            `'a', 'b', or 'c'`.
     """
     value_names = [repr(value) for value in values]
     if len(value_names) == 1:
@@ -1350,7 +1350,7 @@ class V:
 
         Returns:
             A field rule that compares one field against another field value on
-            the same instance.
+                the same instance.
         """
 
         def _check(instance: Any, field_name: str, value: Any) -> None:
@@ -1400,7 +1400,7 @@ class V:
 
         Returns:
             A field rule that compares one field against another field value on
-            the same instance.
+                the same instance.
         """
 
         def _check(instance: Any, field_name: str, value: Any) -> None:
@@ -1450,7 +1450,7 @@ class V:
 
         Returns:
             A field rule that compares one field against another field value on
-            the same instance.
+                the same instance.
         """
 
         def _check(instance: Any, field_name: str, value: Any) -> None:
@@ -1500,7 +1500,7 @@ class V:
 
         Returns:
             A field rule that compares one field against another field value on
-            the same instance.
+                the same instance.
         """
 
         def _check(instance: Any, field_name: str, value: Any) -> None:
@@ -1542,7 +1542,7 @@ def _get_declared_type_hints(cls: type[Any]) -> dict[str, Any]:
 
     Returns:
         A mapping of field names to resolved type hints for annotations declared
-        directly on `cls`.
+            directly on `cls`.
     """
 
     annotations = getattr(cls, "__annotations__", {})
@@ -1699,7 +1699,7 @@ def _prepare_field_comparison_values(
 
     Returns:
         A tuple of `(other_value, skip_validation)`. Validation is skipped when
-        either side is `None` and that side is optional.
+            either side is `None` and that side is optional.
 
     Raises:
         ValueError: If comparison cannot proceed because a required side is `None`.
@@ -1794,8 +1794,8 @@ def failing_rules(instance: Any) -> set[tuple[str, int]]:
 
     Returns:
         A `(field name, position)` pair for each failing field rule, where position
-        counts the rules of that field, and an `("", position)` pair for each failing
-        class rule.
+            counts the rules of that field, and an `("", position)` pair for each
+            failing class rule.
     """
     spec = _compile_class_spec(instance.__class__)
     failing = set()
