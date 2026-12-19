@@ -378,8 +378,12 @@ def _value_text(obj: Any) -> str | None:
     return str(value)
 
 
-def _is_init_false_field(obj: Any) -> bool:
-    """Return True if a Griffe attribute is assigned `field(..., init=False)`."""
+def _is_unsupported_field(obj: Any) -> bool:
+    """Return True if a Griffe attribute is assigned `unsupported_field()`.
+
+    A class uses it to take out a field it inherits but can't support, so the field
+    isn't documented on that class.
+    """
     value = _value_text(obj)
     if value is None:
         return False
@@ -387,28 +391,11 @@ def _is_init_false_field(obj: Any) -> bool:
         node = ast.parse(value, mode="eval").body
     except SyntaxError:
         return False
-    return isinstance(node, ast.Call) and any(
-        keyword.arg == "init"
-        and isinstance(keyword.value, ast.Constant)
-        and keyword.value.value is False
-        for keyword in node.keywords
-    )
-
-
-def _removes_inherited_field(cls: Any, member: Any) -> bool:
-    """Return True if class `cls` redeclares an inherited field as `init=False`.
-
-    A class does this to drop a field it inherits but doesn't support, so the field
-    isn't documented on that class. A field declared `init=False` only in the class
-    itself, such as a read-only value, is still documented.
-    """
-    if not _is_init_false_field(member):
+    if not isinstance(node, ast.Call):
         return False
-    try:
-        bases = cls.mro()
-    except Exception:
-        return False
-    return any(member.name in getattr(base, "members", {}) for base in bases)
+    func = node.func
+    name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+    return name == "unsupported_field"
 
 
 def _bases_text(obj: Any) -> list[str]:
@@ -652,7 +639,7 @@ def _class_entry(obj: Any) -> dict[str, Any]:
             elif not item["name"].startswith("_"):
                 if _is_filtered_member("properties", item["name"]):
                     continue
-                if _removes_inherited_field(target, member):
+                if _is_unsupported_field(member):
                     continue
                 properties.append(item)
         elif member_type == "Function" and not member.name.startswith("_"):

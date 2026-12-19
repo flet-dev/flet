@@ -160,26 +160,22 @@ Empty admonitions are skipped.
 ## Inherited properties a class doesn't support
 
 When a class inherits a property it can't support, such as one its Flutter widget has no setting
-for, take the property out of the class's constructor instead of documenting that it has no effect.
-Redeclare it with every `field()` option that turns it off, and keep a short docstring for readers
+for, take the property out of the class instead of documenting that it has no effect. Redeclare it
+with `unsupported_field()` from `flet.controls.base_control`, and keep a short docstring for readers
 of the code:
 
 ```python
-semantic_child_count: Optional[int] = field(
-    default=None, init=False, repr=False, compare=False, metadata={"skip": True}
-)
+semantic_child_count: Optional[int] = unsupported_field()
 """
 Not available: the list can't set the number of children that contribute
 semantic information.
 """
 ```
 
-- `init=False`: passing it to the constructor raises a `TypeError`.
-- `repr=False` and `compare=False`: the class's repr and `==` leave it out.
-- `metadata={"skip": True}`: a value set on the attribute afterwards is never sent to the client.
-- CrocoDocs hides a field that a class redeclares from a base class with `init=False`, so the class's
-  page doesn't list it, while the base class's page still does. A field that is `init=False` in its
-  own class, such as a read-only value, is still documented.
+- The constructor doesn't accept it: passing it raises a `TypeError`.
+- The class's repr and `==` leave it out, and a value set on the attribute is never sent to the
+  client.
+- CrocoDocs leaves it off the class's page, while the base class's page still lists it.
 - Code that passed the property now fails, so it's a breaking change: add a migration guide and a
   changelog entry, as `flet-deprecation` describes under "Release Docs Updates", with the guide
   under the release's "Breaking changes".
