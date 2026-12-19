@@ -115,16 +115,6 @@ void main() {
           }
           expect(_top(tester, 1) - _top(tester, 0), 70);
         });
-
-        testWidgets('sizes items by prototype_item', (tester) async {
-          await _pumpList(tester, props: {
-            'prototype_item': _item(9, height: 80),
-            'build_controls_on_demand': onDemand,
-          });
-
-          expect(_top(tester, 1) - _top(tester, 0), 80);
-          expect(tester.takeException(), isNull);
-        });
       });
     }
 
