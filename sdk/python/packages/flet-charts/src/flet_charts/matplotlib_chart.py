@@ -472,9 +472,8 @@ class MatplotlibChart(ft.GestureDetector):
 
     Warning:
         This control requires the [`matplotlib`](https://matplotlib.org/)
-        Python package to be installed.
-
-        See this [installation guide](index.md#installation) for more information.
+        package, which `flet-charts` doesn't install: add it to your app's
+        dependencies.
     """
 
     figure: Figure = field(metadata={"skip": True})
