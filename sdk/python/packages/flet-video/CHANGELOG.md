@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## 1.2.0
+
+### Added
+
+* `Video` can list and switch audio, video and subtitle tracks, load an external audio track and pick the audio output, and reports changes with `on_media_tracks_change`, `on_subtitle_change` and `on_audio_devices_change`; tracks and outputs aren't available on web ([#7219](https://github.com/flet-dev/flet/issues/7219), [#7220](https://github.com/flet-dev/flet/pull/7220), [#7222](https://github.com/flet-dev/flet/pull/7222)) by @Moeary.
+
+### Deprecated
+
+* `Video.on_track_change`; use `on_playlist_index_change`, whose event has an `index` field ([#7222](https://github.com/flet-dev/flet/pull/7222)) by @ndonkoHenri.
+
 ## 1.0.0
 
 ### Removed

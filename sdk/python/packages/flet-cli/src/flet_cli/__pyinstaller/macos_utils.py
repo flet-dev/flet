@@ -131,7 +131,7 @@ def __read_entitlements(app_path: str) -> dict[str, Any]:
 
     Returns:
         The entitlements, or an empty dict for an unsigned bundle or one without
-        entitlements.
+            entitlements.
     """
 
     p = subprocess.run(

@@ -1,0 +1,34 @@
+[project]
+name = "ads-ad-preloader"
+version = "1.0.0"
+description = "Two interstitial ads kept loaded by an AdPreloader, with the number of ads that are ready."
+requires-python = ">=3.10"
+keywords = ["ads", "ad preloader", "interstitial ad", "admob", "mobile", "async"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet", "flet-ads"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Marketing/Ads"]
+platforms = ["ios", "android"]
+
+[tool.flet.metadata]
+title = "AdPreloader"
+controls = ["SafeArea", "Column", "Text", "FilledButton", "AdPreloader"]
+layout_pattern = "inline-actions"
+complexity = "basic"
+features = ["ad preloading", "number of available ads"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"
+
+# AdMob test app ID — replace with your own for production.
+[tool.flet.android.meta_data]
+"com.google.android.gms.ads.APPLICATION_ID" = "ca-app-pub-3940256099942544~3347511713"
+
+[tool.flet.ios.info]
+GADApplicationIdentifier = "ca-app-pub-3940256099942544~3347511713"

@@ -83,8 +83,8 @@ class Geolocator(ft.Service):
 
         Returns:
             The last known position of the device as a \
-            :class:`~flet_geolocator.GeolocatorPosition`,
-            or `None` if no last known position is available.
+                :class:`~flet_geolocator.GeolocatorPosition`,
+                or `None` if no last known position is available.
 
         Raises:
             FletUnsupportedPlatformException: If invoked on a web platform.

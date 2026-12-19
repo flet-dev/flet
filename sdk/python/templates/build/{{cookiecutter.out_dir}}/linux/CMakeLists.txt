@@ -70,6 +70,12 @@ add_executable(${BINARY_NAME}
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
 
+# Load libgcc_s before Flutter's engine library, which exports part of its own
+# unwinder in Flutter 3.50 (https://github.com/flutter/flutter/issues/196402).
+# Otherwise an exception that a plugin throws and catches aborts the app.
+target_link_options(${BINARY_NAME} PRIVATE
+  "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
+
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)

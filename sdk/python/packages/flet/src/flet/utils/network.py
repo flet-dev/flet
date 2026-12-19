@@ -10,9 +10,9 @@ def get_free_tcp_port():
     Returns:
         A TCP port number that was available at discovery time.
     """
-    sock = socket.socket()
-    sock.bind(("", 0))
-    return sock.getsockname()[1]
+    with socket.socket() as sock:
+        sock.bind(("", 0))
+        return sock.getsockname()[1]
 
 
 def get_local_ip():

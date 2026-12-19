@@ -349,8 +349,8 @@ class InteractiveViewer(LayoutControl):
 
         Returns:
             ``1.0`` for identity, after min/max scale and boundary clamping.
-            This is the scale of the laid-out content, not a ratio against
-            the content's original pixel size, and not a physical length.
+                This is the scale of the laid-out content, not a ratio against
+                the content's original pixel size, and not a physical length.
 
         Raises:
             RuntimeError: If this control is not on a page.
@@ -363,8 +363,8 @@ class InteractiveViewer(LayoutControl):
 
         Returns:
             Scale, translation and the column-major 4x4 matrix, after
-            clamping. A physical length also needs the content's laid-out
-            size and a mapping from that content to the real world.
+                clamping. A physical length also needs the content's laid-out
+                size and a mapping from that content to the real world.
 
         Raises:
             RuntimeError: If this control is not on a page.

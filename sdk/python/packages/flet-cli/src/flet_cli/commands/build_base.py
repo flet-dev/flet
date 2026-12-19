@@ -1539,9 +1539,9 @@ class BaseBuildCommand(BaseFlutterCommand):
 
         Returns:
             A dict with `android`, `ios`, `web`, `color` and `dark_color`.
-            Never `None` and never containing `None`: `create_flutter_project`
-            filters `None` values out of the context, which would leave the
-            template referencing an undefined key.
+                Never `None` and never containing `None`: `create_flutter_project`
+                filters `None` values out of the context, which would leave the
+                template referencing an undefined key.
         """
 
         assert self.options
@@ -1637,7 +1637,7 @@ class BaseBuildCommand(BaseFlutterCommand):
 
         Returns:
             `True` when template output changed and files were regenerated,
-            otherwise `False`.
+                otherwise `False`.
         """
 
         assert self.options
@@ -3368,7 +3368,7 @@ class BaseBuildCommand(BaseFlutterCommand):
 
         Returns:
             Permission names mapped to `True`, `False`, or a table of extra
-            attributes.
+                attributes.
         """
 
         assert self.get_pyproject
@@ -3506,7 +3506,7 @@ class BaseBuildCommand(BaseFlutterCommand):
 
         Returns:
             Provider class names mapped to their attributes, with an optional
-            `meta_data` table.
+                `meta_data` table.
         """
 
         assert self.get_pyproject
