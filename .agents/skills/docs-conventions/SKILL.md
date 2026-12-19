@@ -161,17 +161,22 @@ Empty admonitions are skipped.
 
 When a class inherits a property it can't support, such as one its Flutter widget has no setting
 for, take the property out of the class's constructor instead of documenting that it has no effect.
-Redeclare it with `init=False` and `repr=False`, and keep a short docstring for readers of the code:
+Redeclare it with every `field()` option that turns it off, and keep a short docstring for readers
+of the code:
 
 ```python
-semantic_child_count: Optional[int] = field(default=None, init=False, repr=False)
+semantic_child_count: Optional[int] = field(
+    default=None, init=False, repr=False, compare=False, metadata={"skip": True}
+)
 """
 Not available: the list can't set the number of children that contribute
 semantic information.
 """
 ```
 
-- Passing it to the constructor raises a `TypeError`, and the class's repr doesn't list it.
+- `init=False`: passing it to the constructor raises a `TypeError`.
+- `repr=False` and `compare=False`: the class's repr and `==` leave it out.
+- `metadata={"skip": True}`: a value set on the attribute afterwards is never sent to the client.
 - CrocoDocs hides a field that a class redeclares from a base class with `init=False`, so the class's
   page doesn't list it, while the base class's page still does. A field that is `init=False` in its
   own class, such as a read-only value, is still documented.

@@ -75,7 +75,9 @@ class ReorderableListView(ListView):
         :attr:`on_reorder` event handler. See :attr:`on_reorder` for an example.
     """
 
-    semantic_child_count: Optional[int] = field(default=None, init=False, repr=False)
+    semantic_child_count: Optional[int] = field(
+        default=None, init=False, repr=False, compare=False, metadata={"skip": True}
+    )
     """
     Not available: the list can't set the number of children that contribute
     semantic information.
