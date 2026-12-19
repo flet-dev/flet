@@ -36,6 +36,7 @@ def patch_dataclass(
     patch: dict,
     *,
     patch_control: Callable[[Any, dict], None] | None = None,
+    keep_pending: bool = False,
 ):
     """
     Applies a partial update to a dataclass instance in place.
@@ -61,6 +62,10 @@ def patch_dataclass(
         obj: Dataclass instance to patch.
         patch: Mapping of field names to new values.
         patch_control: Applies session input policies to an existing child control.
+        keep_pending: Whether a field of `obj` assigned in Python since the last
+            update keeps the assigned value, which the next update sends, instead of
+            taking the whole value in `patch`. A partial update of the field is still
+            applied.
     """
     cls = obj.__class__
 
@@ -96,6 +101,9 @@ def patch_dataclass(
             client_value: The value as the client holds it, when it differs from
                 `value`, such as the list behind a set. It becomes the snapshot.
         """
+        if not partial and keep_pending and field_name in getattr(obj, "_dirty", ()):
+            logger.debug("Kept the unsent value of %s.%s", cls.__name__, field_name)
+            return
         if (
             _values is not None
             and _prop_defaults is not None
