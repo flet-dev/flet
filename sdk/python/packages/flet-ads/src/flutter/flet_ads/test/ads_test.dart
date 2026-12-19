@@ -340,6 +340,15 @@ void main() {
     await show(380);
     await tester.pump(const Duration(seconds: 1));
     expect(argumentsOf("loadAdManagerBannerAd"), hasLength(2));
+
+    // A new ad unit and a narrower parent in the same update: the new unit is
+    // requested once, for the new width.
+    control.properties["unit_id"] = "other";
+    await show(280);
+    await tester.pump(const Duration(seconds: 1));
+    expect(argumentsOf("loadAdManagerBannerAd"), hasLength(3));
+    expect(argumentsOf("loadAdManagerBannerAd").last["adUnitId"], "other");
+    expect(requestedWidths(), [280]);
     debugDefaultTargetPlatformOverride = null;
   });
 

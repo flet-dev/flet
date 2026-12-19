@@ -30,6 +30,13 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
   /// than this width, even if the control's `width` is larger.
   double? _parentWidth;
 
+  /// The width the ad would take if the parent allowed it, from the last
+  /// build.
+  double? _width;
+
+  /// Whether a request after this frame's layout is scheduled.
+  bool _requestScheduled = false;
+
   /// Identifies the last call of [_loadAd].
   Object? _request;
   Timer? _resizeTimer;
@@ -133,6 +140,22 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
     }
   }
 
+  /// Requests an ad, after this frame's layout, for [_width] within the width
+  /// the parent gives in that layout.
+  ///
+  /// A build only knows the parent's width from the layout before it, which
+  /// is stale if the parent changes in the same frame.
+  void _scheduleRequest() {
+    if (_requestScheduled) return;
+    _requestScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _requestScheduled = false;
+      final parentWidth = _parentWidth;
+      if (!mounted || parentWidth == null || _width == null) return;
+      _requestAd(math.min(_width!, parentWidth).floor());
+    });
+  }
+
   Future<void> _loadAd(int width) async {
     final request = _request = Object();
     final ad = await createAd(width);
@@ -227,9 +250,8 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
     );
     // Waits for the parent's width, so as not to request an ad that can't be
     // shown in it, and requests another one when that width changes.
-    void requestAd(double parentWidth) =>
-        _requestAd(math.min(width, parentWidth).floor());
-    if (_parentWidth != null) requestAd(_parentWidth!);
+    _width = width;
+    _scheduleRequest();
     return LayoutControl(
       control: control,
       child: _reserveSpace(
@@ -238,7 +260,7 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
           onWidth: (parentWidth) {
             // What is drawn doesn't depend on it, so it needs no rebuild.
             _parentWidth = parentWidth;
-            if (mounted) requestAd(parentWidth);
+            _scheduleRequest();
           },
           child: _buildContent(),
         ),
@@ -247,7 +269,7 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
   }
 }
 
-/// Reports the width its parent allows, after each layout that changes it,
+/// Reports the width its parent allows, during each layout that changes it,
 /// and asks intrinsic-sizing parents for at least [preferredWidth].
 ///
 /// Unlike a [LayoutBuilder], it can be measured, so it works in dialogs.
@@ -261,7 +283,8 @@ class _ParentWidthReporter extends SingleChildRenderObjectWidget {
   /// The width to ask intrinsic-sizing parents for.
   final double? preferredWidth;
 
-  /// Called with the parent's maximum width, infinite if unbounded.
+  /// Called with the parent's maximum width, infinite if unbounded, during
+  /// layout: it must not rebuild anything.
   final ValueChanged<double> onWidth;
 
   @override
@@ -283,7 +306,7 @@ class _ParentWidthReporter extends SingleChildRenderObjectWidget {
 class _RenderParentWidthReporter extends RenderProxyBox {
   _RenderParentWidthReporter(this._preferredWidth, this.onWidth);
 
-  /// Called with the parent's maximum width after a layout that changes it.
+  /// Called with the parent's maximum width in a layout that changes it.
   ValueChanged<double> onWidth;
 
   double? _reportedWidth;
@@ -307,6 +330,6 @@ class _RenderParentWidthReporter extends RenderProxyBox {
     final width = constraints.maxWidth;
     if (width == _reportedWidth) return;
     _reportedWidth = width;
-    WidgetsBinding.instance.addPostFrameCallback((_) => onWidth(width));
+    onWidth(width);
   }
 }
