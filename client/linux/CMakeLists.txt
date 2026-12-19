@@ -40,7 +40,7 @@ endif()
 # default. In most cases, you should add new options to specific targets instead
 # of modifying this function.
 function(APPLY_STANDARD_SETTINGS TARGET)
-  target_compile_features(${TARGET} PUBLIC cxx_std_17)
+  target_compile_features(${TARGET} PUBLIC cxx_std_14)
   target_compile_options(${TARGET} PRIVATE -Wall -Werror -Wno-unused-variable -Wno-unused-function)
   target_compile_options(${TARGET} PRIVATE "$<$<NOT:$<CONFIG:Debug>>:-O3>")
   target_compile_definitions(${TARGET} PRIVATE "$<$<NOT:$<CONFIG:Debug>>:NDEBUG>")
@@ -70,6 +70,12 @@ add_executable(${BINARY_NAME}
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
 
+# Load libgcc_s before Flutter's engine library, which exports part of its own
+# unwinder in Flutter 3.50 (https://github.com/flutter/flutter/issues/196402).
+# Otherwise an exception that a plugin throws and catches aborts the app.
+target_link_options(${BINARY_NAME} PRIVATE
+  "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
+
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
@@ -90,12 +96,6 @@ set_target_properties(${BINARY_NAME}
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
-
-# Let webview_all_linux build with GLib older than 2.74 (Ubuntu 22.04).
-if(TARGET webview_all_linux_plugin)
-  target_compile_options(webview_all_linux_plugin PRIVATE
-    "SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/webview_glib_compat.h\"")
-endif()
 
 # Link mimalloc when media_kit_libs_linux exposes it. This must happen after
 # generated plugins are included so MIMALLOC_LIB is initialized.

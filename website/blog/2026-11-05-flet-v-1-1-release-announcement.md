@@ -146,7 +146,7 @@ Notifications are local: your app posts them itself. Push notifications sent fro
 
 To make this possible, `flet build` learned a few new things that every extension can use now:
 
-* Extensions can declare their own build settings, such as Android compile options and Gradle dependencies, in a `flet-extension.toml` file. They're applied to every app that installs the extension. See [Build settings](/docs/extend/user-extensions#build-settings).
+* Extensions can declare their own build settings, such as Android compile options and Gradle dependencies, in a `flet-extension.toml` file. They're applied to every app that installs the extension. See [Build settings](/docs/extend/build-settings).
 * `[tool.flet.android].res_dir` bundles your own Android resources, such as a notification icon or sound. See [Resources](/docs/publish/android#resources).
 * `[tool.flet.ios.entitlement]` and `--ios-entitlements` sign iOS apps with entitlements such as push notifications, universal links, App Groups or critical alerts. See [Entitlements](/docs/publish/ios#entitlements).
 

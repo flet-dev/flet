@@ -1,0 +1,37 @@
+[project]
+name = "ads-interstitial-ad"
+version = "1.0.0"
+description = "Interstitial ad shown between two levels, with the next one loaded when it closes."
+requires-python = ">=3.10"
+keywords = ["ads", "interstitial ad", "admob", "mobile", "async"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet", "flet-ads"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Marketing/Ads"]
+platforms = ["ios", "android"]
+
+[tool.flet.metadata]
+title = "Ad between levels"
+docs_intro = """
+An ad is shown between two levels if one is ready, and the next one is loaded when it closes.
+"""
+controls = ["SafeArea", "Column", "Text", "FilledButton", "InterstitialAd"]
+layout_pattern = "inline-actions"
+complexity = "basic"
+features = ["interstitial ad", "loading the next ad"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"
+
+# AdMob test app ID — replace with your own for production.
+[tool.flet.android.meta_data]
+"com.google.android.gms.ads.APPLICATION_ID" = "ca-app-pub-3940256099942544~3347511713"
+
+[tool.flet.ios.info]
+GADApplicationIdentifier = "ca-app-pub-3940256099942544~3347511713"

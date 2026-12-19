@@ -53,6 +53,31 @@ Future<_EventBackend> _pumpField(WidgetTester tester, String type,
   return backend;
 }
 
+/// Shows three stacked text fields of type [type] (all with the same
+/// [properties]) and focuses the one at [focusIndex].
+Future<void> _pumpStackedFields(WidgetTester tester, String type,
+    {Map<String, dynamic> properties = const {}, int focusIndex = 1}) async {
+  final backend = _EventBackend();
+  final fields = [
+    for (var i = 1; i <= 3; i++)
+      Control.fromMap({'_c': type, '_i': i, ...properties}, backend),
+  ];
+  await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+      value: backend,
+      child: MaterialApp(
+          home: Scaffold(
+              body: Column(children: [
+        for (final field in fields) ControlWidget(control: field),
+      ])))));
+  await tester.showKeyboard(find.byType(EditableText).at(focusIndex));
+}
+
+/// Whether the [index]-th of the stacked text fields has focus.
+bool _hasFocus(WidgetTester tester, int index) => tester
+    .widget<EditableText>(find.byType(EditableText).at(index))
+    .focusNode
+    .hasFocus;
+
 void main() {
   for (final type in ['TextField', 'CupertinoTextField']) {
     group('$type with shift_enter', () {
@@ -172,6 +197,109 @@ void main() {
                 .text,
             isEmpty);
       });
+    });
+  }
+
+  for (final type in ['TextField', 'CupertinoTextField']) {
+    group('$type with move_focus_on_up_down_keys', () {
+      testWidgets('Down moves focus to the field below', (tester) async {
+        await _pumpStackedFields(tester, type,
+            properties: {'move_focus_on_up_down_keys': true});
+        expect(_hasFocus(tester, 1), isTrue);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+
+        expect(_hasFocus(tester, 2), isTrue);
+        expect(_hasFocus(tester, 1), isFalse);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+      testWidgets('Up moves focus to the field above', (tester) async {
+        await _pumpStackedFields(tester, type,
+            properties: {'move_focus_on_up_down_keys': true});
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pump();
+
+        expect(_hasFocus(tester, 0), isTrue);
+        expect(_hasFocus(tester, 1), isFalse);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+      testWidgets('Focus stays put when the flag is off', (tester) async {
+        await _pumpStackedFields(tester, type);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+
+        expect(_hasFocus(tester, 1), isTrue);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+      testWidgets('ignore_up_down_keys takes precedence', (tester) async {
+        await _pumpStackedFields(tester, type, properties: {
+          'move_focus_on_up_down_keys': true,
+          'ignore_up_down_keys': true,
+        });
+
+        for (final key in [
+          LogicalKeyboardKey.arrowDown,
+          LogicalKeyboardKey.arrowUp
+        ]) {
+          await tester.sendKeyEvent(key);
+          await tester.pump();
+          expect(_hasFocus(tester, 1), isTrue);
+        }
+      }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+      testWidgets('Up and Down stay with the IME while it is composing',
+          (tester) async {
+        await _pumpStackedFields(tester, type,
+            properties: {'move_focus_on_up_down_keys': true});
+        const value = TextEditingValue(
+            text: 'nihao',
+            selection: TextSelection.collapsed(offset: 5),
+            composing: TextRange(start: 0, end: 5));
+        tester.testTextInput.updateEditingValue(value);
+        await tester.pump();
+        final controller = tester
+            .widget<EditableText>(find.byType(EditableText).at(1))
+            .controller;
+
+        for (final key in [
+          LogicalKeyboardKey.arrowDown,
+          LogicalKeyboardKey.arrowUp
+        ]) {
+          expect(await tester.sendKeyDownEvent(key), isFalse);
+          await tester.sendKeyUpEvent(key);
+          await tester.pump();
+          expect(_hasFocus(tester, 1), isTrue);
+          expect(controller.value, value);
+        }
+      }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+      testWidgets('Down moves focus again once composition is committed',
+          (tester) async {
+        await _pumpStackedFields(tester, type,
+            properties: {'move_focus_on_up_down_keys': true});
+        tester.testTextInput.updateEditingValue(const TextEditingValue(
+            text: 'nihao',
+            selection: TextSelection.collapsed(offset: 5),
+            composing: TextRange(start: 0, end: 5)));
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        expect(_hasFocus(tester, 1), isTrue);
+
+        // The IME commits by collapsing the range at the cursor.
+        tester.testTextInput.updateEditingValue(const TextEditingValue(
+            text: 'nihao',
+            selection: TextSelection.collapsed(offset: 5),
+            composing: TextRange.collapsed(5)));
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+
+        expect(_hasFocus(tester, 2), isTrue);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
     });
   }
 

@@ -39,6 +39,7 @@ from flet_web.uploads import build_upload_url
 logger = logging.getLogger(flet_fastapi.__name__)
 transport_log = logging.getLogger("flet_transport")
 
+
 DEFAULT_FLET_SESSION_TIMEOUT = 3600
 DEFAULT_FLET_OAUTH_STATE_TIMEOUT = 600
 

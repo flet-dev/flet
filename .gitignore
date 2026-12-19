@@ -39,3 +39,5 @@ client/devtools_options.yaml
 # Files uploaded while running the file_picker examples, which pass
 # upload_dir="examples" to ft.run() and so write under the example's own folder
 sdk/python/examples/**/examples/
+# except the example apps of the extension projects that the docs build step by step
+!sdk/python/examples/extend/*/examples/

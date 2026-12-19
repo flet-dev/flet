@@ -1,7 +1,8 @@
 from dataclasses import dataclass
-from typing import Optional
+from typing import Annotated, Optional
 
 from flet.controls.adaptive_control import AdaptiveControl
+from flet.controls.base_control import ClientPolicy
 from flet.controls.control_event import ControlEventHandler
 
 
@@ -11,9 +12,13 @@ class DialogControl(AdaptiveControl):
     A base class for dialog controls.
     """
 
-    open: bool = False
+    open: Annotated[bool, ClientPolicy.WRITABLE, ClientPolicy.CLOSE_ONLY] = False
     """
     Set to `True` to display this dialog.
+
+    A client can only close a dialog, so this field accepts only `False` from it. A
+    subclass that redeclares this field marks it :attr:`flet.ClientPolicy.WRITABLE`
+    to keep receiving that.
     """
 
     on_dismiss: Optional[ControlEventHandler["DialogControl"]] = None

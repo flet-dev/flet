@@ -167,6 +167,9 @@ docstring-code-line-length = 80
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+# Without paths, pytest runs only the unit tests, not the integration tests
+# and Cookiecutter templates.
+testpaths = ["packages/*/tests"]
 
 [tool.setuptools.packages.find]
 include = ["packages*"]

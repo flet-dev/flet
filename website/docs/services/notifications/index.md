@@ -54,7 +54,7 @@ action buttons and scheduled notifications, and restore schedules after a reboot
 or an app update, to your app's manifest, with the `POST_NOTIFICATIONS`,
 `VIBRATE` and `RECEIVE_BOOT_COMPLETED` permissions. [`flet build`](../../cli/flet-build.md)
 also enables the core library desugaring the notifications plugin requires,
-through the extension's [build settings](../../extend/user-extensions.md#build-settings).
+through the extension's [build settings](../../extend/build-settings.md).
 
 Some features need permissions only your app can decide to request:
 exact schedules (see [`AndroidScheduleMode`][flet_notifications.AndroidScheduleMode]),

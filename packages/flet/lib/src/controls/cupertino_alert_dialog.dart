@@ -5,9 +5,9 @@ import '../extensions/control.dart';
 import '../models/control.dart';
 import '../utils/animations.dart';
 import '../utils/colors.dart';
-import '../utils/misc.dart';
 import '../utils/numbers.dart';
 import '../widgets/control_inherited_notifier.dart';
+import '../widgets/dialog_route_owner.dart';
 import '../widgets/error.dart';
 import 'base_controls.dart';
 
@@ -22,10 +22,9 @@ class CupertinoAlertDialogControl extends StatefulWidget {
 }
 
 class _CupertinoAlertDialogControlState
-    extends State<CupertinoAlertDialogControl> {
-  // The dialog's own route, tracked so the close path can pop exactly this
-  // route (never whatever is topmost) after the frame.
-  ModalRoute? _dialogRoute;
+    extends State<CupertinoAlertDialogControl> with DialogRouteOwner {
+  @override
+  Control get dialogControl => widget.control;
 
   Widget _createCupertinoAlertDialog() {
     final control = widget.control;
@@ -78,7 +77,7 @@ class _CupertinoAlertDialogControlState
     var open = control.getBool("open", false)!;
     var modal = control.getBool("modal", false)!;
 
-    if (open && (open != lastOpen)) {
+    if (open && !lastOpen && canShowDialog) {
       if (control.get("title") == null &&
           control.get("content") == null &&
           control.children("actions").isEmpty) {
@@ -88,41 +87,24 @@ class _CupertinoAlertDialogControlState
 
       control.updateProperties({"_open": open}, python: false);
 
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!context.mounted) return;
-        showDialog(
-            barrierDismissible: !modal,
-            // Render the barrier in the dialog widget so it updates live.
-            barrierColor: Colors.transparent,
-            useSafeArea: false,
-            useRootNavigator: false,
-            context: context,
-            builder: (context) {
-              _dialogRoute = ModalRoute.of(context);
-              return _createCupertinoAlertDialog();
-            }).then((value) {
-          (_dialogRoute?.completed ?? Future.value()).then((_) {
-            debugPrint("Dismissing CupertinoAlertDialog(${control.id})");
-            _dialogRoute = null;
-            control.updateProperties({"_open": false}, python: false);
-            control.updateProperties({"open": false});
-            control.triggerEvent("dismiss");
-          });
-        });
+      showDialogRoute<dynamic>(
+          (context, builder) => showDialog(
+              barrierDismissible: !modal,
+              // Render the barrier in the dialog widget so it updates live.
+              barrierColor: Colors.transparent,
+              useSafeArea: false,
+              useRootNavigator: false,
+              context: context,
+              builder: builder),
+          (context) => _createCupertinoAlertDialog(), (_) {
+        debugPrint("Dismissing CupertinoAlertDialog(${control.id})");
+        control.updateProperties({"_open": false}, python: false);
+        control.updateProperties({"open": false});
+        control.triggerEvent("dismiss");
       });
     } else if (!open && lastOpen) {
-      // Mark closed now so this branch doesn't re-fire, then close this
-      // dialog's own route after the frame — popping during build throws
-      // "setState() called during build" when the same frame opens another
-      // route/overlay. Targeting `_dialogRoute` avoids racing `View`'s
-      // confirm-pop, which also pops its own route.
       control.updateProperties({"_open": false}, python: false);
-      final route = _dialogRoute;
-      if (route != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          closeModalRoute(route);
-        });
-      }
+      closeDialogRoute();
     }
     return const SizedBox.shrink();
   }

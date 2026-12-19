@@ -52,7 +52,7 @@ full matrix and resolution rules. In short:
 <PythonVersionsWeb />
 
 The matching Pyodide runtime is downloaded into the build output and cached
-under `~/.flet/pyodide/<version>/` on first use. The older `0.27.5` bundle
+under `~/.flet/cache/pyodide/<version>/` on first use. The older `0.27.5` bundle
 that used to ship inside the build template has been removed in favour of
 this versioned per-build download.
 :::
@@ -254,6 +254,9 @@ FLET_WEB_RENDERER="skwasm"
 
 By default, Pyodide, CanvasKit, and fonts are loaded from CDNs to keep the output
 small. Disable CDN loading for offline or air-gapped deployments.
+
+The Rive engine that `Rive` controls need is not affected by this setting: an app
+that uses `flet-rive` always loads it from its own server.
 
 #### Resolution order
 

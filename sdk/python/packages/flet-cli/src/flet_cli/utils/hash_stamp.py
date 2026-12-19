@@ -45,7 +45,7 @@ class HashStamp:
 
         Returns:
             `True` if the current digest does not match the stamp file content;
-            otherwise `False`.
+                otherwise `False`.
         """
 
         hash_file = Path(self._path)

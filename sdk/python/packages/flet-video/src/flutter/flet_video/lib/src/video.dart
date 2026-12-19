@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'utils/tracks.dart';
 import 'utils/video.dart';
 
 class VideoControl extends StatefulWidget {
@@ -24,6 +25,7 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
   StreamSubscription<Playlist>? _playlistSub;
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<Duration>? _durationSub;
+  final _trackSubscriptions = <StreamSubscription>[];
   late Player _player;
   late VideoController _controller;
   bool _initialized = false;
@@ -200,11 +202,9 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
       });
     }
 
-    if (control.hasEventHandler("track_change")) {
-      _playlistSub = _player.stream.playlist.listen((playlist) {
-        control.triggerEvent("track_change", playlist.index);
-      });
-    }
+    _playlistSub = listenToPlaylistIndex(_player, control);
+
+    _trackSubscriptions.addAll(listenToTracks(_player, control));
 
     if (control.hasEventHandler("position_change")) {
       _positionSub = _player.stream.position.listen((position) {
@@ -247,6 +247,10 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
     _durationSub?.cancel();
     _durationSub = null;
 
+    for (final subscription in _trackSubscriptions) {
+      subscription.cancel();
+    }
+    _trackSubscriptions.clear();
     _player.dispose();
     _openFuture = null;
     _initialized = false;
@@ -330,6 +334,22 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
         return _player.state.playing;
       case "is_completed":
         return _player.state.completed;
+      case "get_audio_tracks":
+      case "get_video_tracks":
+      case "get_subtitle_tracks":
+      case "set_audio_track":
+      case "set_video_track":
+      case "set_subtitle_track":
+      case "set_external_audio_track":
+      case "get_subtitle_lines":
+      case "get_audio_devices":
+      case "set_audio_device":
+        final player = _player;
+        await _openFuture;
+        if (!_initialized || player != _player) {
+          return name.startsWith("get_") ? [] : false;
+        }
+        return invokeTrackMethod(player, name, args);
       case "get_duration":
         return _player.state.duration;
       case "get_current_position":
