@@ -39,6 +39,7 @@
 * An app embedded with `FletApp` can't use `WebAuth` on the web, Android or iOS, where the host owns the sign-in callback: `WebAuth.start()`, and `page.login()` when it would use WebAuth, raise `FletUnsupportedPlatformException`. It can ask its host to sign in for it with `page.request_host()`. On desktop it signs in through its own loopback port as before ([#7179](https://github.com/flet-dev/flet/pull/7179)) by @FeodorFitsner.
 * `flet clean --cache` deletes the files Flet downloads as it builds and runs apps (build cache, desktop clients), and `flet clean --sdks` the Flutter SDKs, JDKs and Android SDK Flet installed, with `--unused` to keep what the installed Flet version uses and `--dry-run` to list them with their sizes first. See [`flet clean`](https://flet.dev/docs/cli/flet-clean) ([#7167](https://github.com/flet-dev/flet/pull/7167)) by @ndonkoHenri.
 * Add `extend_body_behind_appbar` and `extend_body_behind_bottom_bar` to `View`, `Page` and `Pagelet`, so the body shows through a translucent app bar, navigation bar or bottom app bar ([#7197](https://github.com/flet-dev/flet/pull/7197)) by @daniel111509.
+* `ResizablePanel.size` in `flet-shadcn-ui` sets a panel's size at any time and is updated when the user drags a divider, and the new `ResizablePanelGroup.on_resize` event reports the sizes after a drag or a double-tap reset ([#7095](https://github.com/flet-dev/flet/issues/7095), [#7196](https://github.com/flet-dev/flet/pull/7196)) by @WillyOwl.
 * Add `move_focus_on_up_down_keys` to `TextField` to move focus to the neighbouring control with Arrow Up and Arrow Down, for D-pad and arrow-key navigation ([#7206](https://github.com/flet-dev/flet/pull/7206)) by @bl1nch.
 
 ### Improvements
@@ -66,6 +67,7 @@
 
 * flet-datatable2 is deprecated: `DataTable2`, `DataColumn2` and `DataRow2` keep working as wrappers that send `ft.DataTable` in scrolling mode, `ft.DataColumn` and `ft.DataRow`, and the package no longer bundles a Flutter extension. `DataTable2.min_width` is `DataTable.min_content_width` and `bottom_margin` is `bottom_padding`. See the [migration guide](https://flet.dev/docs/updates/breaking-changes/v1-2-0/datatable2-merged-into-datatable) ([#7079](https://github.com/flet-dev/flet/issues/7079), [#7155](https://github.com/flet-dev/flet/pull/7155)) by @FeodorFitsner.
 * The layout properties `View` inherited from `LayoutControl`, such as `width`, `left`, `align`, `margin` and the transforms, are deprecated: a view always fills its page, so they never had an effect. `View` keeps `on_size_change` and `size_change_interval` ([#6363](https://github.com/flet-dev/flet/issues/6363), [#7088](https://github.com/flet-dev/flet/pull/7088)) by @ndonkoHenri.
+* `ResizablePanel.default_size` in `flet-shadcn-ui` is deprecated in favor of `size` and will be removed in 1.5.0 ([#7095](https://github.com/flet-dev/flet/issues/7095), [#7196](https://github.com/flet-dev/flet/pull/7196)) by @WillyOwl.
 
 ### Bug fixes
 
@@ -103,6 +105,7 @@
 * Fix `flet build` failing on every later run after a proxy answered the build template download with a web page, and waiting forever when the template download stops receiving data ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 * Fix `FilePicker` failing with `ENTITLEMENT_NOT_FOUND` in macOS apps made with `flet pack`, whose desktop client lost its entitlements when re-signed ([#7169](https://github.com/flet-dev/flet/issues/7169), [#7189](https://github.com/flet-dev/flet/pull/7189)) by @ndonkoHenri.
 * Fix `flet create --template extension` leaving out the project's `.gitignore`, so git picked up `build/` and `*.egg-info` folders; in a folder that already has a `.gitignore`, `flet create` keeps its rules and adds the template's, by @ndonkoHenri.
+* Fix `ResizablePanel` in `flet-shadcn-ui` ignoring a new `content` set after the panel is shown, and the dividers of a `ResizablePanelGroup` not moving while one of its panels is hidden ([#7095](https://github.com/flet-dev/flet/issues/7095), [#7196](https://github.com/flet-dev/flet/pull/7196)) by @WillyOwl.
 * Fix `flet.testing` leaving the socket used to pick a free port and the remote tester's `StreamWriter` open, so tests run with `filterwarnings = ["error"]` failed with `ResourceWarning` ([#7215](https://github.com/flet-dev/flet/issues/7215), [#7218](https://github.com/flet-dev/flet/pull/7218)) by @lumpenop.
 * Fix `WebView` opening videos and camera previews marked `playsinline` fullscreen on iOS instead of playing them within the page ([#7143](https://github.com/flet-dev/flet/issues/7143), [#7208](https://github.com/flet-dev/flet/pull/7208)) by @theAbdoSabbagh.
 
