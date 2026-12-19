@@ -11,6 +11,22 @@ Docs live in `website/docs/`. Docusaurus renders them as the website.
 
 Use **Google style** docstrings with sections: `Args:`, `Returns:`, `Raises:`, `Note:`, `Example:`, `Warning:`.
 
+In `Args:`, `Returns:`, `Yields:` and `Raises:`, indent every line after an entry's first by 4 more
+spaces. The docs parser drops a line that isn't indented in `Args:` and `Raises:`, and the website
+shows it as a separate return value in `Returns:`:
+
+```python
+"""
+Args:
+    url: The URL to open, which must be absolute and use a scheme
+        that an installed app handles.
+
+Returns:
+    `True` if an app opened the URL, or `False` if none is installed
+        for its scheme.
+"""
+```
+
 ## Cross-references
 
 ### reST roles

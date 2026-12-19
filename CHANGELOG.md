@@ -40,6 +40,7 @@
 * `flet clean --cache` deletes the files Flet downloads as it builds and runs apps (build cache, desktop clients), and `flet clean --sdks` the Flutter SDKs, JDKs and Android SDK Flet installed, with `--unused` to keep what the installed Flet version uses and `--dry-run` to list them with their sizes first. See [`flet clean`](https://flet.dev/docs/cli/flet-clean) ([#7167](https://github.com/flet-dev/flet/pull/7167)) by @ndonkoHenri.
 * Add `extend_body_behind_appbar` and `extend_body_behind_bottom_bar` to `View`, `Page` and `Pagelet`, so the body shows through a translucent app bar, navigation bar or bottom app bar ([#7197](https://github.com/flet-dev/flet/pull/7197)) by @daniel111509.
 * `Video` in flet-video can list and switch audio, video and subtitle tracks, load an external audio track and pick the audio output, and reports changes with `on_media_tracks_change`, `on_subtitle_change` and `on_audio_devices_change`; tracks and outputs aren't available on web ([#7219](https://github.com/flet-dev/flet/issues/7219), [#7220](https://github.com/flet-dev/flet/pull/7220), [#7222](https://github.com/flet-dev/flet/pull/7222)) by @Moeary.
+* Add `move_focus_on_up_down_keys` to `TextField` to move focus to the neighbouring control with Arrow Up and Arrow Down, for D-pad and arrow-key navigation ([#7206](https://github.com/flet-dev/flet/pull/7206)) by @bl1nch.
 
 ### Improvements
 
@@ -71,6 +72,7 @@
 ### Bug fixes
 
 * Fix the Windows desktop client, and Windows apps built with `flet-notifications`, failing to start with "icu.dll was not found" on Windows 10 1709 to 1809, Windows Server 2019 and Windows 10 LTSC 2019 ([#7193](https://github.com/flet-dev/flet/issues/7193)) by @ndonkoHenri.
+* Fix Back leaving an app on its loading screen when two views on the stack have the same `route`, as when a tab root's component also serves a child route: popping the top view hid every view with its route, and the view the app showed next stayed hidden. Now only the popped view is hidden, and `ViewPopEvent.view` is the top-most view with the route ([#7221](https://github.com/flet-dev/flet/pull/7221)) by @FeodorFitsner.
 * Fix a `Rive` control on the web downloading the Rive engine (`rive_native.js` and `rive_native.wasm`) from cdn.jsdelivr.net, including with `no_cdn=True`: web apps run with `flet run --web`, FastAPI or `flet publish`, and apps built with `flet build web`, now always load it from the app's own server ([#7071](https://github.com/flet-dev/flet/issues/7071)) by @WillyOwl.
 * Fix `ft.run()` serving the app in a browser instead of opening the desktop window in a Linux Wayland session without XWayland, where only `WAYLAND_DISPLAY` is set ([#7175](https://github.com/flet-dev/flet/pull/7175)) by @ndonkoHenri.
 * Fix an open dialog staying on screen, and no longer closing, when its control is hidden, removed or moved to another view; `AlertDialog`, `CupertinoAlertDialog`, `BottomSheet`, `CupertinoBottomSheet`, `DatePicker`, `TimePicker` and `DateRangePicker` remove their popup with the control and show it again when an open control comes back ([#7158](https://github.com/flet-dev/flet/pull/7158)) by @ndonkoHenri.
@@ -95,18 +97,24 @@
 * Fix a component that returns a `TextField` or `CupertinoTextField` with `value=None` as its root control failing with "Frozen controls cannot be updated" when it re-renders after the user has typed, which stopped all further component updates ([#7149](https://github.com/flet-dev/flet/pull/7149)) by @FeodorFitsner.
 * Fix `flet clean` deleting a `build` directory that wasn't created by Flet; use `--force` to delete one anyway ([#6856](https://github.com/flet-dev/flet/issues/6856), [#7167](https://github.com/flet-dev/flet/pull/7167)) by @ndonkoHenri.
 * flet-color-pickers: `ColorPicker` and `SlidePicker` now update `color` in Python when the user picks a color, like the other pickers do. `ColorPicker` sent it under another name and `SlidePicker` didn't send it, so `color` kept its initial value ([#7163](https://github.com/flet-dev/flet/pull/7163)) by @joaoaracheski.
+* Fix a `Chip` without `on_click`, `on_select` or `on_delete` looking disabled ([#7201](https://github.com/flet-dev/flet/pull/7201)) by @ndonkoHenri.
+* Fix `Dropdown.hover_color` having no effect ([#7201](https://github.com/flet-dev/flet/pull/7201)) by @ndonkoHenri.
 * Restore `page.login()`'s fire-and-forget behavior: it returns after opening sign-in and reports the result through `page.on_login`. A newer login, logout or page close discards stale work; custom `Authorization` classes using the pre-1.2 method signatures remain compatible, and remote-Python desktop clients avoid binding loopback on the wrong machine ([#7133](https://github.com/flet-dev/flet/pull/7133)) by @gopalparashar421.
 * Fix `flet build` waiting forever, without showing a prompt, when a command it runs asks for input, and using a full CPU core while a command it streams keeps running after closing its output ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 * Fix the Windows console staying in the UTF-8 code page after `flet build` is interrupted ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 * Fix `flet build` failing on every later run after a proxy answered the build template download with a web page, and waiting forever when the template download stops receiving data ([#7178](https://github.com/flet-dev/flet/pull/7178)) by @ndonkoHenri.
 * Fix `FilePicker` failing with `ENTITLEMENT_NOT_FOUND` in macOS apps made with `flet pack`, whose desktop client lost its entitlements when re-signed ([#7169](https://github.com/flet-dev/flet/issues/7169), [#7189](https://github.com/flet-dev/flet/pull/7189)) by @ndonkoHenri.
 * Fix `flet create --template extension` leaving out the project's `.gitignore`, so git picked up `build/` and `*.egg-info` folders; in a folder that already has a `.gitignore`, `flet create` keeps its rules and adds the template's, by @ndonkoHenri.
+* Fix `flet.testing` leaving the socket used to pick a free port and the remote tester's `StreamWriter` open, so tests run with `filterwarnings = ["error"]` failed with `ResourceWarning` ([#7215](https://github.com/flet-dev/flet/issues/7215), [#7218](https://github.com/flet-dev/flet/pull/7218)) by @lumpenop.
+* Fix `WebView` opening videos and camera previews marked `playsinline` fullscreen on iOS instead of playing them within the page ([#7143](https://github.com/flet-dev/flet/issues/7143), [#7208](https://github.com/flet-dev/flet/pull/7208)) by @theAbdoSabbagh.
 
 ### Documentation
 
 * Add a [Linux system libraries](https://flet.dev/docs/reference/linux-system-libraries) page listing the packages each extension needs to build and run on Linux, and the ones the full desktop client needs on each distribution ([#6530](https://github.com/flet-dev/flet/issues/6530), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.
 * Rewrite the [Create an extension](https://flet.dev/docs/extend/user-extensions) tutorial around a new example, a travel picker that wraps `flutter_card_swiper`, with properties, an event and methods, by @ndonkoHenri.
 * Add an installer package (`.pkg`) option to [Distributing](https://flet.dev/docs/publish/macos#distributing) a macOS app: build, sign, notarize and check a package that installs the app into Applications ([#7192](https://github.com/flet-dev/flet/pull/7192)) by @ndonkoHenri.
+* Add a [Snap Store](https://flet.dev/docs/publish/linux/snap-store) guide for Linux apps: create, test and publish a snap, with the settings that `flet-audio`, `flet-secure-storage`, `flet-video` and `flet-webview` need ([#7213](https://github.com/flet-dev/flet/pull/7213)) by @ndonkoHenri.
+* List what [`SecureStorage`](https://flet.dev/docs/services/securestorage#requirements) needs on each platform, such as the keychain setting for macOS apps without a provisioning profile and the permission for biometrics on Android ([#7213](https://github.com/flet-dev/flet/pull/7213)) by @ndonkoHenri.
 
 ## 1.1.4
 
