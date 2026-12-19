@@ -513,9 +513,9 @@ def _split_chain_into_view_levels(
 
     Returns:
         A tuple of (layouts, view_entries) where:
-        - layouts: pathless routes with components that wrap every View
-        - view_entries: path-bearing routes, each becoming its own View.
-          Each entry is `(match, accumulated_path)`.
+            - layouts: pathless routes with components that wrap every View
+            - view_entries: path-bearing routes, each becoming its own View.
+              Each entry is `(match, accumulated_path)`.
     """
     layouts: list[_RouteMatch] = []
     view_entries: list[tuple[_RouteMatch, str]] = []

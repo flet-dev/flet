@@ -14,7 +14,7 @@ def get_bool_env_var(name: str):
 
     Returns:
         `True` when the variable value is `true`, `1`, or `yes` (case-insensitive);
-        `False` for any other defined value; `None` when the variable is not set.
+            `False` for any other defined value; `None` when the variable is not set.
     """
     v = os.getenv(name)
     return v.lower() in ["true", "1", "yes"] if v is not None else None
@@ -29,7 +29,7 @@ def is_asyncio():
 
     Returns:
         `True` when an asyncio task is active or when running on Pyodide, otherwise
-        `False`.
+            `False`.
     """
     try:
         return asyncio.current_task() is not None or sys.platform == "emscripten"

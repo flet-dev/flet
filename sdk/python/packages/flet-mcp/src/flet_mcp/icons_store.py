@@ -86,7 +86,7 @@ class IconStore:
 
         Returns:
             List of qualified icon names like "Icons.ARROW_BACK",
-            "CupertinoIcons.BACK" or "LucideIcons.ARROW_LEFT".
+                "CupertinoIcons.BACK" or "LucideIcons.ARROW_LEFT".
         """
         query_tokens = [t for t in query.lower().split() if t]
         if not query_tokens:
