@@ -2,30 +2,39 @@
 Type definitions and configuration objects for flet-video.
 """
 
-from dataclasses import field
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional, Union
+from typing import TYPE_CHECKING, Optional, Union
 
 import flet as ft
+
+if TYPE_CHECKING:
+    from flet_video.video import Video  # noqa
 
 __all__ = [
     "AdaptiveVideoControls",
     "MaterialDesktopVideoControls",
     "MaterialVideoControls",
     "PlaylistMode",
+    "VideoAudioDevice",
+    "VideoAudioDevicesChangeEvent",
     "VideoBarItem",
     "VideoConfiguration",
     "VideoControls",
     "VideoControlsMode",
     "VideoFullscreenButton",
     "VideoMedia",
+    "VideoMediaTracksChangeEvent",
     "VideoPlayOrPauseButton",
+    "VideoPlaylistIndexChangeEvent",
     "VideoPositionIndicator",
     "VideoSkipNextButton",
     "VideoSkipPreviousButton",
     "VideoSpacer",
+    "VideoSubtitleChangeEvent",
     "VideoSubtitleConfiguration",
     "VideoSubtitleTrack",
+    "VideoTrackInfo",
     "VideoVolumeButton",
 ]
 
@@ -1031,3 +1040,124 @@ class VideoSubtitleConfiguration:
     """
     Whether the subtitles should be visible or not.
     """
+
+
+@dataclass
+class VideoAudioDevice:
+    """
+    An audio output available to the player.
+
+    Returned by :meth:`flet_video.Video.get_audio_devices` and delivered by
+    :attr:`flet_video.Video.on_audio_devices_change`. Changing its fields has no
+    effect: select an output with :meth:`flet_video.Video.set_audio_device`.
+    """
+
+    name: str
+    """Device name to pass to :meth:`flet_video.Video.set_audio_device`."""
+
+    description: str
+    """Player-provided description of the output."""
+
+    selected: bool
+    """Whether the player uses this output. Exactly one output is selected."""
+
+
+@dataclass
+class VideoTrackInfo:
+    """
+    An audio, video or subtitle track of the current playlist item, as the player
+    reported it.
+
+    Returned by :meth:`flet_video.Video.get_audio_tracks` and the other `get_*_tracks`
+    methods, and delivered by :attr:`flet_video.Video.on_media_tracks_change`.
+    Changing its fields has no effect: select a track by its :attr:`id` with
+    :meth:`flet_video.Video.set_audio_track` and the other `set_*_track` methods.
+    """
+
+    id: str
+    """Player identifier scoped to the current media item."""
+
+    title: Optional[str]
+    """Track title, if available."""
+
+    language: Optional[str]
+    """Language code, if available."""
+
+    selected: bool
+    """
+    Whether the player plays this track. At most one track of each kind is
+    selected.
+
+    While an item is loading, the player may not have picked its tracks yet, and
+    no track is selected. Ask again with :meth:`flet_video.Video.get_audio_tracks`
+    and the other methods to get the tracks it picked.
+    """
+
+    codec: Optional[str] = None
+    """Codec name, if reported by the player."""
+
+    is_default: Optional[bool] = None
+    """Whether the media marks this track as a default."""
+
+    channels: Optional[int] = None
+    """Audio channel count, when available."""
+
+    width: Optional[int] = None
+    """Video width in pixels, when available."""
+
+    height: Optional[int] = None
+    """Video height in pixels, when available."""
+
+
+@dataclass
+class VideoPlaylistIndexChangeEvent(ft.Event["Video"]):
+    """
+    The playlist item that started playing.
+
+    Delivered by :attr:`flet_video.Video.on_playlist_index_change`.
+    """
+
+    index: int
+    """The index of the item in :attr:`flet_video.Video.playlist`."""
+
+
+@dataclass
+class VideoMediaTracksChangeEvent(ft.Event["Video"]):
+    """
+    The tracks of the current item, after they or the selection changed.
+
+    Delivered by :attr:`flet_video.Video.on_media_tracks_change`.
+    """
+
+    audio: list[VideoTrackInfo]
+    """The audio tracks, in the player's order."""
+
+    video: list[VideoTrackInfo]
+    """The video tracks, in the player's order."""
+
+    subtitle: list[VideoTrackInfo]
+    """The subtitle tracks, in the player's order."""
+
+
+@dataclass
+class VideoSubtitleChangeEvent(ft.Event["Video"]):
+    """
+    The subtitle on screen, after it changed.
+
+    Delivered by :attr:`flet_video.Video.on_subtitle_change`.
+    """
+
+    lines: list[str]
+    """The lines of the subtitle, without empty ones. Empty when none is shown."""
+
+
+@dataclass
+class VideoAudioDevicesChangeEvent(ft.Event["Video"]):
+    """
+    The audio outputs, after one was added, removed or selected.
+
+    Delivered by :attr:`flet_video.Video.on_audio_devices_change`.
+    """
+
+    devices: list[VideoAudioDevice]
+    """The audio outputs available to the player, in the player's order."""

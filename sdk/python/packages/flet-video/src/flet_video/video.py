@@ -6,15 +6,22 @@ from dataclasses import field
 from typing import Annotated, Optional, Union
 
 import flet as ft
+from flet.utils.validation import V
 from flet_video.types import (
     AdaptiveVideoControls,
     PlaylistMode,
+    VideoAudioDevice,
+    VideoAudioDevicesChangeEvent,
     VideoConfiguration,
     VideoControls,
     VideoControlsMode,
     VideoMedia,
+    VideoMediaTracksChangeEvent,
+    VideoPlaylistIndexChangeEvent,
+    VideoSubtitleChangeEvent,
     VideoSubtitleConfiguration,
     VideoSubtitleTrack,
+    VideoTrackInfo,
 )
 
 __all__ = ["Video"]
@@ -195,12 +202,21 @@ class Video(ft.LayoutControl):
     on_complete: Optional[ft.ControlEventHandler["Video"]] = None
     """Fires when a video player completes."""
 
-    on_track_change: Optional[ft.ControlEventHandler["Video"]] = None
+    on_track_change: Annotated[
+        Optional[ft.ControlEventHandler["Video"]],
+        V.deprecated(
+            "on_playlist_index_change",
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="Use on_playlist_index_change instead.",
+            docs_reason="Use :attr:`on_playlist_index_change` instead.",
+        ),
+    ] = None
     """
-    Fires when a video track changes.
+    Fires when the current playlist item changes.
 
     Event handler argument's :attr:`~flet.Event.data` property contains
-    the index of the new track.
+    the new playlist index.
     """
 
     on_position_change: Optional[ft.ControlEventHandler["Video"]] = None
@@ -217,6 +233,45 @@ class Video(ft.LayoutControl):
 
     Event handler argument's :attr:`~flet.Event.data` property contains
     the current duration as a :class:`flet.Duration`.
+    """
+
+    on_playlist_index_change: Optional[
+        ft.EventHandler[VideoPlaylistIndexChangeEvent]
+    ] = field(default=None, kw_only=True)
+    """
+    Fires when another item of :attr:`playlist` starts playing.
+
+    Selecting an audio, video or subtitle track doesn't fire this event:
+    :attr:`on_media_tracks_change` does.
+    """
+
+    on_media_tracks_change: Optional[ft.EventHandler[VideoMediaTracksChangeEvent]] = (
+        field(default=None, kw_only=True)
+    )
+    """
+    Fires when the audio, video or subtitle tracks of the current item change, or
+    which of them is selected.
+
+    The event lists every track, as :meth:`get_audio_tracks`,
+    :meth:`get_video_tracks` and :meth:`get_subtitle_tracks` do.
+
+    Note:
+        Not supported on web.
+    """
+
+    on_subtitle_change: Optional[ft.EventHandler[VideoSubtitleChangeEvent]] = field(
+        default=None, kw_only=True
+    )
+    """Fires when the subtitle on screen changes."""
+
+    on_audio_devices_change: Optional[ft.EventHandler[VideoAudioDevicesChangeEvent]] = (
+        field(default=None, kw_only=True)
+    )
+    """
+    Fires when an audio output is added or removed, or another one is selected.
+
+    Note:
+        Not supported on web.
     """
 
     def before_update(self):
@@ -280,6 +335,8 @@ class Video(ft.LayoutControl):
 
     async def is_playing(self) -> bool:
         """
+        Checks whether the video player is playing.
+
         Returns:
             `True` if the video player is currently playing, `False` otherwise.
         """
@@ -287,14 +344,167 @@ class Video(ft.LayoutControl):
 
     async def is_completed(self) -> bool:
         """
+        Checks whether the video player has reached the end of the current media.
+
         Returns:
-            `True` if video player has reached the end of
-                the currently playing media, `False` otherwise.
+            `True` if the video player has reached the end of the currently
+                playing media, `False` otherwise.
         """
         return await self._invoke_method("is_completed")
 
+    async def get_audio_tracks(self) -> list[VideoTrackInfo]:
+        """
+        Lists the audio tracks of the current playlist item.
+
+        Returns:
+            The tracks, in the order the player lists them. Empty until the player
+                has read them: :attr:`on_media_tracks_change` fires then.
+
+        Note:
+            Not supported on web, where it returns an empty list.
+        """
+        tracks = await self._invoke_method("get_audio_tracks")
+        return [VideoTrackInfo(**track) for track in tracks]
+
+    async def set_audio_track(self, track_id: str) -> bool:
+        """
+        Selects an audio track without changing the playlist item.
+
+        Args:
+            track_id: An ID from :meth:`get_audio_tracks`.
+                Query again after changing the playlist item.
+
+        Returns:
+            `True` if the player was asked to switch, `False` if no audio track
+                has this ID. The switch completes after the method returns.
+
+        Note:
+            Not supported on web, where it returns `False`.
+        """
+        return await self._invoke_method("set_audio_track", {"track_id": track_id})
+
+    async def get_video_tracks(self) -> list[VideoTrackInfo]:
+        """
+        Lists the video tracks of the current playlist item.
+
+        Returns:
+            The tracks, in the order the player lists them. Empty until the player
+                has read them: :attr:`on_media_tracks_change` fires then.
+
+        Note:
+            Not supported on web, where it returns an empty list.
+        """
+        tracks = await self._invoke_method("get_video_tracks")
+        return [VideoTrackInfo(**track) for track in tracks]
+
+    async def set_video_track(self, track_id: str) -> bool:
+        """
+        Selects a video track without changing the playlist item.
+
+        Args:
+            track_id: An ID from :meth:`get_video_tracks`.
+                Query again after changing the playlist item.
+
+        Returns:
+            `True` if the player was asked to switch, `False` if no video track
+                has this ID. The switch completes after the method returns.
+
+        Note:
+            Not supported on web, where it returns `False`.
+        """
+        return await self._invoke_method("set_video_track", {"track_id": track_id})
+
+    async def get_subtitle_tracks(self) -> list[VideoTrackInfo]:
+        """
+        Lists the subtitle tracks of the current playlist item.
+
+        Returns:
+            The tracks, in the order the player lists them. Empty until the player
+                has read them: :attr:`on_media_tracks_change` fires then.
+
+        Note:
+            Not supported on web, where it returns an empty list.
+        """
+        tracks = await self._invoke_method("get_subtitle_tracks")
+        return [VideoTrackInfo(**track) for track in tracks]
+
+    async def set_subtitle_track(self, track_id: Optional[str]) -> bool:
+        """
+        Selects a subtitle track without changing the playlist item.
+
+        Args:
+            track_id: An ID from :meth:`get_subtitle_tracks`.
+                Pass `None` to disable subtitles.
+                Query again after changing the playlist item.
+
+        Returns:
+            `True` if the player was asked to switch, `False` if no subtitle track
+                has this ID. The switch completes after the method returns.
+
+        Note:
+            Not supported on web, where it returns `False`.
+        """
+        return await self._invoke_method("set_subtitle_track", {"track_id": track_id})
+
+    async def set_external_audio_track(self, uri: str) -> bool:
+        """
+        Requests an external audio track for the current media item.
+
+        Args:
+            uri: URL or absolute local file path accessible to the client.
+
+        Returns:
+            `True` if the player was asked to load it, `False` if `uri` is empty.
+                If it can't be loaded, :attr:`on_error` fires.
+
+        Note:
+            Not supported on web, where it returns `False`.
+        """
+        return await self._invoke_method("set_external_audio_track", {"uri": uri})
+
+    async def get_subtitle_lines(self) -> list[str]:
+        """
+        Gets the subtitle on screen.
+
+        Returns:
+            The lines of the subtitle, without empty ones. Empty when no subtitle
+                is shown.
+        """
+        return await self._invoke_method("get_subtitle_lines")
+
+    async def get_audio_devices(self) -> list[VideoAudioDevice]:
+        """
+        Lists the audio outputs available to the player.
+
+        Returns:
+            The audio outputs, in the order the player lists them.
+
+        Note:
+            Not supported on web, where it returns an empty list.
+        """
+        devices = await self._invoke_method("get_audio_devices")
+        return [VideoAudioDevice(**device) for device in devices]
+
+    async def set_audio_device(self, name: str) -> bool:
+        """
+        Selects the audio output of the player.
+
+        Args:
+            name: The name of an output from :meth:`get_audio_devices`.
+
+        Returns:
+            `True` if the player was asked to switch, `False` if no output has
+                this name.
+
+        Note:
+            Not supported on web, where it returns `False`.
+        """
+        return await self._invoke_method("set_audio_device", {"name": name})
+
     async def get_duration(self) -> ft.Duration:
         """
+        Gets the duration of the current media.
+
         Returns:
             The duration of the currently playing media.
         """
@@ -302,6 +512,8 @@ class Video(ft.LayoutControl):
 
     async def get_current_position(self) -> ft.Duration:
         """
+        Gets the playback position in the current media.
+
         Returns:
             The current position of the currently playing media.
         """
