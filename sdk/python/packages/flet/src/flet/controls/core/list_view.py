@@ -54,40 +54,61 @@ class ListView(LayoutControl, ScrollableControl, AdaptiveControl):
 
     spacing: Number = 0
     """
-    The height of divider between the :attr:`controls`.
+    The space between the :attr:`controls`: a height, or a width when
+    :attr:`horizontal` is `True`.
+
+    A divider is drawn in it when :attr:`divider_thickness` is greater than `0`.
+
+    Note:
+        When this is greater than `0`, :attr:`item_extent`, :attr:`prototype_item`
+        and :attr:`first_item_prototype` have no effect.
     """
 
     item_extent: Optional[Number] = None
     """
-    A fixed height or width (when :attr:`horizontal` is `True`) of an item to optimize \
-    rendering.
+    The height of every item, or its width when :attr:`horizontal` is `True`.
+
+    The list can then place items without laying them out first, which makes long
+    lists and jumps to distant items faster.
 
     Note:
-        This property has effect only when :attr:`build_controls_on_demand`
-        is `True` or :attr:`spacing` is `0`.
+        This property has no effect when :attr:`spacing` is greater than `0`. It
+        takes precedence over :attr:`prototype_item` and
+        :attr:`first_item_prototype`.
     """
 
     first_item_prototype: bool = False
     """
-    Whether the dimensions of the first item should be used as a "prototype" for all \
-    other items.
+    Whether every item takes the height, or the width when :attr:`horizontal` is
+    `True`, of the first of the :attr:`controls`.
 
-    If `True`, their `height` or `width` will be the same as the first item.
+    Note:
+        This property has no effect when :attr:`spacing` is greater than `0`, or
+        when :attr:`item_extent` or :attr:`prototype_item` is set.
     """
 
     prototype_item: Optional[Control] = None
     """
-    A control to be used as a "prototype" for all items, i.e. their `height` or \
-    `width` will be the same as the `prototype_item`.
+    A control whose height, or width when :attr:`horizontal` is `True`, every item
+    takes.
+
+    It is laid out to measure that size, but not shown. Like :attr:`item_extent`,
+    it lets the list place items without laying them out first, with a size that
+    follows the control's content, such as its font, instead of a fixed number.
 
     Note:
-        This property has effect only when :attr:`build_controls_on_demand`
-        is `True` or :attr:`spacing` is `0`.
+        This property has no effect when :attr:`spacing` is greater than `0`, or
+        when :attr:`item_extent` is set. It takes precedence over
+        :attr:`first_item_prototype`.
     """
 
     divider_thickness: Number = 0
     """
-    If greater than `0` then `Divider` is used as a spacing between list view items.
+    The thickness of a divider drawn in the :attr:`spacing` between the
+    :attr:`controls`.
+
+    Note:
+        This property has no effect when :attr:`spacing` is `0`.
     """
 
     padding: Optional[PaddingValue] = None

@@ -100,6 +100,7 @@ docs:
         "CupertinoBottomSheet: a picker needs a height": updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height.md
         "DataTable2 is now DataTable with scroll": updates/breaking-changes/v1-2-0/datatable2-merged-into-datatable.md
         "Extensions: properties sent from Dart must be declared": updates/breaking-changes/v1-2-0/client-writable-properties.md
+        "ReorderableListView: semantic_child_count is removed": updates/breaking-changes/v1-2-0/reorderable-list-view-semantic-child-count.md
         "ResizablePanel: default_size is deprecated": updates/breaking-changes/v1-2-0/resizable-panel-default-size.md
         "SegmentedButton: selected property is a set": updates/breaking-changes/v1-2-0/segmented-button-selected-set.md
         "Video: on_track_change is now on_playlist_index_change": updates/breaking-changes/v1-2-0/video-on-track-change.md
