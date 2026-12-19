@@ -24,7 +24,7 @@ see [`flet pack`](using-pyinstaller.md).
 
 Use the following matrix to determine on which OS `flet build` can be run in order to target each platform:
 
-| Run on | [apk/aab](./android.md) | [ipa/ios-simulator](./ios.md) | [macos](./macos.md) | [linux](./linux.md) | [windows](./windows.md) | [web](./web/index.md) |
+| Run on | [apk/aab](./android.md) | [ipa/ios-simulator](./ios.md) | [macos](./macos.md) | [linux](./linux/index.md) | [windows](./windows.md) | [web](./web/index.md) |
 |--------|---------|-------------------|-------|-------|---------|-----|
 | macOS  | ✅      | ✅                | ✅    |       |         | ✅  |
 | Windows| ✅      |                   |       | ✅ (WSL) | ✅   | ✅  |
@@ -264,7 +264,7 @@ For list and table settings (such as `app.exclude`, `app.include`, `source_packa
 
 ```toml
 [tool.flet]
-source_packages = ["numpy"]
+source_packages = ["docopt"]
 
 [tool.flet.ios]
 source_packages = []    # no source builds on iOS
@@ -477,7 +477,7 @@ artifact = "My Awesome App"
 
 :::note[Platform support]
 [Android](android.md), [iOS](ios.md),
-[macOS](macos.md), and [Linux](linux.md) only.
+[macOS](macos.md), and [Linux](linux/index.md) only.
 :::
 
 The organization name in reverse domain name notation, typically in the form
@@ -513,7 +513,7 @@ org = "com.mycompany"
 
 :::note[Platform support]
 [Android](android.md), [iOS](ios.md),
-[macOS](macos.md), and [Linux](linux.md) only.
+[macOS](macos.md), and [Linux](linux/index.md) only.
 :::
 
 The bundle ID for the application, typically in the form `"com.mycompany.my_app"`.
@@ -548,13 +548,13 @@ bundle_id = "com.mycompany.my_app"
 ### Description
 
 :::note[Platform support]
-[Web](web/static-website/index.md#flet-build-web) and [Linux](linux.md) only.
+[Web](web/static-website/index.md#flet-build-web) and [Linux](linux/index.md) only.
 :::
 
 A short description of the application. On web builds it becomes the
 `<meta name="description">` tag and the PWA manifest's `description`; on Linux
 it becomes the [`Comment`](https://specifications.freedesktop.org/desktop-entry/latest/recognized-keys.html#key-comment) of the generated
-[desktop entry](linux.md#app-icon), shown as a tooltip in application menus. Other platforms have no equivalent
+[desktop entry](linux/index.md#app-icon), shown as a tooltip in application menus. Other platforms have no equivalent
 field and ignore it.
 
 #### Resolution order
@@ -819,6 +819,17 @@ target platform or an all-platform wheel (`*-py3-none-any.whl`), but instead pro
 
 For more information on pure vs non-pure Python packages, see our
 [blog post](https://flet.dev/blog/flet-packaging-update#pure-python-packages) on the topic.
+
+:::warning[Pure-Python packages only]
+A source package is built for your computer, not for the target platform. If it contains native
+code (C, C++ or Rust), the build fails, or the compiled code can't load in your app. This includes
+packages where the native code is an optional speedup.
+
+Such a package needs a wheel built for the target platform: see the
+[packages available for Android and iOS](../reference/binary-packages-android-ios.md), or
+[the options for web](web/static-website/index.md#sdist-only-dependencies). Don't list it in
+`source_packages`, which builds it from source even when that wheel exists.
+:::
 
 On desktop targets, source installs are already allowed, so this setting is mainly useful for
 [Android](android.md), [iOS](ios.md), and [Web](web/static-website/index.md#flet-build-web)
@@ -1355,7 +1366,7 @@ mapped onto the built-in `flet` boot screen — but you should migrate to
 ### Hidden app window on startup
 
 :::note[Platform support]
-[Windows](windows.md), [macOS](macos.md), and [Linux](linux.md) only.
+[Windows](windows.md), [macOS](macos.md), and [Linux](linux/index.md) only.
 :::
 
 A Flet desktop app (Windows, macOS, or Linux) can start with its window hidden.
@@ -1386,7 +1397,7 @@ hide_window_on_start = true
 ### Renderer
 
 :::note[Platform support]
-[macOS](macos.md), [Windows](windows.md), [Linux](linux.md) and [Android](android.md).
+[macOS](macos.md), [Windows](windows.md), [Linux](linux/index.md) and [Android](android.md).
 iOS apps always render with Impeller, and web apps with Skia.
 :::
 

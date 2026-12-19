@@ -259,7 +259,7 @@ class Session:
 
         Returns:
             Active `Connection` instance. It may be `None` after
-            :meth:`disconnect` until a reconnect occurs.
+                :meth:`disconnect` until a reconnect occurs.
         """
         return self.__conn
 

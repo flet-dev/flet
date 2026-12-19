@@ -22,6 +22,7 @@ from flet.controls.types import (
     MouseCursor,
     Number,
     TextAlign,
+    VerticalAlignment,
 )
 from flet.utils.validation import V
 
@@ -488,6 +489,10 @@ class TextField(FormFieldControl, AdaptiveControl):
     multiline: bool = False
     """
     Whether this field can contain multiple lines of text.
+
+    The field grows with its lines of text, within :attr:`min_lines` and
+    :attr:`max_lines`. To make it fill the height of its parent instead, set
+    :attr:`fit_parent_size` to `True`.
     """
 
     min_lines: Annotated[
@@ -527,6 +532,30 @@ class TextField(FormFieldControl, AdaptiveControl):
         ValueError: If it is not strictly greater than `0`.
         ValueError: If it is not greater than or equal to :attr:`min_lines` when
             both are set.
+    """
+
+    fit_parent_size: bool = field(default=False, kw_only=True)
+    """
+    Whether the field should expand to fill the height of its parent.
+
+    Use it to make a :attr:`multiline` field as tall as the space it is given: by
+    :attr:`~flet.Control.expand` inside a :class:`~flet.Column`, by its own
+    :attr:`~flet.LayoutControl.height`, or by a parent with a bounded height. Without
+    it, `height` and `expand` size the control, but the field itself stays as tall as
+    its lines of text.
+
+    Note:
+        - The parent must bound the field's height. For example, in a
+          :class:`~flet.Column` without `expand` or `height`, the height is unbounded
+          and the field can't be laid out.
+        - :attr:`min_lines` and :attr:`max_lines` are ignored for layout while this
+          is `True`, but their values must still be valid.
+
+    Tip:
+        With the default outlined border, the text and the label are centered
+        vertically. To keep them at the top, set :attr:`text_vertical_align` to
+        :attr:`flet.VerticalAlignment.START` and
+        :attr:`~flet.FormFieldControl.align_label_with_hint` to `True`.
     """
 
     max_length: Annotated[
@@ -587,6 +616,23 @@ class TextField(FormFieldControl, AdaptiveControl):
     How the text should be aligned horizontally.
 
     Defaults to :attr:`flet.TextAlign.LEFT`.
+    """
+
+    text_vertical_align: Optional[Union[VerticalAlignment, Number]] = field(
+        default=None, kw_only=True
+    )
+    """
+    How the text should be aligned vertically.
+
+    Either a :class:`~flet.VerticalAlignment` or a number from `-1.0` (top) to `1.0`
+    (bottom).
+
+    If `None`, the text is centered with an outlined border, unless
+    :attr:`~flet.FormFieldControl.collapsed` is `True`, and at the top otherwise.
+    An :attr:`~flet.AdaptiveControl.adaptive` text field on iOS and macOS is
+    rendered as a :class:`~flet.CupertinoTextField`, with the default described in
+    :attr:`flet.CupertinoTextField.text_vertical_align`; its text
+    :attr:`~flet.FormFieldControl.label` counts as a placeholder there.
     """
 
     autofocus: bool = False
@@ -871,6 +917,14 @@ class TextField(FormFieldControl, AdaptiveControl):
 
     If not set, a single-line field uses :attr:`~flet.TextInputAction.DONE` and a
     :attr:`multiline` field uses :attr:`~flet.TextInputAction.NEWLINE`.
+    """
+
+    move_focus_on_up_down_keys: bool = field(default=False, kw_only=True)
+    """
+    Whether to move focus to the nearest focusable control above or below
+    when Arrow-Up or Arrow-Down is pressed in this field.
+
+    Has no effect if :attr:`ignore_up_down_keys` is `True`.
     """
 
     def _migrate_state(self, other: BaseControl):

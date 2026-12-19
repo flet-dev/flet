@@ -1,0 +1,38 @@
+[project]
+name = "ads-mobile-ads"
+version = "1.0.0"
+description = "Content rating, sound and ad inspector settings that apply to every ad of the app."
+requires-python = ">=3.10"
+keywords = ["ads", "mobile ads", "admob", "mobile", "async"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet", "flet-ads"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Marketing/Ads"]
+platforms = ["ios", "android"]
+
+[tool.flet.metadata]
+title = "Settings for all ads"
+docs_intro = """
+The content rating is set before the first ad is requested. The ad inspector opens only on simulators,
+emulators and test devices.
+"""
+controls = ["SafeArea", "Column", "Text", "Switch", "OutlinedButton", "BannerAd", "MobileAds"]
+layout_pattern = "inline-actions"
+complexity = "basic"
+features = ["content rating", "muting ads", "ad inspector"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"
+
+# AdMob test app ID — replace with your own for production.
+[tool.flet.android.meta_data]
+"com.google.android.gms.ads.APPLICATION_ID" = "ca-app-pub-3940256099942544~3347511713"
+
+[tool.flet.ios.info]
+GADApplicationIdentifier = "ca-app-pub-3940256099942544~3347511713"
