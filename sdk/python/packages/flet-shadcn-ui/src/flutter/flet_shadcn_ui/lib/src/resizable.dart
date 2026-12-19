@@ -56,7 +56,7 @@ class _ShadResizablePanelGroupControlState
   /// panels that fill it.
   double get _total {
     final sum = _specs.fold<double>(0, (sum, spec) => sum + spec.size);
-    return sum > 0 && sum < 0.99 ? sum : 1;
+    return sum > 0 ? sum : 1;
   }
 
   @override

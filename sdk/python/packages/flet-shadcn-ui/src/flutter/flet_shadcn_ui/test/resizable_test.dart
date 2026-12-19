@@ -401,6 +401,40 @@ void main() {
     expect(group.shown(2), closeTo(0.4, 0.005));
   });
 
+  testWidgets('a drag works when a hidden panel holds 1%', (tester) async {
+    final group = await _pump(tester, [
+      {'size': 0.5},
+      {'size': 0.49},
+      {'size': 0.01},
+    ]);
+    group.set(2, {'visible': false});
+    await tester.pumpAndSettle();
+    await group.drag(0, 0.1);
+    expect(group.sizes, _close([0.6, 0.39, 0.01]));
+    expect(group.backend.events, [
+      _close([0.6, 0.39]),
+    ]);
+  });
+
+  testWidgets('a double-tap keeps the share of a hidden panel holding 1%', (
+    tester,
+  ) async {
+    final group = await _pump(tester, [
+      {'size': 0.3},
+      {'size': 0.4},
+      {'size': 0.3},
+    ]);
+    await group.drag(1, 0.29);
+    expect(group.sizes, _close([0.3, 0.69, 0.01]));
+    group.set(2, {'visible': false});
+    await tester.pumpAndSettle();
+
+    // The app's 0.3 and 0.4 share the 0.99 that the hidden panel leaves.
+    await group.doubleTap(0);
+    expect(group.sizes, _close([0.4243, 0.5657, 0.01]));
+    expect(group.backend.events.last, _close([0.4243, 0.5657]));
+  });
+
   testWidgets('a new list of panels shows the sizes it declares', (
     tester,
   ) async {
