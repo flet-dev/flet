@@ -45,7 +45,15 @@ class ControlWidget extends StatelessWidget {
         final widget = extension.createWidget(key, control);
         if (widget != null) return widget;
       }
-      return ErrorControl("Unknown control: ${control.type}");
+      return ErrorControl("Unknown control: ${control.type}",
+          description: "This Flet client doesn't include it. A control from a "
+              "third-party extension needs a client built with that "
+              "extension: run 'flet build <platform>' or 'flet debug' (on "
+              "desktop, 'flet run' then uses the client in "
+              "build/<platform>).\n\nExtension authors: check that the "
+              "control's name matches in Python and Dart.",
+          url:
+              "https://flet.dev/docs/extend/user-extensions#run-the-example-app");
     });
   }
 }
