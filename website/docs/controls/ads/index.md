@@ -20,6 +20,22 @@ It is powered by the [google_mobile_ads](https://pub.dev/packages/google_mobile_
 |-----------|---------|-------|-------|-----|---------|-----|
 | Supported | ❌       | ❌     | ❌     | ✅   | ✅       | ❌   |
 
+## Ad types
+
+| Ad | Description |
+|---|---|
+| [`BannerAd`][flet_ads.BannerAd] | A rectangular ad within the layout. |
+| [`NativeAd`][flet_ads.NativeAd] | An ad within the layout, styled to match the app. |
+| [`InterstitialAd`][flet_ads.InterstitialAd] | A full-screen ad for natural pauses. |
+| [`RewardedAd`][flet_ads.RewardedAd] | A full-screen ad users choose to watch for a reward. |
+| [`RewardedInterstitialAd`][flet_ads.RewardedInterstitialAd] | A full-screen ad with a reward, for natural pauses. |
+| [`AppOpenAd`][flet_ads.AppOpenAd] | A full-screen ad shown when users open the app or return to it. |
+
+[`AdManagerBannerAd`][flet_ads.AdManagerBannerAd] and
+[`AdManagerInterstitialAd`][flet_ads.AdManagerInterstitialAd] show ads from Google Ad Manager,
+[`AdPreloader`][flet_ads.AdPreloader] keeps several full-screen ads ready, and
+[`MobileAds`][flet_ads.MobileAds] has the settings that apply to all ads.
+
 ## Usage
 
 To use ads controls add `flet-ads` package to your project dependencies:
@@ -97,12 +113,7 @@ AdMob [provides](https://developers.google.com/admob/flutter/banner#always_test_
 testing purposes.
 
 * **AdMob app ID**: `"ca-app-pub-3940256099942544~3347511713"`
-* [`BannerAd.unit_id`](bannerad.md)
-    - **Android**: `"ca-app-pub-3940256099942544/9214589741"`
-    - **iOS**: `"ca-app-pub-3940256099942544/2435281174"`
-* [`InterstitialAd.unit_id`](interstitialad.md)
-    - **Android**: `"ca-app-pub-3940256099942544/1033173712"`
-    - **iOS**: `"ca-app-pub-3940256099942544/4411468910"`
+* **Ad unit IDs**: given in the docs of each ad type below.
 
 **They are not meant to be used in production.**
 
@@ -168,6 +179,8 @@ consent. Leave it unset (or `False`) while testing the form.
 
 ## Example
 
-<CodeExample path={frontMatter.examples + '/banner_ad_and_interstitial_ad/main.py'} language="python" />
+A banner at the bottom of the page. The page of each [ad type](#ad-types) has its own example.
 
-<Image src={frontMatter.example_images + '/example_1.gif'} width="55%" />
+<CodeExample path={frontMatter.examples + '/banner_ad/main.py'} language="python" />
+
+<Image src={frontMatter.example_images + '/banner_ad.png'} alt="BannerAd on Android and iOS" width="75%" />

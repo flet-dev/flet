@@ -1,0 +1,38 @@
+[project]
+name = "ads-banner-ad-sizes"
+version = "1.0.0"
+description = "Banner ad with a dropdown that switches between all of its sizes."
+requires-python = ">=3.10"
+keywords = ["ads", "banner ad", "admob", "mobile"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet", "flet-ads"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Marketing/Ads"]
+platforms = ["ios", "android"]
+
+[tool.flet.metadata]
+title = "Banner sizes"
+docs_intro = """
+Pick a size to replace the ad with one of that size. `FULL_BANNER` and `LEADERBOARD` are made for
+tablets: on a phone, they fit in landscape only.
+"""
+controls = ["SafeArea", "Column", "Dropdown", "Text", "BannerAd"]
+layout_pattern = "single-panel"
+complexity = "basic"
+features = ["banner ad", "fixed and adaptive sizes"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"
+
+# AdMob test app ID — replace with your own for production.
+[tool.flet.android.meta_data]
+"com.google.android.gms.ads.APPLICATION_ID" = "ca-app-pub-3940256099942544~3347511713"
+
+[tool.flet.ios.info]
+GADApplicationIdentifier = "ca-app-pub-3940256099942544~3347511713"
