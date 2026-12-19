@@ -627,15 +627,12 @@ class TextField(FormFieldControl, AdaptiveControl):
     Either a :class:`~flet.VerticalAlignment` or a number from `-1.0` (top) to `1.0`
     (bottom).
 
-    If `None`, the default depends on how the field is rendered:
-
-    - Material: centered with an outlined border unless
-      :attr:`~flet.FormFieldControl.collapsed` is `True`, and at the top otherwise.
-    - :class:`~flet.CupertinoTextField`, and an :attr:`~flet.AdaptiveControl.adaptive`
-      `TextField` on iOS and macOS: centered when it shows a placeholder (or a text
-      :attr:`~flet.FormFieldControl.label`), a :attr:`~flet.FormFieldControl.prefix`,
-      a :attr:`~flet.FormFieldControl.suffix` or a clear button, and at the top
-      otherwise.
+    If `None`, the text is centered with an outlined border, unless
+    :attr:`~flet.FormFieldControl.collapsed` is `True`, and at the top otherwise.
+    An :attr:`~flet.AdaptiveControl.adaptive` text field on iOS and macOS is
+    rendered as a :class:`~flet.CupertinoTextField`, with the default described in
+    :attr:`flet.CupertinoTextField.text_vertical_align`; its text
+    :attr:`~flet.FormFieldControl.label` counts as a placeholder there.
     """
 
     autofocus: bool = False
