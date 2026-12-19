@@ -1,0 +1,30 @@
+[project]
+name = "text-field-fill-parent-height"
+version = "1.0.0"
+description = "Makes a multiline TextField fill the rest of the page, with its text and label at the top."
+requires-python = ">=3.10"
+keywords = ["text field", "multiline", "input", "expand", "fill height", "layout"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Input/TextField"]
+
+[tool.flet.metadata]
+title = "Filling the parent's height"
+docs_intro = """
+A multiline field grows with its text. Set [`fit_parent_size`][flet.TextField.fit_parent_size] to make it fill the height it's given instead, here the rest of the page, claimed with [`expand`][flet.Control.expand].
+
+Set [`text_vertical_align`][flet.TextField.text_vertical_align] and [`align_label_with_hint`][flet.FormFieldControl.align_label_with_hint] to keep the text and the label at the top."""
+controls = ["SafeArea", "Column", "TextField"]
+layout_pattern = "form"
+complexity = "basic"
+features = ["multiline input", "fill parent height"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"
