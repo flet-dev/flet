@@ -453,7 +453,8 @@ class Session:
         computed before any is sent, and the session index is updated for all of
         them at once. A control that moves from one of them to another is then
         handled like a move within one: if the control it leaves or joins is held
-        back, the patch with the other half of the move waits for it too.
+        back or fails validation, the patch with the other half of the move waits
+        for it too.
 
         Args:
             controls: The controls to update.
@@ -474,7 +475,8 @@ class Session:
             ValueError: If a control fails validation.
         """
         errors: list[ValueError] = []
-        prepared: list[tuple[Any, Any, ObjectPatch, list, list]] = []
+        prepared: list[tuple[Any, Any, Any, ObjectPatch, list, list]] = []
+        failed: list[tuple[set[int], set[int]]] = []
         try:
             for control, prev_control, parent, path, frozen in targets:
                 try:
@@ -488,18 +490,21 @@ class Session:
                     )
                 except ValueError as ex:
                     errors.append(ex)
+                    failed.append(
+                        ObjectPatch.tree_ids(prev_control, control, BaseControl)
+                    )
                     continue
-                prepared.append((control, parent, patch, added, removed))
+                prepared.append((control, prev_control, parent, patch, added, removed))
         except BaseException:
             for *_, patch, _, _ in reversed(prepared):
                 patch.undo.restore()
             raise
 
-        self.__hold_back_moves(prepared)
+        self.__hold_back_moves(prepared, failed)
 
         sent = 0
         try:
-            for control, parent, patch, _, removed in prepared:
+            for control, _, parent, patch, _, removed in prepared:
                 patch_logger.debug("\npatch removed_controls (%s):", len(removed))
                 for c in removed:
                     patch_logger.debug("   %s", c)
@@ -534,40 +539,63 @@ class Session:
                 del error, errors, held_back_error  # The traceback holds this frame.
 
     @staticmethod
-    def __hold_back_moves(prepared: list[tuple[Any, Any, ObjectPatch, list, list]]):
+    def __hold_back_moves(
+        prepared: list[tuple[Any, Any, Any, ObjectPatch, list, list]],
+        failed: list[tuple[set[int], set[int]]],
+    ):
         """
-        Leaves out a patch that has half of a move whose other half is held back.
+        Leaves out a patch that has half of a move whose other half isn't sent.
 
-        A patch that adds a control the client has in a held-back control of
-        another patch, or removes a child that a held-back control holds now, would
-        make the client hold the control twice or lose it. Such a patch is taken
-        out of `prepared` and its changes stay pending, so the next update sends the
-        move whole. The held-back control's error is raised by its own patch.
+        The other half isn't sent when it's in a held-back control of another
+        patch, in a target whose patch couldn't be built, or in a patch left out
+        here. A patch that adds a control the client has in such a part, or removes
+        a control that such a part holds now, would make the client hold the control
+        twice or lose it. Such a patch is taken out of `prepared` and its changes
+        stay pending, so the next update sends the move whole. As it isn't sent,
+        it can hold back other patches in turn.
+
+        A control that a patch both removes and adds moves within that patch, which
+        :meth:`ObjectPatch.from_diff` checks.
 
         Args:
-            prepared: `(control, parent, patch, added, removed)` of each patch.
+            prepared: `(control, prev_control, parent, patch, added, removed)` of
+                each patch.
+            failed: IDs of each target whose patch couldn't be built, as the client
+                has them and as the target holds them now.
         """
+        unsent: list[tuple[Optional[ObjectPatch], set[int], set[int]]] = [
+            (None, client_ids, current_ids) for client_ids, current_ids in failed
+        ]
+        for *_, patch, _, _ in prepared:
+            if patch.held_back_client_ids or patch.held_back_current_ids:
+                unsent.append(
+                    (patch, patch.held_back_client_ids, patch.held_back_current_ids)
+                )
         changed = True
         while changed:
             changed = False
-            for *_, held, _, _ in prepared:
-                if not held.held_back_client_ids and not held.held_back_current_ids:
-                    continue
-                for entry in prepared:
-                    _, _, patch, added, removed = entry
-                    if patch is held:
-                        continue
-                    if any(c._i in held.held_back_client_ids for c in added) or any(
-                        c._i in held.held_back_current_ids for c in removed
-                    ):
-                        patch.undo.restore()
-                        prepared.remove(entry)
-                        changed = True
-                        break
-                if changed:
-                    break
+            for entry in list(prepared):
+                control, prev_control, _, patch, added, removed = entry
+                added_ids = {c._i for c in added}
+                removed_ids = {c._i for c in removed}
+                moved_in = added_ids - removed_ids
+                moved_out = removed_ids - added_ids
+                if any(
+                    owner is not patch
+                    and (moved_in & client_ids or moved_out & current_ids)
+                    for owner, client_ids, current_ids in unsent
+                ):
+                    patch.undo.restore()
+                    prepared.remove(entry)
+                    unsent.append(
+                        (
+                            None,
+                            *ObjectPatch.tree_ids(prev_control, control, BaseControl),
+                        )
+                    )
+                    changed = True
 
-    def __commit(self, prepared: list[tuple[Any, Any, ObjectPatch, list, list]]):
+    def __commit(self, prepared: list[tuple[Any, Any, Any, ObjectPatch, list, list]]):
         """
         Updates the session index for sent patches, then runs lifecycle callbacks.
 
@@ -576,7 +604,8 @@ class Session:
         callback doesn't roll back what the client already has.
 
         Args:
-            prepared: `(control, parent, patch, added, removed)` of each sent patch.
+            prepared: `(control, prev_control, parent, patch, added, removed)` of
+                each sent patch.
         """
         added_controls = [c for *_, added, _ in prepared for c in added]
         removed_controls = [c for *_, removed in prepared for c in removed]

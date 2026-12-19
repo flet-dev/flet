@@ -44,6 +44,8 @@ else:
 
 
 if TYPE_CHECKING:
+    from flet.controls.object_patch import TrackingUndo
+
     from .keys import KeyValue
     from .page import Page
 
@@ -764,19 +766,20 @@ class BaseControl:
             finally:
                 context._restore_auto_update(auto_update_token)
 
-    def _migration_undo(self, other: "BaseControl") -> list[tuple[dict, str, Any]]:
+    def _record_migration_undo(
+        self, other: "BaseControl", undo: "TrackingUndo"
+    ) -> None:
         """
-        Return what `_migrate_state(other)` changes outside this control, so a diff
-        that fails can undo it.
+        Record in `undo` how to reverse what `_migrate_state(other)` changes outside
+        this control, so a diff that fails can undo it.
 
         Override along with `_migrate_state()` when it changes `other` or objects
         they share.
 
-        Returns:
-            Entries for :attr:`flet.controls.object_patch.TrackingUndo.log`, as
-                `(dict, key, value before the migration)`.
+        Args:
+            other: The control whose state migrates to this one.
+            undo: The undo record of the diff.
         """
-        return []
 
     def _migrate_state(self, other: "BaseControl"):
         """

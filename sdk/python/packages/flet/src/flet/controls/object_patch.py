@@ -33,7 +33,7 @@ import dataclasses
 import itertools
 import logging
 import weakref
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from enum import Enum
 from typing import Any, Optional
 
@@ -325,9 +325,17 @@ class TrackingUndo:
         """
         self.built: list[Any] = []
         """Added controls whose `build()` ran during the diff."""
+        self.actions: list[Callable[[], None]] = []
+        """
+        What to run after the changes in :attr:`log` are undone, latest first, for
+        state the log can't restore.
+        """
 
     def restore(self) -> None:
-        """Undo the changes, latest first, so the next diff makes them again."""
+        """
+        Undo the changes, latest first, so the next diff makes them again, then run
+        :attr:`actions`.
+        """
         for target, key, previous in reversed(self.log):
             if key is _CLEARED:
                 # Changes recorded since then are still pending too. A field in
@@ -343,6 +351,9 @@ class TrackingUndo:
         for item in self.built:
             object.__setattr__(item, "_built", True)
         self.built = []
+        actions, self.actions = self.actions, []
+        for action in reversed(actions):
+            action()
 
 
 class ObjectPatch:
@@ -453,6 +464,32 @@ class ObjectPatch:
             builder.teardown()
 
         return patch, added, removed
+
+    @staticmethod
+    def tree_ids(
+        client_tree: Any, current_tree: Any, control_cls: type[Any]
+    ) -> tuple[set[int], set[int]]:
+        """
+        Return the IDs of the controls in an object tree, as the client has them and
+        as the tree holds them now.
+
+        Args:
+            client_tree: The tree as the last patch sent it, such as the
+                `prev_control` given to :meth:`from_diff`.
+            current_tree: The tree now, such as the `dst` given to :meth:`from_diff`.
+            control_cls: Base control class used to detect controls.
+
+        Returns:
+            The IDs on the client, and the IDs now.
+        """
+        builder = DiffBuilder(None, None, control_cls=control_cls)
+        try:
+            return (
+                {c._i for c in builder._removed_controls(client_tree, False)},
+                {c._i for c in builder._current_controls(current_tree)},
+            )
+        finally:
+            builder.teardown()
 
     def to_message(self) -> list[Any]:
         """Encode patch operations into the compact protocol message format."""
@@ -1327,7 +1364,7 @@ class DiffBuilder:
 
         if self.control_cls and isinstance(dst, self.control_cls):
             if frozen and hasattr(src, "_i"):
-                self.undo.log.extend(dst._migration_undo(src))
+                dst._record_migration_undo(src, self.undo)
                 dst._migrate_state_safe(src)
                 if not hasattr(dst, "_initialized"):
                     dst._build_safe()

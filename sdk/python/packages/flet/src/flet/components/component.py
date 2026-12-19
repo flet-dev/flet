@@ -4,7 +4,7 @@ import logging
 import weakref
 from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Any, Callable, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, TypeVar
 
 from flet.components.hooks.hook import Hook
 from flet.components.hooks.use_effect import EffectHook
@@ -15,6 +15,9 @@ from flet.components.utils import (
 )
 from flet.controls.base_control import BaseControl, control
 from flet.controls.context import context
+
+if TYPE_CHECKING:
+    from flet.controls.object_patch import TrackingUndo
 
 logger = logging.getLogger("flet_components")
 logger.setLevel(logging.INFO)
@@ -113,21 +116,22 @@ class Component(BaseControl):
         self._state.change_owner(self)
         other._stale = True
 
-    def _migration_undo(self, other: BaseControl) -> list[tuple[dict, str, Any]]:
+    def _record_migration_undo(self, other: BaseControl, undo: TrackingUndo) -> None:
         """
-        Return the owner of each hook and subscription of `other`, and its `_stale`
-        flag, which `_migrate_state(other)` changes.
+        Record how to reverse `_migrate_state(other)`: the `_stale` flag of `other`
+        and the owner of each of its hooks. Rendering this component replaces the
+        observable subscriptions they share, so `other` subscribes to its
+        observable arguments again.
         """
-        entries = super()._migration_undo(other)
+        super()._record_migration_undo(other, undo)
         if not isinstance(other, Component) or self.fn is not other.fn:
-            return entries
-        entries.append((other.__dict__, "_stale", other._stale))
-        state = other._state
-        for owned in (*state.hooks, *state.observable_subscriptions):
-            attrs = getattr(owned, "__dict__", None)
+            return
+        undo.log.append((other.__dict__, "_stale", other._stale))
+        for hook in other._state.hooks:
+            attrs = getattr(hook, "__dict__", None)
             if attrs is not None and "_component" in attrs:
-                entries.append((attrs, "_component", attrs["_component"]))
-        return entries
+                undo.log.append((attrs, "_component", attrs["_component"]))
+        undo.actions.append(other._resubscribe_observable_args)
 
     def update(self):
         """
@@ -293,6 +297,14 @@ class Component(BaseControl):
         if subscription in self._state.observable_subscriptions:
             subscription.dispose()
             self._state.observable_subscriptions.remove(subscription)
+
+    def _resubscribe_observable_args(self):
+        """
+        Replace the observable subscriptions with new ones to this component's
+        observable arguments.
+        """
+        self._detach_observable_subscriptions()
+        self._subscribe_observable_args(self.args, self.kwargs)
 
     def _detach_observable_subscriptions(self):
         """

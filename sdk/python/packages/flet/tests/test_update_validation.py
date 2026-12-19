@@ -295,6 +295,55 @@ class TestHeldBackControl:
         assert session.index[child._i] is child
         assert "unmount" not in child.log
 
+    @pytest.mark.parametrize("source_first", [True, False])
+    def test_child_moved_from_target_that_adds_invalid_control_waits(
+        self, source_first
+    ):
+        """A target that can't be sent at all holds back the other half too."""
+        child = _Tracked()
+        source = ft.Column(controls=[child])
+        target = ft.Column(controls=[ft.Text("x")])
+        session = _render(source, target)
+
+        source.controls.remove(child)
+        slider = _slider(50)
+        source.controls.append(slider)
+        target.controls.append(child)
+        targets = (source, target) if source_first else (target, source)
+        with pytest.raises(ValueError, match="value \\(50\\)"):
+            session.page.update(*targets)
+        assert session.connection.take_ops() == []
+
+        slider.value = 5
+        session.page.update(*targets)
+        assert session.index[child._i] is child
+        assert "unmount" not in child.log
+
+    @pytest.mark.parametrize("first_target_first", [True, False])
+    def test_chain_of_moves_waits_for_held_back_control(self, first_target_first):
+        """A move held back holds back the moves that depend on it."""
+        first, second = _Tracked(), _Tracked()
+        a = _Tracked(controls=[first])
+        b = ft.Column(controls=[second])
+        c = ft.Column()
+        session = _render(a, b, c)
+
+        a.fail = True
+        a.controls.remove(first)
+        b.controls.remove(second)
+        b.controls.append(first)
+        c.controls.append(second)
+        targets = (a, b, c) if first_target_first else (c, b, a)
+        with pytest.raises(ValueError, match="tracked failed"):
+            session.page.update(*targets)
+        assert session.connection.take_ops() == []
+
+        a.fail = False
+        session.page.update(*targets)
+        assert session.index[first._i] is first
+        assert session.index[second._i] is second
+        assert "unmount" not in first.log + second.log
+
     def test_child_moved_into_it_stays_mounted(self):
         """The move waits for the control, so the child isn't removed meanwhile."""
         child = _Tracked()
@@ -514,6 +563,62 @@ class TestFailedRender:
             await asyncio.sleep(0.01)
             assert _clicks == [1]
             assert session.connection.take_ops() == [("content", "1")]
+            session._Session__updates_task.cancel()
+
+        asyncio.run(main())
+
+    def test_child_component_keeps_observable_subscription(self):
+        """A child component still follows its observable after a failed render."""
+
+        class Model(ft.Observable):
+            """An observable with one value."""
+
+            def __init__(self):
+                """Start at 1."""
+                super().__init__()
+                self.value = 1
+
+        model = Model()
+
+        @ft.component
+        def show(m):
+            """Show the model's value."""
+            return ft.Text(str(m.value))
+
+        async def main():
+            """Make the parent render an invalid slider, then change the model."""
+            session = _render()
+            _context_page.set(session.page)
+            session.connection.loop = asyncio.get_running_loop()
+            setters = []
+
+            @ft.component
+            def app():
+                """The model's value, then a slider."""
+                value, set_value = ft.use_state(5)
+                setters[:] = [set_value]
+                return ft.Column([show(model), _slider(value)])
+
+            session.page.render(app)
+            await asyncio.sleep(0.01)
+            session.connection.take_ops()
+            setters[0](50)
+            await asyncio.sleep(0.01)
+            gc.collect()
+            assert session.connection.take_ops() == []
+
+            mounted = next(
+                c
+                for c in session.index.values()
+                if isinstance(c, ft.Component) and c.fn is show.__wrapped__
+            )
+            subscriptions = mounted._state.observable_subscriptions
+            assert len(subscriptions) == 1
+            assert subscriptions[0].component is mounted
+
+            model.value = 2
+            await asyncio.sleep(0.01)
+            assert session.connection.take_ops() == [("value", "2")]
             session._Session__updates_task.cancel()
 
         asyncio.run(main())
