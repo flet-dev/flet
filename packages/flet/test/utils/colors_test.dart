@@ -42,8 +42,8 @@ void main() {
     });
   });
 
-  group("Digit-suffixed Cupertino colors", () {
-    test("systemGrey2 to systemGrey6 resolve to their own colors", () {
+  group("Cupertino colors with digits in their name", () {
+    test("systemGrey2 to systemGrey6 resolve to their colors", () {
       final expected = {
         "systemgrey2": CupertinoColors.systemGrey2,
         "systemgrey3": CupertinoColors.systemGrey3,
@@ -57,14 +57,14 @@ void main() {
       });
     });
 
-    test("systemGrey without a digit keeps resolving to systemGrey", () {
+    test("systemGrey resolves to systemGrey", () {
       expect(_argb("systemgrey", _light),
           CupertinoColors.systemGrey.color.toARGB32());
     });
   });
 
   group("Material and hex colors", () {
-    test("named Material colors and shades are unchanged", () {
+    test("named Material colors and shades resolve to their colors", () {
       expect(_argb("red", _dark), Colors.red.toARGB32());
       expect(_argb("blue200", _dark), Colors.blue[200]!.toARGB32());
       expect(_argb("white54", _dark), Colors.white54.toARGB32());
@@ -75,7 +75,7 @@ void main() {
       expect(_argb("primary", _dark), _dark.colorScheme.primary.toARGB32());
     });
 
-    test("hex colors and opacity suffixes are unchanged", () {
+    test("hex colors and opacity suffixes are parsed", () {
       expect(_argb("#ff0000", _dark), 0xFFFF0000);
       expect(_argb("0x80ff0000", _dark), 0x80FF0000);
       expect(parseColor("red,0.5", _light)!.a, closeTo(0.5, 0.01));

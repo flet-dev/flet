@@ -215,14 +215,12 @@ extension HexColor on Color {
     return color ?? defaultColor;
   }
 
-  /// Resolves a dynamic Cupertino [color] to its variant for the current
-  /// brightness.
+  /// Resolves a dynamic Cupertino [color] to its variant for the current brightness.
   ///
   /// With a [context], the color is resolved from the ambient Cupertino theme
   /// and media query, which also selects high-contrast and elevated variants.
   /// Otherwise the light or dark variant is picked by the brightness of
-  /// [theme]. Without either, [color] is returned unresolved and paints as its
-  /// light variant.
+  /// [theme]. Without either, [color] is returned as is.
   static Color _resolveDynamicColor(
       CupertinoDynamicColor color, ThemeData? theme, BuildContext? context) {
     if (context != null) {
@@ -266,8 +264,8 @@ extension HexColor on Color {
       return shadedColor ?? primaryColor;
     }
 
-    // find cupertino color, by full name first so that digit-suffixed names
-    // such as "systemgrey2" are not reduced to "systemgrey"
+    // find cupertino color: digits can be part of its name, as in
+    // "systemgrey2", so the full name is looked up first
     Color? cupertinoColor = cupertinoColors[colorName.toLowerCase()] ??
         cupertinoColors[name.toLowerCase()];
     if (cupertinoColor != null) {
