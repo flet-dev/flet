@@ -10,12 +10,12 @@ Instructions for packaging a Flet app into a Linux executable.
 
 :::tip[Note]
 This guide provides detailed Linux-specific information.
-Complementary and more general information is available [here](index.md).
+Complementary and more general information is available [here](../index.md).
 :::
 
 :::info[Alternative: flet pack]
 For a PyInstaller-based way to package desktop apps — without the
-build-toolchain prerequisites below — see [`flet pack`](using-pyinstaller.md).
+build-toolchain prerequisites below — see [`flet pack`](../using-pyinstaller.md).
 :::
 
 ## Prerequisites
@@ -65,22 +65,22 @@ notes on what they are for:
   storage / keyring access.
 - **Audio and video** — the `gstreamer1.0-*`, `libgstreamer*-dev`,
   `libasound2-dev`, `libmpv-dev` and `mpv` packages are required by the
-  [`Audio`](../services/audio/index.md#usage) service and
-  [`Video`](../controls/video/index.md#linux) control. You can omit them if your
+  [`Audio`](../../services/audio/index.md#usage) service and
+  [`Video`](../../controls/video/index.md#linux) control. You can omit them if your
   app does not play media, but installing the full set above avoids surprises.
-- **WebView** — the [`WebView`](../controls/webview/index.md#linux) control also
+- **WebView** — the [`WebView`](../../controls/webview/index.md#linux) control also
   needs `libwebkit2gtk-4.1-dev`, which is not in the list above because it is
   unavailable before Debian 12 and Ubuntu 22.04. Install it with
   `sudo apt install libwebkit2gtk-4.1-dev` if your app uses that control.
 
-[Linux system libraries](../reference/linux-system-libraries.md) lists the build
+[Linux system libraries](../../reference/linux-system-libraries.md) lists the build
 and runtime packages each extension needs.
 
 :::note[Other distributions]
 Package names differ on non-Debian distributions (e.g. Fedora, Arch). Install
 the equivalent GTK 3, GStreamer, `mpv`/`libmpv`, `libsecret`, `clang`/`llvm`,
 `lld`, `cmake` and `ninja` development packages for your distribution, and
-WebKitGTK 4.1 if your app uses the [`WebView`](../controls/webview/index.md#linux)
+WebKitGTK 4.1 if your app uses the [`WebView`](../../controls/webview/index.md#linux)
 control.
 :::
 
@@ -97,7 +97,7 @@ Builds a Linux executable.
 The app icon is taken from `icon_linux.svg` or `icon_linux.png` (falling back to
 `icon.svg`, `icon.png`, or the
 default Flet icon) in the `assets` directory of your Flet app — see
-[Icons](index.md#icons). `flet build linux` renders it into the bundle as
+[Icons](../index.md#icons). `flet build linux` renders it into the bundle as
 `data/app_icon.png`, and the app sets it as its window icon on startup.
 
 How the icon shows up depends on the desktop (see
@@ -160,7 +160,7 @@ arguments and the launcher fails. Linux packaging tools
 
 The desktop entry's name comes from `--product` and its comment from
 `--description` (or the corresponding `pyproject.toml` settings); the app id is
-the [bundle ID](index.md#bundle-id) — `<org_name>.<project_name>` by default.
+the [bundle ID](../index.md#bundle-id) — `<org_name>.<project_name>` by default.
 Without an entry the desktop environment has no name for the app and falls back
 to that id, so the dock tooltip reads `com.example.my_app` rather than your
 product name; an installed entry, the app's own or this one, fixes the name and
@@ -191,7 +191,7 @@ it has no effect on where the app appears.
 
 Its value is determined in the following order of precedence:
 
-1. [`--linux-categories`](../cli/flet-build.md#--linux-categories)
+1. [`--linux-categories`](../../cli/flet-build.md#--linux-categories)
 2. `[tool.flet.linux].categories`
 3. `Utility`
 
@@ -213,14 +213,15 @@ categories = ["Game", "ArcadeGame"]
 
 Closing the window terminates the app immediately, without running Python `atexit`
 handlers, C++ static destructors, or flushing writes that have not yet reached the
-operating system. See [How a built app terminates](index.md#how-a-built-app-terminates).
+operating system. See [How a built app terminates](../index.md#how-a-built-app-terminates).
 
 ## Distributing
 
 `flet build linux` leaves a **relocatable bundle directory** — an executable
 alongside `data/`, `lib/`, `python3.x/`, `site-packages/` and `app/` — not
 something an end user can download and double-click. To ship it, wrap it in one
-of the formats below.
+of the formats below. To publish it in an app store instead, see
+[Publishing to the Snap Store](snap-store.md) and [Flathub](#flathub).
 
 Packaging is mostly relocation, because the bundle already contains the two
 files every Linux format wants:
@@ -332,9 +333,9 @@ VERSION=1.0.0 "$APPIMAGETOOL" --no-appstream "$APPDIR" # (22)!
    relative path is resolved from wherever you run the script, so prefer an
    absolute one.
 3. **Edit this.** The executable's *filename* inside `BUNDLE` — a name, not
-   a path. This is your [artifact name](index.md#artifact-name), which
+   a path. This is your [artifact name](../index.md#artifact-name), which
    defaults to your project name. `ls "$BUNDLE"` will show it.
-4. **Edit this.** Your [bundle ID](index.md#bundle-id). It must match what
+4. **Edit this.** Your [bundle ID](../index.md#bundle-id). It must match what
    the app was built with, because it is also the desktop entry's filename
    and the name the window reports; a mismatch means the icon silently
    never resolves.
@@ -480,8 +481,8 @@ dpkg-deb --build --root-owner-group "$STAGE" "build/${PKG}_${VER}_${ARCH}.deb" #
    `+ - .` only. It is what users type after `apt install`, and the directory
    name under `/opt`.
 4. **Edit this.** The executable's *filename* inside `BUNDLE` — a name, not a
-   path. This is your [artifact name](index.md#artifact-name).
-5. **Edit this.** Your [bundle ID](index.md#bundle-id), which is also the
+   path. This is your [artifact name](../index.md#artifact-name).
+5. **Edit this.** Your [bundle ID](../index.md#bundle-id), which is also the
    desktop entry's filename inside the bundle.
 6. **Edit this.** The package version. Debian compares these when deciding
    whether an upgrade applies, so it must increase between releases.
@@ -529,8 +530,8 @@ the `-dev` packages from [Prerequisites](#prerequisites), which are only needed
 on the machine doing the building. The `a | b` alternatives cover Ubuntu 24.04's
 rename of several libraries to `…t64`, so one package works on both. Add the
 runtime packages of the extensions your app uses, such as `libwebkit2gtk-4.1-0`
-when using [`flet-webview`](../controls/webview/index.md#linux), as explained in
-[Linux system libraries](../reference/linux-system-libraries.md#libraries-by-extension).
+when using [`flet-webview`](../../controls/webview/index.md#linux), as explained in
+[Linux system libraries](../../reference/linux-system-libraries.md#libraries-by-extension).
 :::
 
 </TabItem>
@@ -591,8 +592,8 @@ ln -sfn ../../opt/%{name}/my-app %{buildroot}/usr/bin/%{name} # (10)!
    contains a compiled binary, so it is not portable across architectures.
 6. Runtime libraries, under their Fedora/RHEL names — the `.deb` names differ.
    Add those of the extensions your app uses, such as `webkit2gtk4.1` when using
-   [`flet-webview`](../controls/webview/index.md#linux) (see
-   [Linux system libraries](../reference/linux-system-libraries.md#libraries-by-extension)).
+   [`flet-webview`](../../controls/webview/index.md#linux) (see
+   [Linux system libraries](../../reference/linux-system-libraries.md#libraries-by-extension)).
 7. The bundle in one piece, exactly as in the `.deb`.
 8. The desktop entry and icon where the desktop scans for them, then the `/opt`
    copy is removed so nothing ships twice.
@@ -607,6 +608,21 @@ ln -sfn ../../opt/%{name}/my-app %{buildroot}/usr/bin/%{name} # (10)!
 
 </TabItem>
 </Tabs>
+
+## Flathub
+
+[Flathub](https://flathub.org) is the app store for Flatpak packages, which work on
+most distributions. An app whose source code is public can't be submitted there as the
+output of `flet build linux`. Flathub
+[builds it from source](https://docs.flathub.org/docs/for-app-authors/requirements)
+on its own servers, without internet access during the build. The app's manifest
+therefore has to list everything that `flet build` normally downloads, such as Flutter
+and each Dart and Python package, and Flet doesn't generate that list.
+
+Flathub also has rules about how you prepare a submission, for example that its
+manifest must not contain AI-generated content. Read its
+[requirements](https://docs.flathub.org/docs/for-app-authors/requirements) before you
+start.
 
 ## Window positioning on Wayland
 
@@ -649,9 +665,9 @@ echo $XDG_SESSION_TYPE   # "wayland" or "x11"
 |---------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Build fails with a linker error                                                                                     | The `lld` linker is missing — it is part of the [prerequisites](#prerequisites): `sudo apt install lld` (or your distribution's equivalent) and rebuild.                                                                                                          |
 | CMake can't find `gtk+-3.0` or other packages                                                                       | One or more `-dev` [prerequisites](#prerequisites) are missing — install the full list (package names differ on non-Debian distributions).                                                                                                                        |
-| The built app won't start on users' machines: no window opens, or `error while loading shared libraries: …` in a terminal | A system library the app's extensions load, such as `libmpv` for [`flet-video`](../controls/video/index.md#linux) or WebKitGTK for [`flet-webview`](../controls/webview/index.md#linux), is missing on the machine *running* the app — the build machine having it is not enough. Install the runtime packages from [Linux system libraries](../reference/linux-system-libraries.md#libraries-by-extension), and declare them as dependencies of your `.deb` or `.rpm`. |
+| The built app won't start on users' machines: no window opens, or `error while loading shared libraries: …` in a terminal | A system library the app's extensions load, such as `libmpv` for [`flet-video`](../../controls/video/index.md#linux) or WebKitGTK for [`flet-webview`](../../controls/webview/index.md#linux), is missing on the machine *running* the app — the build machine having it is not enough. Install the runtime packages from [Linux system libraries](../../reference/linux-system-libraries.md#libraries-by-extension), and declare them as dependencies of your `.deb` or `.rpm`. |
 | Window positioning or centering has no effect                                                                       | The app is running in a Wayland session — see [Window positioning on Wayland](#window-positioning-on-wayland).                                                                                                                                                    |
 | The taskbar/dock shows a generic icon on Wayland                                                                    | Wayland resolves icons from an installed desktop entry, not from the window — install the bundle's `share/` files as described in [App icon](#app-icon).                                                                                                          |
 | The dock tooltip or app switcher shows the bundle ID instead of the app name                                        | The desktop entry is not installed, so the desktop environment has no name for the app and falls back to the app id — install the bundle's `share/` files as described in [App icon](#app-icon). |
 | `rpmbuild` fails at `%mkbuilddir`, reporting `Bad file descriptor`                                                  | An earlier build left `~/rpmbuild/BUILD/<name>-<version>-build` behind and rpm cannot clear it before rebuilding. The errno is unrelated to the real cause — delete that directory and build again. |
-| The window is blank or flickers, curves and text look jagged, or the app crashes when maximized | Impeller, the default renderer, misbehaves with some GPUs, drivers and virtual machines — set [`FLET_NO_IMPELLER=1`](../reference/environment-variables.md#flet_no_impeller) or build with `--no-impeller` to render with Skia. See [Renderer](index.md#renderer). |
+| The window is blank or flickers, curves and text look jagged, or the app crashes when maximized | Impeller, the default renderer, misbehaves with some GPUs, drivers and virtual machines — set [`FLET_NO_IMPELLER=1`](../../reference/environment-variables.md#flet_no_impeller) or build with `--no-impeller` to render with Skia. See [Renderer](../index.md#renderer). |

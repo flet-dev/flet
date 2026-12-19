@@ -574,7 +574,7 @@ def android_resource_clashes(
 
     Returns:
         Each clashing app file paired with a generated file defining the same
-        resource, both relative to their `res` directories.
+            resource, both relative to their `res` directories.
     """
 
     generated = {

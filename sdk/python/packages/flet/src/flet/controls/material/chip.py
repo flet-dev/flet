@@ -28,6 +28,9 @@ class Chip(LayoutControl):
     """
     Chips are compact elements that represent an attribute, text, entity, or action.
 
+    A chip without :attr:`on_click`, :attr:`on_select` or :attr:`on_delete`
+    handlers is display-only: it looks enabled but doesn't respond to clicks.
+
     Example:
     ```python
     ft.Chip(

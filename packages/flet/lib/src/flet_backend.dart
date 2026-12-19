@@ -472,6 +472,7 @@ class FletBackend extends ChangeNotifier {
             // Only a trusted parent can designate an archive for the page to fetch.
             allowAppPackageProxy: _parentFletBackend == null ||
                 _parentFletBackend?.target?.isolated == false,
+            storagePrefix: storagePrefix,
             embedded: controlId != null,
             onDisconnect: onChannelDisconnect,
             onPacket: _onPacket);

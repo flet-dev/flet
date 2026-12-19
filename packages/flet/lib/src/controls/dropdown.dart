@@ -287,6 +287,7 @@ class _DropdownControlState extends State<DropdownControl> {
       suffixIconConstraints: suffixIconConstraints,
       filled: filled,
       fillColor: fillColor,
+      hoverColor: widget.control.getColor("hover_color", context),
       hintStyle: widget.control.getTextStyle("hint_style", theme),
       errorStyle: widget.control.getTextStyle("error_style", theme),
       helperStyle: widget.control.getTextStyle("helper_style", theme),
