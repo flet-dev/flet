@@ -4,9 +4,9 @@
 // portal at startup. For each one the portal backend does not provide, it logs
 // a domain-less critical, "Failed to read XDG desktop portal settings: ...
 // org.freedesktop.portal.Error.NotFound ...", and uses the setting's default.
-// Log exactly that message at debug level, where the engine already logs a
-// missing portal, so it only shows with `G_MESSAGES_DEBUG=all`. Every other
-// message passes through unchanged.
+// Log exactly that message at debug level, the level the engine uses when no
+// portal is running, so it is hidden unless `G_MESSAGES_DEBUG` enables it.
+// Every other message passes through unchanged.
 static void portal_settings_log_handler(const gchar* log_domain,
                                         GLogLevelFlags log_level,
                                         const gchar* message,
