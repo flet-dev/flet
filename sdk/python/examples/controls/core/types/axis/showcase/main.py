@@ -15,7 +15,7 @@ def showcase_card(axis: ft.Axis) -> ft.Container:
                 ft.Text(axis.name, weight=ft.FontWeight.BOLD),
                 ft.SegmentedButton(
                     direction=axis,
-                    selected=["medium"],
+                    selected={"medium"},
                     segments=[
                         ft.Segment(value="small", label="Small"),
                         ft.Segment(value="medium", label="Medium"),

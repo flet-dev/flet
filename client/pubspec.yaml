@@ -61,11 +61,12 @@ dependencies:
   flet_color_pickers:
     path: ../sdk/python/packages/flet-color-pickers/src/flutter/flet_color_pickers
 
-  flet_datatable2:
-    path: ../sdk/python/packages/flet-datatable2/src/flutter/flet_datatable2
 
   flet_flashlight:
     path: ../sdk/python/packages/flet-flashlight/src/flutter/flet_flashlight
+
+  flet_fluent_ui:
+    path: ../sdk/python/packages/flet-fluent-ui/src/flutter/flet_fluent_ui
 
   flet_geolocator:
     path: ../sdk/python/packages/flet-geolocator/src/flutter/flet_geolocator
@@ -94,8 +95,10 @@ dependencies:
   flet_spinkit:
     path: ../sdk/python/packages/flet-spinkit/src/flutter/flet_spinkit
 
+  # --WEBVIEW_CLIENT_START--
   flet_webview:
     path: ../sdk/python/packages/flet-webview/src/flutter/flet_webview
+  # --WEBVIEW_CLIENT_END--
 
   flet_code_editor:
     path: ../sdk/python/packages/flet-code-editor/src/flutter/flet_code_editor

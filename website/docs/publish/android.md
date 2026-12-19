@@ -24,12 +24,12 @@ Complementary and more general information is available [here](index.md).
 
 ### Android SDK
 
-The build process requires both **Java** (JDK 17) and the **Android SDK**.
+The build process requires both **Java** (JDK 21) and the **Android SDK**.
 
 If either component is missing or an incompatible version is detected, the required tools will be
 **automatically installed** during the first run of the [`flet build`](../cli/flet-build.md) command.
 
-- The JDK is installed in `$HOME/java/<version>` (for example, `17.0.13+11`).
+- The JDK is installed in `$HOME/java/<version>` (for example, `21.0.13.1+2`).
 - If [**Android Studio**](https://developer.android.com/studio) is installed, Flet CLI will use its SDK:
     - macOS: `~/Library/Android/sdk`
     - Windows: `%LOCALAPPDATA%\Android\Sdk`
@@ -1449,7 +1449,7 @@ Each property's value is determined in the following order of precedence:
 1. `[tool.flet.android.compile_options]`
 2. `[android.compile_options]` in the `flet-extension.toml` of the
    [app's dependencies](index.md#app-dependencies)
-   (see [Build settings](../extend/user-extensions.md#build-settings))
+   (see [Build settings](../extend/build-settings.md))
 3. Flet's defaults:
 
    <AndroidCompileOptionsDefaults />
@@ -1515,7 +1515,7 @@ Its value is determined in the following order of precedence:
 2. `[android].gradle_dependencies` in the `flet-extension.toml` of the
    [app's dependencies](index.md#app-dependencies), placed before yours, and left
    out when yours already contain it
-   (see [Build settings](../extend/user-extensions.md#build-settings))
+   (see [Build settings](../extend/build-settings.md))
 
 There are no default declarations. When neither the setting nor an extension
 provides declarations, no Gradle dependencies are added. Your declarations supplement any dependencies
@@ -1669,7 +1669,7 @@ too. Flet therefore lists every copied resource in a generated keep file,
 
 Add a notification icon, a picture, and a sound:
 
-```
+```tree
 my_app/
 ├── pyproject.toml
 ├── android_res/

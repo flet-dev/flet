@@ -65,7 +65,7 @@ class Battery(Service):
 
         Returns:
             The battery level, or `None` when it is unavailable on the current
-            environment.
+                environment.
         """
 
         return await self._invoke_method("get_battery_level")

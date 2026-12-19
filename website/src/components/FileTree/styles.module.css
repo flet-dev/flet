@@ -1,0 +1,228 @@
+.wrapper {
+  position: relative;
+  margin: 0 0 var(--ifm-leading);
+}
+
+.figure {
+  --tree-row-height: 1.625rem;
+  --tree-indent: 1.25rem;
+  /* Lines run under the center of the parent's 16px icon. */
+  --tree-line-x: 7.5px;
+  --tree-line: var(--ifm-color-emphasis-300);
+  --tree-folder: var(--ifm-color-primary);
+  --tree-python: #3776ab;
+  --tree-dart: #0175c2;
+  --tree-config: #b26a00;
+  --tree-text: var(--ifm-color-emphasis-600);
+  --tree-asset: #8e44ad;
+  --tree-web: #1f8a70;
+  --tree-file: var(--ifm-color-emphasis-600);
+
+  margin: 0;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: var(--ifm-code-border-radius, 0.5rem);
+  background: var(--ifm-code-background);
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+[data-theme="dark"] .figure {
+  --tree-line: var(--ifm-color-emphasis-300);
+  --tree-python: #79b8ff;
+  --tree-dart: #4fc3f7;
+  --tree-config: #f0b45a;
+  --tree-asset: #c792ea;
+  --tree-web: #5fd3a8;
+}
+
+.title {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8125rem;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.scroller {
+  overflow-x: auto;
+  padding: 0.75rem 1rem;
+}
+
+.tree {
+  display: grid;
+  grid-template-columns: max-content minmax(12rem, 1fr);
+  column-gap: 2rem;
+  font-size: 0.875rem;
+  line-height: var(--tree-row-height);
+}
+
+.row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  min-height: var(--tree-row-height);
+  border-radius: 0.375rem;
+}
+
+.row:hover {
+  background: var(--ifm-color-emphasis-100);
+}
+
+.entry {
+  display: flex;
+  align-items: stretch;
+  white-space: nowrap;
+}
+
+.guide,
+.guideLine,
+.elbow,
+.elbowLast {
+  position: relative;
+  flex: none;
+  width: var(--tree-indent);
+}
+
+/* The vertical line of an ancestor that has more entries below. */
+.guideLine::before,
+.elbow::before,
+.elbowLast::before {
+  content: "";
+  position: absolute;
+  left: var(--tree-line-x);
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--tree-line);
+}
+
+/* The last entry of a folder: the line stops at the entry. */
+.elbowLast::before {
+  bottom: auto;
+  height: calc(var(--tree-row-height) / 2);
+  width: calc(var(--tree-indent) - var(--tree-line-x) - 0.25rem);
+  border-bottom: 1px solid var(--tree-line);
+  border-bottom-left-radius: 0.375rem;
+}
+
+.elbow::after {
+  content: "";
+  position: absolute;
+  left: var(--tree-line-x);
+  right: 0.25rem;
+  top: calc(var(--tree-row-height) / 2);
+  border-top: 1px solid var(--tree-line);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  height: var(--tree-row-height);
+  white-space: nowrap;
+}
+
+.icon {
+  display: inline-flex;
+}
+
+.icon {
+  margin-right: 0.4rem;
+  color: var(--tree-file);
+}
+
+.icon[data-kind="folder"] {
+  color: var(--tree-folder);
+}
+
+.icon[data-kind="folder"] svg {
+  fill: color-mix(in srgb, var(--tree-folder) 18%, transparent);
+}
+
+.icon[data-kind="python"] {
+  color: var(--tree-python);
+}
+
+.icon[data-kind="dart"] {
+  color: var(--tree-dart);
+}
+
+.icon[data-kind="config"] {
+  color: var(--tree-config);
+}
+
+.icon[data-kind="text"] {
+  color: var(--tree-text);
+}
+
+.icon[data-kind="asset"] {
+  color: var(--tree-asset);
+}
+
+.icon[data-kind="web"] {
+  color: var(--tree-web);
+}
+
+.name,
+.folderName {
+  padding-right: 0.5rem;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8125rem;
+}
+
+.folderName {
+  font-weight: 600;
+}
+
+.label .marker {
+  flex: none;
+  margin-left: 0;
+  margin-right: 0.5rem;
+}
+
+.note {
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.8125rem;
+  white-space: normal;
+  align-self: start;
+  line-height: 1.4;
+  padding: calc((var(--tree-row-height) - 1.4em) / 2) 0.5rem 0.25rem 0;
+}
+
+.noteInline {
+  display: none;
+  padding: 0 0.5rem 0.35rem calc(16px + 0.4rem);
+  margin-top: -0.2rem;
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+/* In a narrow column, notes go under their entry instead of in a column of their own. */
+@container (max-width: 34rem) {
+  .tree {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .entry {
+    white-space: normal;
+  }
+
+  .note {
+    display: none;
+  }
+
+  .noteInline {
+    display: block;
+  }
+}
+
+.note code,
+.noteInline code {
+  font-size: 0.75rem;
+  padding: 0.05rem 0.3rem;
+}

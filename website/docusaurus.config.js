@@ -224,7 +224,7 @@ module.exports = {
           // It is recommended to set document id as docs home page (`docs/` path).
           sidebarPath: require.resolve('./sidebars.js'),
           beforeDefaultRemarkPlugins: [require('./plugins/remark-inject-example-headings')],
-          remarkPlugins: [require('./plugins/remark-api-links'), require('./plugins/remark-code-annotations')],
+          remarkPlugins: [require('./plugins/remark-api-links'), require('./plugins/remark-file-tree'), require('./plugins/remark-code-annotations')],
           editUrl:
             'https://github.com/flet-dev/flet/edit/main/website/',
         },

@@ -27,7 +27,7 @@ class DeprecatedEnumMeta(EnumMeta):
 
         Returns:
             Canonical enum member when `name` is a deprecated alias; otherwise
-            `None`.
+                `None`.
         """
 
         deprecated = getattr(cls, "_deprecated_members_", {})

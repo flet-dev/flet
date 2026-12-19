@@ -7,14 +7,25 @@ import '../utils/locale.dart';
 import '../utils/misc.dart';
 import '../utils/numbers.dart';
 import '../utils/time.dart';
+import '../widgets/dialog_route_owner.dart';
 
-class TimePickerControl extends StatelessWidget {
+class TimePickerControl extends StatefulWidget {
   final Control control;
 
   const TimePickerControl({super.key, required this.control});
 
   @override
+  State<TimePickerControl> createState() => _TimePickerControlState();
+}
+
+class _TimePickerControlState extends State<TimePickerControl>
+    with DialogRouteOwner {
+  @override
+  Control get dialogControl => widget.control;
+
+  @override
   Widget build(BuildContext context) {
+    final control = widget.control;
     debugPrint("TimePicker build: ${control.id}");
 
     bool lastOpen = control.getBool("_open", false)!;
@@ -28,16 +39,19 @@ class TimePickerControl extends StatelessWidget {
         control.getIconData("switch_to_input_icon");
     var locale = control.getLocale("locale");
 
+    /// Reports the closed dialog to Python: the picked value and `change` while
+    /// the picker still counts as open there, then the close and `dismiss`.
     void onClosed(TimeOfDay? timeValue) {
       control.updateProperties({"_open": false}, python: false);
-      control.updateProperties({"value": timeValue ?? value, "open": false});
       if (timeValue != null) {
+        control.updateProperties({"value": timeValue});
         control.triggerEvent("change", timeValue);
       }
+      control.updateProperties({"open": false});
       control.triggerEvent("dismiss", timeValue == null);
     }
 
-    Widget createSelectTimeDialog() {
+    Widget createSelectTimeDialog(BuildContext context) {
       Widget dialog = TimePickerDialog(
         initialTime: value,
         helpText: control.getString("help_text"),
@@ -72,25 +86,20 @@ class TimePickerControl extends StatelessWidget {
       );
     }
 
-    if (open && (open != lastOpen)) {
-      control.updateProperties({"_open": open}, python: false);
-
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ModalRoute? dialogRoute;
-        showDialog<TimeOfDay>(
-            barrierColor: control.getColor("barrier_color", context),
-            barrierDismissible: !control.getBool("modal", false)!,
-            useRootNavigator: false,
-            context: context,
-            builder: (context) {
-              dialogRoute ??= ModalRoute.of(context);
-              return createSelectTimeDialog();
-            }).then((result) {
-          (dialogRoute?.completed ?? Future.value()).then((_) {
-            onClosed(result);
-          });
-        });
-      });
+    if (open && !lastOpen && canShowDialog) {
+      control.updateProperties({"_open": true}, python: false);
+      showDialogRoute<TimeOfDay>(
+          (context, builder) => showDialog<TimeOfDay>(
+              barrierColor: control.getColor("barrier_color", context),
+              barrierDismissible: !control.getBool("modal", false)!,
+              useRootNavigator: false,
+              context: context,
+              builder: builder),
+          createSelectTimeDialog,
+          onClosed);
+    } else if (!open && lastOpen) {
+      control.updateProperties({"_open": false}, python: false);
+      closeDialogRoute();
     }
     return const SizedBox.shrink();
   }

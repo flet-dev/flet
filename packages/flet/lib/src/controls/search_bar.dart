@@ -88,8 +88,29 @@ class _SearchBarControlState extends State<SearchBarControl> {
         break;
       case "focus":
         _focusNode.requestFocus();
+      case "blur":
+        _focusNode.unfocus();
+        if (_controller.isOpen) {
+          _unfocusViewHeader();
+        }
       default:
         throw Exception("Unknown SearchBar method: $name");
+    }
+  }
+
+  /// Removes focus from the text field in the header of the open view.
+  ///
+  /// [SearchAnchor] builds that text field with a focus node of its own, so it
+  /// is reached through the primary focus. The primary focus is unfocused only
+  /// when it belongs to a text field driven by this SearchBar's [_controller],
+  /// which leaves focus alone when it is held by another control, such as a
+  /// text field in the suggestions or in a dialog shown over the view.
+  void _unfocusViewHeader() {
+    final primaryFocus = FocusManager.instance.primaryFocus;
+    final editable =
+        primaryFocus?.context?.findAncestorStateOfType<EditableTextState>();
+    if (identical(editable?.widget.controller, _controller)) {
+      primaryFocus!.unfocus();
     }
   }
 
@@ -140,6 +161,8 @@ class _SearchBarControlState extends State<SearchBarControl> {
     bool onSubmit = widget.control.hasEventHandler("submit");
     TextInputType keyboardType =
         widget.control.getTextInputType("keyboard_type", TextInputType.text)!;
+    var textInputAction =
+        widget.control.getTextInputAction("text_input_action");
 
     var focusValue = widget.control.getString("focus");
     var blurValue = widget.control.getString("blur");
@@ -193,10 +216,12 @@ class _SearchBarControlState extends State<SearchBarControl> {
             : null,
         textCapitalization: _textCapitalization,
         keyboardType: keyboardType,
+        textInputAction: textInputAction,
         builder: (BuildContext context, SearchController controller) {
           return SearchBar(
             controller: controller,
             keyboardType: keyboardType,
+            textInputAction: textInputAction,
             textCapitalization: _textCapitalization,
             autoFocus: widget.control.getBool("autofocus", false)!,
             focusNode: _focusNode,

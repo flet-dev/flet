@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoDynamicColor;
 import 'package:material_ui/material_ui.dart';
 
 import '../models/control.dart';
@@ -181,7 +182,7 @@ Map<String, MaterialAccentColor> _materialAccentColors = {
 // https://stackoverflow.com/questions/50081213/how-do-i-use-hexadecimal-color-strings-in-flutter
 extension HexColor on Color {
   static Color? fromString(ThemeData? theme, String? colorString,
-      [Color? defaultColor]) {
+      [Color? defaultColor, BuildContext? cupertinoContext]) {
     if (colorString == null || colorString.isEmpty) {
       return defaultColor;
     }
@@ -199,6 +200,9 @@ extension HexColor on Color {
       color = HexColor._fromNamedColor(theme, colorValue);
     }
 
+    if (cupertinoContext != null && color is CupertinoDynamicColor) {
+      color = color.resolveFrom(cupertinoContext);
+    }
     if (color != null && colorOpacity != null) {
       color = color.withValues(alpha: parseDouble(colorOpacity, 1.0)!);
     }
@@ -320,6 +324,11 @@ extension ColorParsers on Control {
     return parseColor(getString(propertyName),
         context != null ? Theme.of(context) : null, defaultValue);
   }
+
+  /// Resolves dynamic Cupertino colors in the widget's context before applying opacity.
+  Color? getCupertinoColor(String propertyName, BuildContext context) =>
+      HexColor.fromString(
+          Theme.of(context), getString(propertyName), null, context);
 
   WidgetStateProperty<Color?>? getWidgetStateColor(
       String propertyName, ThemeData theme,
