@@ -46,6 +46,12 @@ from flet.utils.snapshots import copy_containers
 logger = logging.getLogger("flet_object_patch")
 logger.setLevel(logging.INFO)
 
+_MISSING = object()
+"""Previous value, in the undo log of a diff, of a key that didn't exist."""
+
+_CLEARED = object()
+"""Key, in the undo log of a diff, of a dict that was cleared."""
+
 _ST_ADD = 0
 _ST_REMOVE = 1
 
@@ -303,16 +309,72 @@ class MoveOperation(PatchOperation):
         return key
 
 
+class TrackingUndo:
+    """
+    What a diff changed in change logs, snapshots and parent links, to undo it if
+    its patch isn't built or sent.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing to undo."""
+        self.log: list[tuple[dict[Any, Any], Any, Any]] = []
+        """
+        Changes, oldest first, as `(dict, key, previous value)`. A cleared dict has
+        `_CLEARED` as its key. A parent link is the `_parent` key of the object's
+        `__dict__`.
+        """
+        self.built: list[Any] = []
+        """Added controls whose `build()` ran during the diff."""
+
+    def restore(self) -> None:
+        """Undo the changes, latest first, so the next diff makes them again."""
+        for target, key, previous in reversed(self.log):
+            if key is _CLEARED:
+                # Changes recorded since then are still pending too. A field in
+                # both keeps its first entry, which has the client's value.
+                later = target.copy()
+                target.clear()
+                target.update({**later, **previous})
+            elif previous is _MISSING:
+                target.pop(key, None)
+            else:
+                target[key] = previous
+        self.log.clear()
+        for item in self.built:
+            object.__setattr__(item, "_built", True)
+        self.built = []
+
+
 class ObjectPatch:
     """An Object Patch is a list of Patch Operations."""
 
-    def __init__(self, patch: list[dict[str, Any]]) -> None:
+    def __init__(
+        self,
+        patch: list[dict[str, Any]],
+        held_back: Optional[list[tuple[Any, ValueError]]] = None,
+        undo: Optional[TrackingUndo] = None,
+    ) -> None:
         """Initialize an object patch.
 
         Args:
             patch: Ordered list of patch operation dictionaries.
+            held_back: Controls left out of `patch`, each with the error that
+                made it invalid.
+            undo: What the diff changed in change tracking, to undo it if the
+                patch can't be sent.
         """
         self.patch = patch
+        self.held_back = held_back or []
+        """Controls left out of the patch, each with the error of its validation."""
+        self.undo = undo or TrackingUndo()
+        """
+        What the diff changed in change tracking. :meth:`TrackingUndo.restore`
+        undoes it if the patch can't be sent, so the next update sends it all.
+        """
+        self.held_back_client_ids: set[int] = set()
+        """IDs of the held-back controls and their children, as the client has them."""
+        self.held_back_current_ids: set[int] = set()
+        """IDs of the held-back controls and the children they hold now."""
 
     def __str__(self) -> str:
         """Return the patch operations as a string."""
@@ -330,6 +392,14 @@ class ObjectPatch:
     ) -> tuple["ObjectPatch", list[Any], list[Any]]:
         """Create a patch from a source and destination object tree.
 
+        A control already on the page that fails validation is left out of the
+        patch, with its subtree, and added to `held_back` of the patch. Its changes
+        stay pending, so they are sent by the first update after it becomes valid.
+
+        If building the patch raises, the change tracking it consumed is restored,
+        so no change is lost and the next update sends them all. The caller does the
+        same with `undo` of the patch if it can't send it.
+
         Args:
             src: Previous object tree.
             dst: New object tree.
@@ -340,25 +410,49 @@ class ObjectPatch:
 
         Returns:
             A tuple containing the patch, added controls, and removed controls.
+
+        Raises:
+            ValueError: If a control that can't be left out fails validation: one
+                added by this update, one rendered by a component, or one that
+                exchanges children with the rest of the tree.
         """
         builder = DiffBuilder(
             src,
             dst,
             control_cls=control_cls,
         )
-        builder._compare_values(parent, path or [], None, src, dst, frozen=frozen)
+        try:
+            builder._compare_values(parent, path or [], None, src, dst, frozen=frozen)
 
-        ops = list(builder.execute())
-        # Collect removed controls BEFORE configuring added ones: configuring
-        # an added subtree may re-render a retained (moved) Component in place,
-        # replacing its body, and the removed walk would then miss the old
-        # body's controls and report the freshly rendered ones as removed.
-        removed = list(builder.get_removed_controls())
-        added = list(builder.get_added_controls())
+            ops = list(builder.execute())
+            # Collect removed controls BEFORE configuring added ones: configuring
+            # an added subtree may re-render a retained (moved) Component in
+            # place, replacing its body, and the removed walk would then miss the
+            # old body's controls and report the freshly rendered ones as removed.
+            removed = list(builder.get_removed_controls())
+            if builder.held_back:
+                # Before building, so a move that fails builds nothing, and again
+                # after, as `build()` can move a control too.
+                removed_ids = builder.removed_ids()
+                builder.check_held_back(removed_ids)
+            added = list(builder.get_added_controls())
+            if builder.held_back:
+                builder.check_held_back(removed_ids)
+            patch = cls(ops, builder.held_back, builder.undo)
+            for control, _ in builder.held_back:
+                patch.held_back_client_ids.update(
+                    c._i for c in builder._removed_controls(control, False)
+                )
+                patch.held_back_current_ids.update(
+                    c._i for c in builder._current_controls(control)
+                )
+        except BaseException:
+            builder.undo.restore()
+            raise
+        finally:
+            builder.teardown()
 
-        builder.teardown()
-
-        return cls(ops), added, removed
+        return patch, added, removed
 
     def to_message(self) -> list[Any]:
         """Encode patch operations into the compact protocol message format."""
@@ -441,6 +535,10 @@ class DiffBuilder:
             control_cls: Base control class used to detect controls.
         """
         self.control_cls = control_cls
+        self.held_back: list[tuple[Any, ValueError]] = []
+        """Controls left out of the patch, each with the error of its validation."""
+        self.undo = TrackingUndo()
+        """What the diff changed in change logs, snapshots and parent links."""
         self._added_dataclasses = {}
         self._removed_dataclasses = {}
         self.index_storage = [{}, {}]
@@ -450,31 +548,97 @@ class DiffBuilder:
         self.dst_doc = dst_doc
         root[:] = [root, root, None]
 
-    @staticmethod
-    def _update_list_snapshot(
-        snapshots: dict[Any, list[Any]], key: Any, value: list[Any]
-    ) -> None:
-        """Store or refresh the snapshot of a list field, see `copy_containers()`."""
-        snap = snapshots.get(key)
-        if snap is None:
-            snapshots[key] = copy_containers(value)
-            return
-        snap[:] = copy_containers(value)
+    def _set_snapshot(self, snapshots: dict[Any, Any], key: Any, value: Any) -> None:
+        """
+        Store the snapshot of a field, replacing the previous one.
 
-    @staticmethod
-    def _update_dict_snapshot(
-        snapshots: dict[Any, dict[Any, Any]], key: Any, value: dict[Any, Any]
-    ) -> None:
-        """Store or refresh the snapshot of a dict field, see `copy_containers()`."""
-        snap = snapshots.get(key)
-        if snap is None:
-            snapshots[key] = copy_containers(value)
-            return
-        snap.clear()
-        snap.update(copy_containers(value))
+        The previous snapshot is never changed in place, so the undo log can
+        refer to it without copying it.
+        """
+        self.undo.log.append((snapshots, key, snapshots.get(key, _MISSING)))
+        snapshots[key] = value
+
+    def _pop_snapshot(
+        self, snapshots: dict[Any, Any], key: Any, default: Any = None
+    ) -> Any:
+        """Remove and return the snapshot of a field, or `default` without one."""
+        if key not in snapshots:
+            return default
+        value = snapshots.pop(key)
+        self.undo.log.append((snapshots, key, value))
+        return value
+
+    def _clear_changes(self, changes: Optional[dict[Any, Any]]) -> None:
+        """Clear the change log of an object, if it has recorded changes."""
+        if changes:
+            self.undo.log.append((changes, _CLEARED, changes.copy()))
+            changes.clear()
+
+    def _set_parent(self, item: Any, parent: Any) -> None:
+        """Make `parent` the parent of `item`, and log the previous one."""
+        attrs = getattr(item, "__dict__", None)
+        if attrs is not None:
+            self.undo.log.append((attrs, "_parent", attrs.get("_parent", _MISSING)))
+        item._parent = weakref.ref(parent)
+
+    def removed_ids(self) -> set[int]:
+        """
+        Return the IDs of the controls the patch removes, with their children as
+        the client has them.
+
+        Called before the added controls are built, which can render a moved
+        component again over its old children.
+        """
+        return {
+            control._i
+            for item in self._removed_dataclasses.values()
+            for control in self._removed_controls(item, True)
+        }
+
+    def check_held_back(self, removed_ids: set[int]) -> None:
+        """
+        Check that no control moves between a held-back control and the patch.
+
+        One half of such a move would be in the patch and the other held back, so
+        the client would hold the control twice or lose it.
+
+        Args:
+            removed_ids: What :meth:`removed_ids` returned.
+
+        Raises:
+            ValueError: The validation error of the held-back control.
+        """
+        added_ids = {
+            control._i
+            for item in self._added_dataclasses.values()
+            for control in self._current_controls(item)
+        }
+        for control, error in self.held_back:
+            on_client = self._removed_controls(control, False)
+            if any(child._i in added_ids for child in on_client) or any(
+                child._i in removed_ids for child in self._current_controls(control)
+            ):
+                raise error
+
+    def _current_controls(self, item: Any) -> Iterator[Any]:
+        """Yield the controls that `item` holds now, sent to the client or not."""
+        if self.control_cls and isinstance(item, self.control_cls):
+            yield item
+        if dataclasses.is_dataclass(item):
+            for field in dataclasses.fields(item):
+                if not field.metadata.get("skip", False):
+                    yield from self._current_controls(getattr(item, field.name))
+        elif isinstance(item, dict):
+            for value in item.values():
+                yield from self._current_controls(value)
+        elif isinstance(item, (list, tuple)):
+            for value in item:
+                yield from self._current_controls(value)
 
     def teardown(self) -> None:
         """Break cycles and release strong references to allow GC."""
+        self.undo = TrackingUndo()
+        self.held_back = []
         # clear indexes
         self.index_storage = [{}, {}]
         self.index_storage2 = [[], []]
@@ -1147,7 +1311,7 @@ class DiffBuilder:
             # In particular, a Component must not migrate state to itself or
             # render over its old body before that body can be diffed.
             if parent is not None and parent is not dst:
-                dst._parent = weakref.ref(parent)
+                self._set_parent(dst, parent)
             return
 
         if (
@@ -1163,6 +1327,7 @@ class DiffBuilder:
 
         if self.control_cls and isinstance(dst, self.control_cls):
             if frozen and hasattr(src, "_i"):
+                self.undo.log.extend(dst._migration_undo(src))
                 dst._migrate_state_safe(src)
                 if not hasattr(dst, "_initialized"):
                     dst._build_safe()
@@ -1181,11 +1346,23 @@ class DiffBuilder:
                 #      did_mount/will_unmount (the logical control wasn't
                 #      added or removed, only reconciled).
                 if parent is not None and parent is not dst and src is not dst:
-                    dst._parent = weakref.ref(parent)
+                    self._set_parent(dst, parent)
                     # Queue both sides so session dedupes lifecycle hooks.
                     self._dataclass_added(dst, parent, frozen)
                     self._dataclass_removed(src)
-            dst._before_update_safe()
+            if frozen:
+                dst._before_update_safe()
+            else:
+                # A control already on the page that fails validation keeps its
+                # pending changes and its subtree's, so the rest of the update
+                # can still be sent.
+                try:
+                    dst._before_update_safe()
+                except ValueError as ex:
+                    self.held_back.append((dst, ex))
+                    return
+                if dst._reported_error is not None:
+                    object.__setattr__(dst, "_reported_error", None)
 
         if not frozen:
             # In-place (non-frozen) comparison.
@@ -1220,36 +1397,36 @@ class DiffBuilder:
                         self._compare_set_field(path, field_name, raw, prev_lists)
                         continue
                     if isinstance(raw, list):
-                        old = prev_lists.pop(field_name, [])
+                        old = self._pop_snapshot(prev_lists, field_name, [])
                         self._compare_values(dst, path, field_name, old, raw, frozen)
-                        self._update_list_snapshot(prev_lists, field_name, raw)
+                        self._set_snapshot(prev_lists, field_name, copy_containers(raw))
                         continue
                     if isinstance(raw, dict):
-                        old = prev_dicts.pop(field_name, {})
+                        old = self._pop_snapshot(prev_dicts, field_name, {})
                         self._compare_values(dst, path, field_name, old, raw, frozen)
-                        self._update_dict_snapshot(prev_dicts, field_name, raw)
+                        self._set_snapshot(prev_dicts, field_name, copy_containers(raw))
                         continue
                     if dataclasses.is_dataclass(raw):
-                        old = prev_classes.pop(field_name, None)
+                        old = self._pop_snapshot(prev_classes, field_name)
                         self._compare_values(dst, path, field_name, old, raw, frozen)
-                        prev_classes[field_name] = raw
+                        self._set_snapshot(prev_classes, field_name, raw)
                         continue
                     if raw is None:
                         # Structural → None transition.
                         if field_name in prev_classes:
-                            old = prev_classes.pop(field_name)
+                            old = self._pop_snapshot(prev_classes, field_name)
                             self._compare_values(
                                 dst, path, field_name, old, None, frozen
                             )
                             continue
                         if field_name in prev_lists:
-                            old = prev_lists.pop(field_name)
+                            old = self._pop_snapshot(prev_lists, field_name)
                             self._compare_values(
                                 dst, path, field_name, old, None, frozen
                             )
                             continue
                         if field_name in prev_dicts:
-                            old = prev_dicts.pop(field_name)
+                            old = self._pop_snapshot(prev_dicts, field_name)
                             self._compare_values(
                                 dst, path, field_name, old, None, frozen
                             )
@@ -1265,7 +1442,7 @@ class DiffBuilder:
                         new = new is not None
                     logger.debug("\n\n_compare_values:dirty %s %s", field_name, new)
                     self._item_replaced(path, field_name, new)
-                dst._dirty.clear()
+                self._clear_changes(dirty)
 
             # Plain-dataclass scalar changes recorded by _control_setattr.
             changes = getattr(dst, "__changes", None)
@@ -1283,7 +1460,7 @@ class DiffBuilder:
                     if f.name.startswith("on_") and f.metadata.get("event", True):
                         new = new is not None
                     self._item_replaced(path, field_name, new)
-                changes.clear()
+                self._clear_changes(changes)
 
             processed_structural_fields = set()
 
@@ -1295,29 +1472,29 @@ class DiffBuilder:
                     self._compare_set_field(path, field_name, new, prev_lists)
                     continue
                 if not isinstance(new, list):
-                    del prev_lists[field_name]
+                    self._pop_snapshot(prev_lists, field_name)
                 self._compare_values(dst, path, field_name, old, new, frozen)
                 if isinstance(new, list):
-                    self._update_list_snapshot(prev_lists, field_name, new)
+                    self._set_snapshot(prev_lists, field_name, copy_containers(new))
 
             # compare dicts
             for field_name, old in list(prev_dicts.items()):
                 processed_structural_fields.add(field_name)
                 new = getattr(dst, field_name)
                 if not isinstance(new, dict):
-                    del prev_dicts[field_name]
+                    self._pop_snapshot(prev_dicts, field_name)
                 self._compare_values(dst, path, field_name, old, new, frozen)
                 if isinstance(new, dict):
-                    self._update_dict_snapshot(prev_dicts, field_name, new)
+                    self._set_snapshot(prev_dicts, field_name, copy_containers(new))
 
             # compare dataclasses
             for field_name, old in list(prev_classes.items()):
                 processed_structural_fields.add(field_name)
                 new = getattr(dst, field_name)
                 if not dataclasses.is_dataclass(new):
-                    del prev_classes[field_name]
-                else:
-                    prev_classes[field_name] = new
+                    self._pop_snapshot(prev_classes, field_name)
+                elif new is not old:
+                    self._set_snapshot(prev_classes, field_name, new)
                 self._compare_values(dst, path, field_name, old, new, frozen)
 
             # A structural field is removed from __prev_* when it becomes None.
@@ -1350,13 +1527,13 @@ class DiffBuilder:
                         self._compare_set_field(path, field_name, new, prev_lists)
                     elif isinstance(new, list) and len(new) > 0:
                         self._compare_values(dst, path, field_name, None, new, frozen)
-                        self._update_list_snapshot(prev_lists, field_name, new)
+                        self._set_snapshot(prev_lists, field_name, copy_containers(new))
                     elif isinstance(new, dict) and len(new) > 0:
                         self._compare_values(dst, path, field_name, None, new, frozen)
-                        self._update_dict_snapshot(prev_dicts, field_name, new)
+                        self._set_snapshot(prev_dicts, field_name, copy_containers(new))
                     elif dataclasses.is_dataclass(new):
                         self._compare_values(dst, path, field_name, None, new, frozen)
-                        prev_classes[field_name] = new
+                        self._set_snapshot(prev_classes, field_name, new)
         else:
             # frozen comparison
             logger.debug(
@@ -1451,7 +1628,7 @@ class DiffBuilder:
         if old is None or not same_items(old, new):
             check_set_items(value)
             self._item_replaced(path, field_name, new)
-            prev_lists[field_name] = new
+            self._set_snapshot(prev_lists, field_name, new)
 
     def _compare_values(
         self,
@@ -1556,17 +1733,17 @@ class DiffBuilder:
                 prev_classes = getattr(parent, "__prev_classes", {})
 
                 if isinstance(src, list) and key in prev_lists:
-                    del prev_lists[key]
+                    self._pop_snapshot(prev_lists, key)
                 if isinstance(src, dict) and key in prev_dicts:
-                    del prev_dicts[key]
+                    self._pop_snapshot(prev_dicts, key)
                 if dataclasses.is_dataclass(src) and key in prev_classes:
-                    del prev_classes[key]
+                    self._pop_snapshot(prev_classes, key)
                 if isinstance(dst, list) and key is not None:
-                    self._update_list_snapshot(prev_lists, key, dst)
+                    self._set_snapshot(prev_lists, key, copy_containers(dst))
                 if isinstance(dst, dict) and key is not None:
-                    self._update_dict_snapshot(prev_dicts, key, dst)
+                    self._set_snapshot(prev_dicts, key, copy_containers(dst))
                 if dataclasses.is_dataclass(dst) and key is not None:
-                    prev_classes[key] = dst
+                    self._set_snapshot(prev_classes, key, dst)
 
     def _set_retained_parent(self, value: Any, parent: Any) -> None:
         """Make `parent` the parent of the controls in a value kept across a render."""
@@ -1574,7 +1751,7 @@ class DiffBuilder:
         if control_cls is None:
             return
         if isinstance(value, control_cls):
-            value._parent = weakref.ref(parent)
+            self._set_parent(value, parent)
         elif isinstance(value, (list, tuple)):
             for item in value:
                 self._set_retained_parent(item, parent)
@@ -1606,7 +1783,7 @@ class DiffBuilder:
                 logger.debug("\n\nAdding parent %s to item: %s", parent, item)
                 if parent is item:
                     raise ObjectPatchException(f"Parent is the same as item: {item}")
-                item._parent = weakref.ref(parent)
+                self._set_parent(item, parent)
             else:
                 logger.debug("\n\nSkip adding parent to item: %s", item)
             if frozen:
@@ -1692,7 +1869,7 @@ class DiffBuilder:
             if parent:
                 if parent is item:
                     raise ObjectPatchException(f"Parent is the same as item: {item}")
-                item._parent = weakref.ref(parent)
+                self._set_parent(item, parent)
 
             if hasattr(item, "_frozen"):
                 frozen = item._frozen
@@ -1717,8 +1894,15 @@ class DiffBuilder:
                     and getattr(state, "mounted", False)
                 )
                 if not configure_setattr_only and not retained:
-                    item._build_safe()
+                    if getattr(item, "_built", False):
+                        # Built by an update that was dropped.
+                        object.__delattr__(item, "_built")
+                    else:
+                        item._build_safe()
+                    self.undo.built.append(item)
                     item._before_update_safe()
+                    if item._reported_error is not None:
+                        object.__setattr__(item, "_reported_error", None)
                     object.__setattr__(item, "_initialized", True)
                 yield item
 
@@ -1749,14 +1933,18 @@ class DiffBuilder:
                 # incrementally from a clean baseline.
                 dst_dirty = getattr(item, "_dirty", None)
                 if dst_dirty is not None:
-                    dst_dirty.clear()
+                    self._clear_changes(dst_dirty)
                 else:
                     # Plain dataclass without Prop tracking: install
                     # _control_setattr to capture scalar changes in __changes.
                     item_cls = type(item)
                     if item_cls.__setattr__ is not _control_setattr:
                         item_cls.__setattr__ = _control_setattr
-                    object.__setattr__(item, "__changes", {})
+                    changes = getattr(item, "__changes", None)
+                    if changes is None:
+                        object.__setattr__(item, "__changes", {})
+                    else:
+                        self._clear_changes(changes)
 
         elif isinstance(item, dict):
             for v in item.values():

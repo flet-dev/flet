@@ -294,4 +294,4 @@ class GaugeChart(ft.LayoutControl):
         if self.ticks is not None:
             parts.append(self.ticks)
         for part in parts:
-            validate(part, suppress_repeated_errors=True)
+            validate(part)
