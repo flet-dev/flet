@@ -54,7 +54,14 @@ class ListView(LayoutControl, ScrollableControl, AdaptiveControl):
 
     spacing: Number = 0
     """
-    The height of divider between the :attr:`controls`.
+    The space between the :attr:`controls`: a height, or a width when
+    :attr:`horizontal` is `True`.
+
+    A divider is drawn in it when :attr:`divider_thickness` is greater than `0`.
+
+    Note:
+        When this is greater than `0`, :attr:`item_extent`, :attr:`prototype_item`
+        and :attr:`first_item_prototype` have no effect.
     """
 
     item_extent: Optional[Number] = None
@@ -97,7 +104,11 @@ class ListView(LayoutControl, ScrollableControl, AdaptiveControl):
 
     divider_thickness: Number = 0
     """
-    If greater than `0` then `Divider` is used as a spacing between list view items.
+    The thickness of a divider drawn in the :attr:`spacing` between the
+    :attr:`controls`.
+
+    Note:
+        This property has no effect when :attr:`spacing` is `0`.
     """
 
     padding: Optional[PaddingValue] = None

@@ -124,18 +124,19 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
         (firstItemPrototype && _controls.isNotEmpty
             ? _buildPrototypeItem()
             : null);
+    var autoScrollerVelocityScalar =
+        widget.control.getDouble("auto_scroller_velocity_scalar");
+    var mouseCursor = widget.control.getMouseCursor("mouse_cursor");
+
     // Items with a trailing gap are taller (or wider) than the last one, so a
     // fixed extent can't describe them. Flutter accepts only one of
-    // `itemExtent` and `prototypeItem`; `itemExtent` takes precedence.
+    // `itemExtent` and `prototypeItem`; former takes precedence.
     if (spacing > 0) {
       itemExtent = null;
       prototypeItem = null;
     } else if (itemExtent != null) {
       prototypeItem = null;
     }
-    var autoScrollerVelocityScalar =
-        widget.control.getDouble("auto_scroller_velocity_scalar");
-    var mouseCursor = widget.control.getMouseCursor("mouse_cursor");
 
     void onReorderItem(int oldIndex, int newIndex) {
       setState(() {
