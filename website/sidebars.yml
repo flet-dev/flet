@@ -49,7 +49,9 @@ docs:
     _index: publish/index.md
     Android: publish/android.md
     iOS: publish/ios.md
-    Linux: publish/linux.md
+    Linux:
+      _index: publish/linux/index.md
+      Snap Store: publish/linux/snap-store.md
     macOS: publish/macos.md
     Windows: publish/windows.md
     Web:

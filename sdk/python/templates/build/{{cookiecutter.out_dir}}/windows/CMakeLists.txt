@@ -65,6 +65,18 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# `flutter_timezone` links `icu.lib`, whose `icu.dll` Windows has only since
+# Windows 10 1903, so apps wouldn't start on older versions. Link the separate
+# libraries instead: their DLLs are in every Windows since Windows 10 1703. They
+# need `CoInitializeEx`, which the runner calls before it starts Flutter.
+if(TARGET flutter_timezone_plugin)
+  get_target_property(TIMEZONE_LIBRARIES flutter_timezone_plugin LINK_LIBRARIES)
+  list(REMOVE_ITEM TIMEZONE_LIBRARIES icu)
+  list(APPEND TIMEZONE_LIBRARIES icuin icuuc)
+  set_target_properties(flutter_timezone_plugin PROPERTIES
+    LINK_LIBRARIES "${TIMEZONE_LIBRARIES}")
+endif()
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can

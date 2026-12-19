@@ -425,7 +425,13 @@ class Dropdown(LayoutControl):
 
     hover_color: Optional[ColorValue] = None
     """
-    The color of the dropdown input text field when hovered.
+    The color blended over the input field's fill color while the mouse hovers
+    over it.
+
+    Note:
+        In Material 3, it's visible only when :attr:`filled` is `True`. In
+        Material 2 (:attr:`flet.Theme.use_material3` set to `False`), it also
+        tints the border of an unfilled field.
     """
 
     hint_text: Optional[str] = None

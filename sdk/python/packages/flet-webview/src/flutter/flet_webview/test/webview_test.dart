@@ -2,10 +2,25 @@ import 'dart:async';
 
 import 'package:flet/flet.dart';
 import 'package:flet_webview/flet_webview.dart';
+import 'package:flet_webview/src/utils/platform_controller.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:webview_all_linux/webview_all_linux.dart';
+// Use the plugin's test hook to avoid creating a native WKWebViewConfiguration.
+// ignore: implementation_imports
+import 'package:webview_all_wkwebview/src/common/web_kit.g.dart';
+import 'package:webview_all_wkwebview/webview_all_wkwebview.dart';
 import 'package:webview_platform_interface/webview_platform_interface.dart';
+
+class _Configuration extends Fake implements WKWebViewConfiguration {
+  @override
+  Future<void> setAllowsInlineMediaPlayback(bool allow) async {}
+
+  @override
+  Future<void> setMediaTypesRequiringUserActionForPlayback(
+    AudiovisualMediaType type,
+  ) async {}
+}
 
 class _Controller extends PlatformWebViewController {
   _Controller(super.params) : super.implementation();
@@ -90,6 +105,21 @@ void main() {
       child: Extension().createWidget(const ValueKey('browser'), control)!,
     ),
   );
+
+  test('WebKit plays video inline and keeps its autoplay defaults', () {
+    WebViewPlatform.instance = WebKitWebViewPlatform();
+    PigeonOverrides.wKWebViewConfiguration_new = ({dynamic observeValue}) =>
+        _Configuration();
+    addTearDown(PigeonOverrides.pigeon_reset);
+
+    final params =
+        createPlatformCreationParams() as WebKitWebViewControllerCreationParams;
+    expect(params.allowsInlineMediaPlayback, isTrue);
+    expect(params.mediaTypesRequiringUserAction, {
+      PlaybackMediaTypes.audio,
+      PlaybackMediaTypes.video,
+    });
+  });
 
   testWidgets(
     'a replacement with the same user key owns its view and listener',

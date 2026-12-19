@@ -919,6 +919,14 @@ class TextField(FormFieldControl, AdaptiveControl):
     :attr:`multiline` field uses :attr:`~flet.TextInputAction.NEWLINE`.
     """
 
+    move_focus_on_up_down_keys: bool = field(default=False, kw_only=True)
+    """
+    Whether to move focus to the nearest focusable control above or below
+    when Arrow-Up or Arrow-Down is pressed in this field.
+
+    Has no effect if :attr:`ignore_up_down_keys` is `True`.
+    """
+
     def _migrate_state(self, other: BaseControl):
         super()._migrate_state(other)
         if (

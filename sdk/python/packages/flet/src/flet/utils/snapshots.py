@@ -21,7 +21,7 @@ def copy_containers(value: Any) -> Any:
 
     Returns:
         The copy, or `value` itself when it isn't one of these containers or is a
-        tuple without a list, dict or set inside it.
+            tuple without a list, dict or set inside it.
     """
     if isinstance(value, list):
         copied = value[:]
