@@ -1,6 +1,7 @@
 from typing import Optional
 
 import flet as ft
+from flet_ads.base_ad import ensure_mobile
 from flet_ads.types import (
     ConsentRequestParameters,
     ConsentStatus,
@@ -35,11 +36,7 @@ class ConsentManager(ft.Service):
 
     def before_update(self):
         super().before_update()
-        if self.page.web or not self.page.platform.is_mobile():
-            raise ft.FletUnsupportedPlatformException(
-                f"{self.__class__.__name__} is only supported on "
-                f"Mobile (Android and iOS)"
-            )
+        ensure_mobile(self)
 
     async def request_consent_info_update(
         self, params: Optional[ConsentRequestParameters] = None

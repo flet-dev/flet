@@ -21,13 +21,13 @@ async def test_image_for_docs(flet_app_function: ftt.FletTestApp, request):
                 show_handle=True,
                 panels=[
                     shad.ResizablePanel(
-                        default_size=0.4,
+                        size=0.4,
                         content=ft.Container(
                             alignment=ft.Alignment.CENTER, content=ft.Text("One")
                         ),
                     ),
                     shad.ResizablePanel(
-                        default_size=0.6,
+                        size=0.6,
                         content=ft.Container(
                             alignment=ft.Alignment.CENTER, content=ft.Text("Two")
                         ),
@@ -55,15 +55,37 @@ async def test_resizable(flet_app_function: ftt.FletTestApp):
         await scr.capture(pixel_ratio=flet_app_function.screenshots_pixel_ratio),
     )
 
-    handle = await flet_app_function.tester.find_by_icon(shad.LucideIcons.GRIP_VERTICAL)
+    tester = flet_app_function.tester
+    handle = await tester.find_by_icon(shad.LucideIcons.GRIP_VERTICAL)
     assert handle.count == 1
-    await flet_app_function.tester.drag(handle, ft.Offset(-120, 0))
-    await flet_app_function.tester.pump_and_settle()
-
+    await tester.drag(handle, ft.Offset(-80, 0))
+    await tester.pump_and_settle()
     flet_app_function.assert_screenshot(
         "resizable",
         await scr.capture(pixel_ratio=flet_app_function.screenshots_pixel_ratio),
     )
+
+    await tester.tap(await tester.find_by_text("Trip to Lisbon"))
+    await tester.pump_and_settle()
+    flet_app_function.assert_screenshot(
+        "resizable_open_note",
+        await scr.capture(pixel_ratio=flet_app_function.screenshots_pixel_ratio),
+    )
+
+    await tester.tap(await tester.find_by_icon(shad.LucideIcons.PANEL_LEFT))
+    await tester.pump_and_settle()
+    flet_app_function.assert_screenshot(
+        "resizable_sidebar_hidden",
+        await scr.capture(pixel_ratio=flet_app_function.screenshots_pixel_ratio),
+    )
+
     flet_app_function.create_gif(
-        ["resizable_initial", "resizable"], "resizable_flow", duration=1000
+        [
+            "resizable_initial",
+            "resizable",
+            "resizable_open_note",
+            "resizable_sidebar_hidden",
+        ],
+        "resizable_flow",
+        duration=1200,
     )
