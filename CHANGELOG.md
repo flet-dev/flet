@@ -121,7 +121,7 @@
 * Fix `WebView` opening videos and camera previews marked `playsinline` fullscreen on iOS instead of playing them within the page ([#7143](https://github.com/flet-dev/flet/issues/7143), [#7208](https://github.com/flet-dev/flet/pull/7208)) by @theAbdoSabbagh.
 * Fix `flet publish` leaving out app files and folders whose names start with the name of the assets or `dist` folder, such as `distance.py` or `assets2/` ([#7204](https://github.com/flet-dev/flet/pull/7204)) by @seagrady22.
 * Fix the Flet client download letting a crafted archive write outside its folder through symlinks or hardlinks; such an archive is now rejected before anything is extracted ([#7204](https://github.com/flet-dev/flet/pull/7204)) by @seagrady22.
-* Fix `PopupMenuButton` items changed while the menu is open, for example in `on_open`, showing their new `content`, `disabled`, `checked` or `height` only the next time the menu opens ([#6454](https://github.com/flet-dev/flet/issues/6454)) by @ndonkoHenri.
+* Fix `PopupMenuButton` items changed while the menu is open, for example in `on_open`, showing their new `content`, `disabled`, `checked` or `height` only the next time the menu opens ([#6454](https://github.com/flet-dev/flet/issues/6454), [#7240](https://github.com/flet-dev/flet/pull/7240)) by @ndonkoHenri.
 
 ### Documentation
 
