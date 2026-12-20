@@ -16,9 +16,54 @@ List<PopupMenuEntry<String>> buildPopupMenuEntries(
     Iterable<Control> items, BuildContext context) {
   return items.where((item) => item.type == "PopupMenuItem").map((item) {
     final controlKey = item.getKey("key");
-    final key = controlKey is ControlValueKey
-        ? valueKeyFromValue(controlKey.value)
-        : null;
+    return _PopupMenuItemControl(
+        key: controlKey is ControlValueKey
+            ? valueKeyFromValue(controlKey.value)
+            : null,
+        control: item);
+  }).toList();
+}
+
+/// A popup menu entry that rebuilds from its [control] whenever it changes.
+///
+/// A popup menu builds its entries once, when it opens, and its route is not
+/// rebuilt with the menu's owner, so each entry listens to its own control to
+/// show property changes made while the menu is open, for example by an
+/// `on_open` handler.
+///
+/// A checked item is keyed by its `checked` value because
+/// [CheckedPopupMenuItem] reads `checked` into its check mark only when its
+/// state is created.
+class _PopupMenuItemControl extends PopupMenuEntry<String> {
+  final Control control;
+
+  const _PopupMenuItemControl({super.key, required this.control});
+
+  @override
+  double get height =>
+      control.get("content") == null && control.get("icon") == null
+          ? 16.0
+          : control.getDouble("height", 48.0)!;
+
+  @override
+  bool represents(String? value) => value == control.id.toString();
+
+  @override
+  State<_PopupMenuItemControl> createState() => _PopupMenuItemControlState();
+}
+
+/// Builds the entry from its control, again each time the control changes.
+class _PopupMenuItemControlState extends State<_PopupMenuItemControl> {
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: widget.control,
+      builder: (context, _) => _buildEntry(context));
+
+  /// Returns a [PopupMenuItem], a [CheckedPopupMenuItem] when the control has
+  /// a `checked` value, or a [PopupMenuDivider] when it has no visible content
+  /// or icon.
+  Widget _buildEntry(BuildContext context) {
+    final item = widget.control;
     var checked = item.getBool("checked");
     var height = item.getDouble("height", 48.0)!;
     var padding = item.getPadding("padding");
@@ -41,9 +86,13 @@ List<PopupMenuEntry<String>> buildPopupMenuEntries(
       ]);
     }
 
-    var entry = checked != null
+    if (child == null) {
+      return const PopupMenuDivider();
+    }
+
+    return checked != null
         ? CheckedPopupMenuItem<String>(
-            key: key,
+            key: ValueKey(checked),
             value: item.id.toString(),
             checked: checked,
             height: height,
@@ -55,7 +104,6 @@ List<PopupMenuEntry<String>> buildPopupMenuEntries(
             child: child,
           )
         : PopupMenuItem<String>(
-            key: key,
             value: item.id.toString(),
             height: height,
             padding: padding,
@@ -65,9 +113,5 @@ List<PopupMenuEntry<String>> buildPopupMenuEntries(
             onTap: () => item.triggerEvent("click"),
             child: child,
           );
-
-    return child != null
-        ? entry
-        : const PopupMenuDivider() as PopupMenuEntry<String>;
-  }).toList();
+  }
 }
