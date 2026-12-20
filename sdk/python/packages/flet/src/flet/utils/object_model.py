@@ -93,6 +93,10 @@ def patch_dataclass(
         """
         Stores a value the client sent for a field, without marking the field changed.
 
+        A field kept for its pending Python value still records the client's value
+        as its diff snapshot, so the next update changes what the client has into
+        the Python value.
+
         Args:
             field_name: The name of the field.
             value: The value to store.
@@ -103,6 +107,9 @@ def patch_dataclass(
         """
         if not partial and keep_pending and field_name in getattr(obj, "_dirty", ()):
             logger.debug("Kept the unsent value of %s.%s", cls.__name__, field_name)
+            refresh_client_snapshot(
+                obj, field_name, value if client_value is None else client_value
+            )
             return
         if (
             _values is not None
