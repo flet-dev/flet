@@ -205,7 +205,8 @@ class _MatplotlibChartEngine:
 
         On a displayed chart, the canvas is sent again with the new figure's size
         once the current update is done: the chart is isolated, so the update
-        that switched the figure doesn't send it.
+        that switched the figure doesn't send it. It can be called from any
+        thread.
 
         Args:
             figure: The figure to display.
@@ -224,7 +225,7 @@ class _MatplotlibChartEngine:
             )
             self._attach()
             self._send_resize()
-            self._main_loop.call_soon(self._update_canvas)
+            self._main_loop.call_soon_threadsafe(self._update_canvas)
 
     def dispose(self) -> None:
         """
@@ -473,8 +474,9 @@ class _MatplotlibChartEngine:
         manager, and requests initial image state. On every call, stores current
         dimensions and sends a resize message to backend.
 
-        A size with a width or height that is zero or not finite, which
-        Matplotlib can't draw a figure at, is ignored.
+        A size with a width or height below one logical pixel or not finite is
+        ignored: Matplotlib truncates each dimension to whole pixels, so it can't
+        draw a figure at that size.
 
         Args:
             e: Canvas resize event.
@@ -484,7 +486,7 @@ class _MatplotlibChartEngine:
 
         if self._disposed:
             return
-        if not all(math.isfinite(v) and v > 0 for v in (e.width, e.height)):
+        if not all(math.isfinite(v) and v >= 1 for v in (e.width, e.height)):
             logger.debug(
                 "Ignoring MatplotlibChart size %s x %s, which can't be drawn.",
                 e.width,
