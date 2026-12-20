@@ -202,6 +202,9 @@ class Session:
         )
         self.__page = Page(self)
         self.__index[self.__page._i] = self.__page
+        self.__moves_in_flight: set[int] = set()
+        """IDs of controls whose addition was sent in an update that failed before
+        it sent their removal, so the update that sends the removal moves them."""
         self.__store: SessionStore = SessionStore()
         self.__pubsub_client = PubSubClient(conn.pubsubhub, self.__id)
         self.__method_calls: dict[str, asyncio.Future] = {}
@@ -500,7 +503,7 @@ class Session:
                 patch.undo.restore()
             raise
 
-        self.__hold_back_moves(prepared, failed)
+        left_out = self.__hold_back_moves(prepared, failed)
 
         sent = 0
         try:
@@ -522,12 +525,21 @@ class Session:
         except BaseException:
             for *_, patch, _, _ in reversed(prepared[sent:]):
                 patch.undo.restore()
-            self.__commit(prepared[:sent])
+            self.__commit(
+                prepared[:sent],
+                unsent_removed_ids={
+                    c._i for *_, removed in prepared[sent:] for c in removed
+                },
+            )
             raise
         self.__commit(prepared)
 
         # Left for the next update if a callback above raised.
-        held_back = [item for *_, patch, _, _ in prepared for item in patch.held_back]
+        held_back = [
+            item
+            for patch in [*(entry[3] for entry in prepared), *left_out]
+            for item in patch.held_back
+        ]
         held_back_error = self.__new_validation_error(held_back)
         if held_back_error is not None:
             errors.append(held_back_error)
@@ -542,7 +554,7 @@ class Session:
     def __hold_back_moves(
         prepared: list[tuple[Any, Any, Any, ObjectPatch, list, list]],
         failed: list[tuple[set[int], set[int]]],
-    ):
+    ) -> list[ObjectPatch]:
         """
         Leaves out a patch that has half of a move whose other half isn't sent.
 
@@ -562,7 +574,12 @@ class Session:
                 each patch.
             failed: IDs of each target whose patch couldn't be built, as the client
                 has them and as the target holds them now.
+
+        Returns:
+            The patches left out. Their held-back controls still failed validation,
+                so their errors are raised with the others.
         """
+        left_out: list[ObjectPatch] = []
         unsent: list[tuple[Optional[ObjectPatch], set[int], set[int]]] = [
             (None, client_ids, current_ids) for client_ids, current_ids in failed
         ]
@@ -587,6 +604,7 @@ class Session:
                 ):
                     patch.undo.restore()
                     prepared.remove(entry)
+                    left_out.append(patch)
                     unsent.append(
                         (
                             None,
@@ -594,8 +612,13 @@ class Session:
                         )
                     )
                     changed = True
+        return left_out
 
-    def __commit(self, prepared: list[tuple[Any, Any, Any, ObjectPatch, list, list]]):
+    def __commit(
+        self,
+        prepared: list[tuple[Any, Any, Any, ObjectPatch, list, list]],
+        unsent_removed_ids: Optional[set[int]] = None,
+    ):
         """
         Updates the session index for sent patches, then runs lifecycle callbacks.
 
@@ -603,12 +626,39 @@ class Session:
         patch removes and another adds stays indexed and mounted, and a failed
         callback doesn't roll back what the client already has.
 
+        When an update fails after sending only some of its patches, a control
+        whose addition was sent while its removal wasn't is moving: it isn't
+        mounted again, and the update that sends its removal later neither
+        unindexes nor unmounts it while it's still on the page.
+
         Args:
             prepared: `(control, prev_control, parent, patch, added, removed)` of
                 each sent patch.
+            unsent_removed_ids: IDs of the controls that the update's unsent
+                patches remove.
         """
         added_controls = [c for *_, added, _ in prepared for c in added]
-        removed_controls = [c for *_, removed in prepared for c in removed]
+        removed_controls = []
+        removed_ids = set()
+        for *_, removed in prepared:
+            for c in removed:
+                if c._i not in removed_ids:
+                    removed_ids.add(c._i)
+                    removed_controls.append(c)
+        if unsent_removed_ids:
+            self.__moves_in_flight.update(
+                c._i for c in added_controls if c._i in unsent_removed_ids
+            )
+        if self.__moves_in_flight:
+            in_flight = removed_ids & self.__moves_in_flight
+            if in_flight:
+                self.__moves_in_flight.difference_update(in_flight)
+                on_page = {
+                    i
+                    for i in in_flight
+                    if self.__find_live_control(self.__page, i) is not None
+                }
+                removed_controls = [c for c in removed_controls if c._i not in on_page]
 
         patch_logger.debug("\npatch added_controls: (%s)", len(added_controls))
         for ac in added_controls:
@@ -625,7 +675,7 @@ class Session:
             if removed_control._i not in added_ids:
                 removed_control.will_unmount()
 
-        removed_ids = {removed_control._i for removed_control in removed_controls}
+        removed_ids.update(unsent_removed_ids or ())
         for added_control in added_controls:
             if added_control._i not in removed_ids:
                 added_control.did_mount()

@@ -89,6 +89,7 @@ class ObservableSubscription(ComponentOwned):
 
     def __post_init__(self, owner: Component, observable: Observable) -> None:
         super().__post_init__(owner)
+        self.__observable = observable
         self.__disposer = observable.subscribe(self.__on_change)
 
     def dispose(self):
@@ -99,6 +100,14 @@ class ObservableSubscription(ComponentOwned):
         if callable(self.__disposer):
             self.__disposer()
             self.__disposer = None
+
+    def renew(self):
+        """
+        Subscribe to the observable again if the subscription was disposed.
+        """
+
+        if self.__disposer is None:
+            self.__disposer = self.__observable.subscribe(self.__on_change)
 
     def __on_change(self, _sender, _field):
         """

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import logging
 import weakref
 from collections import defaultdict
@@ -118,10 +119,12 @@ class Component(BaseControl):
 
     def _record_migration_undo(self, other: BaseControl, undo: TrackingUndo) -> None:
         """
-        Record how to reverse `_migrate_state(other)`: the `_stale` flag of `other`
-        and the owner of each of its hooks. Rendering this component replaces the
-        observable subscriptions they share, so `other` subscribes to its
-        observable arguments again.
+        Record how to reverse `_migrate_state(other)`: the `_stale` flag of `other`,
+        the owner and subscription of each of its hooks, and its observable
+        subscriptions. Rendering this component disposes the subscriptions they
+        share and makes new ones, for its arguments and in hooks such as
+        `use_state()` and `use_context()`, so undoing it gives `other` its own
+        subscriptions back.
         """
         super()._record_migration_undo(other, undo)
         if not isinstance(other, Component) or self.fn is not other.fn:
@@ -129,9 +132,19 @@ class Component(BaseControl):
         undo.log.append((other.__dict__, "_stale", other._stale))
         for hook in other._state.hooks:
             attrs = getattr(hook, "__dict__", None)
-            if attrs is not None and "_component" in attrs:
-                undo.log.append((attrs, "_component", attrs["_component"]))
-        undo.actions.append(other._resubscribe_observable_args)
+            if attrs is None:
+                continue
+            for name in ("_component", "subscription"):
+                if name in attrs:
+                    undo.log.append((attrs, name, attrs[name]))
+        subscriptions = list(other._state.observable_subscriptions)
+        for subscription in subscriptions:
+            undo.log.append(
+                (subscription.__dict__, "_component", subscription._component)
+            )
+        undo.actions.append(
+            functools.partial(other._restore_observable_subscriptions, subscriptions)
+        )
 
     def update(self):
         """
@@ -298,13 +311,24 @@ class Component(BaseControl):
             subscription.dispose()
             self._state.observable_subscriptions.remove(subscription)
 
-    def _resubscribe_observable_args(self):
+    def _restore_observable_subscriptions(
+        self, subscriptions: list[ObservableSubscription]
+    ):
         """
-        Replace the observable subscriptions with new ones to this component's
-        observable arguments.
+        Replace the observable subscriptions with `subscriptions`, which this
+        component had before a render that was undone: the subscriptions that
+        render made are disposed, and those it disposed subscribe again.
+
+        Args:
+            subscriptions: The subscriptions to restore.
         """
-        self._detach_observable_subscriptions()
-        self._subscribe_observable_args(self.args, self.kwargs)
+        kept = {id(subscription) for subscription in subscriptions}
+        for subscription in self._state.observable_subscriptions:
+            if id(subscription) not in kept:
+                subscription.dispose()
+        self._state.observable_subscriptions[:] = subscriptions
+        for subscription in subscriptions:
+            subscription.renew()
 
     def _detach_observable_subscriptions(self):
         """
