@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../utils/launch_url.dart';
 
 /// A red box that shows an error in place of a control.
+///
+/// Its text is selectable. Text in a selection area takes its mouse cursor
+/// from [DefaultSelectionStyle], so the "Learn more" link sets it there to
+/// show a hand.
 class ErrorControl extends StatelessWidget {
   /// The error, in the first line.
   final String message;
@@ -10,8 +14,8 @@ class ErrorControl extends StatelessWidget {
   /// More detail about the error, shown under [message] as plain text.
   final String? description;
 
-  /// A link shown under the description, opened in a new browser tab or the
-  /// default browser when tapped.
+  /// A page that explains the error, linked by "Learn more" under the
+  /// description and opened in a new browser tab or the default browser.
   final String? url;
 
   const ErrorControl(this.message, {super.key, this.description, this.url});
@@ -32,13 +36,11 @@ class ErrorControl extends StatelessWidget {
     if (url != null) {
       lines.addAll([
         const SizedBox(height: 5),
-        // Text in a selection area takes its mouse cursor from
-        // DefaultSelectionStyle, so the link shows a hand and stays selectable.
         DefaultSelectionStyle.merge(
           mouseCursor: SystemMouseCursors.click,
           child: GestureDetector(
             onTap: () => openWebBrowser(Url(url!, "_blank")),
-            child: Text(url!,
+            child: Text("Learn more",
                 style: const TextStyle(
                     color: Colors.white,
                     fontSize: 11,
@@ -54,6 +56,7 @@ class ErrorControl extends StatelessWidget {
       decoration: BoxDecoration(
           color: Colors.red, borderRadius: BorderRadius.circular(3)),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: lines,
       ),
