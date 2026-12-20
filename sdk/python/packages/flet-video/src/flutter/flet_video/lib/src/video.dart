@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'utils/fullscreen.dart';
 import 'utils/tracks.dart';
 import 'utils/video.dart';
 
@@ -26,6 +27,13 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<Duration>? _durationSub;
   final _trackSubscriptions = <StreamSubscription>[];
+
+  /// Subscriptions that keep the device orientation in line with the video's
+  /// while it is in fullscreen on mobile: the video's size may not be known
+  /// when fullscreen starts, and changes when the playlist moves on to a video
+  /// of another orientation. They stop changing it once the app sets its own
+  /// orientations, e.g. in `on_enter_fullscreen`.
+  final List<StreamSubscription<int?>> _fullscreenSizeSubs = [];
   late Player _player;
   late VideoController _controller;
   bool _initialized = false;
@@ -246,6 +254,7 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
     _positionSub = null;
     _durationSub?.cancel();
     _durationSub = null;
+    _cancelFullscreenSizeSubs();
 
     for (final subscription in _trackSubscriptions) {
       subscription.cancel();
@@ -256,13 +265,35 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
     _initialized = false;
   }
 
+  void _cancelFullscreenSizeSubs() {
+    for (final sub in _fullscreenSizeSubs) {
+      sub.cancel();
+    }
+    _fullscreenSizeSubs.clear();
+  }
+
   Future<void> _handleEnterFullscreen() async {
+    final orientationsRevision = allowedDeviceOrientationsRevision;
     widget.control.updateProperties({"_fullscreen": true}, python: false);
     if (!widget.control.getBool("fullscreen", false)!) {
       widget.control.updateProperties({"fullscreen": true});
     }
     widget.control.triggerEvent("enter_fullscreen");
-    await defaultEnterNativeFullscreen();
+    if (isMobilePlatform()) {
+      _cancelFullscreenSizeSubs();
+      void followSize(int? _) {
+        if (allowedDeviceOrientationsRevision == orientationsRevision) {
+          setVideoFullscreenOrientation(
+              _player.state.width, _player.state.height);
+        }
+      }
+
+      _fullscreenSizeSubs.addAll([
+        _player.stream.width.listen(followSize),
+        _player.stream.height.listen(followSize),
+      ]);
+    }
+    await enterVideoFullscreen(_player.state.width, _player.state.height);
   }
 
   Future<void> _handleExitFullscreen() async {
@@ -271,7 +302,8 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
       widget.control.updateProperties({"fullscreen": false});
     }
     widget.control.triggerEvent("exit_fullscreen");
-    await defaultExitNativeFullscreen();
+    _cancelFullscreenSizeSubs();
+    await exitVideoFullscreen();
   }
 
   @override

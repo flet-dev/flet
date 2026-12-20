@@ -418,7 +418,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
                   .whereType<DeviceOrientation>()
                   .toList() ??
               List<DeviceOrientation>.from(DeviceOrientation.values);
-          await SystemChrome.setPreferredOrientations(orientations);
+          await setAllowedDeviceOrientations(orientations);
         }
         break;
 

@@ -95,6 +95,14 @@ class Video(ft.LayoutControl):
     Whether the video player is presented in fullscreen mode.
 
     Set to `True` to enter fullscreen or `False` to exit fullscreen programmatically.
+
+    On Android and iOS, fullscreen turns the device to the video's orientation:
+    portrait for a video taller than it is wide, landscape for a wider one. To
+    choose the orientations yourself, call
+    :meth:`flet.Page.set_allowed_device_orientations` in
+    :attr:`on_enter_fullscreen`. Exiting fullscreen restores the orientations
+    last set with that method, so reset them in :attr:`on_exit_fullscreen` if
+    you changed them only for fullscreen.
     """
 
     muted: bool = False
