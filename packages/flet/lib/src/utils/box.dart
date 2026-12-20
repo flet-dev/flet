@@ -44,10 +44,12 @@ BoxShadow? parseBoxShadow(dynamic value, ThemeData theme,
       spreadRadius: parseDouble(value["spread_radius"], 0)!);
 }
 
+/// Parses a [BoxDecoration] from [value], with colors from [theme], or from the
+/// ambient theme when it's `null`.
 BoxDecoration? parseBoxDecoration(dynamic value, BuildContext context,
-    [BoxDecoration? defaultValue]) {
+    [BoxDecoration? defaultValue, ThemeData? theme]) {
   if (value == null) return defaultValue;
-  var theme = Theme.of(context);
+  theme ??= Theme.of(context);
 
   var shape = parseBoxShape(value["shape"], BoxShape.rectangle)!;
   var borderRadius = parseBorderRadius(value["border_radius"]);

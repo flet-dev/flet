@@ -1,7 +1,13 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
+import 'package:flet/src/controls/control_widget.dart';
+import 'package:flet/src/flet_backend.dart';
+import 'package:flet/src/flet_core_extension.dart';
+import 'package:flet/src/models/control.dart';
 import 'package:flet/src/utils/colors.dart';
+import 'package:flet/src/utils/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 final _light = ThemeData(brightness: Brightness.light);
 final _dark = ThemeData(brightness: Brightness.dark);
@@ -9,6 +15,60 @@ final _dark = ThemeData(brightness: Brightness.dark);
 /// Returns the ARGB value of [name] parsed against [theme].
 int? _argb(String name, ThemeData? theme) =>
     parseColor(name, theme)?.toARGB32();
+
+/// A backend with the core controls, for widgets that look it up.
+FletBackend _backend() => FletBackend(
+    pageUri: Uri.parse('http://localhost'),
+    assetsDir: '',
+    extensions: [FletCoreExtension()],
+    multiView: false);
+
+/// Shows a 100 × 100 `Container` with the `systemBackground` color and
+/// [themeMode] in an app whose theme has [pageBrightness], and returns the
+/// color it paints.
+Future<Color?> _containerColor(WidgetTester tester,
+    {required Brightness pageBrightness, required String themeMode}) async {
+  final backend = _backend();
+  final container = Control.fromMap({
+    '_c': 'Container',
+    '_i': 2,
+    'theme_mode': themeMode,
+    'bgcolor': 'systembackground',
+    'width': 100,
+    'height': 100,
+  }, backend);
+  await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+      value: backend,
+      child: MaterialApp(
+          theme: ThemeData(brightness: pageBrightness),
+          home: Center(child: ControlWidget(control: container)))));
+  await tester.pumpAndSettle();
+  final decorations = tester
+      .widgetList<DecoratedBox>(find.descendant(
+          of: find.byType(ControlWidget), matching: find.byType(DecoratedBox)))
+      .map((box) => box.decoration)
+      .whereType<BoxDecoration>()
+      .where((decoration) => decoration.color != null);
+  return decorations.first.color;
+}
+
+/// Builds a theme with [brightness] from [value] under a parent theme of the
+/// opposite brightness.
+Future<ThemeData> _parseThemeUnderOppositeParent(WidgetTester tester,
+    Map<String, dynamic> value, Brightness brightness) async {
+  late ThemeData theme;
+  await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+    value: _backend(),
+    child: Theme(
+      data: brightness == Brightness.light ? _dark : _light,
+      child: Builder(builder: (context) {
+        theme = parseTheme(value, context, brightness);
+        return const SizedBox();
+      }),
+    ),
+  ));
+  return theme;
+}
 
 void main() {
   group("Dynamic Cupertino colors", () {
@@ -40,6 +100,55 @@ void main() {
       ));
       expect(resolved?.toARGB32(), 0xFF000000);
     });
+  });
+
+  group("Dynamic Cupertino colors under an opposite-brightness parent", () {
+    for (final (page, mode, expected) in [
+      (Brightness.dark, 'light', 0xFFFFFFFF),
+      (Brightness.light, 'dark', 0xFF000000),
+    ]) {
+      testWidgets(
+          "a Container with theme_mode $mode on a ${page.name} page "
+          "takes its own brightness", (tester) async {
+        final color = await _containerColor(tester,
+            pageBrightness: page, themeMode: mode);
+        expect(color?.toARGB32(), expected);
+      });
+    }
+
+    for (final brightness in Brightness.values) {
+      testWidgets(
+          "a ${brightness.name} theme's switch, tooltip and data table "
+          "colors take its brightness", (tester) async {
+        final theme = await _parseThemeUnderOppositeParent(
+            tester,
+            {
+              'switch_theme': {'thumb_color': 'label'},
+              'tooltip_theme': {
+                'text_style': {'color': 'label'},
+                'decoration': {'bgcolor': 'systembackground'},
+              },
+              'data_table_theme': {'data_row_color': 'systembackground'},
+            },
+            brightness);
+        final dark = brightness == Brightness.dark;
+        final label = (dark
+                ? CupertinoColors.label.darkColor
+                : CupertinoColors.label.color)
+            .toARGB32();
+        final background = dark ? 0xFF000000 : 0xFFFFFFFF;
+
+        expect(theme.switchTheme.thumbColor?.resolve({})?.toARGB32(), label);
+        expect(theme.tooltipTheme.textStyle?.color?.toARGB32(), label);
+        expect(
+            (theme.tooltipTheme.decoration as BoxDecoration?)
+                ?.color
+                ?.toARGB32(),
+            background);
+        expect(theme.dataTableTheme.dataRowColor?.resolve({})?.toARGB32(),
+            background);
+      });
+    }
   });
 
   group("Cupertino colors with digits in their name", () {
