@@ -121,7 +121,7 @@
 * Fix `WebView` opening videos and camera previews marked `playsinline` fullscreen on iOS instead of playing them within the page ([#7143](https://github.com/flet-dev/flet/issues/7143), [#7208](https://github.com/flet-dev/flet/pull/7208)) by @theAbdoSabbagh.
 * Fix `flet publish` leaving out app files and folders whose names start with the name of the assets or `dist` folder, such as `distance.py` or `assets2/` ([#7204](https://github.com/flet-dev/flet/pull/7204)) by @seagrady22.
 * Fix the Flet client download letting a crafted archive write outside its folder through symlinks or hardlinks; such an archive is now rejected before anything is extracted ([#7204](https://github.com/flet-dev/flet/pull/7204)) by @seagrady22.
-* Fix `Video` rotating the screen to landscape when a portrait video enters fullscreen on Android and iOS, and clearing the orientations set with `page.set_allowed_device_orientations()` when it exits ([#6054](https://github.com/flet-dev/flet/issues/6054)) by @ndonkoHenri.
+* Fix `Video` rotating the screen to landscape when a portrait video enters fullscreen on Android and iOS, and clearing the orientations set with `page.set_allowed_device_orientations()` when it exits ([#6054](https://github.com/flet-dev/flet/issues/6054), [#7237](https://github.com/flet-dev/flet/pull/7237)) by @ndonkoHenri.
 
 ### Documentation
 

@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
-* `Video` rotating the screen to landscape when a portrait video enters fullscreen on Android and iOS. Fullscreen keeps the video's orientation, and exiting it restores the orientations set with `page.set_allowed_device_orientations()` ([#6054](https://github.com/flet-dev/flet/issues/6054)) by @ndonkoHenri.
+* `Video` rotating the screen to landscape when a portrait video enters fullscreen on Android and iOS. Fullscreen keeps the video's orientation, and exiting it restores the orientations set with `page.set_allowed_device_orientations()` ([#6054](https://github.com/flet-dev/flet/issues/6054), [#7237](https://github.com/flet-dev/flet/pull/7237)) by @ndonkoHenri.
 
 ## 1.0.0
 
