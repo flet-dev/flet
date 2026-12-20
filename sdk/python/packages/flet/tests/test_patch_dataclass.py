@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from typing import Annotated, Optional
 
 import msgpack
 import pytest
@@ -7,7 +8,7 @@ import flet as ft
 from flet.controls.base_control import BaseControl, control
 from flet.controls.base_page import PageMediaData
 from flet.controls.context import _context_page
-from flet.controls.object_patch import ObjectPatch
+from flet.controls.object_patch import ObjectPatch, Operation
 from flet.controls.padding import Padding
 from flet.controls.page import Page
 from flet.controls.types import Brightness, PagePlatform
@@ -447,8 +448,41 @@ class TestWindowState:
         assert _sent_fields(session) == {"maximized": True}
 
 
+@control("TagPicker")
+class _TagPicker(ft.Control):
+    """A control whose `tags` list the client can change."""
+
+    tags: Annotated[Optional[list[str]], ft.ClientPolicy.WRITABLE] = None
+
+
 class TestUserInput:
     """Values a user enters in the client."""
+
+    def test_unsent_list_is_sent_against_the_client_list(self, session):
+        """An unsent list replaces the list the client reported, not an older one."""
+        picker = _TagPicker(tags=["red"])
+        _mount(session, picker)
+        picker.tags = ["red", "blue"]
+
+        session.apply_patch(picker._i, {"tags": ["red", "green"]})
+        assert picker.tags == ["red", "blue"]
+
+        session.connection.messages.clear()
+        session.patch_control(picker)
+        ops = [
+            op
+            for message in session.connection.messages
+            for op in message.body.patch[1:]
+        ]
+        client = ["red", "green"]
+        for op, _, index, *value in ops:
+            if op == Operation.Replace:
+                client[index] = value[0]
+            elif op == Operation.Add:
+                client.insert(index, value[0])
+            elif op == Operation.Remove:
+                del client[index]
+        assert client == ["red", "blue"]
 
     def test_typed_value_is_applied(self, session):
         """Text typed by the user replaces a value Python already sent."""
