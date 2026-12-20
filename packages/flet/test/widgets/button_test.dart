@@ -130,5 +130,29 @@ void main() {
       expect(style.fontFamily, 'ButtonFont');
       expect(style.fontSize, 20);
     });
+
+    for (final (weight, value) in [('normal', 400.0), ('bold', 700.0)]) {
+      testWidgets(
+          'a button weight $weight replaces the theme weight of a '
+          'variable font', (tester) async {
+        final themeW900 = {
+          'text_style': {'weight': 'w900'}
+        };
+        for (final theme in [
+          {
+            'button_theme': {'style': themeW900}
+          },
+          {
+            'text_theme': {'label_large': themeW900['text_style']}
+          },
+        ]) {
+          final style = await _labelStyle(tester, theme: theme, style: {
+            'text_style': {'weight': weight}
+          });
+          expect(style.fontVariations, [FontVariation('wght', value)],
+              reason: '$theme');
+        }
+      });
+    }
   });
 }

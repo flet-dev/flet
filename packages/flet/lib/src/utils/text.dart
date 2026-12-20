@@ -134,14 +134,17 @@ TextAffinity? parseTextAffinity(String? value, [TextAffinity? defaultValue]) {
   return parseEnum(TextAffinity.values, value, defaultValue);
 }
 
+/// Returns the `wght` axis of a variable font for a Flet font weight name, such
+/// as `w500`, `normal` (400) or `bold` (700), or [defaultValue] for any other
+/// value.
+///
+/// Every weight gets the axis, so a style that sets one replaces the axis of a
+/// style it's merged onto, as it replaces its `fontWeight`.
 List<FontVariation>? parseFontVariations(dynamic fontWeight,
     [List<FontVariation>? defaultValue]) {
-  if (fontWeight != null &&
-      fontWeight is String &&
-      fontWeight.startsWith("w")) {
-    return [FontVariation('wght', parseDouble(fontWeight.substring(1), 0)!)];
-  }
-  return defaultValue;
+  final weight = fontWeight is String ? parseFontWeight(fontWeight) : null;
+  if (weight == null) return defaultValue;
+  return [FontVariation('wght', weight.value.toDouble())];
 }
 
 List<TextDecoration> parseTextDecorations(dynamic decorationValue) {
