@@ -651,3 +651,61 @@ async def test_imperative_figure_change(figures, chart_cls):
         session.close()
         await settle()
         _context_page.reset(token)
+
+
+class TestFigureSwitchFromAWorkerThread:
+    """A chart whose figure is switched from a worker thread."""
+
+    @pytest.mark.asyncio
+    async def test_switch_is_sent_from_the_event_loop(self, figures):
+        """
+        Switching the figure and updating the chart in a worker thread schedules
+        the canvas update on the event loop, which asyncio's debug mode checks.
+        """
+        first, second = figures(), figures()
+        loop = asyncio.get_running_loop()
+        debug = loop.get_debug()
+        conn = FakeConnection()
+        session = Session(conn)
+        token = _context_page.set(session.page)
+        try:
+            session.page.media.device_pixel_ratio = 2.0
+            chart = MatplotlibChart(figure=first)
+            session.page.add(chart)
+            msgpack.packb(session.get_page_patch(), default=_encode)
+            app = App(session, conn)
+            await app.show()
+            engine = chart._engine
+            loop.set_debug(True)
+
+            def switch():
+                chart.figure = second
+                chart.update()
+
+            await asyncio.to_thread(switch)
+            await settle()
+            assert sockets(second) == {engine}
+        finally:
+            loop.set_debug(debug)
+            session.close()
+            await settle()
+            _context_page.reset(token)
+
+
+class TestSizeBelowOnePixel:
+    """A canvas reported less than one logical pixel wide or high."""
+
+    @pytest.mark.asyncio
+    async def test_is_ignored_until_a_size_that_can_be_drawn(self, figures):
+        """
+        Matplotlib truncates each dimension to whole pixels, so a size below one
+        pixel is ignored, and the next size the client reports is drawn.
+        """
+        figure = figures()
+        async with run_app(lambda state: MatplotlibChart(figure=figure)) as app:
+            await app.show(1, 0.5)
+            engine = app.chart()._engine
+            assert (engine._width, engine._height) == (0, 0)
+            await app.show(400, 300)
+            assert (engine._width, engine._height) == (400, 300)
+            assert app.chart().download("png").startswith(b"\x89PNG")
