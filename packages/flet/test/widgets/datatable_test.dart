@@ -940,4 +940,49 @@ void main() {
     });
     expect(find.text('No data'), findsNothing);
   });
+
+  for (final scroll in [false, true]) {
+    testWidgets(
+        'a component row with more or fewer cells than columns shows an error '
+        '(scroll: $scroll)', (tester) async {
+      for (final cells in [1, 2, 3]) {
+        var id = 1;
+        Map<String, dynamic> control(
+                String type, Map<String, dynamic> properties) =>
+            {'_c': type, '_i': id++, ...properties};
+        Map<String, dynamic> row(int count) => control('DataRow', {
+              'cells': [
+                for (var c = 0; c < count; c++)
+                  control('DataCell', {'content': 'c$c'})
+              ]
+            });
+        final backend = _Backend();
+        final table = Control.fromMap(
+            control('DataTable', {
+              if (scroll) 'scroll': 'auto',
+              'columns': [
+                control('DataColumn', {'label': 'A'}),
+                control('DataColumn', {'label': 'B'}),
+              ],
+              'rows': [
+                row(2),
+                control('C', {'_b': row(cells)}),
+              ],
+            }),
+            backend);
+        await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+            value: backend,
+            child: MaterialApp(
+                home: Scaffold(
+                    body: SizedBox(
+                        height: 300, child: ControlWidget(control: table))))));
+        expect(tester.takeException(), isNull);
+        expect(
+            find.textContaining('as there are visible DataColumns (2), but a '
+                'row has $cells.'),
+            cells == 2 ? findsNothing : findsOneWidget);
+        expect(find.text('c1'), cells == 2 ? findsNWidgets(2) : findsNothing);
+      }
+    });
+  }
 }
