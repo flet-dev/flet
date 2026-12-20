@@ -118,7 +118,7 @@
 * Fix `ResizablePanel` in `flet-shadcn-ui` ignoring a new `content` set after the panel is shown, and the dividers of a `ResizablePanelGroup` not moving while one of its panels is hidden ([#7095](https://github.com/flet-dev/flet/issues/7095), [#7196](https://github.com/flet-dev/flet/pull/7196)) by @WillyOwl.
 * Fix `flet.testing` leaving the socket used to pick a free port and the remote tester's `StreamWriter` open, so tests run with `filterwarnings = ["error"]` failed with `ResourceWarning` ([#7215](https://github.com/flet-dev/flet/issues/7215), [#7218](https://github.com/flet-dev/flet/pull/7218)) by @lumpenop.
 * Fix `WebView` opening videos and camera previews marked `playsinline` fullscreen on iOS instead of playing them within the page ([#7143](https://github.com/flet-dev/flet/issues/7143), [#7208](https://github.com/flet-dev/flet/pull/7208)) by @theAbdoSabbagh.
-* Fix the QR code printed by `flet run --android` and `flet run --ios` being unscannable in Chinese, Japanese and Korean Windows consoles, and print the link it encodes below it ([#6638](https://github.com/flet-dev/flet/issues/6638)) by @ndonkoHenri.
+* Fix the QR code printed by `flet run --android` and `flet run --ios` being unscannable in Chinese, Japanese and Korean Windows consoles, and print the link it encodes below it ([#6638](https://github.com/flet-dev/flet/issues/6638), [#7235](https://github.com/flet-dev/flet/pull/7235)) by @ndonkoHenri.
 
 ### Documentation
 
