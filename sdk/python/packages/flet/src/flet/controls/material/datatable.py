@@ -879,7 +879,9 @@ class DataTable(LayoutControl):
         visible_columns_count = len(
             list(filter(lambda column: column.visible, self.columns))
         )
-        visible_rows = list(filter(lambda row: row.visible, self.rows))
+        visible_rows = [
+            row for row in self.rows if isinstance(row, DataRow) and row.visible
+        ]
         if visible_columns_count == 0:
             raise ValueError("columns must contain at minimum one visible DataColumn")
         if not all(
