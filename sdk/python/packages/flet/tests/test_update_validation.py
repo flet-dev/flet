@@ -344,6 +344,29 @@ class TestHeldBackControl:
         assert session.index[second._i] is second
         assert "unmount" not in first.log + second.log
 
+    @pytest.mark.parametrize("left_first", [True, False])
+    def test_errors_are_raised_when_moves_hold_back_every_patch(self, left_first):
+        """Two controls whose moves wait for each other's invalid control still
+        report both errors, once."""
+        x, y = _Tracked(), _Tracked()
+        a, b = _Tracked(controls=[x]), _Tracked(controls=[y])
+        left, right = ft.Row([a]), ft.Row([b])
+        session = _render(left, right)
+
+        a.fail = b.fail = True
+        a.controls.clear()
+        b.controls.clear()
+        left.controls.append(y)
+        right.controls.append(x)
+        targets = (left, right) if left_first else (right, left)
+        with pytest.raises(ValueError, match="tracked failed") as raised:
+            session.page.update(*targets)
+        assert str(raised.value).count("tracked failed") == 2
+        assert session.connection.take_ops() == []
+
+        session.page.update(*targets)
+        assert session.connection.take_ops() == []
+
     def test_child_moved_into_it_stays_mounted(self):
         """The move waits for the control, so the child isn't removed meanwhile."""
         child = _Tracked()
@@ -567,8 +590,10 @@ class TestFailedRender:
 
         asyncio.run(main())
 
-    def test_child_component_keeps_observable_subscription(self):
-        """A child component still follows its observable after a failed render."""
+    @pytest.mark.parametrize("read_by", ["argument", "use_state", "use_context"])
+    def test_child_component_keeps_observable_subscription(self, read_by):
+        """A child component still follows its observable after a failed render,
+        whether it gets the observable as an argument or from a hook."""
 
         class Model(ft.Observable):
             """An observable with one value."""
@@ -579,10 +604,15 @@ class TestFailedRender:
                 self.value = 1
 
         model = Model()
+        model_context = ft.create_context(model)
 
         @ft.component
-        def show(m):
-            """Show the model's value."""
+        def show(m=None):
+            """Show the model's value, read the way the test is about."""
+            if read_by == "use_state":
+                m, _ = ft.use_state(lambda: model)
+            elif read_by == "use_context":
+                m = ft.use_context(model_context)
             return ft.Text(str(m.value))
 
         async def main():
@@ -597,11 +627,16 @@ class TestFailedRender:
                 """The model's value, then a slider."""
                 value, set_value = ft.use_state(5)
                 setters[:] = [set_value]
-                return ft.Column([show(model), _slider(value)])
+                child = show(model) if read_by == "argument" else show()
+                return model_context(model, lambda: ft.Column([child, _slider(value)]))
 
             session.page.render(app)
             await asyncio.sleep(0.01)
             session.connection.take_ops()
+            model.value = 2
+            await asyncio.sleep(0.01)
+            assert session.connection.take_ops() == [("value", "2")]
+
             setters[0](50)
             await asyncio.sleep(0.01)
             gc.collect()
@@ -616,9 +651,9 @@ class TestFailedRender:
             assert len(subscriptions) == 1
             assert subscriptions[0].component is mounted
 
-            model.value = 2
+            model.value = 3
             await asyncio.sleep(0.01)
-            assert session.connection.take_ops() == [("value", "2")]
+            assert session.connection.take_ops() == [("value", "3")]
             session._Session__updates_task.cancel()
 
         asyncio.run(main())
@@ -654,6 +689,49 @@ class TestFailedSend:
         assert session.connection.take_ops() == []
         session.page.insert(0, added)
         assert session.connection.take_ops() == [(0, "b")]
+
+    @pytest.mark.parametrize("error", ["encoding", "connection"])
+    @pytest.mark.parametrize("before_retry", ["nothing", "deleted", "moved on"])
+    def test_control_moved_by_a_partly_sent_update(self, error, before_retry):
+        """A control whose addition was sent before the update failed is moved, not
+        mounted again, and its removal sent later unmounts it only if it was deleted
+        meanwhile."""
+        child = _Tracked()
+        source, destination = ft.Column([child]), ft.Column([ft.Text("x")])
+        third = ft.Column()
+        session = _render(source, destination, third)
+        child.log.clear()
+        send = session.connection.send_message
+
+        def fail_second_send(message):
+            """Send this message, and fail to send the next one."""
+            send(message)
+            session.connection.fail = True
+
+        source.controls.remove(child)
+        destination.controls.append(child)
+        if error == "encoding":
+            source.spacing = 2**80
+        else:
+            session.connection.send_message = fail_second_send
+        with pytest.raises((OverflowError, ConnectionError)):
+            session.page.update(destination, source)
+        session.connection.send_message = send
+        session.connection.fail = False
+        source.spacing = 10
+
+        if before_retry != "nothing":
+            destination.controls.remove(child)
+        if before_retry == "moved on":
+            third.controls.append(child)
+        session.page.update()
+        lifecycle = [call for call in child.log if call != "build"]
+        if before_retry == "deleted":
+            assert child._i not in session.index
+            assert lifecycle == ["unmount"]
+        else:
+            assert session.index[child._i] is child
+            assert lifecycle == []
 
 
 class TestFailedAddition:
