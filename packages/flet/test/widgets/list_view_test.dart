@@ -57,6 +57,10 @@ Future<_EventBackend> _pumpList(WidgetTester tester,
 double _top(WidgetTester tester, int n) =>
     tester.getTopLeft(find.text('Item $n')).dy;
 
+/// The `ControlWidget` of the control with [id].
+Finder _controlWidget(int id) => find.byWidgetPredicate(
+    (widget) => widget is ControlWidget && widget.control.id == id);
+
 void main() {
   for (final type in ['ListView', 'ReorderableListView']) {
     for (final onDemand in [true, false]) {
@@ -117,6 +121,87 @@ void main() {
         });
       });
     }
+
+    testWidgets('keeps the last control focused when a control is appended',
+        (tester) async {
+      final backend = await _pumpList(tester, props: {
+        'spacing': 20,
+        'controls': [
+          _item(0),
+          {'_c': 'TextField', '_i': 50},
+        ],
+      });
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      final field = tester.state<EditableTextState>(find.byType(EditableText));
+      expect(field.widget.focusNode.hasFocus, isTrue);
+
+      final list = tester.widget<ControlWidget>(_controlWidget(1)).control;
+      list.applyPatch([
+        [
+          0,
+          {
+            'controls': [1]
+          }
+        ],
+        [1, 1, 2, _item(2)],
+      ], backend);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Item 2'), findsOneWidget);
+      expect(tester.state<EditableTextState>(find.byType(EditableText)),
+          same(field));
+      expect(field.widget.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('centers desktop drag handles on their controls, not the gaps',
+        (tester) async {
+      final backend = await _pumpList(tester, props: {
+        'spacing': 40,
+        'controls': [
+          _item(0, height: 20),
+          _item(1, height: 20),
+          _item(2, height: 20),
+        ],
+      });
+
+      final handles = find.byIcon(Icons.drag_handle);
+      expect(handles, findsNWidgets(3));
+      for (var n = 0; n < 3; n++) {
+        expect(tester.getCenter(handles.at(n)).dy,
+            tester.getCenter(_controlWidget(100 + n * 2)).dy);
+      }
+
+      // Drag item 0 by its handle below item 2.
+      final gesture = await tester.startGesture(tester.getCenter(handles.at(0)),
+          kind: PointerDeviceKind.mouse);
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(const Offset(0, 15));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(backend.events.where((e) => e.$1 == 'reorder').map((e) => e.$2), [
+        {'old_index': 0, 'new_index': 2}
+      ]);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    testWidgets('sizes items from a prototype_item with a drag handle',
+        (tester) async {
+      await _pumpList(tester, props: {
+        'show_default_drag_handles': false,
+        'prototype_item': {
+          '_c': 'ReorderableDragHandle',
+          '_i': 90,
+          'content': _item(9, height: 80),
+        },
+      });
+
+      expect(_top(tester, 1) - _top(tester, 0), 80);
+      expect(_top(tester, 2) - _top(tester, 1), 80);
+    });
 
     testWidgets('reports item indexes when reordering items with spacing',
         (tester) async {

@@ -27,37 +27,64 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
   late final ScrollController _controller;
   List<Control> _controls = [];
 
+  /// Whether a drag has started and not ended yet, for the drag handles'
+  /// mouse cursor.
+  final ValueNotifier<bool> _dragging = ValueNotifier(false);
+
   /// Builds the item at [index], keyed by its control's `key` (or id).
   ///
-  /// When [spacing] is greater than `0`, every item but the last carries a
-  /// gap (or a divider of [dividerThickness]) on the side that faces the next
-  /// item, so the gap moves with the item while it is dragged and the
-  /// reorder indexes stay the indexes of the controls.
-  Widget _buildItem(int index,
+  /// When [spacing] is greater than `0`, every item is a [Flex] that holds the
+  /// control and, for every item but the last, a gap (or a divider of
+  /// [dividerThickness]) on the side that faces the next item. The gap moves
+  /// with the item while it is dragged, the reorder indexes stay the indexes
+  /// of the controls, and the last item keeps its state when another one is
+  /// added after it. With [dragHandles], the item builds the default drag
+  /// handles itself, so that a desktop handle is centered on the control and
+  /// not on the control and its gap.
+  Widget _buildItem(BuildContext context, int index,
       {required double spacing,
       required double dividerThickness,
       required bool horizontal,
-      required bool reverse}) {
+      required bool reverse,
+      required bool dragHandles,
+      required MouseCursor? mouseCursor}) {
     final control = _controls[index];
     final keyValue = control.getKey("key")?.value ?? control.id;
     Widget child = ControlWidget(
       key: ValueKey(keyValue),
       control: control,
     );
-    if (spacing > 0 && index < _controls.length - 1) {
-      final separator = horizontal
-          ? dividerThickness == 0
-              ? SizedBox(width: spacing)
-              : VerticalDivider(width: spacing, thickness: dividerThickness)
-          : dividerThickness == 0
-              ? SizedBox(height: spacing)
-              : Divider(height: spacing, thickness: dividerThickness);
+    if (spacing > 0) {
+      final platform = Theme.of(context).platform;
+      final desktop = platform == TargetPlatform.linux ||
+          platform == TargetPlatform.windows ||
+          platform == TargetPlatform.macOS;
+      if (dragHandles && desktop) {
+        child = _withDesktopDragHandle(context, child, index,
+            horizontal: horizontal, mouseCursor: mouseCursor);
+      }
+      final separator = index == _controls.length - 1
+          ? null
+          : horizontal
+              ? dividerThickness == 0
+                  ? SizedBox(width: spacing)
+                  : VerticalDivider(width: spacing, thickness: dividerThickness)
+              : dividerThickness == 0
+                  ? SizedBox(height: spacing)
+                  : Divider(height: spacing, thickness: dividerThickness);
       child = Flex(
         direction: horizontal ? Axis.horizontal : Axis.vertical,
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: reverse ? [separator, child] : [child, separator],
+        children: [
+          if (reverse && separator != null) separator,
+          child,
+          if (!reverse && separator != null) separator,
+        ],
       );
+      if (dragHandles && !desktop) {
+        child = ReorderableDelayedDragStartListener(index: index, child: child);
+      }
     }
     return ReorderableItemScope(
       key: ValueKey(keyValue),
@@ -66,15 +93,51 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
     );
   }
 
-  /// Builds the first control as the prototype that sizes every item.
-  Widget _buildPrototypeItem() {
-    final control = _controls[0];
-    return ReorderableItemScope(
-      index: 0,
-      child: ControlWidget(
-        key: ValueKey(control.id),
-        control: control,
+  /// Puts the default desktop drag handle of the item at [index] over
+  /// [child]: centered at its end in a vertical list, or at its bottom in a
+  /// horizontal one, as [ReorderableListView] places it.
+  Widget _withDesktopDragHandle(BuildContext context, Widget child, int index,
+      {required bool horizontal, required MouseCursor? mouseCursor}) {
+    final handle = ReorderableDragStartListener(
+      index: index,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _dragging,
+        builder: (context, dragging, icon) => MouseRegion(
+          cursor: WidgetStateProperty.resolveAs<MouseCursor>(
+            mouseCursor ??
+                const WidgetStateMouseCursor.fromMap({
+                  WidgetState.dragged: SystemMouseCursors.grabbing,
+                  WidgetState.any: SystemMouseCursors.grab,
+                }),
+            {if (dragging) WidgetState.dragged},
+          ),
+          child: icon,
+        ),
+        child: const Icon(Icons.drag_handle),
       ),
+    );
+    return Stack(
+      children: [
+        child,
+        horizontal
+            ? Positioned.directional(
+                textDirection: Directionality.of(context),
+                start: 0,
+                end: 0,
+                bottom: 8,
+                child: Align(
+                    alignment: AlignmentDirectional.bottomCenter,
+                    child: handle),
+              )
+            : Positioned.directional(
+                textDirection: Directionality.of(context),
+                top: 0,
+                bottom: 0,
+                end: 8,
+                child: Align(
+                    alignment: AlignmentDirectional.centerEnd, child: handle),
+              ),
+      ],
     );
   }
 
@@ -94,6 +157,7 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
   @override
   void dispose() {
     _controller.dispose();
+    _dragging.dispose();
     super.dispose();
   }
 
@@ -120,10 +184,14 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
     var scrollDirection = horizontal ? Axis.horizontal : Axis.vertical;
     var header = widget.control.buildWidget("header");
     var footer = widget.control.buildWidget("footer");
-    var prototypeItem = widget.control.buildWidget("prototype_item") ??
+    Widget? prototypeItem = widget.control.buildWidget("prototype_item") ??
         (firstItemPrototype && _controls.isNotEmpty
-            ? _buildPrototypeItem()
+            ? ControlWidget(
+                key: ValueKey(_controls[0].id), control: _controls[0])
             : null);
+    if (prototypeItem != null) {
+      prototypeItem = ReorderableItemScope(index: 0, child: prototypeItem);
+    }
     var autoScrollerVelocityScalar =
         widget.control.getDouble("auto_scroller_velocity_scalar");
     var mouseCursor = widget.control.getMouseCursor("mouse_cursor");
@@ -148,18 +216,24 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
     }
 
     void onReorderEnd(int newIndex) {
+      _dragging.value = false;
       widget.control.triggerEvent("reorder_end", {"new_index": newIndex});
     }
 
     void onReorderStart(int oldIndex) {
+      _dragging.value = true;
       widget.control.triggerEvent("reorder_start", {"old_index": oldIndex});
     }
 
-    Widget buildItem(int index) => _buildItem(index,
+    var ownDragHandles = showDefaultDragHandles && spacing > 0;
+
+    Widget buildItem(int index) => _buildItem(context, index,
         spacing: spacing,
         dividerThickness: dividerThickness,
         horizontal: horizontal,
-        reverse: reverse);
+        reverse: reverse,
+        dragHandles: ownDragHandles,
+        mouseCursor: mouseCursor);
 
     Widget result = LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -173,7 +247,8 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
                 clipBehavior: clipBehavior,
                 reverse: reverse,
                 cacheExtent: cacheExtent,
-                buildDefaultDragHandles: showDefaultDragHandles,
+                buildDefaultDragHandles:
+                    showDefaultDragHandles && !ownDragHandles,
                 scrollDirection: scrollDirection,
                 shrinkWrap: shrinkWrap,
                 padding: padding,
@@ -195,7 +270,8 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
                 cacheExtent: cacheExtent,
                 reverse: reverse,
                 clipBehavior: clipBehavior,
-                buildDefaultDragHandles: showDefaultDragHandles,
+                buildDefaultDragHandles:
+                    showDefaultDragHandles && !ownDragHandles,
                 scrollDirection: scrollDirection,
                 shrinkWrap: shrinkWrap,
                 padding: padding,
