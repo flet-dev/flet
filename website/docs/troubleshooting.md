@@ -19,8 +19,11 @@ include the Flutter part of that control. Find your case below:
   includes its [built-in extensions](extend/built-in-extensions.md). Run `flet debug web`, or
   build a web client with `flet build web` and point
   [`FLET_WEB_PATH`](reference/environment-variables.md#flet_web_path) at it.
-- **The control is `Audio`, `Video`, `Rive` or `WebView`, on Linux:** The default **light** client
-  leaves them out. Use the **full** one: see [Desktop flavor](getting-started/installation.md#linux).
+- **The app runs on Linux:** The default **light** client omits [`Video`][flet_video.Video],
+  [`WebView`][flet_webview.WebView] and [`Rive`][flet_rive.Rive]. Switch to the
+  [full desktop client](getting-started/installation.md#linux) if its build for your system
+  includes the control. All full builds include `Video`. `WebView` is available in the Debian 12+
+  and Ubuntu 22.04+ builds, and `Rive` only in the Ubuntu 24.04 x86-64 build.
 - **A packaged app uses a prerelease of `flet`:** Its client can be older than the Python package.
   See [Prerelease compatibility](publish/index.md#prerelease-compatibility).
 - **You're writing the extension:** Check that the control's name in
