@@ -152,7 +152,6 @@ class _CameraControlState extends State<CameraControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Camera.$name($args)");
     switch (name) {
       case "get_available_cameras":
         final cameras = await availableCameras();

@@ -1,6 +1,8 @@
 import asyncio
 import contextlib
 import logging
+import math
+import weakref
 from dataclasses import dataclass, field
 from io import BytesIO
 from typing import Annotated, Any, Optional
@@ -40,6 +42,34 @@ figure_cursors = {
     "ew-resize": ft.MouseCursor.RESIZE_LEFT_RIGHT,
     "ns-resize": ft.MouseCursor.RESIZE_UP_DOWN,
 }
+
+
+_figure_sizes: weakref.WeakKeyDictionary[Figure, tuple[float, float]] = (
+    weakref.WeakKeyDictionary()
+)
+"""
+Initial size of each displayed figure, in logical pixels. A figure takes the size
+of its canvas once displayed, so its initial size can't be read later.
+"""
+
+
+def _initial_size(figure: Figure) -> tuple[float, float]:
+    """
+    Get the size a figure had when it was first displayed.
+
+    Args:
+        figure: A Matplotlib figure.
+
+    Returns:
+        Its width and height in logical pixels.
+    """
+
+    size = _figure_sizes.get(figure)
+    if size is None:
+        dpr = getattr(figure.canvas, "device_pixel_ratio", 1)
+        size = (float(figure.bbox.width / dpr), float(figure.bbox.height / dpr))
+        _figure_sizes[figure] = size
+    return size
 
 
 def _require_matplotlib() -> None:
@@ -134,6 +164,7 @@ class _MatplotlibChartEngine:
             on_resize=self._on_canvas_resize,
             expand=True,
         )
+        self._set_figure_size()
         # Rubberband (zoom selection) overlay drawn on top of the chart image.
         self._rubberband = ft.Container(
             visible=False,
@@ -172,12 +203,18 @@ class _MatplotlibChartEngine:
         """
         Display another figure in the same canvas.
 
+        On a displayed chart, the canvas is sent again with the new figure's size
+        once the current update is done: the chart is isolated, so the update
+        that switched the figure doesn't send it. It can be called from any
+        thread.
+
         Args:
             figure: The figure to display.
         """
 
         self._detach()
         self.figure = figure
+        self._set_figure_size()
         self._generation += 1
         self._waiting = False
         self._image_mode = "full"
@@ -188,6 +225,7 @@ class _MatplotlibChartEngine:
             )
             self._attach()
             self._send_resize()
+            self._main_loop.call_soon_threadsafe(self._update_canvas)
 
     def dispose(self) -> None:
         """
@@ -201,6 +239,28 @@ class _MatplotlibChartEngine:
         # that removed the chart.
         self._enqueue(None)
         self._disposed = True
+
+    def _set_figure_size(self) -> None:
+        """
+        Tell the canvas the figure's initial size, in logical pixels.
+
+        The canvas derives a dimension its parent leaves unbounded, such as the
+        height in a scrolling `Column`, from the figure's aspect ratio.
+        """
+
+        width, height = _initial_size(self.figure)
+        self.mpl_canvas._internals["figure_size"] = {
+            "width": width,
+            "height": height,
+        }
+
+    def _update_canvas(self) -> None:
+        """
+        Send the canvas, with the current figure's size, to the client.
+        """
+
+        if not self._disposed:
+            self.mpl_canvas.update()
 
     def _attach(self) -> None:
         """
@@ -414,6 +474,10 @@ class _MatplotlibChartEngine:
         manager, and requests initial image state. On every call, stores current
         dimensions and sends a resize message to backend.
 
+        A size with a width or height below one logical pixel or not finite is
+        ignored: Matplotlib truncates each dimension to whole pixels, so it can't
+        draw a figure at that size.
+
         Args:
             e: Canvas resize event.
         """
@@ -421,6 +485,13 @@ class _MatplotlibChartEngine:
         logger.debug(f"on_canvas_resize: {e.width}, {e.height}")
 
         if self._disposed:
+            return
+        if not all(math.isfinite(v) and v >= 1 for v in (e.width, e.height)):
+            logger.debug(
+                "Ignoring MatplotlibChart size %s x %s, which can't be drawn.",
+                e.width,
+                e.height,
+            )
             return
         self._width = e.width
         self._height = e.height
@@ -444,9 +515,8 @@ class MatplotlibChart(ft.GestureDetector):
 
     Warning:
         This control requires the [`matplotlib`](https://matplotlib.org/)
-        Python package to be installed.
-
-        See this [installation guide](index.md#installation) for more information.
+        package, which `flet-charts` doesn't install: add it to your app's
+        dependencies.
     """
 
     figure: Figure = field(metadata={"skip": True})

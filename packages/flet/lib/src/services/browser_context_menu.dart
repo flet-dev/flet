@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 
 import '../flet_service.dart';
+import '../utils/log_value.dart';
 
 class BrowserContextMenuService extends FletService {
   BrowserContextMenuService({required super.control});
@@ -9,19 +10,18 @@ class BrowserContextMenuService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint(
-        "BrowserContextMenuService(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "BrowserContextMenuService(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
   @override
   void update() {
-    debugPrint(
-        "BrowserContextMenuService(${control.id}).update: ${control.properties}");
+    debugLog(() =>
+        "BrowserContextMenuService(${control.id}).update: ${logValue(control.properties)}");
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("BrowserContextMenuService.$name($args)");
     switch (name) {
       case "disable_menu":
         return BrowserContextMenu.disableContextMenu();

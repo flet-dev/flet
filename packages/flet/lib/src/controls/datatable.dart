@@ -16,6 +16,7 @@ import '../utils/numbers.dart';
 import '../utils/scrollbar.dart';
 import '../utils/text.dart';
 import '../utils/tooltip.dart';
+import '../widgets/error.dart';
 import 'base_controls.dart';
 import 'datatable_scrolling.dart';
 import 'text.dart';
@@ -31,6 +32,29 @@ const int _chunkRows = 10;
 /// measure its width up front.
 const int _seedWidestTexts = 4;
 const int _seedWidestWords = 2;
+
+/// Returns an error message when a visible row of the table in [control] has
+/// more or fewer visible cells than the table has visible columns, else `null`.
+///
+/// Python checks the rows given as `DataRow`s, but not the row a component
+/// renders, which only the client sees. Every row notifies the table of its
+/// changes, so a row that gets the missing cells later clears the error.
+String? _cellsCountError(Control control) {
+  final columns = control.children("columns").length;
+  final rows = control.children("rows");
+  for (final row in rows) {
+    row.notifyParent = true;
+  }
+  for (final row in rows) {
+    final cells = row.children("cells").length;
+    if (cells != columns) {
+      return "Each visible DataRow must contain exactly as many visible "
+          "DataCells as there are visible DataColumns ($columns), but a row has "
+          "$cells.";
+    }
+  }
+  return null;
+}
 
 class DataTableControl extends StatelessWidget {
   final Control control;
@@ -70,6 +94,11 @@ class DataTableControl extends StatelessWidget {
             horizontalInside: horizontalLines ?? BorderSide.none,
             verticalInside: verticalLines ?? BorderSide.none)
         : null;
+
+    var cellsError = _cellsCountError(control);
+    if (cellsError != null) {
+      return ErrorControl(cellsError);
+    }
 
     // With `scroll` set, the table fills its parent and scrolls itself.
     var scrollMode = control.getScrollMode("scroll");

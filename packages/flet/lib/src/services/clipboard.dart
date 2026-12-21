@@ -4,6 +4,7 @@ import 'package:pasteboard/pasteboard.dart';
 
 import '../flet_service.dart';
 import '../utils/images.dart';
+import '../utils/log_value.dart';
 
 class ClipboardService extends FletService {
   ClipboardService({required super.control});
@@ -11,17 +12,18 @@ class ClipboardService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint("ClipboardService(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "ClipboardService(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
   @override
   void update() {
-    debugPrint("ClipboardService(${control.id}).update: ${control.properties}");
+    debugLog(() =>
+        "ClipboardService(${control.id}).update: ${logValue(control.properties)}");
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("ClipboardService.$name($args)");
     switch (name) {
       case "set":
         await Clipboard.setData(ClipboardData(text: args["data"]));

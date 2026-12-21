@@ -44,7 +44,6 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Button.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();
@@ -110,6 +109,16 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
           ? const StadiumBorder()
           : RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
     );
+    style = withInheritedTextStyle(
+        style,
+        isFilledButton || isFilledTonalButton
+            ? theme.filledButtonTheme.style
+            : isTextButton
+                ? theme.textButtonTheme.style
+                : isOutlinedButton
+                    ? theme.outlinedButtonTheme.style
+                    : theme.elevatedButtonTheme.style,
+        theme);
 
     if (icon != null && content != null) {
       if (isFilledButton) {

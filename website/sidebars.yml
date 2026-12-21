@@ -82,6 +82,7 @@ docs:
     App-wide widgets: extend/app-wide-widgets.md
     Publish an extension: extend/publishing.md
     Built-in extensions: extend/built-in-extensions.md
+  Troubleshooting: troubleshooting.md
   Contributing:
     _index: contributing/index.md
     Development setup: contributing/development-setup.md
@@ -99,6 +100,7 @@ docs:
       v1.2.0:
         "CupertinoBottomSheet: a picker needs a height": updates/breaking-changes/v1-2-0/cupertino-bottom-sheet-picker-height.md
         "DataTable2 is now DataTable with scroll": updates/breaking-changes/v1-2-0/datatable2-merged-into-datatable.md
+        "DropdownM2: fit_parent_size and text_vertical_align are removed": updates/breaking-changes/v1-2-0/dropdownm2-text-field-properties.md
         "Extensions: properties sent from Dart must be declared": updates/breaking-changes/v1-2-0/client-writable-properties.md
         "ReorderableListView: semantic_child_count is removed": updates/breaking-changes/v1-2-0/reorderable-list-view-semantic-child-count.md
         "ResizablePanel: default_size is deprecated": updates/breaking-changes/v1-2-0/resizable-panel-default-size.md
