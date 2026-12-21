@@ -119,16 +119,31 @@ void main() {
     for (final brightness in Brightness.values) {
       testWidgets(
           "a ${brightness.name} theme's switch, tooltip and data table "
-          "colors take its brightness", (tester) async {
+          "colors, image filters included, take its brightness",
+          (tester) async {
         final theme = await _parseThemeUnderOppositeParent(
             tester,
             {
               'switch_theme': {'thumb_color': 'label'},
               'tooltip_theme': {
                 'text_style': {'color': 'label'},
-                'decoration': {'bgcolor': 'systembackground'},
+                'decoration': {
+                  'bgcolor': 'systembackground',
+                  'image': {
+                    'src': 'https://example.com/image.png',
+                    'color_filter': {'color': 'label', 'blend_mode': 'srcIn'},
+                  },
+                },
               },
-              'data_table_theme': {'data_row_color': 'systembackground'},
+              'data_table_theme': {
+                'data_row_color': 'systembackground',
+                'decoration': {
+                  'image': {
+                    'src': 'https://example.com/image.png',
+                    'color_filter': {'color': 'label', 'blend_mode': 'srcIn'},
+                  },
+                },
+              },
             },
             brightness);
         final dark = brightness == Brightness.dark;
@@ -147,6 +162,13 @@ void main() {
             background);
         expect(theme.dataTableTheme.dataRowColor?.resolve({})?.toARGB32(),
             background);
+        for (final decoration in [
+          theme.tooltipTheme.decoration,
+          theme.dataTableTheme.decoration,
+        ]) {
+          expect((decoration as BoxDecoration?)?.image?.colorFilter,
+              ColorFilter.mode(Color(label), BlendMode.srcIn));
+        }
       });
     }
   });
