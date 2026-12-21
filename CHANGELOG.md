@@ -78,6 +78,7 @@
 
 ### Bug fixes
 
+* Fix a button's `style.text_style`, local or from a theme, dropping the theme's `font_family` and the button's default label style: the style now changes only what it sets, and `TextDecoration.NONE` removes a theme's decoration ([#7203](https://github.com/flet-dev/flet/issues/7203), [#7224](https://github.com/flet-dev/flet/pull/7224)) by @ndonkoHenri.
 * Fix the Windows desktop client, and Windows apps built with `flet-notifications`, failing to start with "icu.dll was not found" on Windows 10 1709 to 1809, Windows Server 2019 and Windows 10 LTSC 2019 ([#7193](https://github.com/flet-dev/flet/issues/7193)) by @ndonkoHenri.
 * flet-ads: fix `BannerAd` breaking the page layout without `width` and `height`, being cut off by smaller ones, and requesting a new ad on every rebuild ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @ndonkoHenri.
 * Fix Back leaving an app on its loading screen when two views on the stack have the same `route`, as when a tab root's component also serves a child route: popping the top view hid every view with its route, and the view the app showed next stayed hidden. Now only the popped view is hidden, and `ViewPopEvent.view` is the top-most view with the route ([#7221](https://github.com/flet-dev/flet/pull/7221)) by @FeodorFitsner.
@@ -117,12 +118,15 @@
 * Fix `page.add()`, `page.insert()` and `page.show_dialog()` leaving an invalid control in the page, which broke later updates and made a fixed dialog fail with "Dialog is already opened" ([#7210](https://github.com/flet-dev/flet/pull/7210)) by @ndonkoHenri.
 * Fix an error in a background update, such as one raised while a component renders again, stopping all later updates of a declarative app without being reported ([#7210](https://github.com/flet-dev/flet/pull/7210)) by @ndonkoHenri.
 * Fix a control moved between two controls given to one `page.update()` call losing its events when its new parent came first ([#7210](https://github.com/flet-dev/flet/pull/7210)) by @ndonkoHenri.
+* Fix the Android Back button closing a dialog open over a `View` and also popping that `View` ([#6964](https://github.com/flet-dev/flet/issues/6964)) by @ndonkoHenri.
 * Fix `Dropdown.height` drawing the field 8px shorter than set above 56, widening it, and squeezing the text, the trailing arrow or a custom `trailing_icon` out of the field below 56. `height` is now the field's height, with helper and error text below it ([#6018](https://github.com/flet-dev/flet/issues/6018), [#6594](https://github.com/flet-dev/flet/issues/6594)) by @ndonkoHenri.
 * Fix `Dropdown.dense` having no effect on the field's height ([#5047](https://github.com/flet-dev/flet/issues/5047), [#6554](https://github.com/flet-dev/flet/issues/6554)) by @ndonkoHenri.
 * Fix `Dropdown.menu_width` being ignored when narrower than the field, `Dropdown.menu_height` making a menu with few options that tall when `bgcolor` or `elevation` is set, and a menu with `bgcolor` or `elevation` being narrower than the field on desktop ([#6554](https://github.com/flet-dev/flet/issues/6554)) by @ndonkoHenri.
 * Fix `ResizablePanel` in `flet-shadcn-ui` ignoring a new `content` set after the panel is shown, and the dividers of a `ResizablePanelGroup` not moving while one of its panels is hidden ([#7095](https://github.com/flet-dev/flet/issues/7095), [#7196](https://github.com/flet-dev/flet/pull/7196)) by @WillyOwl.
 * Fix `flet.testing` leaving the socket used to pick a free port and the remote tester's `StreamWriter` open, so tests run with `filterwarnings = ["error"]` failed with `ResourceWarning` ([#7215](https://github.com/flet-dev/flet/issues/7215), [#7218](https://github.com/flet-dev/flet/pull/7218)) by @lumpenop.
 * Fix `WebView` opening videos and camera previews marked `playsinline` fullscreen on iOS instead of playing them within the page ([#7143](https://github.com/flet-dev/flet/issues/7143), [#7208](https://github.com/flet-dev/flet/pull/7208)) by @theAbdoSabbagh.
+* Fix `flet publish` leaving out app files and folders whose names start with the name of the assets or `dist` folder, such as `distance.py` or `assets2/` ([#7204](https://github.com/flet-dev/flet/pull/7204)) by @seagrady22.
+* Fix the Flet client download letting a crafted archive write outside its folder through symlinks or hardlinks; such an archive is now rejected before anything is extracted ([#7204](https://github.com/flet-dev/flet/pull/7204)) by @seagrady22.
 
 ### Documentation
 
