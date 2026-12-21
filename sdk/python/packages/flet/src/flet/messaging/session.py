@@ -518,7 +518,10 @@ class Session:
         value can't replace the control. A field marked with
         :attr:`flet.ClientPolicy.CLOSE_ONLY`, such as `open` of a dialog, only accepts
         `False`. Values that fail the validation rules of the control, or of a control
-        holding it, aren't kept.
+        holding it, aren't kept. A client report of a whole value preserves pending
+        property assignments and set changes until the next update. For example,
+        a window event can report the old state before the client receives a
+        request to maximize the window.
 
         The client receives the current value of each field whose value is rejected.
 
@@ -565,6 +568,7 @@ class Session:
             patch_control=lambda child, child_patch: self.__apply_client_patch(
                 child, child_patch, staged=nested
             ),
+            keep_pending=True,
         )
         if validated and failing_rules(control) - failing_before:
             # A rule can relate fields, so every value of the patch goes back,

@@ -31,7 +31,7 @@ class _BannerAdControlState extends InlineAdState<BannerAdControl> {
   bool get usesWidth => isAdaptiveSize(control.get("size"));
 
   @override
-  Object? getWidthKey(int width) =>
+  String? getWidthKey(int width) =>
       getAdSizesKey([control.get("size")], width, maxHeight: maxHeight);
 
   @override

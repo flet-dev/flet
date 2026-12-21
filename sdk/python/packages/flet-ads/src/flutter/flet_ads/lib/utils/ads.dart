@@ -109,15 +109,13 @@ int? widestFixedAdWidth(List sizes, int width, {double? maxHeight}) {
 
 /// What [parseAdSize] depends on for [sizes]: the part of [width] and
 /// [maxHeight] that changes the ads they can be.
-Object getAdSizesKey(List sizes, int width, {double? maxHeight}) => (
-      sizes.any(isAdaptiveSize) ? width : null,
-      sizes.contains("inlineAdaptive") ? maxHeight : null,
-      [
-        for (final size in sizes)
-          isAdaptiveSize(size) ||
-              _fits(_parseFixedAdSize(size), width, maxHeight),
-      ].join(","),
-    );
+String getAdSizesKey(List sizes, int width, {double? maxHeight}) => [
+      sizes.any(isAdaptiveSize) ? width : "",
+      sizes.contains("inlineAdaptive") ? maxHeight ?? "" : "",
+      for (final size in sizes)
+        isAdaptiveSize(size) ||
+            _fits(_parseFixedAdSize(size), width, maxHeight),
+    ].join(",");
 
 /// Converts a Python `ServerSideVerificationOptions`.
 ServerSideVerificationOptions? parseServerSideVerification(dynamic value) =>

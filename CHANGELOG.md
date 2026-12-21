@@ -49,6 +49,7 @@
 
 ### Improvements
 
+* Speed up large byte transfers by avoiding per-byte logging, including file reads and writes, image updates, clipboard copies, audio playback and streaming events. In a web benchmark, writing 16 MB to `FileStorage` went from 2.7 s to 33 ms and reading it back went from 1.6 s to 20 ms ([#7242](https://github.com/flet-dev/flet/pull/7242)) by @FeodorFitsner.
 * Bump the bundled Flutter to [3.50.2](https://github.com/flutter/flutter/blob/stable/CHANGELOG.md#3502) (from 3.47.9). Android builds use Gradle 9.5.0, Android Gradle Plugin 9.3.1 and Kotlin 2.4.20, with `android.newDsl=false` and `android.builtInKotlin=false` like Flutter's own app template, and `android.r8.strictFullModeForKeepRules=false` so that `-keep class` rules still keep constructors; all three can be overridden in `[tool.flet.android.gradle_properties]` ([#7156](https://github.com/flet-dev/flet/pull/7156), [#7173](https://github.com/flet-dev/flet/pull/7173)) by @FeodorFitsner and @ndonkoHenri.
 * Add `blur()` to `TextField`, `CupertinoTextField`, `SearchBar`, `Dropdown` and `DropdownM2` to remove focus from code, which also hides the on-screen keyboard on mobile ([#6249](https://github.com/flet-dev/flet/issues/6249), [#7148](https://github.com/flet-dev/flet/pull/7148)) by @ndonkoHenri.
 * The error raised when code changes a control returned by a component names the control and the property, such as "TextField control is frozen and its `value` cannot be changed", and explains how to update component-owned values ([#7149](https://github.com/flet-dev/flet/pull/7149)) by @ndonkoHenri.
@@ -67,6 +68,7 @@
 * Desktop WebAuth uses a free ephemeral loopback port by default (`loopback_port` pins one), accepts only callbacks matching the redirect URL and expected parameters, and supports cancellation and stable `ft.WebAuthError.code` values. When the sign-in returns, the app window comes back in front of the browser. The browser tab a desktop sign-in returns to shows how it went: `WebAuthSession.finish(html=...)` or `finish(url=...)` answers it after the code exchange, and `page.login()` shows "You're signed in", `complete_page_html`, or "Sign-in didn't finish" ([#7133](https://github.com/flet-dev/flet/pull/7133), [#7184](https://github.com/flet-dev/flet/pull/7184)) by @gopalparashar421.
 * Control properties can hold a `set` or `frozenset`, sent to the client as a sorted list; a value the client sends back for a field typed as a set becomes a set ([#7185](https://github.com/flet-dev/flet/pull/7185)) by @ndonkoHenri.
 * `flet create --template extension` names the control without the project's `flet-` prefix, such as `CardSwiper` for `flet-card-swiper`, keeps the prefix when the rest doesn't start with a letter, such as `Flet3dViewer` for `flet-3d-viewer`, and prints the commands that build and run the example app ([#7187](https://github.com/flet-dev/flet/pull/7187)) by @ndonkoHenri.
+* The "Unknown control" error links to a new [Troubleshooting section](https://flet.dev/docs/troubleshooting#unknown-control) that explains its causes, such as a client built without the control's extension, and how to fix each ([#5168](https://github.com/flet-dev/flet/issues/5168), [#7228](https://github.com/flet-dev/flet/pull/7228)) by @ndonkoHenri.
 
 ### Deprecations
 
@@ -77,6 +79,9 @@
 
 ### Bug fixes
 
+* Fix client updates overwriting unsent Python changes to properties such as `page.window.maximized` and `SegmentedButton.selected` ([#6101](https://github.com/flet-dev/flet/issues/6101), [#7231](https://github.com/flet-dev/flet/pull/7231)) by @ndonkoHenri.
+* Fix a window maximized at startup on Windows going back to its normal size when the first page appears ([#6101](https://github.com/flet-dev/flet/issues/6101), [#7231](https://github.com/flet-dev/flet/pull/7231)) by @ndonkoHenri.
+* Fix a button's `style.text_style`, local or from a theme, dropping the theme's `font_family` and the button's default label style: the style now changes only what it sets, and `TextDecoration.NONE` removes a theme's decoration ([#7203](https://github.com/flet-dev/flet/issues/7203), [#7224](https://github.com/flet-dev/flet/pull/7224)) by @ndonkoHenri.
 * Fix the Windows desktop client, and Windows apps built with `flet-notifications`, failing to start with "icu.dll was not found" on Windows 10 1709 to 1809, Windows Server 2019 and Windows 10 LTSC 2019 ([#7193](https://github.com/flet-dev/flet/issues/7193), [#7195](https://github.com/flet-dev/flet/pull/7195)) by @ndonkoHenri.
 * flet-ads: fix `BannerAd` breaking the page layout without `width` and `height`, being cut off by smaller ones, and requesting a new ad on every rebuild ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @ndonkoHenri.
 * Fix Back leaving an app on its loading screen when two views on the stack have the same `route`, as when a tab root's component also serves a child route: popping the top view hid every view with its route, and the view the app showed next stayed hidden. Now only the popped view is hidden, and `ViewPopEvent.view` is the top-most view with the route ([#7221](https://github.com/flet-dev/flet/pull/7221)) by @FeodorFitsner.
@@ -120,8 +125,10 @@
 * Fix `ResizablePanel` in `flet-shadcn-ui` ignoring a new `content` set after the panel is shown, and the dividers of a `ResizablePanelGroup` not moving while one of its panels is hidden ([#7095](https://github.com/flet-dev/flet/issues/7095), [#7196](https://github.com/flet-dev/flet/pull/7196)) by @WillyOwl.
 * Fix `flet.testing` leaving the socket used to pick a free port and the remote tester's `StreamWriter` open, so tests run with `filterwarnings = ["error"]` failed with `ResourceWarning` ([#7215](https://github.com/flet-dev/flet/issues/7215), [#7218](https://github.com/flet-dev/flet/pull/7218)) by @lumpenop.
 * Fix `WebView` opening videos and camera previews marked `playsinline` fullscreen on iOS instead of playing them within the page ([#7143](https://github.com/flet-dev/flet/issues/7143), [#7208](https://github.com/flet-dev/flet/pull/7208)) by @theAbdoSabbagh.
+* flet-charts: Fix `MatplotlibChart` failing with `OverflowError` or rendering nothing when its parent leaves its height or width unbounded, e.g. in a scrolling `Column` or a `Row` ([#6295](https://github.com/flet-dev/flet/issues/6295), [#7234](https://github.com/flet-dev/flet/pull/7234)) by @ndonkoHenri.
 * Fix `flet publish` leaving out app files and folders whose names start with the name of the assets or `dist` folder, such as `distance.py` or `assets2/` ([#7204](https://github.com/flet-dev/flet/pull/7204)) by @seagrady22.
 * Fix the Flet client download letting a crafted archive write outside its folder through symlinks or hardlinks; such an archive is now rejected before anything is extracted ([#7204](https://github.com/flet-dev/flet/pull/7204)) by @seagrady22.
+* flet-charts: Fix `PlotlyChart` re-exporting an unchanged figure to SVG on every update, which made unrelated state changes in declarative apps lag by seconds ([#6288](https://github.com/flet-dev/flet/issues/6288), [#7241](https://github.com/flet-dev/flet/pull/7241)) by @ndonkoHenri.
 
 ### Documentation
 
