@@ -458,6 +458,30 @@ class _TagPicker(ft.Control):
 class TestUserInput:
     """Values a user enters in the client."""
 
+    @pytest.mark.parametrize("in_place", [False, True])
+    def test_unsent_selection_survives_client_input(self, session, in_place):
+        """A pending selection wins until sent, then the user can change it."""
+        button = ft.SegmentedButton(
+            segments=[ft.Segment(value=v, label=v) for v in ("a", "b", "c")],
+            selected={"a"},
+            allow_multiple_selection=True,
+        )
+        _mount(session, button)
+        if in_place:
+            button.selected.add("b")
+        else:
+            button.selected = {"a", "b"}
+
+        session.apply_patch(button._i, {"selected": ["c"]})
+
+        assert button.selected == {"a", "b"}
+        assert _sent_fields(session) == {"selected": ["a", "b"]}
+
+        session.apply_patch(button._i, {"selected": ["c", "b"]})
+        session.apply_patch(button._i, {"selected": ["a"]})
+        assert button.selected == {"a"}
+        assert _sent_fields(session) == {}
+
     def test_unsent_list_is_sent_against_the_client_list(self, session):
         """An unsent list replaces the list the client reported, not an older one."""
         picker = _TagPicker(tags=["red"])
