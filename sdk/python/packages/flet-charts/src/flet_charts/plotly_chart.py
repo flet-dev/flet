@@ -1,7 +1,5 @@
 import re
-import threading
 import xml.etree.ElementTree as ET
-from collections import OrderedDict
 from dataclasses import field
 from typing import Any, Optional
 
@@ -20,12 +18,6 @@ except Exception as e:  # pragma: no cover - depends on optional dependency
 
 __all__ = ["PlotlyChart"]
 
-_SVG_CACHE_MAX_ENTRIES = 32
-"""Most SVG renders kept in `_svg_cache`."""
-
-_SVG_CACHE_MAX_CHARS = 32 * 1024 * 1024
-"""Most characters of SVG kept in `_svg_cache`, over all its renders."""
-
 _EXPORT_DEFAULTS = (
     "default_width",
     "default_height",
@@ -33,14 +25,9 @@ _EXPORT_DEFAULTS = (
     "plotlyjs",
     "mathjax",
     "topojson",
+    "headers",
 )
 """Names of the `plotly.io` defaults that change a figure's SVG export."""
-
-_svg_cache: OrderedDict[str, tuple[str, str, float]] = OrderedDict()
-"""Recent SVG renders by export key, least recently used first."""
-
-_svg_cache_lock = threading.Lock()
-"""Guards `_svg_cache`, which charts in different sessions share."""
 
 
 def _require_plotly() -> None:
@@ -81,7 +68,8 @@ def _figure_key(figure: Figure) -> str:
     Compute a key identifying the SVG export of a Plotly figure.
 
     The export depends on the figure and on `plotly.io` defaults such as
-    `plotly.io.defaults.default_width`, so the key covers both: changing either
+    `plotly.io.defaults.default_width`, or the HTTP headers kaleido sends when it
+    loads remote images and map tiles, so the key covers both: changing either
     one exports the figure again.
 
     Args:
@@ -95,14 +83,7 @@ def _figure_key(figure: Figure) -> str:
 
 def _render_svg(key: str, figure: Figure) -> tuple[str, str, float]:
     """
-    Render a Plotly figure to SVG, reusing a recent render with the same key.
-
-    Rendering through kaleido takes seconds, so renders are kept in a
-    process-wide cache bounded to `_SVG_CACHE_MAX_ENTRIES` entries and
-    `_SVG_CACHE_MAX_CHARS` characters of SVG, evicting the least recently used
-    first. An SVG longer than `_SVG_CACHE_MAX_CHARS` is not cached. The cache is
-    shared by all charts because declarative re-renders create a new figure and
-    a new chart on every render.
+    Render a Plotly figure to SVG.
 
     Args:
         key: Export key of `figure`, as returned by `_figure_key()`.
@@ -112,26 +93,11 @@ def _render_svg(key: str, figure: Figure) -> tuple[str, str, float]:
         A `(key, svg, aspect_ratio)` tuple, where `aspect_ratio` is the
             width-to-height ratio of the rendered SVG.
     """
-    with _svg_cache_lock:
-        render = _svg_cache.get(key)
-        if render is not None:
-            _svg_cache.move_to_end(key)
-            return render
-
     svg = figure.to_image(format="svg").decode("utf-8")
     root = ET.fromstring(svg)
     w = float(re.findall(r"\d+", root.attrib["width"])[0])
     h = float(re.findall(r"\d+", root.attrib["height"])[0])
-    render = (key, svg, w / h)
-
-    if len(svg) <= _SVG_CACHE_MAX_CHARS:
-        with _svg_cache_lock:
-            _svg_cache[key] = render
-            while len(_svg_cache) > _SVG_CACHE_MAX_ENTRIES or (
-                sum(len(r[1]) for r in _svg_cache.values()) > _SVG_CACHE_MAX_CHARS
-            ):
-                _svg_cache.popitem(last=False)
-    return render
+    return key, svg, w / h
 
 
 @ft.control(kw_only=True)
@@ -182,8 +148,9 @@ class PlotlyChart(ft.Container):
         """
         Reuse the last render of the chart this one replaces.
 
-        Declarative re-renders replace the chart with a new instance, so carrying
-        the render over keeps an unchanged figure from being exported again.
+        Exporting a figure through kaleido takes about a second, and declarative
+        re-renders replace the chart with a new instance, so carrying the render
+        over keeps an unchanged figure from being exported again.
         """
         super()._migrate_state(other)
         if isinstance(other, PlotlyChart):

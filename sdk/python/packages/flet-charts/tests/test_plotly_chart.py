@@ -21,7 +21,6 @@ go = pytest.importorskip("plotly.graph_objects")
 pio = pytest.importorskip("plotly.io")
 
 import flet_charts as fch  # noqa: E402
-from flet_charts import plotly_chart  # noqa: E402
 
 
 class _Connection(Connection):
@@ -41,7 +40,7 @@ def exports(monkeypatch):
     """Counts `Figure.to_image` calls, which return an SVG naming its bar count.
 
     The SVG is as wide as `plotly.io.defaults.default_width`, which starts at
-    700. The shared SVG cache is emptied before and after the test.
+    700.
     """
     calls = []
     monkeypatch.setattr(pio.defaults, "default_width", 700)
@@ -57,9 +56,7 @@ def exports(monkeypatch):
         ).encode()
 
     monkeypatch.setattr(go.Figure, "to_image", to_image)
-    plotly_chart._svg_cache.clear()
-    yield calls
-    plotly_chart._svg_cache.clear()
+    return calls
 
 
 @ft.observable
@@ -159,3 +156,23 @@ class TestPlotlyChartExport:
 
         assert exports == [3, 3]
         assert 'width="900"' in svg
+
+    @pytest.mark.skipif(
+        not hasattr(pio.defaults, "headers"),
+        reason="this plotly version sends no HTTP headers through kaleido",
+    )
+    async def test_changed_export_headers_export_the_figure_again(
+        self, exports, monkeypatch
+    ):
+        """Changing `plotly.io.defaults.headers`, which kaleido sends with remote
+        requests such as map tiles, exports an unchanged figure again."""
+        await _run(
+            [
+                lambda: monkeypatch.setattr(
+                    pio.defaults, "headers", {"Accept-Language": "fr"}
+                ),
+                "click",
+            ]
+        )
+
+        assert exports == [3, 3]
