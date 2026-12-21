@@ -28,12 +28,8 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
   StreamSubscription<Duration>? _durationSub;
   final _trackSubscriptions = <StreamSubscription>[];
 
-  /// Subscriptions that keep the device orientation in line with the video's
-  /// while it is in fullscreen on mobile: the video's size may not be known
-  /// when fullscreen starts, and changes when the playlist moves on to a video
-  /// of another orientation. They stop changing it once the app sets its own
-  /// orientations, e.g. in `on_enter_fullscreen`.
-  final List<StreamSubscription<int?>> _fullscreenSizeSubs = [];
+  /// The fullscreen this video is in, if any.
+  VideoFullscreen? _fullscreen;
   late Player _player;
   late VideoController _controller;
   bool _initialized = false;
@@ -226,8 +222,8 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
       });
     }
 
-    final playlist =
-        Playlist(parseVideoMedias(control.get("playlist"), control.backend, [])!);
+    final playlist = Playlist(
+        parseVideoMedias(control.get("playlist"), control.backend, [])!);
     final autoplay = control.getBool("autoplay", false)!;
     _playlist = _copyPlaylist(control.get("playlist"));
 
@@ -254,7 +250,8 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
     _positionSub = null;
     _durationSub?.cancel();
     _durationSub = null;
-    _cancelFullscreenSizeSubs();
+    _fullscreen?.exit();
+    _fullscreen = null;
 
     for (final subscription in _trackSubscriptions) {
       subscription.cancel();
@@ -265,35 +262,17 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
     _initialized = false;
   }
 
-  void _cancelFullscreenSizeSubs() {
-    for (final sub in _fullscreenSizeSubs) {
-      sub.cancel();
-    }
-    _fullscreenSizeSubs.clear();
-  }
-
   Future<void> _handleEnterFullscreen() async {
-    final orientationsRevision = allowedDeviceOrientationsRevision;
     widget.control.updateProperties({"_fullscreen": true}, python: false);
     if (!widget.control.getBool("fullscreen", false)!) {
       widget.control.updateProperties({"fullscreen": true});
     }
     widget.control.triggerEvent("enter_fullscreen");
-    if (isMobilePlatform()) {
-      _cancelFullscreenSizeSubs();
-      void followSize(int? _) {
-        if (allowedDeviceOrientationsRevision == orientationsRevision) {
-          setVideoFullscreenOrientation(
-              _player.state.width, _player.state.height);
-        }
-      }
-
-      _fullscreenSizeSubs.addAll([
-        _player.stream.width.listen(followSize),
-        _player.stream.height.listen(followSize),
-      ]);
-    }
-    await enterVideoFullscreen(_player.state.width, _player.state.height);
+    _fullscreen?.exit();
+    final fullscreen = _fullscreen = VideoFullscreen.enter(
+        () => (_player.state.width, _player.state.height),
+        [_player.stream.width, _player.stream.height]);
+    await fullscreen.entered;
   }
 
   Future<void> _handleExitFullscreen() async {
@@ -302,8 +281,9 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
       widget.control.updateProperties({"fullscreen": false});
     }
     widget.control.triggerEvent("exit_fullscreen");
-    _cancelFullscreenSizeSubs();
-    await exitVideoFullscreen();
+    final fullscreen = _fullscreen;
+    _fullscreen = null;
+    await fullscreen?.exit();
   }
 
   @override

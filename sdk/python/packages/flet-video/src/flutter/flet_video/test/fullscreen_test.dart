@@ -1,8 +1,45 @@
+import 'dart:async';
+
 import 'package:flet/flet.dart' show setAllowedDeviceOrientations;
 import 'package:flet_video/src/utils/fullscreen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+const _portrait = [
+  'DeviceOrientation.portraitUp',
+  'DeviceOrientation.portraitDown'
+];
+const _landscape = [
+  'DeviceOrientation.landscapeLeft',
+  'DeviceOrientation.landscapeRight'
+];
+
+/// A video whose size can be changed, as a player's streams report it.
+class _Video {
+  _Video([this.width, this.height]);
+
+  int? width;
+  int? height;
+  final _changes = StreamController<int?>.broadcast();
+
+  /// Enters fullscreen for this video.
+  Future<VideoFullscreen> enter() async {
+    final fullscreen =
+        VideoFullscreen.enter(() => (width, height), [_changes.stream]);
+    await fullscreen.entered;
+    return fullscreen;
+  }
+
+  /// Changes the video's size, as the next item of a playlist does.
+  Future<void> resize(int width, int height) async {
+    this.width = width;
+    this.height = height;
+    _changes.add(width);
+    _changes.add(height);
+    await pumpEventQueue();
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,22 +68,48 @@ void main() {
   });
 
   group('Video fullscreen on mobile', () {
-    test('keeps the orientation of a portrait or landscape video', () async {
-      await enterVideoFullscreen(1080, 1920);
-      await enterVideoFullscreen(1920, 1080);
-      await enterVideoFullscreen(1080, 1080);
-      await enterVideoFullscreen(null, null);
+    test('follows the size of a video, once known, as it changes', () async {
+      final video = _Video();
+      final fullscreen = await video.enter();
+      expect(preferred, isEmpty);
+
+      await video.resize(1080, 1920);
+      await video.resize(1920, 1080);
+      await video.resize(1080, 1080);
+      expect(preferred, [_portrait, _landscape]);
+
+      await fullscreen.exit();
+      expect(preferred.last, isEmpty);
+    });
+
+    test('keeps the orientations the app sets while in fullscreen', () async {
+      final video = _Video(1920, 1080);
+      final fullscreen = await video.enter();
+      await setAllowedDeviceOrientations([DeviceOrientation.portraitUp]);
+
+      await video.resize(1080, 1920);
+      await fullscreen.exit();
       expect(preferred, [
-        ['DeviceOrientation.portraitUp', 'DeviceOrientation.portraitDown'],
-        ['DeviceOrientation.landscapeLeft', 'DeviceOrientation.landscapeRight'],
+        _landscape,
+        ['DeviceOrientation.portraitUp'],
+        ['DeviceOrientation.portraitUp'],
       ]);
     });
 
-    test('restores the orientations the app allows on exit', () async {
-      await setAllowedDeviceOrientations([DeviceOrientation.portraitUp]);
-      await enterVideoFullscreen(1920, 1080);
-      await exitVideoFullscreen();
-      expect(preferred.last, ['DeviceOrientation.portraitUp']);
+    test('lets only the topmost video set the orientation', () async {
+      final below = _Video(1920, 1080);
+      final top = _Video(1080, 1920);
+      final belowFullscreen = await below.enter();
+      final topFullscreen = await top.enter();
+
+      await below.resize(1280, 720);
+      expect(preferred, [_landscape, _portrait]);
+
+      await topFullscreen.exit();
+      expect(preferred, [_landscape, _portrait, _landscape]);
+
+      await belowFullscreen.exit();
+      expect(preferred, [_landscape, _portrait, _landscape, <String>[]]);
     });
   });
 }
