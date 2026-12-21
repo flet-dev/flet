@@ -35,6 +35,7 @@ import 'transport/flet_msgpack_encoder.dart';
 import 'transport/protocol_muxed_data_channel.dart';
 import 'utils/desktop.dart';
 import 'utils/images.dart';
+import 'utils/log_value.dart';
 import 'utils/numbers.dart';
 import 'utils/platform.dart';
 import 'utils/platform_utils_web.dart'
@@ -806,7 +807,7 @@ class FletBackend extends ChangeNotifier {
   }
 
   void _onMessage(Message message) {
-    debugPrint("Received message: ${message.toList()}");
+    debugPrint("Received message: ${logValue(message.toList())}");
     switch (message.action) {
       case MessageAction.registerClient:
         _onClientRegistered(
@@ -1001,7 +1002,7 @@ class FletBackend extends ChangeNotifier {
 
   _send(Message message, {bool unbuffered = false}) {
     if (unbuffered || !isLoading) {
-      debugPrint("_send: ${message.action} ${message.payload}");
+      debugPrint("_send: ${message.action} ${logValue(message.payload)}");
       final encoded =
           msgpack.serialize(message.toList(), extEncoder: FletMsgpackEncoder());
       final packet = Uint8List(1 + encoded.length);
