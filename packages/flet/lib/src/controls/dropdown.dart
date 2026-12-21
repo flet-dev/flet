@@ -367,7 +367,10 @@ class _DropdownControlState extends State<DropdownControl> {
         .map<DropdownMenuEntry<String>?>((Control itemCtrl) {
           itemCtrl.notifyParent = true;
           bool itemDisabled = widget.control.disabled || itemCtrl.disabled;
-          ButtonStyle? style = itemCtrl.getButtonStyle("style", theme);
+          ButtonStyle? style = withInheritedTextStyle(
+              itemCtrl.getButtonStyle("style", theme),
+              theme.menuButtonTheme.style,
+              theme);
 
           var optionKey = itemCtrl.getString("key");
           var optionText = itemCtrl.getString("text");
