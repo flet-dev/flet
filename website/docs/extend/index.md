@@ -35,7 +35,8 @@ flowchart LR
 The Flutter part has to be compiled into the app's client. The prebuilt client that [`flet run`](../cli/flet-run.md)
 downloads only contains Flet's own controls and its [built-in extensions](built-in-extensions.md),
 so an app that uses your extension runs with [`flet build`](../cli/flet-build.md) or
-[`flet debug`](../cli/flet-debug.md), which build a client that includes it.
+[`flet debug`](../cli/flet-debug.md), which build a client that includes it. A client without it
+shows the control as [`Unknown control`](../troubleshooting.md#unknown-control).
 
 ## What an extension can add
 

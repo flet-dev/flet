@@ -2255,7 +2255,11 @@ jobs:
 9. Passes the current matrix target to the action.
 10. Python version used by `uv` on the GitHub Actions runner.
 11. Python version bundled into the built Flet app. See [Choosing a Python version](#choosing-a-python-version).
-12. Uses the GitHub run number as the app build number. See [Build Number](#build-number).
+12. Uses the GitHub run number as the app build number. Re-running a workflow keeps the
+    same run number, so an app store may reject a repeat upload. To give each attempt
+    a distinct build number, compute
+    `$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))` in an earlier step with
+    `shell: bash` and pass the result to `build-number`. See [Build Number](#build-number).
 13. Uploads the archive created by the Flet build action. View its docs [here](https://github.com/actions/upload-artifact).
 14. Uploads the action's platform-aware archive output.
 15. Disables `upload-artifact`'s own archive wrapper because the Flet build action already created an archive.

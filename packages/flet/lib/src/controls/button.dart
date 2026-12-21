@@ -110,6 +110,16 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
           ? const StadiumBorder()
           : RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
     );
+    style = withInheritedTextStyle(
+        style,
+        isFilledButton || isFilledTonalButton
+            ? theme.filledButtonTheme.style
+            : isTextButton
+                ? theme.textButtonTheme.style
+                : isOutlinedButton
+                    ? theme.outlinedButtonTheme.style
+                    : theme.elevatedButtonTheme.style,
+        theme);
 
     if (icon != null && content != null) {
       if (isFilledButton) {
