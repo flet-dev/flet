@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import quote, urlparse, urlunparse
 
-import qrcode
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
@@ -29,6 +28,7 @@ from flet.utils import (
 )
 from flet_cli.commands.base import BaseCommand
 from flet_cli.utils.pyproject_toml import load_pyproject_toml
+from flet_cli.utils.terminal_qr_code import print_terminal_qr_code
 
 
 def resolve_assets_dir(script_dir: Path, assets_dir: Optional[str]) -> Optional[str]:
@@ -479,6 +479,24 @@ class Command(BaseCommand):
             sys.exit(1)
 
 
+def _printable_url(url: str) -> str:
+    """
+    Returns `url` as it can be printed to stdout.
+
+    Args:
+        url: The URL to print.
+
+    Returns:
+        `url`, or `url` percent-encoded if the encoding of stdout can't
+            represent it.
+    """
+    try:
+        url.encode(getattr(sys.stdout, "encoding", None) or "utf-8")
+    except (LookupError, UnicodeEncodeError):
+        return quote(url, safe=":/%")
+    return url
+
+
 class Handler(FileSystemEventHandler):
     """
     File-system event handler that manages app process lifecycle for hot reload.
@@ -742,6 +760,11 @@ class Handler(FileSystemEventHandler):
         """
         Print a LAN URL and terminal QR code for connecting from a mobile device.
 
+        The link encoded in the QR code is also printed as text below it, so it
+        can be opened on the device when the code can't be scanned or shown. The
+        LAN URL is printed percent-encoded if stdout can't encode it as is, such
+        as a Korean path with a Chinese code page.
+
         Args:
             orig_url: URL emitted by the running app process.
             android: Whether to generate an Android launcher URL format.
@@ -753,7 +776,7 @@ class Handler(FileSystemEventHandler):
             (u.scheme, f"{ip_addr}:{u.port}", u.path, None, None, None)
         )
         # self.clear_console()
-        print("App is running on:", lan_url)
+        print("App is running on:", _printable_url(lan_url))
         print("")
         qr_url = (
             urlunparse(
@@ -771,13 +794,12 @@ class Handler(FileSystemEventHandler):
                 ("flet", "flet-host", quote(lan_url, safe=""), None, None, None)
             )
         )
-        # print(qr_url)
-        qr = qrcode.QRCode()
-        qr.add_data(qr_url)
-        qr.print_ascii(invert=True)
-        # qr.print_tty()
-        print("")
-        print("Scan QR code above with Camera app.")
+        if print_terminal_qr_code(qr_url):
+            print("")
+            print("Scan QR code above with Camera app, or open on the device:")
+        else:
+            print("Open on the device:")
+        print(qr_url)
 
     def clear_console(self):
         """
