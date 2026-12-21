@@ -1001,7 +1001,7 @@ The workflow then imports the certificate into the runner's keychain and
 exposes the credentials to `flet build`:
 
 ```yaml
-- uses: apple-actions/import-codesign-certs@v3 # (1)!
+- uses: apple-actions/import-codesign-certs@v7 # (1)!
   with:
     p12-file-base64: ${{ secrets.MACOS_CERTIFICATE_P12 }}
     p12-password: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}

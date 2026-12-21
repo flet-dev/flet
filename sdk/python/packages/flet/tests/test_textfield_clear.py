@@ -138,6 +138,10 @@ async def test_uncontrolled_field_survives_re_renders(session, field_type, neste
         assert fields[-1].value == "hello"
         assert hasattr(fields[-1], "_frozen")
 
+        # Text typed after the re-render replaces the text the new field took over.
+        session.apply_patch(fields[-1]._i, {"value": "hello!"})
+        assert fields[-1].value == "hello!"
+
         # A replaced root field still has its parent, so a handler of an earlier
         # render can clear the field on screen.
         live = fields[-1]
@@ -150,5 +154,43 @@ async def test_uncontrolled_field_survives_re_renders(session, field_type, neste
         assert fields[-1].value == ""
         with pytest.raises(RuntimeError, match="its `value` cannot be changed"):
             fields[-1].value = "x"
+    finally:
+        session.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("added_by", ["first render", "re-render"])
+async def test_typing_into_a_field_whose_value_a_render_set(session, added_by):
+    """Text typed into a field that a render created and then set a value on
+    replaces that value, whether the first render or a later one added it."""
+    fields = []
+    set_show = None
+
+    @ft.component
+    def Form():
+        nonlocal set_show
+        show, set_show = ft.use_state(added_by == "first render")
+        if not show:
+            return ft.Column([ft.Text("x")])
+        field = ft.TextField(label="a")
+        field.value = "initial"
+        fields.append(field)
+        return ft.Column([ft.Text("x"), field])
+
+    session.start_updates_scheduler()
+    try:
+        session.page.render(Form)
+        await asyncio.sleep(0.01)
+        _encode(session.get_page_patch())
+        session.connection.messages.clear()
+        if added_by == "re-render":
+            set_show(True)
+            for _ in range(100):
+                await asyncio.sleep(0.01)
+                if fields and _patches(session):
+                    break
+
+        session.apply_patch(fields[-1]._i, {"value": "typed"})
+        assert fields[-1].value == "typed"
     finally:
         session.close()
