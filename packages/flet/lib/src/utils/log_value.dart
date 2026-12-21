@@ -1,18 +1,35 @@
 import 'dart:typed_data';
 
-/// [value] as text for a log line, with every byte buffer in it shown as its
-/// length (`<16777216 bytes>`) rather than each byte.
-///
-/// The string is built even when `debugPrint` prints nothing (release
-/// builds), so formatting a `FileStorage` write of 16 MB byte by byte cost
-/// seconds and a string of about 60 MB.
-String logValue(Object? value) => _shorten(value).toString();
+/// Formats a message for logging, showing byte buffers as `<N bytes>`.
+String logValue(Object? value) {
+  final buffer = StringBuffer();
+  _writeValue(buffer, value);
+  return buffer.toString();
+}
 
-Object? _shorten(Object? value) {
-  if (value is Uint8List) return "<${value.length} bytes>";
-  if (value is Map) {
-    return value.map((k, v) => MapEntry(k, _shorten(v)));
+/// Writes nested values directly so logging doesn't copy the message tree.
+void _writeValue(StringBuffer buffer, Object? value) {
+  if (value is Uint8List) {
+    buffer.write("<${value.length} bytes>");
+  } else if (value is Map) {
+    buffer.write("{");
+    var first = true;
+    value.forEach((key, item) {
+      if (!first) buffer.write(", ");
+      first = false;
+      _writeValue(buffer, key);
+      buffer.write(": ");
+      _writeValue(buffer, item);
+    });
+    buffer.write("}");
+  } else if (value is List) {
+    buffer.write("[");
+    for (var i = 0; i < value.length; i++) {
+      if (i > 0) buffer.write(", ");
+      _writeValue(buffer, value[i]);
+    }
+    buffer.write("]");
+  } else {
+    buffer.write(value);
   }
-  if (value is List) return value.map(_shorten).toList();
-  return value;
 }

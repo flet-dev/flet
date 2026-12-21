@@ -532,7 +532,6 @@ class FletBackend extends ChangeNotifier {
   }
 
   _registerClient() {
-    debugPrint("Registering web client: $page");
     _send(
         Message(
             action: MessageAction.registerClient,
@@ -645,7 +644,10 @@ class FletBackend extends ChangeNotifier {
   void triggerControlEvent(Control control, String eventName,
       [dynamic eventData]) {
     if (control.get("on_$eventName") == true) {
-      debugPrint("${control.type}(${control.id}).on_$eventName($eventData)");
+      if (!kReleaseMode) {
+        debugPrint(
+            "${control.type}(${control.id}).on_$eventName(${logValue(eventData)})");
+      }
       triggerControlEventById(control.id, eventName, eventData);
     }
   }
@@ -807,7 +809,9 @@ class FletBackend extends ChangeNotifier {
   }
 
   void _onMessage(Message message) {
-    debugPrint("Received message: ${logValue(message.toList())}");
+    if (!kReleaseMode) {
+      debugPrint("Received message: ${logValue(message.toList())}");
+    }
     switch (message.action) {
       case MessageAction.registerClient:
         _onClientRegistered(
@@ -1002,7 +1006,9 @@ class FletBackend extends ChangeNotifier {
 
   _send(Message message, {bool unbuffered = false}) {
     if (unbuffered || !isLoading) {
-      debugPrint("_send: ${message.action} ${logValue(message.payload)}");
+      if (!kReleaseMode) {
+        debugPrint("_send: ${message.action} ${logValue(message.payload)}");
+      }
       final encoded =
           msgpack.serialize(message.toList(), extEncoder: FletMsgpackEncoder());
       final packet = Uint8List(1 + encoded.length);
