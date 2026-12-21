@@ -45,6 +45,8 @@ class _SegmentedButtonControlState extends State<SegmentedButtonControl>
         defaultShape: theme.useMaterial3
             ? const StadiumBorder()
             : RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)));
+    style =
+        withInheritedTextStyle(style, theme.segmentedButtonTheme.style, theme);
 
     var allowEmptySelection =
         widget.control.getBool("allow_empty_selection", false)!;

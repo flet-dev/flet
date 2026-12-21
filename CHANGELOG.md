@@ -77,6 +77,7 @@
 
 ### Bug fixes
 
+* Fix a button's `style.text_style`, local or from a theme, dropping the theme's `font_family` and the button's default label style: the style now changes only what it sets, and `TextDecoration.NONE` removes a theme's decoration ([#7203](https://github.com/flet-dev/flet/issues/7203), [#7224](https://github.com/flet-dev/flet/pull/7224)) by @ndonkoHenri.
 * Fix the Windows desktop client, and Windows apps built with `flet-notifications`, failing to start with "icu.dll was not found" on Windows 10 1709 to 1809, Windows Server 2019 and Windows 10 LTSC 2019 ([#7193](https://github.com/flet-dev/flet/issues/7193)) by @ndonkoHenri.
 * flet-ads: fix `BannerAd` breaking the page layout without `width` and `height`, being cut off by smaller ones, and requesting a new ad on every rebuild ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @ndonkoHenri.
 * Fix Back leaving an app on its loading screen when two views on the stack have the same `route`, as when a tab root's component also serves a child route: popping the top view hid every view with its route, and the view the app showed next stayed hidden. Now only the popped view is hidden, and `ViewPopEvent.view` is the top-most view with the route ([#7221](https://github.com/flet-dev/flet/pull/7221)) by @FeodorFitsner.

@@ -58,6 +58,7 @@ class _SubmenuButtonControlState extends State<SubmenuButtonControl> {
         defaultShape: theme.useMaterial3
             ? const StadiumBorder()
             : RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)));
+    style = withInheritedTextStyle(style, theme.menuButtonTheme.style, theme);
 
     bool onOpen = widget.control.hasEventHandler("open");
     bool onClose = widget.control.hasEventHandler("close");
