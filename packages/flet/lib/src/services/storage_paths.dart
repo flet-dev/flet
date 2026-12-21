@@ -3,6 +3,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 import '../flet_service.dart';
+import '../utils/log_value.dart';
 import '../utils/platform.dart';
 
 class StoragePaths extends FletService {
@@ -11,12 +12,12 @@ class StoragePaths extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint("StoragePaths(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "StoragePaths(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("StoragePaths.$name($args)");
     // path_provider doesn't support web
     if (!isWebPlatform()) {
       switch (name) {
