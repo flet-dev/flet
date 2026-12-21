@@ -910,8 +910,9 @@ profile never leaves a stale copy behind.
    come from `pyproject.toml` as usual. If the profile step above did not
    install what the project asks for, the build stops immediately and lists the
    profiles that *are* installed, instead of failing later inside Xcode.
-   The build number grows with every run and every re-run of it, because App
-   Store Connect rejects a build number it already has.
+   Each retry of the same workflow run gets a higher build number. If a newer
+   run has already uploaded a build for this app version, start a new workflow
+   run so the build number exceeds the one in App Store Connect.
 4. `altool` reads the API key from this directory, by the
    `AuthKey_<KEY_ID>.p8` name.
 5. The app record's numeric Apple ID, from **App Information → General
