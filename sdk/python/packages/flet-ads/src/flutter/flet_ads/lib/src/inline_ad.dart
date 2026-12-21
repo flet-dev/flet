@@ -23,7 +23,7 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
   Size? _size;
   bool _loaded = false;
   String? _properties;
-  Object? _widthKey;
+  String? _widthKey;
 
   /// The width the parent gives the ad, once it is laid out without a
   /// [LayoutBuilder]: infinite if unbounded. The ad is requested for no more
@@ -52,7 +52,7 @@ abstract class InlineAdState<T extends StatefulWidget> extends State<T>
   bool get usesWidth => false;
 
   /// What the ad depends on in [width]: it is replaced when this changes.
-  Object? getWidthKey(int width) => usesWidth ? width : null;
+  String? getWidthKey(int width) => usesWidth ? "$width" : null;
 
   /// The control's height limit, which only some ads can follow.
   double? get maxHeight => control.getDouble("max_height");

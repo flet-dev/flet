@@ -12,14 +12,12 @@ class LocalAuthenticationService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint(
-      "LocalAuthenticationService(${control.id}).init: ${control.properties}",
-    );
+    debugLog(() =>
+        "LocalAuthenticationService(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("LocalAuthentication.$name($args)");
     switch (name) {
       case "is_device_supported":
         return await _auth.isDeviceSupported();

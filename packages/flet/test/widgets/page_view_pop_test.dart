@@ -5,6 +5,9 @@
 /// also serves a detail route renders both with the tab's route. Popping the
 /// top one must hide only that view - not every view with its route, which
 /// left no view to show, only the boot screen, until the app restarted.
+///
+/// A system Back with a dialog, picker, sheet or menu open over the top view
+/// closes only that, as Flutter's `Navigator` does.
 library;
 
 import 'dart:typed_data';
@@ -89,8 +92,8 @@ void main() {
   late _FakeChannel channel;
   late FletBackend backend;
 
-  Future<void> start(
-      WidgetTester tester, List<Map<String, dynamic>> views) async {
+  Future<void> start(WidgetTester tester, List<Map<String, dynamic>> views,
+      {List<Map<String, dynamic>> dialogs = const []}) async {
     channel = _FakeChannel();
     backend = FletBackend(
       pageUri: Uri.parse("mock"),
@@ -109,6 +112,8 @@ void main() {
         "_i": 1,
         "on_view_pop": true,
         "views": views,
+        "_overlay": {"_c": "Overlay", "_i": 2, "controls": []},
+        "_dialogs": {"_c": "Dialogs", "_i": 3, "controls": dialogs},
       },
       "error": "",
     });
@@ -137,6 +142,32 @@ void main() {
     channel.receivePatch(1, _removeView(1));
     await tester.pumpAndSettle();
     expect(find.text("list"), findsOneWidget);
+  });
+
+  testWidgets('a system Back closes a dialog over the top view, not the view',
+      (tester) async {
+    await start(tester, [
+      _view(10, "/", "home"),
+      _view(11, "/items", "items"),
+    ], dialogs: [
+      {
+        "_c": "AlertDialog",
+        "_i": 20,
+        "open": true,
+        "title": {"_c": "Text", "_i": 21, "value": "dialog"},
+      },
+    ]);
+    expect(find.text("dialog"), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text("dialog"), findsNothing);
+    expect(find.text("items"), findsOneWidget);
+    expect(channel.viewPops, isEmpty);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(channel.viewPops.single["data"], {"route": "/items"});
   });
 
   testWidgets('a view popped by route stays hidden until Python removes it',

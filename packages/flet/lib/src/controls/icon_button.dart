@@ -53,7 +53,6 @@ class _IconButtonControlState extends State<IconButtonControl>
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("IconButton.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();

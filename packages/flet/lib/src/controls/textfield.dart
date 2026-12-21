@@ -133,7 +133,6 @@ class _TextFieldControlState extends State<TextFieldControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("TextField.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();

@@ -27,6 +27,7 @@ import '../services/service_registry.dart';
 import '../utils/animations.dart';
 import '../utils/device_info.dart';
 import '../utils/locale.dart';
+import '../utils/log_value.dart';
 import '../utils/numbers.dart';
 import '../utils/package_info.dart';
 import '../utils/platform.dart';
@@ -336,8 +337,6 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Page.$name($args)");
-
     switch (name) {
       case "take_screenshot":
         {
@@ -439,7 +438,8 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         in WidgetsBinding.instance.platformDispatcher.views) {
       if (!_multiViews.containsKey(view.viewId)) {
         var initialData = getViewInitialData(view.viewId);
-        debugPrint("View initial data ${view.viewId}: $initialData");
+        debugLog(
+            () => "View initial data ${view.viewId}: ${logValue(initialData)}");
         _multiViews[view.viewId] = MultiView(
             viewId: view.viewId, flutterView: view, initialData: initialData);
         if (triggerAddViewEvent) {
@@ -495,13 +495,34 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     }
   }
 
+  /// Whether the page [Navigator]'s top route is a pageless one, such as a
+  /// dialog, picker, sheet or menu shown over the top View.
+  bool _hasPagelessRouteOnTop() {
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) {
+      return false;
+    }
+    Route<dynamic>? topRoute;
+    navigator.popUntil((route) {
+      topRoute = route;
+      return true;
+    });
+    return topRoute != null && topRoute!.settings is! Page;
+  }
+
+  /// Handles a system Back (Android back button or gesture, browser back).
+  ///
+  /// Pops the top View by sending `view_pop` when the page has more than one
+  /// View, the top View can pop, has no `on_confirm_pop` handler and has no
+  /// dialog, picker, sheet or menu over it. Returns `null` otherwise, so the
+  /// page [Navigator] handles the Back: it closes the route on top, if any.
   Future<bool?> _handleSystemPopRoute() async {
     debugPrint("Page._handleSystemPopRoute");
     final views = widget.control
         .children("views")
         .where((v) => !_pendingPoppedViewIds.contains(v.id))
         .toList();
-    if (views.length <= 1) {
+    if (views.length <= 1 || _hasPagelessRouteOnTop()) {
       return null;
     }
 
