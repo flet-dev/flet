@@ -294,7 +294,7 @@ ThemeData parseTheme(
     checkboxTheme: parseCheckboxTheme(value?["checkbox_theme"], theme),
     radioTheme: parseRadioTheme(value?["radio_theme"], theme),
     badgeTheme: parseBadgeTheme(value?["badge_theme"], theme),
-    switchTheme: parseSwitchTheme(value?["switch_theme"], context),
+    switchTheme: parseSwitchTheme(value?["switch_theme"], context, null, theme),
     dividerTheme: dividerTheme,
     snackBarTheme: parseSnackBarTheme(value?["snackbar_theme"], theme),
     bannerTheme: parseBannerTheme(value?["banner_theme"], theme),
@@ -304,7 +304,8 @@ ThemeData parseTheme(
     appBarTheme: parseAppBarTheme(value?["appbar_theme"], theme),
     dropdownMenuTheme: parseDropdownMenuTheme(value?["dropdown_theme"], theme),
     listTileTheme: parseListTileTheme(value?["list_tile_theme"], theme),
-    tooltipTheme: parseTooltipTheme(value?["tooltip_theme"], context),
+    tooltipTheme:
+        parseTooltipTheme(value?["tooltip_theme"], context, null, theme),
     expansionTileTheme:
         parseExpansionTileTheme(value?["expansion_tile_theme"], theme),
     sliderTheme: parseSliderTheme(value?["slider_theme"], theme),
@@ -317,7 +318,8 @@ ThemeData parseTheme(
         parseNavigationDrawerTheme(value?["navigation_drawer_theme"], theme),
     navigationBarTheme:
         parseNavigationBarTheme(value?["navigation_bar_theme"], theme),
-    dataTableTheme: parseDataTableTheme(value?["data_table_theme"], context),
+    dataTableTheme:
+        parseDataTableTheme(value?["data_table_theme"], context, null, theme),
     elevatedButtonTheme: parseButtonTheme(value?["button_theme"], theme),
     outlinedButtonTheme:
         parseOutlinedButtonTheme(value?["outlined_button_theme"], theme),
@@ -334,8 +336,8 @@ ThemeData parseTheme(
   // Parsed against the finished theme, so its default state colors come from
   // the final color scheme.
   theme = theme.copyWith(
-      inputDecorationTheme: parseInputDecorationTheme(
-          value?["input_decoration_theme"], theme));
+      inputDecorationTheme:
+          parseInputDecorationTheme(value?["input_decoration_theme"], theme));
 
   return theme.copyWith(
       cupertinoOverrideTheme: fixCupertinoTheme(
@@ -465,11 +467,17 @@ IconButtonThemeData? parseIconButtonTheme(
   return IconButtonThemeData(style: parseButtonStyle(value["style"], theme));
 }
 
+/// Parses a `DataTableTheme` from [value], starting from the data table theme
+/// of [targetTheme], or of the ambient theme when it's `null`.
+///
+/// Colors take the brightness of that theme, so [targetTheme] is the theme
+/// being built when it differs from the ambient one, such as a light theme
+/// under a dark page.
 DataTableThemeData? parseDataTableTheme(
     Map<dynamic, dynamic>? value, BuildContext context,
-    [DataTableThemeData? defaultValue]) {
+    [DataTableThemeData? defaultValue, ThemeData? targetTheme]) {
   if (value == null) return defaultValue;
-  var theme = Theme.of(context);
+  var theme = targetTheme ?? Theme.of(context);
 
   return theme.dataTableTheme.copyWith(
     checkboxHorizontalMargin: parseDouble(value["checkbox_horizontal_margin"]),
@@ -484,7 +492,7 @@ DataTableThemeData? parseDataTableTheme(
     headingRowColor: parseWidgetStateColor(value["heading_row_color"], theme),
     headingRowHeight: parseDouble(value["heading_row_height"]),
     dataRowCursor: parseWidgetStateMouseCursor(value["data_row_cursor"]),
-    decoration: parseBoxDecoration(value["decoration"], context),
+    decoration: parseBoxDecoration(value["decoration"], context, null, theme),
     headingRowAlignment: parseMainAxisAlignment(value["heading_row_alignment"]),
     headingCellCursor:
         parseWidgetStateMouseCursor(value["heading_cell_cursor"]),
@@ -789,11 +797,17 @@ BadgeThemeData? parseBadgeTheme(Map<dynamic, dynamic>? value, ThemeData theme,
   );
 }
 
+/// Parses a `SwitchTheme` from [value], starting from the switch theme of
+/// [targetTheme], or of the ambient theme when it's `null`.
+///
+/// Colors take the brightness of that theme, so [targetTheme] is the theme
+/// being built when it differs from the ambient one, such as a light theme
+/// under a dark page.
 SwitchThemeData? parseSwitchTheme(
     Map<dynamic, dynamic>? value, BuildContext context,
-    [SwitchThemeData? defaultValue]) {
+    [SwitchThemeData? defaultValue, ThemeData? targetTheme]) {
   if (value == null) return defaultValue;
-  var theme = Theme.of(context);
+  var theme = targetTheme ?? Theme.of(context);
   return theme.switchTheme.copyWith(
     thumbColor: parseWidgetStateColor(value["thumb_color"], theme),
     trackColor: parseWidgetStateColor(value["track_color"], theme),
@@ -1030,12 +1044,18 @@ ListTileThemeData? parseListTileTheme(
   );
 }
 
+/// Parses a `TooltipTheme` from [value], starting from the tooltip theme of
+/// [targetTheme], or of the ambient theme when it's `null`.
+///
+/// Colors take the brightness of that theme, so [targetTheme] is the theme
+/// being built when it differs from the ambient one, such as a light theme
+/// under a dark page.
 TooltipThemeData? parseTooltipTheme(
     Map<dynamic, dynamic>? value, BuildContext context,
-    [TooltipThemeData? defaultValue]) {
+    [TooltipThemeData? defaultValue, ThemeData? targetTheme]) {
   if (value == null) return defaultValue;
 
-  var theme = Theme.of(context);
+  var theme = targetTheme ?? Theme.of(context);
 
   return theme.tooltipTheme.copyWith(
     enableFeedback: parseBool(value["enable_feedback"]),
@@ -1051,7 +1071,7 @@ TooltipThemeData? parseTooltipTheme(
     margin: parseMargin(value["margin"]),
     textAlign: parseTextAlign(value["text_align"]),
     triggerMode: parseTooltipTriggerMode(value["trigger_mode"]),
-    decoration: parseBoxDecoration(value["decoration"], context),
+    decoration: parseBoxDecoration(value["decoration"], context, null, theme),
   );
 }
 

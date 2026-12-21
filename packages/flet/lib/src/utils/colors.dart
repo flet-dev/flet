@@ -181,8 +181,13 @@ Map<String, MaterialAccentColor> _materialAccentColors = {
 
 // https://stackoverflow.com/questions/50081213/how-do-i-use-hexadecimal-color-strings-in-flutter
 extension HexColor on Color {
+  /// Parses [colorString]: a hex color (`#rrggbb`, `0xaarrggbb`) or a named
+  /// color, optionally followed by `,opacity`.
+  ///
+  /// Dynamic Cupertino colors are resolved from [context] when it is given,
+  /// otherwise by the brightness of [theme].
   static Color? fromString(ThemeData? theme, String? colorString,
-      [Color? defaultColor, BuildContext? cupertinoContext]) {
+      [Color? defaultColor, BuildContext? context]) {
     if (colorString == null || colorString.isEmpty) {
       return defaultColor;
     }
@@ -200,14 +205,33 @@ extension HexColor on Color {
       color = HexColor._fromNamedColor(theme, colorValue);
     }
 
-    if (cupertinoContext != null && color is CupertinoDynamicColor) {
-      color = color.resolveFrom(cupertinoContext);
+    if (color is CupertinoDynamicColor) {
+      color = _resolveDynamicColor(color, theme, context);
     }
     if (color != null && colorOpacity != null) {
       color = color.withValues(alpha: parseDouble(colorOpacity, 1.0)!);
     }
 
     return color ?? defaultColor;
+  }
+
+  /// Resolves a dynamic Cupertino [color] to its variant for the current brightness.
+  ///
+  /// With a [context], the color is resolved from the ambient Cupertino theme
+  /// and media query, which also selects high-contrast and elevated variants.
+  /// Otherwise the light or dark variant is picked by the brightness of
+  /// [theme]. Without either, [color] is returned as is.
+  static Color _resolveDynamicColor(
+      CupertinoDynamicColor color, ThemeData? theme, BuildContext? context) {
+    if (context != null) {
+      return color.resolveFrom(context);
+    }
+    if (theme != null) {
+      return theme.brightness == Brightness.dark
+          ? color.darkColor
+          : color.color;
+    }
+    return color;
   }
 
   static Color? _fromNamedColor(ThemeData? theme, String colorName) {
@@ -240,8 +264,10 @@ extension HexColor on Color {
       return shadedColor ?? primaryColor;
     }
 
-    // find cupertino color
-    Color? cupertinoColor = cupertinoColors[name.toLowerCase()];
+    // find cupertino color: digits can be part of its name, as in
+    // "systemgrey2", so the full name is looked up first
+    Color? cupertinoColor = cupertinoColors[colorName.toLowerCase()] ??
+        cupertinoColors[name.toLowerCase()];
     if (cupertinoColor != null) {
       return cupertinoColor;
     }
@@ -319,10 +345,12 @@ Color? parseColor(String? value, ThemeData? theme, [Color? defaultColor]) =>
     HexColor.fromString(theme, value, defaultColor);
 
 extension ColorParsers on Control {
+  /// Parses the color in [propertyName], resolving dynamic Cupertino colors
+  /// from [context] when it is given.
   Color? getColor(String propertyName, BuildContext? context,
       [Color? defaultValue]) {
-    return parseColor(getString(propertyName),
-        context != null ? Theme.of(context) : null, defaultValue);
+    return HexColor.fromString(context != null ? Theme.of(context) : null,
+        getString(propertyName), defaultValue, context);
   }
 
   /// Resolves dynamic Cupertino colors in the widget's context before applying opacity.
