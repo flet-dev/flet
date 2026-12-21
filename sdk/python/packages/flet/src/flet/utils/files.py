@@ -1,6 +1,7 @@
 import collections
 import ntpath
 import os
+import posixpath
 import shutil
 import stat
 import sys
@@ -185,14 +186,20 @@ def _check_tar_members(members, *, fold_case):
     """
     Checks that extracting `members` in order writes only inside the root.
 
+    A symlink must resolve to the same target whether or not `..` components are
+    first removed from its text with `normpath()`, as the `"data"` extraction
+    filter does: removing `x/..` skips a symlink at `x` that the OS would
+    follow.
+
     Args:
         members: `tarfile.TarInfo` objects, in extraction order.
         fold_case: Whether to compare names case-insensitively, as a
             case-insensitive file system would.
 
     Raises:
-        RuntimeError: If a member or link target escapes the root or a member
-            has an unsupported type.
+        RuntimeError: If a member or link target escapes the root, a symlink's
+            target changes once `..` components are removed from its text, or
+            a member has an unsupported type.
     """
 
     def split(name, **kwargs):
@@ -265,6 +272,12 @@ def _check_tar_members(members, *, fold_case):
         target_resolved = _resolve_archive_path((*parent, *target), symlinks)
         if target_resolved is None:
             raise unsafe(member)
+        normalized = split(posixpath.normpath(member.linkname), allow_parent=True)
+        if _resolve_archive_path((*parent, *normalized), symlinks) != target_resolved:
+            raise RuntimeError(
+                f"Tar symlink target goes through a symlink before '..': "
+                f"{member.name!r}"
+            )
 
 
 def _tar_filter_kwargs():
@@ -276,6 +289,44 @@ def _tar_filter_kwargs():
             an empty dict.
     """
     return {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
+
+
+def _apply_extraction_filter(tar, members, path):
+    """
+    Runs the archive's own extraction filter over `members` before extraction.
+
+    Args:
+        tar: Open `tarfile.TarFile` object.
+        members: `tarfile.TarInfo` objects, in extraction order.
+        path: Destination directory.
+
+    Returns:
+        The members that `tar.extraction_filter` keeps, as it returns them, or
+            `members` if `tar` has no extraction filter.
+
+    Raises:
+        RuntimeError: If the filter changes a member's name, link target or type.
+    """
+    extraction_filter = getattr(tar, "extraction_filter", None)
+    if extraction_filter is None:
+        return members
+
+    kept = []
+    for member in members:
+        filtered = extraction_filter(member, os.fspath(path))
+        if filtered is None:
+            continue
+        if (filtered.name, filtered.linkname, filtered.type) != (
+            member.name,
+            member.linkname,
+            member.type,
+        ):
+            raise RuntimeError(
+                "TarFile.extraction_filter changed the name, link target or type "
+                f"of tar member {member.name!r}"
+            )
+        kept.append(filtered)
+    return kept
 
 
 def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
@@ -292,7 +343,10 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
     selected members. Nothing is written if a check fails.
 
     Where Python supports extraction filters, the `"data"` filter also runs
-    while extracting.
+    while extracting. If `tar.extraction_filter` is set, it runs over the
+    members first: the members it drops aren't extracted, and the others are
+    checked as it returns them. It must not change a member's name, link
+    target or type.
 
     Args:
         tar: Open `tarfile.TarFile` object.
@@ -302,16 +356,19 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
 
     Raises:
         FileExistsError: If `path` is a directory that isn't empty.
-        RuntimeError: If a member could write outside `path` or has an
-            unsupported type.
+        RuntimeError: If a member could write outside `path`, a symlink
+            depends on a symlink before a `..` in its target, a member has an
+            unsupported type, or `tar.extraction_filter` changes a member's
+            name, link target or type.
         tarfile.TarError: If the archive can't be read.
     """
     _require_empty_destination(path)
     members = list(members) if members is not None else tar.getmembers()
-    for fold_case in (False, True):
-        _check_tar_members(members, fold_case=fold_case)
-
     try:
+        members = _apply_extraction_filter(tar, members, path)
+        for fold_case in (False, True):
+            _check_tar_members(members, fold_case=fold_case)
+
         tar.extractall(
             path, members, numeric_owner=numeric_owner, **_tar_filter_kwargs()
         )
