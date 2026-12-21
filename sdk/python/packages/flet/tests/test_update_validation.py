@@ -658,6 +658,62 @@ class TestFailedRender:
 
         asyncio.run(main())
 
+    @pytest.mark.parametrize("effect_in", ["child", "parent"])
+    def test_effect_follows_the_last_successful_render(self, effect_in):
+        """A failed render leaves the effect of the last successful render active,
+        and the render that recovers replaces it once."""
+        log = []
+
+        def use_name_effect(name):
+            """Log the setup and cleanup of an effect that depends on `name`."""
+
+            def setup():
+                """Log the setup and return the cleanup."""
+                log.append(f"setup {name}")
+                return lambda: log.append(f"cleanup {name}")
+
+            ft.use_effect(setup, [name])
+
+        @ft.component
+        def profile(name):
+            """Show `name`, with the effect if the test puts it here."""
+            if effect_in == "child":
+                use_name_effect(name)
+            return ft.Text(name)
+
+        async def main():
+            """Change the name with an invalid slider, then fix only the slider."""
+            session = _render()
+            _context_page.set(session.page)
+            session.connection.loop = asyncio.get_running_loop()
+            setters = []
+
+            @ft.component
+            def app():
+                """A profile, then a slider."""
+                name, set_name = ft.use_state("Alice")
+                value, set_value = ft.use_state(5)
+                setters[:] = [set_name, set_value]
+                if effect_in == "parent":
+                    use_name_effect(name)
+                return ft.Column([profile(name), _slider(value)])
+
+            session.page.render(app)
+            await asyncio.sleep(0.01)
+            assert log == ["setup Alice"]
+
+            setters[0]("Bob")
+            setters[1](50)
+            await asyncio.sleep(0.01)
+            assert log == ["setup Alice"]
+
+            setters[1](5)
+            await asyncio.sleep(0.01)
+            assert log == ["setup Alice", "cleanup Alice", "setup Bob"]
+            session._Session__updates_task.cancel()
+
+        asyncio.run(main())
+
 
 class TestFailedSend:
     """An update whose patch can't be sent."""
@@ -691,11 +747,13 @@ class TestFailedSend:
         assert session.connection.take_ops() == [(0, "b")]
 
     @pytest.mark.parametrize("error", ["encoding", "connection"])
-    @pytest.mark.parametrize("before_retry", ["nothing", "deleted", "moved on"])
+    @pytest.mark.parametrize(
+        "before_retry", ["nothing", "deleted", "moved on", "moved on and sent"]
+    )
     def test_control_moved_by_a_partly_sent_update(self, error, before_retry):
         """A control whose addition was sent before the update failed is moved, not
         mounted again, and its removal sent later unmounts it only if it was deleted
-        meanwhile."""
+        meanwhile, even when it was moved on and that move was sent first."""
         child = _Tracked()
         source, destination = ft.Column([child]), ft.Column([ft.Text("x")])
         third = ft.Column()
@@ -722,8 +780,10 @@ class TestFailedSend:
 
         if before_retry != "nothing":
             destination.controls.remove(child)
-        if before_retry == "moved on":
+        if before_retry.startswith("moved on"):
             third.controls.append(child)
+        if before_retry == "moved on and sent":
+            session.page.update(destination, third)
         session.page.update()
         lifecycle = [call for call in child.log if call != "build"]
         if before_retry == "deleted":
