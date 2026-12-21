@@ -40,7 +40,7 @@ class _AdManagerBannerAdControlState
   bool get fillsWidth => _fluid || usesWidth;
 
   @override
-  Object? getWidthKey(int width) =>
+  String? getWidthKey(int width) =>
       _fluid ? null : getAdSizesKey(_sizes, width, maxHeight: maxHeight);
 
   @override

@@ -61,7 +61,8 @@ class AudioService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint("Audio(${control.id}).init: ${control.properties}");
+    debugLog(
+        () => "Audio(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
 
     _onDurationChangedSubscription =
@@ -122,7 +123,8 @@ class AudioService extends FletService {
   /// makes the Android player prepare its source again.
   @override
   void update() {
-    debugPrint("Audio(${control.id}).update: ${control.properties}");
+    debugLog(
+        () => "Audio(${control.id}).update: ${logValue(control.properties)}");
 
     final resolvedSrc = control.get("src") != null
         ? control.getSrc("src")
@@ -372,7 +374,6 @@ class AudioService extends FletService {
   /// `pause` and `release` cancel a `play` or `resume` that is still waiting, and
   /// so does clearing the source. A cancelled call returns without an error.
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Audio.$name($args)");
     if (name == "pause" || name == "release") _playbackVersion++;
     final playbackVersion = _playbackVersion;
     final startsPlayback = name == "play" || name == "resume";

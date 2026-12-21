@@ -38,7 +38,6 @@ class _ShadTextareaControlState extends State<ShadTextareaControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("ShadTextarea.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();

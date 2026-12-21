@@ -36,6 +36,10 @@ __all__ = ["CupertinoColors"]
 class CupertinoColors(str, Enum):
     """
     Named cupertino colors.
+
+    System colors such as `SYSTEM_BACKGROUND`, `LABEL` and `SYSTEM_GREY6` have a
+    light and a dark variant: Flet paints the one that matches the brightness of
+    the current theme.
     """
 
     def __eq__(self, other):

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../flet_service.dart';
+import '../utils/log_value.dart';
 import '../utils/numbers.dart';
 import '../utils/platform.dart';
 
@@ -30,8 +31,8 @@ class ShakeDetectorService extends FletService {
 
   @override
   void update() {
-    debugPrint(
-        "ShakeDetectorService(${control.id}).update: ${control.properties}");
+    debugLog(() =>
+        "ShakeDetectorService(${control.id}).update: ${logValue(control.properties)}");
     _updateConfig();
   }
 

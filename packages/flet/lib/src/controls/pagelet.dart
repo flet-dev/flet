@@ -41,7 +41,6 @@ class _PageletControlState extends State<PageletControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Pagelet.$name($args)");
     switch (name) {
       case "show_drawer":
         _materialScaffoldKey.currentState?.openDrawer();

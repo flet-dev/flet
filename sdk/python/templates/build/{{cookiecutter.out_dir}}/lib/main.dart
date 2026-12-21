@@ -318,11 +318,11 @@ class _BootOverlayState extends State<_BootOverlay> {
 }
 
 Future prepareApp() async {
-  if (!_args.contains("--debug") && isRelease) {
+  if (_args.remove("--debug")) {
+    debugLogPayloads = true;
+  } else if (isRelease) {
     // ignore: avoid_returning_null_for_void
     debugPrint = (String? message, {int? wrapWidth}) => null;
-  } else {
-    _args.remove("--debug");
   }
 
   // Linux desktop integration tests run under xvfb; waiting for the native

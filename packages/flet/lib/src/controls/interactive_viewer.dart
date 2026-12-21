@@ -145,7 +145,6 @@ class _InteractiveViewerControlState extends State<InteractiveViewerControl>
   /// Handles method channel calls from the Python side, mirroring the
   /// user-driven gestures Flutter's [InteractiveViewer] supports.
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("InteractiveViewer.$name($args)");
     switch (name) {
       case "zoom":
         var factor = parseDouble(args["factor"]);

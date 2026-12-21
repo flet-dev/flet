@@ -39,7 +39,6 @@ class _ShadInputControlState extends State<ShadInputControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("ShadInput.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();

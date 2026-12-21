@@ -27,6 +27,7 @@ import '../services/service_registry.dart';
 import '../utils/animations.dart';
 import '../utils/device_info.dart';
 import '../utils/locale.dart';
+import '../utils/log_value.dart';
 import '../utils/numbers.dart';
 import '../utils/package_info.dart';
 import '../utils/platform.dart';
@@ -336,8 +337,6 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Page.$name($args)");
-
     switch (name) {
       case "take_screenshot":
         {
@@ -439,7 +438,8 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         in WidgetsBinding.instance.platformDispatcher.views) {
       if (!_multiViews.containsKey(view.viewId)) {
         var initialData = getViewInitialData(view.viewId);
-        debugPrint("View initial data ${view.viewId}: $initialData");
+        debugLog(
+            () => "View initial data ${view.viewId}: ${logValue(initialData)}");
         _multiViews[view.viewId] = MultiView(
             viewId: view.viewId, flutterView: view, initialData: initialData);
         if (triggerAddViewEvent) {
