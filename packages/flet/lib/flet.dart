@@ -56,6 +56,7 @@ export 'src/utils/launch_url.dart';
 export 'src/utils/layout.dart';
 export 'src/utils/locale.dart';
 export 'src/utils/lock.dart';
+export 'src/utils/log_value.dart';
 export 'src/utils/markdown.dart';
 export 'src/utils/menu.dart';
 export 'src/utils/misc.dart';

@@ -46,7 +46,6 @@ class AudioRecorderService extends FletService {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("AudioRecorder.$name($args)");
     switch (name) {
       case "start_recording":
         final config = parseRecordConfig(args["configuration"]);

@@ -10,12 +10,12 @@ class PermissionHandlerService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint("PermissionHandler(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "PermissionHandler(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("PermissionHandler.$name($args)");
     switch (name) {
       case "get_status":
         return await parsePermission(args['permission'])?.status.then((value) {

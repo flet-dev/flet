@@ -223,6 +223,29 @@ void main() {
     GlobalAudioplayersPlatformInterface.instance = originalGlobal;
     PathProviderPlatform.instance = originalPaths;
   });
+  test('audio logs summarize source bytes on init and volume updates',
+      () async {
+    final original = debugPrint;
+    final lines = <String>[];
+    debugPrint = (String? message, {int? wrapWidth}) {
+      if (message != null) lines.add(message);
+    };
+    addTearDown(() => debugPrint = original);
+    final bytes = Uint8List.fromList([93, 42, 17]);
+    control.properties['src'] = bytes;
+    service.init();
+    await control.invokeMethod(
+        'play', {'position': null}, const Duration(seconds: 5));
+    control.properties['volume'] = 0.5;
+    service.update();
+    await _settle();
+
+    expect(lines.join(), isNot(contains(bytes.toString())));
+    expect(
+        lines.where((line) => line.contains('src: <3 bytes>')), hasLength(3));
+    expect(platform.sources, hasLength(1));
+  });
+
   test('reads the latest rate after awaiting post-load volume', () async {
     control.properties['src'] = 'https://example.com/first.wav';
     service.update();

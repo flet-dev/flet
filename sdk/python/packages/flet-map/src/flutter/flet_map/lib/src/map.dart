@@ -25,7 +25,6 @@ class _MapControlState extends State<MapControl>
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Map.$name($args)");
     args ??= {};
     var defaultAnimationCurve =
         widget.control.getCurve("animation_curve", Curves.fastOutSlowIn);

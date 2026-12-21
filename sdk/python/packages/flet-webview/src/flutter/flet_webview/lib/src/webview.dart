@@ -317,7 +317,6 @@ class _WebViewControlState extends State<WebViewControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("WebView.$name($args)");
     final controller = _controller;
     if (controller == null) {
       throw Exception("WebView is not available on this platform.");

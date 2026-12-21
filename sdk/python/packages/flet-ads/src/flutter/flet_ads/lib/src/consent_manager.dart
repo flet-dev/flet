@@ -17,7 +17,6 @@ class ConsentManagerService extends FletService {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("ConsentManager.$name($args)");
     switch (name) {
       case "request_consent_info_update":
         final completer = Completer<void>();
