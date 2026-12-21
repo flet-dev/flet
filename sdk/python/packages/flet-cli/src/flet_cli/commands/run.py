@@ -479,6 +479,24 @@ class Command(BaseCommand):
             sys.exit(1)
 
 
+def _printable_url(url: str) -> str:
+    """
+    Returns `url` as it can be printed to stdout.
+
+    Args:
+        url: The URL to print.
+
+    Returns:
+        `url`, or `url` percent-encoded if the encoding of stdout can't
+            represent it.
+    """
+    try:
+        url.encode(getattr(sys.stdout, "encoding", None) or "utf-8")
+    except (LookupError, UnicodeEncodeError):
+        return quote(url, safe=":/%")
+    return url
+
+
 class Handler(FileSystemEventHandler):
     """
     File-system event handler that manages app process lifecycle for hot reload.
@@ -743,7 +761,9 @@ class Handler(FileSystemEventHandler):
         Print a LAN URL and terminal QR code for connecting from a mobile device.
 
         The link encoded in the QR code is also printed as text below it, so it
-        can be opened on the device when the code can't be scanned or shown.
+        can be opened on the device when the code can't be scanned or shown. The
+        LAN URL is printed percent-encoded if stdout can't encode it as is, such
+        as a Korean path with a Chinese code page.
 
         Args:
             orig_url: URL emitted by the running app process.
@@ -756,7 +776,7 @@ class Handler(FileSystemEventHandler):
             (u.scheme, f"{ip_addr}:{u.port}", u.path, None, None, None)
         )
         # self.clear_console()
-        print("App is running on:", lan_url)
+        print("App is running on:", _printable_url(lan_url))
         print("")
         qr_url = (
             urlunparse(
