@@ -112,7 +112,6 @@ class _TabsControlState extends State<TabsControl>
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("TabsControl.$name($args)");
     switch (name) {
       case "move_to":
         return _tabController.animateTo(

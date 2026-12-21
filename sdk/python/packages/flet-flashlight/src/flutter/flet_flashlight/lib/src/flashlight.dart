@@ -8,12 +8,12 @@ class FlashlightControl extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint("Flashlight(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "Flashlight(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Flashlight.$name($args)");
     if (isMobilePlatform()) {
       switch (name) {
         case "on":

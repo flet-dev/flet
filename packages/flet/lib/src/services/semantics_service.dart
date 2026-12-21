@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/semantics.dart';
 
 import '../flet_service.dart';
+import '../utils/log_value.dart';
 import '../utils/misc.dart';
 
 class SemanticsServiceControl extends FletService {
@@ -10,7 +11,8 @@ class SemanticsServiceControl extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint("SemanticsService(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "SemanticsService(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
@@ -22,7 +24,6 @@ class SemanticsServiceControl extends FletService {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("SemanticsService.$name($args)");
     switch (name) {
       case "announce_message":
         var message = args["message"].toString();

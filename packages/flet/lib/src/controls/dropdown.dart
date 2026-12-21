@@ -190,7 +190,6 @@ class _DropdownControlState extends State<DropdownControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Dropdown.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();

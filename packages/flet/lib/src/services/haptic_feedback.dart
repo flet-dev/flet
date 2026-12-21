@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 
 import '../flet_service.dart';
+import '../utils/log_value.dart';
 
 class HapticFeedbackService extends FletService {
   HapticFeedbackService({required super.control});
@@ -9,15 +10,15 @@ class HapticFeedbackService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint(
-        "HapticFeedbackService(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "HapticFeedbackService(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
   @override
   void update() {
-    debugPrint(
-        "HapticFeedbackService(${control.id}).update: ${control.properties}");
+    debugLog(() =>
+        "HapticFeedbackService(${control.id}).update: ${logValue(control.properties)}");
   }
 
   @override
@@ -28,7 +29,6 @@ class HapticFeedbackService extends FletService {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("HapticFeedbackService.$name($args)");
     switch (name) {
       case "heavy_impact":
         await HapticFeedback.heavyImpact();

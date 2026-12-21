@@ -1,4 +1,15 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
+
+/// Whether to format payloads for debug logs. Packaged apps can opt in
+/// with `--debug` even in release mode.
+bool debugLogPayloads = !kReleaseMode;
+
+/// Builds and prints [message] only when payload logging is enabled.
+///
+/// Keep expensive work such as [logValue] inside the callback.
+void debugLog(String Function() message) {
+  if (debugLogPayloads) debugPrint(message());
+}
 
 /// Formats a message for logging, showing byte buffers as `<N bytes>`.
 String logValue(Object? value) {

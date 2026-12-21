@@ -644,10 +644,8 @@ class FletBackend extends ChangeNotifier {
   void triggerControlEvent(Control control, String eventName,
       [dynamic eventData]) {
     if (control.get("on_$eventName") == true) {
-      if (!kReleaseMode) {
-        debugPrint(
-            "${control.type}(${control.id}).on_$eventName(${logValue(eventData)})");
-      }
+      debugLog(() =>
+          "${control.type}(${control.id}).on_$eventName(${logValue(eventData)})");
       triggerControlEventById(control.id, eventName, eventData);
     }
   }
@@ -809,9 +807,7 @@ class FletBackend extends ChangeNotifier {
   }
 
   void _onMessage(Message message) {
-    if (!kReleaseMode) {
-      debugPrint("Received message: ${logValue(message.toList())}");
-    }
+    debugLog(() => "Received message: ${logValue(message.toList())}");
     switch (message.action) {
       case MessageAction.registerClient:
         _onClientRegistered(
@@ -1006,9 +1002,7 @@ class FletBackend extends ChangeNotifier {
 
   _send(Message message, {bool unbuffered = false}) {
     if (unbuffered || !isLoading) {
-      if (!kReleaseMode) {
-        debugPrint("_send: ${message.action} ${logValue(message.payload)}");
-      }
+      debugLog(() => "_send: ${message.action} ${logValue(message.payload)}");
       final encoded =
           msgpack.serialize(message.toList(), extEncoder: FletMsgpackEncoder());
       final packet = Uint8List(1 + encoded.length);

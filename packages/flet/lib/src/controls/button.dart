@@ -44,7 +44,6 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Button.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();

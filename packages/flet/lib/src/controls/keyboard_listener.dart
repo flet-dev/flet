@@ -34,7 +34,6 @@ class _KeyboardListenerControlState extends State<KeyboardListenerControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("KeyboardListener.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();

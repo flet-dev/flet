@@ -1,9 +1,11 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flet/src/flet_backend.dart';
 import 'package:flet/src/models/control.dart';
+import 'package:flet/src/services/clipboard.dart';
 import 'package:flet/src/services/file_picker.dart';
 import 'package:flet/src/utils/log_value.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Captures the bytes passed to the platform without opening a file dialog.
@@ -27,8 +29,16 @@ class _FilePicker extends FilePickerPlatform {
   }
 }
 
+/// Fails if logging tries to format a disabled payload.
+class _Unprintable {
+  @override
+  String toString() => throw StateError('Unexpected payload formatting');
+}
+
 /// Checks payload formatting and the logs produced while processing messages.
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('byte buffers are shown as their length', () {
     final args = {
       "name": "db.sqlite",
@@ -52,6 +62,8 @@ void main() {
     final bytes = Uint8List.fromList([93, 42, 17]);
 
     setUp(() {
+      final originalLogging = debugLogPayloads;
+      addTearDown(() => debugLogPayloads = originalLogging);
       backend = FletBackend(
           pageUri: Uri.parse('mock'),
           assetsDir: '',
@@ -66,6 +78,53 @@ void main() {
       };
       addTearDown(() => debugPrint = original);
     });
+
+    test('debugLog builds its message once and only when enabled', () {
+      var builds = 0;
+      debugLogPayloads = false;
+      debugLog(() => 'disabled ${++builds}');
+      debugLogPayloads = true;
+      debugLog(() => 'enabled ${++builds}');
+
+      expect(builds, 1);
+      expect(lines, ['enabled 1']);
+    });
+
+    test('disabling payload logs skips formatting and still delivers arguments',
+        () async {
+      final control =
+          Control(id: 2, type: 'Test', properties: {}, backend: backend);
+      control.addInvokeMethodListener((name, args) async => args);
+      final args = {'data': _Unprintable()};
+      debugLogPayloads = false;
+      expect(
+          await control.invokeMethod('send', args, const Duration(seconds: 1)),
+          same(args));
+      expect(lines, isEmpty);
+    });
+
+    test('clipboard image logging follows the payload switch', () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const channel = MethodChannel('pasteboard');
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'writeImage');
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final control =
+          Control(id: 2, type: 'Clipboard', properties: {}, backend: backend);
+      final service = ClipboardService(control: control)..init();
+      addTearDown(service.dispose);
+      lines.clear();
+      for (final enabled in [false, true]) {
+        debugLogPayloads = enabled;
+        await control.invokeMethod(
+            'set_image', {'data': bytes}, const Duration(seconds: 1));
+        if (!enabled) expect(lines, isEmpty);
+      }
+      expect(lines, ['Clipboard(2).set_image({data: <3 bytes>})']);
+    }, skip: kIsWeb);
 
     test('image patches keep the original bytes', () {
       final image =
@@ -91,8 +150,7 @@ void main() {
           hasLength(2));
     });
 
-    test('both method dispatch and FilePicker summarize the saved bytes',
-        () async {
+    test('method dispatch logs FilePicker arguments once', () async {
       final original = FilePickerPlatform.instance;
       final picker = _FilePicker();
       FilePickerPlatform.instance = picker;
@@ -101,14 +159,16 @@ void main() {
           Control(id: 2, type: 'FilePicker', properties: {}, backend: backend);
       final service = FilePickerService(control: control)..init();
       addTearDown(service.dispose);
+      lines.clear();
       await control.invokeMethod(
           'save_file',
           {'file_name': 'test.bin', 'src_bytes': bytes},
           const Duration(seconds: 1));
 
       expect(picker.saved, bytes);
-      expect(lines.where((line) => line.contains('src_bytes: <3 bytes>')),
-          hasLength(2));
+      expect(lines, [
+        'FilePicker(2).save_file({file_name: test.bin, src_bytes: <3 bytes>})',
+      ]);
     });
   });
 }

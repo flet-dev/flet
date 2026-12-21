@@ -20,7 +20,8 @@ class FilePickerService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint("FilePickerService(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "FilePickerService(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
@@ -32,9 +33,6 @@ class FilePickerService extends FletService {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    if (!kReleaseMode) {
-      debugPrint("FilePicker.$name(${logValue(args)})");
-    }
     var dialogTitle = args["dialog_title"];
     var fileType = parseFileType(args["file_type"], FileType.any)!;
     var initialDirectory = args["initial_directory"];
