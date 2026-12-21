@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../flet_backend.dart';
 import '../flet_service.dart';
+import '../utils/log_value.dart';
 import 'storage_lock_stub.dart'
     if (dart.library.js_interop) 'storage_lock_web.dart';
 
@@ -18,15 +19,15 @@ class SharedPreferencesService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint(
-        "SharedPreferencesService(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "SharedPreferencesService(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
   @override
   void update() {
-    debugPrint(
-        "SharedPreferencesService(${control.id}).update: ${control.properties}");
+    debugLog(() =>
+        "SharedPreferencesService(${control.id}).update: ${logValue(control.properties)}");
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {

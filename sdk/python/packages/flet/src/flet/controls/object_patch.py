@@ -1333,6 +1333,11 @@ class DiffBuilder:
     ) -> None:
         """Compare two dataclass instances and emit field-level operations.
 
+        A frozen comparison reads every field of `dst`, so it ends by clearing the
+        changes recorded on `dst`, such as the state a re-rendered control takes
+        over from `src`: they are all in the operations sent, and a recorded change
+        would otherwise stand for a value the client doesn't have yet.
+
         Args:
             parent: Parent control for nested dataclasses.
             path: Path to the dataclass being compared.
@@ -1633,6 +1638,10 @@ class DiffBuilder:
                             old = old is not None
                             new = new is not None
                         self._compare_values(dst, path, field.name, old, new, frozen)
+            for log_name in ("_dirty", "__changes"):
+                changes = getattr(dst, log_name, None)
+                if changes:
+                    changes.clear()
             self._dataclass_removed(src)
             self._dataclass_added(dst, parent, frozen)
 
@@ -1965,23 +1974,23 @@ class DiffBuilder:
                             getattr(item, field.name), child_parent, child_frozen
                         )
 
-            if not frozen:
-                # Clear _dirty so post-configuration mutations are tracked
-                # incrementally from a clean baseline.
-                dst_dirty = getattr(item, "_dirty", None)
-                if dst_dirty is not None:
-                    self._clear_changes(dst_dirty)
+            # Clear _dirty so post-configuration mutations are tracked
+            # incrementally from a clean baseline. An added object is sent
+            # whole, frozen or not, so nothing marked in it is left to send.
+            dst_dirty = getattr(item, "_dirty", None)
+            if dst_dirty is not None:
+                self._clear_changes(dst_dirty)
+            elif not frozen:
+                # Plain dataclass without Prop tracking: install
+                # _control_setattr to capture scalar changes in __changes.
+                item_cls = type(item)
+                if item_cls.__setattr__ is not _control_setattr:
+                    item_cls.__setattr__ = _control_setattr
+                changes = getattr(item, "__changes", None)
+                if changes is None:
+                    object.__setattr__(item, "__changes", {})
                 else:
-                    # Plain dataclass without Prop tracking: install
-                    # _control_setattr to capture scalar changes in __changes.
-                    item_cls = type(item)
-                    if item_cls.__setattr__ is not _control_setattr:
-                        item_cls.__setattr__ = _control_setattr
-                    changes = getattr(item, "__changes", None)
-                    if changes is None:
-                        object.__setattr__(item, "__changes", {})
-                    else:
-                        self._clear_changes(changes)
+                    self._clear_changes(changes)
 
         elif isinstance(item, dict):
             for v in item.values():

@@ -52,7 +52,7 @@ class TextBox(ft.LayoutControl):
     Whether the text can span several lines.
 
     A multiline text box grows with its text, from :attr:`min_lines` up to
-    :attr:`max_lines`, and `Enter` inserts a new line.
+    :attr:`max_lines`, and <kbd>Enter</kbd> inserts a new line.
     """
 
     min_lines: Optional[int] = None
@@ -116,7 +116,7 @@ class TextBox(ft.LayoutControl):
         Optional[ft.ControlEventHandler["TextBox"]], ft.ClientPolicy.ENABLED_ONLY
     ] = None
     """
-    Called when the user submits the text, for example by pressing `Enter`.
+    Called when the user submits the text, for example by pressing <kbd>Enter</kbd>.
     """
 
     on_focus: Optional[ft.ControlEventHandler["TextBox"]] = None

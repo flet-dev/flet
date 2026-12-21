@@ -50,7 +50,7 @@ class Flyout(ft.LayoutControl):
 
     dismissible: bool = True
     """
-    Whether clicking outside the flyout, or pressing Escape, closes it.
+    Whether clicking outside the flyout, or pressing <kbd>Esc</kbd>, closes it.
     """
 
     dismiss_on_pointer_move_away: bool = False
@@ -138,7 +138,7 @@ class TeachingTip(ft.LayoutControl):
 
     dismissible: bool = True
     """
-    Whether clicking outside the tip, or pressing Escape, closes it.
+    Whether clicking outside the tip, or pressing <kbd>Esc</kbd>, closes it.
     """
 
     on_dismiss: Optional[ft.ControlEventHandler["TeachingTip"]] = None
