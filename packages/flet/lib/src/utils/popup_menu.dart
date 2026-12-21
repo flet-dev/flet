@@ -31,9 +31,10 @@ List<PopupMenuEntry<String>> buildPopupMenuEntries(
 /// show property changes made while the menu is open, for example by an
 /// `on_open` handler.
 ///
-/// A checked item is keyed by its `checked` value because
-/// [CheckedPopupMenuItem] reads `checked` into its check mark only when its
-/// state is created.
+/// A checked item is keyed by its `checked` value, with a [_CheckedKey],
+/// because [CheckedPopupMenuItem] reads `checked` into its check mark only
+/// when its state is created. When the item had the keyboard focus, the item
+/// built for the new value gets it back.
 class _PopupMenuItemControl extends PopupMenuEntry<String> {
   final Control control;
 
@@ -52,12 +53,49 @@ class _PopupMenuItemControl extends PopupMenuEntry<String> {
   State<_PopupMenuItemControl> createState() => _PopupMenuItemControlState();
 }
 
+/// The key of a [CheckedPopupMenuItem]: its `checked` value.
+///
+/// Its own type, so it never equals a `ValueKey<bool>` that an app gives a
+/// control as its `key`.
+class _CheckedKey extends ValueKey<bool> {
+  const _CheckedKey(super.value);
+}
+
 /// Builds the entry from its control, again each time the control changes.
 class _PopupMenuItemControlState extends State<_PopupMenuItemControl> {
+  /// A node around the entry, which has the focus while the entry does.
+  final FocusNode _focusNode =
+      FocusNode(canRequestFocus: false, skipTraversal: true);
+
+  /// The `checked` value the entry was last built with.
+  bool? _checked;
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: widget.control,
-      builder: (context, _) => _buildEntry(context));
+      builder: (context, _) =>
+          Focus(focusNode: _focusNode, child: _buildEntry(context)));
+
+  /// Gives the focus to the item built for a new `checked` value if the
+  /// replaced item had it.
+  void _keepFocus(bool? checked) {
+    if (checked != _checked && _checked != null && _focusNode.hasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _focusNode.descendants
+            .where((node) => node.canRequestFocus && !node.skipTraversal)
+            .firstOrNull
+            ?.requestFocus();
+      });
+    }
+    _checked = checked;
+  }
 
   /// Returns a [PopupMenuItem], a [CheckedPopupMenuItem] when the control has
   /// a `checked` value, or a [PopupMenuDivider] when it has no visible content
@@ -65,6 +103,7 @@ class _PopupMenuItemControlState extends State<_PopupMenuItemControl> {
   Widget _buildEntry(BuildContext context) {
     final item = widget.control;
     var checked = item.getBool("checked");
+    _keepFocus(checked);
     var height = item.getDouble("height", 48.0)!;
     var padding = item.getPadding("padding");
     var itemContent = item.buildTextOrWidget("content");
@@ -92,7 +131,7 @@ class _PopupMenuItemControlState extends State<_PopupMenuItemControl> {
 
     return checked != null
         ? CheckedPopupMenuItem<String>(
-            key: ValueKey(checked),
+            key: _CheckedKey(checked),
             value: item.id.toString(),
             checked: checked,
             height: height,

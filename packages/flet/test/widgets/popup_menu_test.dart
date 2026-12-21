@@ -2,6 +2,7 @@ import 'package:flet/src/controls/control_widget.dart';
 import 'package:flet/src/flet_backend.dart';
 import 'package:flet/src/flet_core_extension.dart';
 import 'package:flet/src/models/control.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +14,29 @@ class _Backend extends FletBackend {
             assetsDir: '',
             extensions: [FletCoreExtension()],
             multiView: false);
+
+  final events = <(int, String, dynamic)>[];
+
+  @override
+  void triggerControlEvent(Control control, String eventName, [dynamic data]) {
+    events.add((control.id, eventName, data));
+  }
+}
+
+/// Shows a `PopupMenuButton` with [items] and opens its menu.
+Future<Control> _openMenu(WidgetTester tester, _Backend backend,
+    List<Map<String, dynamic>> items) async {
+  final button = Control.fromMap(
+      {'_c': 'PopupMenuButton', '_i': 1, 'items': items}, backend);
+  await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+    value: backend,
+    child: MaterialApp(
+      home: Scaffold(body: Center(child: ControlWidget(control: button))),
+    ),
+  ));
+  await tester.tap(find.byType(PopupMenuButton<String>));
+  await tester.pumpAndSettle();
+  return button;
 }
 
 void main() {
@@ -55,5 +79,42 @@ void main() {
     expect(find.byIcon(Icons.done), findsOneWidget);
     expect(find.text('Three'), findsNothing);
     expect(find.byType(PopupMenuDivider), findsOneWidget);
+  });
+
+  testWidgets(
+      'a focused item checked while the menu is open keeps the focus, so '
+      'Enter selects it', (tester) async {
+    final backend = _Backend();
+    final button = await _openMenu(tester, backend, [
+      {'_c': 'PopupMenuItem', '_i': 2, 'content': 'One', 'checked': false},
+    ]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+
+    button.children('items')[0].update({'checked': true}, shouldNotify: true);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.done), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(find.text('One'), findsNothing);
+    expect(backend.events, contains((2, 'click', false)));
+  });
+
+  testWidgets('a checked item doesn\'t match a lookup of a boolean key',
+      (tester) async {
+    await _openMenu(tester, _Backend(), [
+      {
+        '_c': 'PopupMenuItem',
+        '_i': 2,
+        'key': true,
+        'content': 'One',
+        'checked': true
+      },
+      {'_c': 'PopupMenuItem', '_i': 3, 'content': 'Two', 'checked': false},
+    ]);
+
+    expect(find.byKey(const ValueKey(true)), findsOneWidget);
+    expect(find.byKey(const ValueKey(false)), findsNothing);
   });
 }
