@@ -37,10 +37,14 @@ const int _seedWidestWords = 2;
 /// more or fewer visible cells than the table has visible columns, else `null`.
 ///
 /// Python checks the rows given as `DataRow`s, but not the row a component
-/// renders, which only the client sees.
+/// renders, which only the client sees. Every row notifies the table of its
+/// changes, so a row that gets the missing cells later clears the error.
 String? _cellsCountError(Control control) {
   final columns = control.children("columns").length;
   final rows = control.children("rows");
+  for (final row in rows) {
+    row.notifyParent = true;
+  }
   for (final row in rows) {
     final cells = row.children("cells").length;
     if (cells != columns) {

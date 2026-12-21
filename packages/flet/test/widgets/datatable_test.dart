@@ -984,5 +984,67 @@ void main() {
         expect(find.text('c1'), cells == 2 ? findsNWidgets(2) : findsNothing);
       }
     });
+
+    testWidgets(
+        'a component row that adds its missing cell clears the error '
+        '(scroll: $scroll)', (tester) async {
+      var id = 1;
+      Map<String, dynamic> control(
+              String type, Map<String, dynamic> properties) =>
+          {'_c': type, '_i': id++, ...properties};
+      Map<String, dynamic> row(int count) => control('DataRow', {
+            'cells': [
+              for (var c = 0; c < count; c++)
+                control('DataCell', {'content': 'c$c'})
+            ]
+          });
+      final backend = _Backend();
+      final table = Control.fromMap(
+          control('DataTable', {
+            if (scroll) 'scroll': 'auto',
+            'columns': [
+              control('DataColumn', {'label': 'A'}),
+              control('DataColumn', {'label': 'B'}),
+            ],
+            'rows': [
+              row(2),
+              control('C', {'_b': row(1)}),
+            ],
+          }),
+          backend);
+      final component = table.properties['rows'][1] as Control;
+      await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+          value: backend,
+          child: MaterialApp(
+              home: Scaffold(
+                  body: SizedBox(
+                      height: 300, child: ControlWidget(control: table))))));
+      expect(find.textContaining('but a row has 1.'), findsOneWidget);
+
+      component.applyPatch([
+        [
+          0,
+          {
+            '_b': [
+              1,
+              {
+                'cells': [2]
+              }
+            ]
+          }
+        ],
+        [
+          1,
+          2,
+          1,
+          control('DataCell', {'content': 'c1'})
+        ],
+      ], backend);
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('but a row has'), findsNothing);
+      expect(find.text('c1'), findsNWidgets(2));
+    });
   }
 }
