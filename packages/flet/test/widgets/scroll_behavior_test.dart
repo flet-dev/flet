@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-Future<void> pumpScroll(
+Future<Control> pumpScroll(
     WidgetTester tester, String type, Map<String, dynamic> options) async {
   final backend = FletBackend(
       pageUri: Uri.parse('http://localhost'),
@@ -32,6 +32,7 @@ Future<void> pumpScroll(
                   height: 300,
                   child: ControlWidget(control: control))))));
   await tester.pumpAndSettle();
+  return control;
 }
 
 void main() {
@@ -64,22 +65,38 @@ void main() {
     });
   }
 
-  testWidgets('mouse dragging is opt-in and can be disabled again',
+  testWidgets(
+      'changing drag devices preserves the offset and restores defaults',
       (tester) async {
-    for (final devices in [
-      null,
-      ['mouse'],
-      <String>[]
-    ]) {
-      await pumpScroll(tester, 'ListView', {'drag_devices': devices});
-      final finder = find.byType(Scrollable).first;
-      final position = tester.state<ScrollableState>(finder).position;
-      final before = position.pixels;
-      await tester.drag(finder, const Offset(0, -100),
-          kind: PointerDeviceKind.mouse);
+    final list = await pumpScroll(tester, 'ListView', {});
+    final finder = find.byType(Scrollable).first;
+    double offset() => tester.state<ScrollableState>(finder).position.pixels;
+
+    Future<void> drag(PointerDeviceKind kind, {required bool moves}) async {
+      final before = offset();
+      await tester.drag(finder, const Offset(0, -100), kind: kind);
       await tester.pumpAndSettle();
-      expect(position.pixels > before, devices?.isNotEmpty ?? false);
+      expect(offset(), moves ? greaterThan(before) : equals(before));
     }
+
+    Future<void> setDevices(List<String>? devices) async {
+      final before = offset();
+      list.update({'drag_devices': devices}, shouldNotify: true);
+      await tester.pumpAndSettle();
+      expect(offset(), before);
+    }
+
+    await drag(PointerDeviceKind.mouse, moves: false);
+    await drag(PointerDeviceKind.touch, moves: true);
+    await setDevices(['mouse']);
+    await drag(PointerDeviceKind.touch, moves: false);
+    await drag(PointerDeviceKind.mouse, moves: true);
+    await setDevices([]);
+    await drag(PointerDeviceKind.mouse, moves: false);
+    await drag(PointerDeviceKind.touch, moves: false);
+    await setDevices(null);
+    await drag(PointerDeviceKind.mouse, moves: false);
+    await drag(PointerDeviceKind.touch, moves: true);
   });
 
   for (final entry in {
