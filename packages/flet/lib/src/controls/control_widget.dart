@@ -45,7 +45,8 @@ class ControlWidget extends StatelessWidget {
         final widget = extension.createWidget(key, control);
         if (widget != null) return widget;
       }
-      return ErrorControl("Unknown control: ${control.type}");
+      return ErrorControl("Unknown control: ${control.type}",
+          url: "https://flet.dev/docs/troubleshooting#unknown-control");
     });
   }
 }
