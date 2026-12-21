@@ -80,7 +80,7 @@ class PasswordBox(ft.LayoutControl):
         Optional[ft.ControlEventHandler["PasswordBox"]], ft.ClientPolicy.ENABLED_ONLY
     ] = None
     """
-    Called when the user submits the password, for example by pressing `Enter`.
+    Called when the user submits the password, for example by pressing <kbd>Enter</kbd>.
     """
 
     on_focus: Optional[ft.ControlEventHandler["PasswordBox"]] = None
