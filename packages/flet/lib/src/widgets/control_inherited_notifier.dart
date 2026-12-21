@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -83,7 +84,12 @@ class _ControlContextState extends State<_ControlContext> {
     ControlInheritedNotifier.of(context);
     final child = Builder(key: _childKey, builder: widget.builder);
     final themeData = _resolveTheme(context);
-    return themeData != null ? Theme(data: themeData, child: child) : child;
+    if (themeData == null) return child;
+    return Theme(
+        data: themeData,
+        child: CupertinoTheme(
+            data: MaterialBasedCupertinoThemeData(materialTheme: themeData),
+            child: child));
   }
 
   /// Returns the control's [ThemeData], or `null` when it has no per-control

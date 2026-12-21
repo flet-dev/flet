@@ -27,7 +27,6 @@ class _ScreenshotControlState extends State<ScreenshotControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Screenshot.$name($args)");
     switch (name) {
       case "capture":
         return await _screenshotController.capture(

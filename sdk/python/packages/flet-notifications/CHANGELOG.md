@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
-- Windows apps that use `flet-notifications` failing to start with "icu.dll was not found" on Windows 10 1709 to 1809, Windows Server 2019 and Windows 10 LTSC 2019 ([#7193](https://github.com/flet-dev/flet/issues/7193)) by @ndonkoHenri.
+- Windows apps that use `flet-notifications` failing to start with "icu.dll was not found" on Windows 10 1709 to 1809, Windows Server 2019 and Windows 10 LTSC 2019 ([#7193](https://github.com/flet-dev/flet/issues/7193), [#7195](https://github.com/flet-dev/flet/pull/7195)) by @ndonkoHenri.
 
 ## 1.1.3
 

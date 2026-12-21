@@ -35,6 +35,7 @@ import 'transport/flet_msgpack_encoder.dart';
 import 'transport/protocol_muxed_data_channel.dart';
 import 'utils/desktop.dart';
 import 'utils/images.dart';
+import 'utils/log_value.dart';
 import 'utils/numbers.dart';
 import 'utils/platform.dart';
 import 'utils/platform_utils_web.dart'
@@ -531,7 +532,6 @@ class FletBackend extends ChangeNotifier {
   }
 
   _registerClient() {
-    debugPrint("Registering web client: $page");
     _send(
         Message(
             action: MessageAction.registerClient,
@@ -644,7 +644,8 @@ class FletBackend extends ChangeNotifier {
   void triggerControlEvent(Control control, String eventName,
       [dynamic eventData]) {
     if (control.get("on_$eventName") == true) {
-      debugPrint("${control.type}(${control.id}).on_$eventName($eventData)");
+      debugLog(() =>
+          "${control.type}(${control.id}).on_$eventName(${logValue(eventData)})");
       triggerControlEventById(control.id, eventName, eventData);
     }
   }
@@ -806,7 +807,7 @@ class FletBackend extends ChangeNotifier {
   }
 
   void _onMessage(Message message) {
-    debugPrint("Received message: ${message.toList()}");
+    debugLog(() => "Received message: ${logValue(message.toList())}");
     switch (message.action) {
       case MessageAction.registerClient:
         _onClientRegistered(
@@ -1001,7 +1002,7 @@ class FletBackend extends ChangeNotifier {
 
   _send(Message message, {bool unbuffered = false}) {
     if (unbuffered || !isLoading) {
-      debugPrint("_send: ${message.action} ${message.payload}");
+      debugLog(() => "_send: ${message.action} ${logValue(message.payload)}");
       final encoded =
           msgpack.serialize(message.toList(), extEncoder: FletMsgpackEncoder());
       final packet = Uint8List(1 + encoded.length);

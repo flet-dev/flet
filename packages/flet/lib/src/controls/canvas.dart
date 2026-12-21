@@ -84,7 +84,6 @@ class _CanvasControlState extends State<CanvasControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Canvas.$name($args)");
     switch (name) {
       case "capture":
         final shapes = widget.control.children("shapes");
