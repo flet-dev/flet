@@ -32,7 +32,7 @@ bool FlutterWindow::OnCreate() {
       HasEnvironmentVariable(L"FLET_HIDE_WINDOW_ON_START");
   flutter_controller_->engine()->SetNextFrameCallback([this,
                                                        hide_window_on_start]() {
-    if (!hide_window_on_start) {
+    if (!hide_window_on_start && !IsWindowVisible(GetHandle())) {
       Show();
     }
   });

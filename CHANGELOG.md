@@ -78,6 +78,8 @@
 
 ### Bug fixes
 
+* Fix client updates overwriting unsent Python changes to properties such as `page.window.maximized` and `SegmentedButton.selected` ([#6101](https://github.com/flet-dev/flet/issues/6101), [#7231](https://github.com/flet-dev/flet/pull/7231)) by @ndonkoHenri.
+* Fix a window maximized at startup on Windows going back to its normal size when the first page appears ([#6101](https://github.com/flet-dev/flet/issues/6101), [#7231](https://github.com/flet-dev/flet/pull/7231)) by @ndonkoHenri.
 * Fix a button's `style.text_style`, local or from a theme, dropping the theme's `font_family` and the button's default label style: the style now changes only what it sets, and `TextDecoration.NONE` removes a theme's decoration ([#7203](https://github.com/flet-dev/flet/issues/7203), [#7224](https://github.com/flet-dev/flet/pull/7224)) by @ndonkoHenri.
 * Fix the Windows desktop client, and Windows apps built with `flet-notifications`, failing to start with "icu.dll was not found" on Windows 10 1709 to 1809, Windows Server 2019 and Windows 10 LTSC 2019 ([#7193](https://github.com/flet-dev/flet/issues/7193)) by @ndonkoHenri.
 * flet-ads: fix `BannerAd` breaking the page layout without `width` and `height`, being cut off by smaller ones, and requesting a new ad on every rebuild ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @ndonkoHenri.
