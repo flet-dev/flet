@@ -49,6 +49,7 @@
 
 ### Improvements
 
+* Speed up large byte transfers by avoiding per-byte logging, including file reads and writes, image updates, clipboard copies, audio playback and streaming events. In a web benchmark, writing 16 MB to `FileStorage` went from 2.7 s to 33 ms and reading it back went from 1.6 s to 20 ms ([#7242](https://github.com/flet-dev/flet/pull/7242)) by @FeodorFitsner.
 * Bump the bundled Flutter to [3.50.2](https://github.com/flutter/flutter/blob/stable/CHANGELOG.md#3502) (from 3.47.9). Android builds use Gradle 9.5.0, Android Gradle Plugin 9.3.1 and Kotlin 2.4.20, with `android.newDsl=false` and `android.builtInKotlin=false` like Flutter's own app template, and `android.r8.strictFullModeForKeepRules=false` so that `-keep class` rules still keep constructors; all three can be overridden in `[tool.flet.android.gradle_properties]` ([#7156](https://github.com/flet-dev/flet/pull/7156), [#7173](https://github.com/flet-dev/flet/pull/7173)) by @FeodorFitsner and @ndonkoHenri.
 * Add `blur()` to `TextField`, `CupertinoTextField`, `SearchBar`, `Dropdown` and `DropdownM2` to remove focus from code, which also hides the on-screen keyboard on mobile ([#6249](https://github.com/flet-dev/flet/issues/6249), [#7148](https://github.com/flet-dev/flet/pull/7148)) by @ndonkoHenri.
 * The error raised when code changes a control returned by a component names the control and the property, such as "TextField control is frozen and its `value` cannot be changed", and explains how to update component-owned values ([#7149](https://github.com/flet-dev/flet/pull/7149)) by @ndonkoHenri.
@@ -127,6 +128,7 @@
 * flet-charts: Fix `MatplotlibChart` failing with `OverflowError` or rendering nothing when its parent leaves its height or width unbounded, e.g. in a scrolling `Column` or a `Row` ([#6295](https://github.com/flet-dev/flet/issues/6295), [#7234](https://github.com/flet-dev/flet/pull/7234)) by @ndonkoHenri.
 * Fix `flet publish` leaving out app files and folders whose names start with the name of the assets or `dist` folder, such as `distance.py` or `assets2/` ([#7204](https://github.com/flet-dev/flet/pull/7204)) by @seagrady22.
 * Fix the Flet client download letting a crafted archive write outside its folder through symlinks or hardlinks; such an archive is now rejected before anything is extracted ([#7204](https://github.com/flet-dev/flet/pull/7204)) by @seagrady22.
+* flet-charts: Fix `PlotlyChart` re-exporting an unchanged figure to SVG on every update, which made unrelated state changes in declarative apps lag by seconds ([#6288](https://github.com/flet-dev/flet/issues/6288), [#7241](https://github.com/flet-dev/flet/pull/7241)) by @ndonkoHenri.
 
 ### Documentation
 

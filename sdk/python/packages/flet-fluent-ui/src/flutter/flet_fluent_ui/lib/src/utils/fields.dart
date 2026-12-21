@@ -31,7 +31,6 @@ mixin FluentTextFieldState<T extends StatefulWidget> on State<T> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("${control.type}.$name($args)");
     switch (name) {
       case "focus":
         focusNode.requestFocus();

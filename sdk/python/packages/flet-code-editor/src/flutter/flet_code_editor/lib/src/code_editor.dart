@@ -46,7 +46,6 @@ class _CodeEditorControlState extends State<CodeEditorControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("CodeEditor.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();

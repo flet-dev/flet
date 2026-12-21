@@ -48,7 +48,6 @@ class _RefreshIndicatorControlState extends State<RefreshIndicatorControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("RefreshIndicator.$name($args)");
     switch (name) {
       case "show":
         // `show` doesn't wait for the refresh it starts: that ends only once the

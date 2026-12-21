@@ -34,7 +34,6 @@ class _DismissibleControlState extends State<DismissibleControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Dismissible.$name($args)");
     switch (name) {
       case "confirm_dismiss":
         widget.control.properties
