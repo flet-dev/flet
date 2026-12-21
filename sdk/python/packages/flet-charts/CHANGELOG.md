@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 - Fixed `MatplotlibChart` and `MatplotlibChartWithToolbar` failing with "Frozen controls cannot be updated" in declarative apps: a chart keeps its zoom and pan when its component renders again, redraws a figure that has changed and switches to another `figure` ([#6155](https://github.com/flet-dev/flet/issues/6155), [#7161](https://github.com/flet-dev/flet/pull/7161)) by @FeodorFitsner.
 - Fixed `MatplotlibChart` keeping a background task running after it was removed from the page ([#7161](https://github.com/flet-dev/flet/pull/7161)) by @FeodorFitsner.
+- Fixed `MatplotlibChart` failing with `OverflowError` or rendering nothing when its parent leaves its height or width unbounded, e.g. in a scrolling `Column` or a `Row` ([#6295](https://github.com/flet-dev/flet/issues/6295), [#7234](https://github.com/flet-dev/flet/pull/7234)) by @ndonkoHenri.
 
 ## 1.1.3
 

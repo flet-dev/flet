@@ -39,11 +39,10 @@ class PlotlyChart(ft.Container):
 
     Warning:
         This control requires the [`plotly`](https://plotly.com/python/) and
-        [`kaleido`](https://github.com/plotly/Kaleido) Python
-        packages to be installed.
+        [`kaleido`](https://github.com/plotly/Kaleido) packages, which
+        `flet-charts` doesn't install: add them to your app's dependencies.
 
-        See this [installation guide](index.md#installation) for more information.
-
+    Example:
     ```python
     import plotly.express as px
 
@@ -51,7 +50,6 @@ class PlotlyChart(ft.Container):
     fig = px.bar(data_canada, x="year", y="pop")
     fch.PlotlyChart(figure=fig, expand=True)
     ```
-
     """
 
     figure: Figure = field(metadata={"skip": True})

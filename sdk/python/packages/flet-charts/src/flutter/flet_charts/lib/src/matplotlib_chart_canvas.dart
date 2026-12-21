@@ -173,16 +173,51 @@ abstract class _MatplotlibChartCanvasStateBase
     }
   }
 
+  /// Figure size used when the control has no `figure_size`: Matplotlib's
+  /// default 6.4 x 4.8 in figure at 100 dpi, in logical pixels.
+  static const Size _defaultFigureSize = Size(640, 480);
+
+  /// Size to lay out, paint and report the chart at within [constraints].
+  ///
+  /// A bounded dimension takes all the available space. An unbounded one,
+  /// such as the height in a `Column` or a scrolling view, or the width in a
+  /// `Row`, is derived from the bounded one and the figure's aspect ratio,
+  /// and the figure's own size is used when both are unbounded. This keeps
+  /// the size finite, so it can be painted and handed to Matplotlib, which
+  /// cannot render a figure at an infinite size. The figure size (logical
+  /// pixels) comes from the `figure_size` internal set by `MatplotlibChart`.
+  Size _chartSize(BoxConstraints constraints) {
+    if (constraints.hasBoundedWidth && constraints.hasBoundedHeight) {
+      return constraints.biggest;
+    }
+    var figure = parseSize(widget.control.internals?["figure_size"]);
+    if (figure == null || figure.isEmpty || !figure.isFinite) {
+      figure = _defaultFigureSize;
+    }
+    final Size size;
+    if (constraints.hasBoundedWidth) {
+      size =
+          Size(constraints.maxWidth, constraints.maxWidth / figure.aspectRatio);
+    } else if (constraints.hasBoundedHeight) {
+      size = Size(
+          constraints.maxHeight * figure.aspectRatio, constraints.maxHeight);
+    } else {
+      size = figure;
+    }
+    return constraints.constrain(size);
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final size = _chartSize(constraints);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
-          _maybeReportResize(constraints.biggest);
+          _maybeReportResize(size);
         });
         return CustomPaint(
-          size: constraints.biggest,
+          size: size,
           painter: buildPainter(),
         );
       },

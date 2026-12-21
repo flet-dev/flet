@@ -11,7 +11,7 @@ from enum import Enum
 from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
 from flet.utils.from_dict import convert_set_items, from_dict
-from flet.utils.sets import sorted_set_items
+from flet.utils.sets import same_items, sorted_set_items
 from flet.utils.snapshots import copy_containers
 from flet.utils.typing_utils import field_annotation
 
@@ -36,6 +36,7 @@ def patch_dataclass(
     patch: dict,
     *,
     patch_control: Callable[[Any, dict], None] | None = None,
+    keep_pending: bool = False,
 ):
     """
     Applies a partial update to a dataclass instance in place.
@@ -61,6 +62,8 @@ def patch_dataclass(
         obj: Dataclass instance to patch.
         patch: Mapping of field names to new values.
         patch_control: Applies session input policies to an existing child control.
+        keep_pending: Preserve unsent property assignments and changes to sets
+            when the client reports a whole value. Partial updates still apply.
     """
     cls = obj.__class__
 
@@ -88,6 +91,10 @@ def patch_dataclass(
         """
         Stores a value the client sent for a field, without marking the field changed.
 
+        A field kept for its pending Python value still records the client's value
+        as its diff snapshot, so the next update changes what the client has into
+        the Python value.
+
         Args:
             field_name: The name of the field.
             value: The value to store.
@@ -96,6 +103,16 @@ def patch_dataclass(
             client_value: The value as the client holds it, when it differs from
                 `value`, such as the list behind a set. It becomes the snapshot.
         """
+        if (
+            not partial
+            and keep_pending
+            and _has_pending_change(obj, field_name, current_value)
+        ):
+            logger.debug("Kept the unsent value of %s.%s", cls.__name__, field_name)
+            refresh_client_snapshot(
+                obj, field_name, value if client_value is None else client_value
+            )
+            return
         if (
             _values is not None
             and _prop_defaults is not None
@@ -226,6 +243,18 @@ def patch_dataclass(
                 field_name,
                 exc_info=True,
             )
+
+
+def _has_pending_change(obj: Any, name: str, current: Any) -> bool:
+    """Checks for a pending property assignment or a set changed since its snapshot."""
+    if name in getattr(obj, "_dirty", ()):
+        return True
+    # Sets with a default factory and in-place edits bypass Prop.__set__.
+    # Match the outgoing diff, which ignores the order of the client's list.
+    if isinstance(current, (set, frozenset)):
+        previous = getattr(obj, "__prev_lists", {}).get(name)
+        return previous is not None and not same_items(previous, current)
+    return False
 
 
 def _is_control(value: Any) -> bool:

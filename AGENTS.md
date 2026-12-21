@@ -83,6 +83,25 @@ Integration tests start the Flutter client, so they need a desktop session and t
 file names repeat across directories, so run one directory (or file) at a time, as CI does, and
 don't run the whole suite unless asked.
 
+### Writing tests
+
+- A control's behavior lives in its Dart widget. Test it with a Dart widget test in
+  `packages/flet/test/widgets/<control>_test.dart`, or with an integration test, not with a Python
+  unit test. Python unit tests, in `sdk/python/packages/<package>/tests/`, cover Python code: the
+  object model and diffing, sessions, hooks, the CLI.
+- Add a test to the existing file of the area it covers. Start a new file only for an area that has
+  none.
+- Group Python unit tests in `Test...` classes, one per behavior and named after it, such as
+  `TestMissingDirectoryIsDropped`. Once the class names the subject, keep method names short.
+  Helpers and fixtures stay module-level functions. Integration tests are the exception: they are
+  module-level `async def test_*` functions, like the rest of `integration_tests/`.
+- Give every test class, test function and fixture a docstring that states the behavior it
+  checks, in the present tense.
+- Test behavior that users notice. Don't write trivial tests, such as that a property's name or
+  value reaches the Flutter widget, the order of positional arguments, or that a field is
+  keyword-only.
+- A regression test must fail on the code before the fix: check that it does.
+
 ## Formatting and linting
 
 The pre-commit hooks in `sdk/python/.pre-commit-config.yaml` are the formatting rules: ruff (lint and
