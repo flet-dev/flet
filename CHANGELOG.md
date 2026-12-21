@@ -17,6 +17,7 @@
 
 ### New features
 
+* Choose which devices can drag a scrollable control, how it moves at the edges, and where a drag starts with `drag_devices`, `scroll_physics`, and `drag_start_behavior` ([#7244](https://github.com/flet-dev/flet/issues/7244)) by @Moeary.
 * flet-ads: add `RewardedAd`, `RewardedInterstitialAd`, `AppOpenAd`, `NativeAd`, `AdPreloader`, the Google Ad Manager controls `AdManagerBannerAd` and `AdManagerInterstitialAd`, and `MobileAds` for settings that apply to all ads ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @obgwew and @ndonkoHenri.
 * flet-ads: add `BannerAd.size`, with the standard fixed sizes and adaptive ones that fit the available width, and `collapsible` banners. An interstitial ad can load and show the next ad with `load()`, and `on_error` events have the error's `message`, `code` and `domain` ([#7202](https://github.com/flet-dev/flet/pull/7202)) by @obgwew and @ndonkoHenri.
 * Add `WebView` support on Windows (Edge WebView2) and Linux (WebKitGTK), and make its methods and events work on web for same-origin pages and HTML loaded with `load_html()` ([#6530](https://github.com/flet-dev/flet/issues/6530), [#5934](https://github.com/flet-dev/flet/issues/5934), [#7124](https://github.com/flet-dev/flet/pull/7124)) by @ndonkoHenri.

@@ -5,6 +5,7 @@ import '../models/control.dart';
 import '../utils/animations.dart';
 import '../utils/keys.dart';
 import '../utils/numbers.dart';
+import '../utils/scroll_behavior.dart';
 import '../utils/scrollbar.dart';
 import '../utils/time.dart';
 import '../widgets/flet_store_mixin.dart';
@@ -196,7 +197,17 @@ class _ScrollableControlState extends State<ScrollableControl>
     }
 
     if (scrollConfiguration == null) {
-      return autoScroll ? _wrapAutoScroll(widget.child) : widget.child;
+      // Lists and grids scroll even without a scrollbar. Keep the wrapper
+      // stable when drag devices change so the scroll position survives.
+      final child = widget.wrapIntoScrollableView
+          ? widget.child
+          : ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: widget.control.dragDevices,
+              ),
+              child: widget.child,
+            );
+      return autoScroll ? _wrapAutoScroll(child) : child;
     }
 
     Widget child = widget.child;
@@ -214,6 +225,8 @@ class _ScrollableControlState extends State<ScrollableControl>
       // reads them back and applies them as a min on the scroll-view child.
       child = SingleChildScrollView(
         controller: _controller,
+        physics: widget.control.scrollPhysics,
+        dragStartBehavior: widget.control.dragStartBehavior,
         scrollDirection: widget.scrollDirection,
         child: _InnerConstraintsEnforcer(
           holder: _outerConstraints,
@@ -232,7 +245,10 @@ class _ScrollableControlState extends State<ScrollableControl>
         scrollbarOrientation: scrollConfiguration.orientation,
         controller: _controller,
         child: ScrollConfiguration(
-          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          behavior: ScrollConfiguration.of(context).copyWith(
+            scrollbars: false,
+            dragDevices: widget.control.dragDevices,
+          ),
           child: child,
         ));
 

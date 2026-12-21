@@ -1,0 +1,112 @@
+import 'package:flet/src/controls/control_widget.dart';
+import 'package:flet/src/flet_backend.dart';
+import 'package:flet/src/flet_core_extension.dart';
+import 'package:flet/src/models/control.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+Future<void> pumpScroll(
+    WidgetTester tester, String type, Map<String, dynamic> options) async {
+  final backend = FletBackend(
+      pageUri: Uri.parse('http://localhost'),
+      assetsDir: '',
+      extensions: [FletCoreExtension()],
+      multiView: false);
+  final control = Control.fromMap({
+    '_c': type,
+    '_i': 1,
+    ...options,
+    'controls': [
+      for (int i = 0; i < 60; i++)
+        {'_c': 'Text', '_i': i + 2, 'value': 'Item $i', 'height': 40.0}
+    ],
+  }, backend);
+  await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+      value: backend,
+      child: MaterialApp(
+          home: Scaffold(
+              body: SizedBox(
+                  width: 300,
+                  height: 300,
+                  child: ControlWidget(control: control))))));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  for (final type in [
+    'ListView',
+    'GridView',
+    'Column',
+    'ReorderableListView'
+  ]) {
+    testWidgets('$type honors scroll options', (tester) async {
+      await pumpScroll(tester, type, {
+        if (type == 'Column') 'scroll': 'auto',
+        if (type == 'GridView') 'runs_count': 2,
+        'drag_devices': ['mouse', 'touch'],
+        'scroll_physics': 'clamping',
+        'drag_start_behavior': 'down'
+      });
+      final finder = find.byType(Scrollable).first;
+      final scroll = tester.widget<Scrollable>(finder);
+      expect(scroll.dragStartBehavior, DragStartBehavior.down);
+      expect(tester.state<ScrollableState>(finder).position.physics,
+          isA<ClampingScrollPhysics>());
+      expect(ScrollConfiguration.of(tester.element(finder)).dragDevices,
+          {PointerDeviceKind.mouse, PointerDeviceKind.touch});
+      await tester.drag(finder, const Offset(0, -100),
+          kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(tester.state<ScrollableState>(finder).position.pixels,
+          greaterThan(0));
+    });
+  }
+
+  testWidgets('mouse dragging is opt-in and can be disabled again',
+      (tester) async {
+    for (final devices in [
+      null,
+      ['mouse'],
+      <String>[]
+    ]) {
+      await pumpScroll(tester, 'ListView', {'drag_devices': devices});
+      final finder = find.byType(Scrollable).first;
+      final position = tester.state<ScrollableState>(finder).position;
+      final before = position.pixels;
+      await tester.drag(finder, const Offset(0, -100),
+          kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(position.pixels > before, devices?.isNotEmpty ?? false);
+    }
+  });
+
+  for (final entry in {
+    'bouncing': BouncingScrollPhysics,
+    'clamping': ClampingScrollPhysics,
+    'always': AlwaysScrollableScrollPhysics,
+    'never': NeverScrollableScrollPhysics,
+    'page': PageScrollPhysics,
+  }.entries) {
+    testWidgets('ListView uses ${entry.key} physics', (tester) async {
+      await pumpScroll(tester, 'ListView', {
+        'scroll': 'auto',
+        'scroll_physics': entry.key,
+        'drag_devices': ['mouse'],
+      });
+      final finder = find.byType(Scrollable).first;
+      final position = tester.state<ScrollableState>(finder).position;
+      expect(position.physics.runtimeType, entry.value);
+      expect(tester.widget<Scrollable>(finder).dragStartBehavior,
+          DragStartBehavior.start);
+      await tester.drag(finder, const Offset(0, -205),
+          kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(position.pixels > 0, entry.key != 'never');
+      if (entry.key == 'page') {
+        expect(position.pixels % position.viewportDimension, closeTo(0, 0.01));
+      }
+    });
+  }
+}
