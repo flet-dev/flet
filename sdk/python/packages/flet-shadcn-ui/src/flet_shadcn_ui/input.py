@@ -126,7 +126,7 @@ class Input(ft.LayoutControl):
         ft.ClientPolicy.ENABLED_ONLY,
     ] = None
     """
-    Called when the user submits the text, for example by pressing `Enter`.
+    Called when the user submits the text, for example by pressing <kbd>Enter</kbd>.
     """
 
     on_click: Annotated[
