@@ -378,7 +378,9 @@ class Component(BaseControl):
         Schedule effect hooks that should run after re-render.
 
         Effects with empty dependencies are ignored after mount; all others are
-        evaluated against previous dependencies and cleanup state.
+        evaluated against the dependencies of their last queued setup and cleanup
+        state. Dependencies equal to those become the ones the next render is
+        compared with, so a replaced collection is the one watched.
         """
 
         if not self._state.mounted:
@@ -396,6 +398,8 @@ class Component(BaseControl):
                     if hook.has_cleanup():
                         self._schedule_effect(hook, is_cleanup=True)
                     self._schedule_effect(hook, is_cleanup=False)
+                else:
+                    hook.prev_deps = hook.deps
 
     def _run_unmount_effects(self):
         """

@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import contextvars
 import dataclasses
 import inspect
 import logging
@@ -53,6 +54,12 @@ logger = logging.getLogger("flet")
 patch_logger = logging.getLogger("flet_object_patch")
 
 __all__ = ["Session"]
+
+_collected_effects: contextvars.ContextVar[Optional[list[tuple[Any, Any, Any]]]] = (
+    contextvars.ContextVar("_collected_effects", default=None)
+)
+"""Effects scheduled while a patch is computed, as `(hook, setup, deps)`, held
+until the patch is sent; `None` outside of one."""
 
 _PAGE_ENVIRONMENT_FIELDS = frozenset(
     {
@@ -204,7 +211,9 @@ class Session:
         self.__index[self.__page._i] = self.__page
         self.__moves_in_flight: set[int] = set()
         """IDs of controls whose addition was sent in an update that failed before
-        it sent their removal, so the update that sends the removal moves them."""
+        it sent their removal, so the updates that send a removal of them move
+        them. A control stays listed until such an update finds it off the
+        page."""
         self.__store: SessionStore = SessionStore()
         self.__pubsub_client = PubSubClient(conn.pubsubhub, self.__id)
         self.__method_calls: dict[str, asyncio.Future] = {}
@@ -435,6 +444,9 @@ class Session:
         If the patch can't be sent, the changes stay pending too, so the next update
         sends them.
 
+        The effects that components schedule while the patch is computed are queued
+        only once it's sent, and dropped with it otherwise.
+
         Args:
             control: Current control state to patch from.
             prev_control: Previous control snapshot. If `None`, `control` is used.
@@ -480,17 +492,20 @@ class Session:
         errors: list[ValueError] = []
         prepared: list[tuple[Any, Any, Any, ObjectPatch, list, list]] = []
         failed: list[tuple[set[int], set[int]]] = []
+        effects: dict[int, list[tuple[Any, Any, Any]]] = {}
         try:
             for control, prev_control, parent, path, frozen in targets:
                 try:
-                    patch, added, removed = ObjectPatch.from_diff(
-                        prev_control,
-                        control,
-                        control_cls=BaseControl,
-                        parent=parent,
-                        path=path,
-                        frozen=frozen,
-                    )
+                    with self.__collecting_effects() as collected:
+                        patch, added, removed = ObjectPatch.from_diff(
+                            prev_control,
+                            control,
+                            control_cls=BaseControl,
+                            parent=parent,
+                            path=path,
+                            frozen=frozen,
+                        )
+                    effects[id(patch)] = collected
                 except ValueError as ex:
                     errors.append(ex)
                     failed.append(
@@ -525,6 +540,8 @@ class Session:
         except BaseException:
             for *_, patch, _, _ in reversed(prepared[sent:]):
                 patch.undo.restore()
+            for *_, patch, _, _ in prepared[:sent]:
+                self.__queue_collected_effects(effects[id(patch)])
             self.__commit(
                 prepared[:sent],
                 unsent_removed_ids={
@@ -532,6 +549,8 @@ class Session:
                 },
             )
             raise
+        for *_, patch, _, _ in prepared:
+            self.__queue_collected_effects(effects[id(patch)])
         self.__commit(prepared)
 
         # Left for the next update if a callback above raised.
@@ -628,8 +647,10 @@ class Session:
 
         When an update fails after sending only some of its patches, a control
         whose addition was sent while its removal wasn't is moving: it isn't
-        mounted again, and the update that sends its removal later neither
-        unindexes nor unmounts it while it's still on the page.
+        mounted again, and no later update that sends a removal of it unindexes
+        or unmounts it while it's still on the page. It stops moving once such
+        an update finds it off the page, so a removal sent for a later move
+        doesn't end the wait for the first one.
 
         Args:
             prepared: `(control, prev_control, parent, patch, added, removed)` of
@@ -652,12 +673,12 @@ class Session:
         if self.__moves_in_flight:
             in_flight = removed_ids & self.__moves_in_flight
             if in_flight:
-                self.__moves_in_flight.difference_update(in_flight)
                 on_page = {
                     i
                     for i in in_flight
                     if self.__find_live_control(self.__page, i) is not None
                 }
+                self.__moves_in_flight.difference_update(in_flight - on_page)
                 removed_controls = [c for c in removed_controls if c._i not in on_page]
 
         patch_logger.debug("\npatch added_controls: (%s)", len(added_controls))
@@ -1430,7 +1451,57 @@ class Session:
         """
         logger.debug("Schedule_effect(%s, %s)", hook, is_cleanup)
         # Keep the hook alive until cleanup and capture this render's setup.
-        self.__enqueue(effect=(hook, None if is_cleanup else hook.setup))
+        self.__queue_effect(hook, None if is_cleanup else hook.setup, hook.deps)
+
+    def __queue_effect(
+        self,
+        hook: "EffectHook",
+        setup: Callable[[], Any | Awaitable[Any]] | None,
+        deps: Optional[list[Any]],
+    ):
+        """
+        Queues an effect setup, or cleanup if `setup` is `None`, or holds it with
+        the patch being computed.
+
+        A queued setup's `deps` become the hook's `prev_deps`, which the next
+        render compares its dependencies with, so a render whose effects are
+        dropped with its patch doesn't count.
+
+        Args:
+            hook: Effect hook to process.
+            setup: The setup to run, or `None` to run the cleanup.
+            deps: The dependencies the setup was scheduled with.
+        """
+        collected = _collected_effects.get()
+        if collected is not None:
+            collected.append((hook, setup, deps))
+            return
+        if setup is not None:
+            hook.prev_deps = deps
+        self.__enqueue(effect=(hook, setup))
+
+    @contextlib.contextmanager
+    def __collecting_effects(self):
+        """
+        Holds the effects scheduled inside the block, such as by components that
+        render while a patch is computed, in the list it yields.
+        """
+        collected: list[tuple[Any, Any, Any]] = []
+        token = _collected_effects.set(collected)
+        try:
+            yield collected
+        finally:
+            _collected_effects.reset(token)
+
+    def __queue_collected_effects(self, collected: list[tuple[Any, Any, Any]]):
+        """
+        Queues the effects held with a patch that was sent.
+
+        Args:
+            collected: `(hook, setup, deps)` of each effect, in scheduling order.
+        """
+        for hook, setup, deps in collected:
+            self.__queue_effect(hook, setup, deps)
 
     def start_updates_scheduler(self):
         """

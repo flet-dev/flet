@@ -26,6 +26,8 @@ class EffectHook(Hook):
 
     deps: list[Any] | None = None
     prev_deps: list[Any] | None = None
+    """The dependencies of the last setup queued to run, which the next render's
+    dependencies are compared with."""
 
     _setup_task: asyncio.Task | None = None
     """The task running the last `async` setup, cancelled when the effect re-runs or
@@ -196,7 +198,6 @@ def use_effect(
 
     # update effect hook
     hook.setup = setup
-    hook.prev_deps = hook.deps
     hook.deps = deps
     hook.cleanup = cleanup
 
