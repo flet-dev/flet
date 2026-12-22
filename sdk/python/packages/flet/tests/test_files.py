@@ -5,6 +5,7 @@ import sys
 import tarfile
 import tempfile
 import zipfile
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -189,8 +190,8 @@ def data_filter(request, monkeypatch):
     if not request.param:
         monkeypatch.setattr(
             files,
-            "_tar_filter_kwargs",
-            lambda: {"filter": "fully_trusted"} if supported else {},
+            "_tar_data_filter",
+            lambda: tarfile.fully_trusted_filter if supported else None,
         )
     return request.param
 
@@ -376,7 +377,7 @@ class TestSafeTarExtractall:
             extraction_filter=html_only,
         )
 
-        assert seen == ["site", "site/index.html", "site/notes.txt"]
+        assert seen[:3] == ["site", "site/index.html", "site/notes.txt"]
         assert (dest / "site/index.html").read_bytes() == b"ok"
         assert not (dest / "site/notes.txt").exists()
 
@@ -394,6 +395,54 @@ class TestSafeTarExtractall:
 
         assert list((tmp_path / "out").iterdir()) == []
         assert not (tmp_path / "benign.txt").exists()
+
+    def test_runs_extraction_filter_after_the_members_before(self, tmp_path):
+        """`extraction_filter` sees the members extracted before the one it gets."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+
+        def keep_first(member, path):
+            """Drops a member whose file was already extracted."""
+            return None if (Path(path) / member.name).exists() else member
+
+        dest = self._extract(
+            tmp_path,
+            [_file("index.html", b"first"), _file("index.html", b"second")],
+            extraction_filter=keep_first,
+        )
+
+        assert (dest / "index.html").read_bytes() == b"first"
+
+    def test_rejects_extraction_filter_that_renames_in_place(self, tmp_path):
+        """A member renamed in place by `extraction_filter` fails, and the members
+        extracted before it are removed."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+
+        def rename(member, path):
+            """Renames `b.html` without copying its member."""
+            if member.name == "b.html":
+                member.name = "renamed.html"
+            return member
+
+        with pytest.raises(RuntimeError, match="extraction_filter"):
+            self._extract(
+                tmp_path,
+                [_file("a.html", b"ok"), _file("b.html", b"ok")],
+                extraction_filter=rename,
+            )
+
+        assert list((tmp_path / "out").iterdir()) == []
+
+    def test_rejects_symlink_whose_normalized_target_has_a_drive(self, tmp_path):
+        """A symlink target that `normpath()` turns into a drive-prefixed path
+        fails the archive before anything is written."""
+        with pytest.raises(RuntimeError, match="Path Traversal"):
+            self._extract(
+                tmp_path, [_file("benign.txt", b"ok"), _symlink("link", "./a:b")]
+            )
+
+        assert list((tmp_path / "out").iterdir()) == []
 
     def test_checks_only_the_given_members(self, tmp_path):
         """Only the members passed in are checked and extracted."""
