@@ -83,12 +83,17 @@ class _PopupMenuItemControlState extends State<_PopupMenuItemControl> {
           Focus(focusNode: _focusNode, child: _buildEntry(context)));
 
   /// Gives the focus to the item built for a new `checked` value if the
-  /// replaced item had it.
+  /// replaced item had it, including when the entry changes between a
+  /// [PopupMenuItem] and a [CheckedPopupMenuItem].
+  ///
+  /// It looks only at the direct children of [_focusNode], the nodes of the
+  /// item itself: its [FocusNode.descendants] list the nodes of controls in
+  /// the item's content, such as a button, before the item's own node.
   void _keepFocus(bool? checked) {
-    if (checked != _checked && _checked != null && _focusNode.hasFocus) {
+    if (checked != _checked && _focusNode.hasFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        _focusNode.descendants
+        _focusNode.children
             .where((node) => node.canRequestFocus && !node.skipTraversal)
             .firstOrNull
             ?.requestFocus();

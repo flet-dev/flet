@@ -81,24 +81,68 @@ void main() {
     expect(find.byType(PopupMenuDivider), findsOneWidget);
   });
 
+  for (final (from, to) in [
+    (false, true),
+    (null, true),
+    (null, false),
+    (true, null),
+  ]) {
+    testWidgets(
+        'a focused item whose checked changes from $from to $to while the '
+        'menu is open keeps the focus, so Enter selects it', (tester) async {
+      final backend = _Backend();
+      final button = await _openMenu(tester, backend, [
+        {
+          '_c': 'PopupMenuItem',
+          '_i': 2,
+          'content': 'One',
+          if (from != null) 'checked': from,
+        },
+      ]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+
+      button.children('items')[0].update({'checked': to}, shouldNotify: true);
+      await tester.pumpAndSettle();
+      expect(
+          find.byIcon(Icons.done), to == true ? findsOneWidget : findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(find.text('One'), findsNothing);
+      expect(backend.events.where((e) => e.$1 == 2 && e.$2 == 'click'),
+          hasLength(1));
+      expect(backend.events.where((e) => e.$1 == 1 && e.$2 == 'select'),
+          hasLength(1));
+    });
+  }
+
   testWidgets(
-      'a focused item checked while the menu is open keeps the focus, so '
-      'Enter selects it', (tester) async {
+      'Enter selects a focused item whose checked changes, not a button in '
+      'its content', (tester) async {
     final backend = _Backend();
     final button = await _openMenu(tester, backend, [
-      {'_c': 'PopupMenuItem', '_i': 2, 'content': 'One', 'checked': false},
+      {
+        '_c': 'PopupMenuItem',
+        '_i': 2,
+        'content': {'_c': 'TextButton', '_i': 3, 'content': 'Nested'},
+        'checked': false,
+      },
     ]);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
 
     button.children('items')[0].update({'checked': true}, shouldNotify: true);
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.done), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
 
-    expect(find.text('One'), findsNothing);
-    expect(backend.events, contains((2, 'click', false)));
+    expect(find.text('Nested'), findsNothing);
+    expect(backend.events.where((e) => e.$1 == 2 && e.$2 == 'click'),
+        hasLength(1));
+    expect(backend.events.where((e) => e.$1 == 1 && e.$2 == 'select'),
+        hasLength(1));
+    expect(backend.events.where((e) => e.$1 == 3), isEmpty);
   });
 
   testWidgets('a checked item doesn\'t match a lookup of a boolean key',
