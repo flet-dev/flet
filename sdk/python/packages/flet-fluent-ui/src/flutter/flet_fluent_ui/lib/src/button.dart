@@ -81,7 +81,6 @@ class _FluentButtonControlState extends State<FluentButtonControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("${widget.control.type}.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();

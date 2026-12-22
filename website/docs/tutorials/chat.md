@@ -382,17 +382,17 @@ We set `autofocus=True` on a username TextField inside a dialog and then on a Te
 When a user click "Send" button or presses Enter to submit a chat message, TextField loses focus.
 To programmatically set control focus we used [`TextField.focus()`](../controls/formfieldcontrol.md#flet.FormFieldControl.focus) method.
 
-#### Submitting forms on `Enter`
+#### Submitting forms on <kbd>Enter</kbd>
 
-It's so tempting to submit forms with just pushing `Enter` button on the keyboard!
-Type your name in the dialog, hit `Enter`, type a new message, hit `Enter`, type another, hit `Enter` - no mouse involved at all! 🚀
+It's so tempting to submit forms with just pushing <kbd>Enter</kbd> button on the keyboard!
+Type your name in the dialog, hit <kbd>Enter</kbd>, type a new message, hit <kbd>Enter</kbd>, type another, hit <kbd>Enter</kbd> - no mouse involved at all! 🚀
 
-Flet has support for that by providing [`TextField.on_submit`](../controls/textfield.md#flet.TextField.on_submit) event handler which fires when a user press `Enter` button while the focus is on the TextField.
+Flet has support for that by providing [`TextField.on_submit`](../controls/textfield.md#flet.TextField.on_submit) event handler which fires when a user press <kbd>Enter</kbd> button while the focus is on the TextField.
 
 #### Entering multiline messages
 
-What about multiline TextFields where `Enter` must advance a cursor to the next line?
-We've got that covered too! `TextField` control has [`shift_enter`](../controls/textfield.md#flet.TextField.shift_enter) property which when set to `True` enables Discord-like behavior: to get to a new line user presses `Shift`+`Enter` while hitting just `Enter` submits a form.
+What about multiline TextFields where <kbd>Enter</kbd> must advance a cursor to the next line?
+We've got that covered too! `TextField` control has [`shift_enter`](../controls/textfield.md#flet.TextField.shift_enter) property which when set to `True` enables Discord-like behavior: to get to a new line user presses <kbd>Shift</kbd>+<kbd>Enter</kbd> while hitting just <kbd>Enter</kbd> submits a form.
 
 ### Animated scrolling to the last message
 

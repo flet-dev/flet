@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 
 import '../flet_backend.dart';
+import '../utils/log_value.dart';
 
 typedef InvokeControlMethodCallback = Future<dynamic> Function(
     String name, dynamic args);
@@ -350,7 +351,8 @@ class Control extends ChangeNotifier {
   /// 4: <Control> # "data_series[0]["data_points"][1]" DataPoint control
   void applyPatch(List<dynamic> patch, FletBackend backend,
       {bool shouldNotify = true}) {
-    debugPrint("Control($id).applyPatch: $patch, shouldNotify = $shouldNotify");
+    debugLog(() =>
+        "Control($id).applyPatch: ${logValue(patch)}, shouldNotify = $shouldNotify");
 
     if (patch.length < 2) {
       throw Exception(
@@ -534,7 +536,7 @@ class Control extends ChangeNotifier {
 
   Future<dynamic> invokeMethod(
       String name, dynamic args, Duration timeout) async {
-    debugPrint("$type($id).$name($args)");
+    debugLog(() => "$type($id).$name(${logValue(args)})");
 
     // If no listeners, wait until one is added or timeout occurs
     if (_invokeMethodListeners.isEmpty) {

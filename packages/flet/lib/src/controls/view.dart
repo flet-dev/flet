@@ -73,7 +73,6 @@ class _ViewControlState extends State<ViewControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("View.$name($args)");
     switch (name) {
       case "show_drawer":
         _materialScaffoldKey.currentState?.openDrawer();

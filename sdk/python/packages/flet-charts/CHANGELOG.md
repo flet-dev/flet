@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - Fixed `MatplotlibChart` and `MatplotlibChartWithToolbar` failing with "Frozen controls cannot be updated" in declarative apps: a chart keeps its zoom and pan when its component renders again, redraws a figure that has changed and switches to another `figure` ([#6155](https://github.com/flet-dev/flet/issues/6155), [#7161](https://github.com/flet-dev/flet/pull/7161)) by @FeodorFitsner.
 - Fixed `MatplotlibChart` keeping a background task running after it was removed from the page ([#7161](https://github.com/flet-dev/flet/pull/7161)) by @FeodorFitsner.
 - Fixed `MatplotlibChart` failing with `OverflowError` or rendering nothing when its parent leaves its height or width unbounded, e.g. in a scrolling `Column` or a `Row` ([#6295](https://github.com/flet-dev/flet/issues/6295), [#7234](https://github.com/flet-dev/flet/pull/7234)) by @ndonkoHenri.
+- Fixed `PlotlyChart` re-exporting an unchanged figure to SVG on every update, which made unrelated state changes in declarative apps lag by seconds ([#6288](https://github.com/flet-dev/flet/issues/6288), [#7241](https://github.com/flet-dev/flet/pull/7241)) by @ndonkoHenri.
 
 ## 1.1.3
 
@@ -41,7 +42,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ### Fixed
 
 - Fixed `MatplotlibChartWithToolbar` controls being cropped on narrow screens by allowing the toolbar to wrap onto additional rows ([#6845](https://github.com/flet-dev/flet/pull/6845)) by @FeodorFitsner.
-- Fixed `import flet_charts` crashing when `matplotlib` (or `plotly`) is installed but fails to import. The optional-dependency guards caught only `ImportError`, so any other failure propagated and took the whole package down — notably on Android, where Flet ships site-packages inside a zip and matplotlib reading `mpl-data/matplotlibrc` through a real `__file__` path raises `NotADirectoryError`. Apps that merely imported `flet_charts` crashed at startup even if they never drew a matplotlib chart. The guards now degrade to "unavailable" for any import-time failure, and the deferred `ModuleNotFoundError` names the underlying cause by @ndonkoHenri.
+- Fixed `import flet_charts` crashing when `matplotlib` (or `plotly`) is installed but fails to import. The optional-dependency guards caught only `ImportError`, so any other failure propagated and took the whole package down — notably on Android, where Flet ships site-packages inside a zip and matplotlib reading `mpl-data/matplotlibrc` through a real `__file__` path raises `NotADirectoryError`. Apps that merely imported `flet_charts` crashed at startup even if they never drew a matplotlib chart. The guards now degrade to "unavailable" for any import-time failure, and the deferred `ModuleNotFoundError` names the underlying cause ([#6773](https://github.com/flet-dev/flet/pull/6773)) by @ndonkoHenri.
 
 ## 0.85.0
 

@@ -44,10 +44,12 @@ BoxShadow? parseBoxShadow(dynamic value, ThemeData theme,
       spreadRadius: parseDouble(value["spread_radius"], 0)!);
 }
 
+/// Parses a [BoxDecoration] from [value], with colors from [theme], or from the
+/// ambient theme when it's `null`.
 BoxDecoration? parseBoxDecoration(dynamic value, BuildContext context,
-    [BoxDecoration? defaultValue]) {
+    [BoxDecoration? defaultValue, ThemeData? theme]) {
   if (value == null) return defaultValue;
-  var theme = Theme.of(context);
+  theme ??= Theme.of(context);
 
   var shape = parseBoxShape(value["shape"], BoxShape.rectangle)!;
   var borderRadius = parseBorderRadius(value["border_radius"]);
@@ -63,7 +65,7 @@ BoxDecoration? parseBoxDecoration(dynamic value, BuildContext context,
     backgroundBlendMode: color != null || gradient != null ? blendMode : null,
     boxShadow: parseBoxShadows(value["shadows"], theme),
     gradient: gradient,
-    image: parseDecorationImage(value["image"], context),
+    image: parseDecorationImage(value["image"], context, null, theme),
   );
 }
 
@@ -100,8 +102,10 @@ BoxDecoration? boxDecorationFromDetails({
   );
 }
 
+/// Parses a [DecorationImage] from [value], with the color filter's color from
+/// [theme], or from the ambient theme when it's `null`.
 DecorationImage? parseDecorationImage(dynamic value, BuildContext context,
-    [DecorationImage? defaultValue]) {
+    [DecorationImage? defaultValue, ThemeData? theme]) {
   if (value == null) return defaultValue;
 
   var src = value["src"];
@@ -110,7 +114,8 @@ DecorationImage? parseDecorationImage(dynamic value, BuildContext context,
 
   return DecorationImage(
     image: image,
-    colorFilter: parseColorFilter(value["color_filter"], Theme.of(context)),
+    colorFilter:
+        parseColorFilter(value["color_filter"], theme ?? Theme.of(context)),
     fit: parseBoxFit(value["fit"]),
     alignment: parseAlignment(value["alignment"], Alignment.center)!,
     repeat: parseImageRepeat(value["repeat"], ImageRepeat.noRepeat)!,

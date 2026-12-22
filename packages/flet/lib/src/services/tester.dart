@@ -4,6 +4,7 @@ import '../flet_service.dart';
 import '../testing/test_finder.dart';
 import '../utils/icons.dart';
 import '../utils/keys.dart';
+import '../utils/log_value.dart';
 import '../utils/time.dart';
 import 'package:flet/src/utils/transforms.dart';
 
@@ -15,7 +16,8 @@ class TesterService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint("Tester(${control.id}).init: ${control.properties}");
+    debugLog(
+        () => "Tester(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
@@ -27,7 +29,6 @@ class TesterService extends FletService {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Tester.$name($args)");
     switch (name) {
       case "pump":
         await control.backend.tester!

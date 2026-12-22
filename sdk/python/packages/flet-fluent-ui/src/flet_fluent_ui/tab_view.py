@@ -117,7 +117,7 @@ class TabView(ft.LayoutControl):
     on_add: Optional[ft.ControlEventHandler["TabView"]] = None
     """
     Called when the user clicks the "+" button after the tabs, or presses
-    Ctrl+T (Cmd+T on macOS).
+    <kbd>Ctrl</kbd>+<kbd>T</kbd> (<kbd>Cmd</kbd>+<kbd>T</kbd> on macOS).
 
     The "+" button is shown only if this is set. Add the new tab to
     :attr:`tabs` here.

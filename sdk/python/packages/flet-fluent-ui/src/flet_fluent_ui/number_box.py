@@ -11,7 +11,7 @@ class NumberBox(ft.LayoutControl):
     A Fluent number box: a text box for numbers, with buttons to step the
     value up and down.
 
-    The value is checked when the user presses `Enter`, clicks outside the box
+    The value is checked when the user presses <kbd>Enter</kbd>, clicks outside the box
     or uses the buttons: text that is not a number is reverted, and values out
     of :attr:`min`..:attr:`max` are clamped.
 

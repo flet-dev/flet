@@ -48,7 +48,6 @@ class _CupertinoButtonControlState extends State<CupertinoButtonControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("CupertinoButton.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();
