@@ -2,6 +2,7 @@ import 'package:flet/src/controls/control_widget.dart';
 import 'package:flet/src/flet_backend.dart';
 import 'package:flet/src/flet_core_extension.dart';
 import 'package:flet/src/models/control.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -154,6 +155,42 @@ void main() {
       expect(field.widget.focusNode.hasFocus, isTrue);
     });
 
+    for (final (from, to) in [(0, 20), (20, 0)]) {
+      testWidgets(
+          'keeps a control focused when spacing changes from $from to $to',
+          (tester) async {
+        await _pumpList(tester, props: {
+          'spacing': from,
+          'controls': [
+            _item(0),
+            {'_c': 'TextField', '_i': 50},
+          ],
+        });
+        await tester.tap(find.byType(TextField));
+        await tester.pump();
+        final field =
+            tester.state<EditableTextState>(find.byType(EditableText));
+        expect(field.widget.focusNode.hasFocus, isTrue);
+
+        tester
+            .widget<ControlWidget>(_controlWidget(1))
+            .control
+            .update({'spacing': to}, shouldNotify: true);
+        await tester.pumpAndSettle();
+
+        expect(tester.state<EditableTextState>(find.byType(EditableText)),
+            same(field));
+        expect(field.widget.focusNode.hasFocus, isTrue);
+        expect(
+            find.byIcon(Icons.drag_handle),
+            defaultTargetPlatform == TargetPlatform.macOS
+                ? findsNWidgets(2)
+                : findsNothing);
+      },
+          variant: const TargetPlatformVariant(
+              {TargetPlatform.android, TargetPlatform.macOS}));
+    }
+
     testWidgets('centers desktop drag handles on their controls, not the gaps',
         (tester) async {
       final backend = await _pumpList(tester, props: {
@@ -203,30 +240,34 @@ void main() {
       expect(_top(tester, 2) - _top(tester, 1), 80);
     });
 
-    testWidgets('reports item indexes when reordering items with spacing',
-        (tester) async {
-      final backend = await _pumpList(tester, props: {'spacing': 20});
+    for (final spacing in [0, 20]) {
+      testWidgets(
+          'reports item indexes when reordering items with spacing '
+          '$spacing', (tester) async {
+        final backend = await _pumpList(tester, props: {'spacing': spacing});
 
-      // Long-press item 0 and drop it below item 2.
-      final gesture = await tester.startGesture(
-          tester.getCenter(find.text('Item 0')),
-          kind: PointerDeviceKind.touch);
-      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
-      for (var i = 0; i < 10; i++) {
-        await gesture.moveBy(const Offset(0, 20));
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      await tester.pump(const Duration(milliseconds: 500));
-      await gesture.up();
-      await tester.pumpAndSettle();
+        // Long-press item 0 and drop it below item 2.
+        final gesture = await tester.startGesture(
+            tester.getCenter(find.text('Item 0')),
+            kind: PointerDeviceKind.touch);
+        await tester
+            .pump(kLongPressTimeout + const Duration(milliseconds: 100));
+        for (var i = 0; i < 10; i++) {
+          await gesture.moveBy(const Offset(0, 20));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pump(const Duration(milliseconds: 500));
+        await gesture.up();
+        await tester.pumpAndSettle();
 
-      final reorders = backend.events.where((e) => e.$1 == 'reorder');
-      expect(reorders.map((e) => e.$2), [
-        {'old_index': 0, 'new_index': 2}
-      ]);
-      expect(_top(tester, 1) < _top(tester, 2), isTrue);
-      expect(_top(tester, 2) < _top(tester, 0), isTrue);
-      expect(_top(tester, 0) - _top(tester, 2), 70);
-    });
+        final reorders = backend.events.where((e) => e.$1 == 'reorder');
+        expect(reorders.map((e) => e.$2), [
+          {'old_index': 0, 'new_index': 2}
+        ]);
+        expect(_top(tester, 1) < _top(tester, 2), isTrue);
+        expect(_top(tester, 2) < _top(tester, 0), isTrue);
+        expect(_top(tester, 0) - _top(tester, 2), 50 + spacing);
+      });
+    }
   });
 }
