@@ -273,6 +273,10 @@ class Window(BaseControl):
     Set to `True` to intercept the native close signal.
 
     Could be used to implement app exit confirmation logic.
+
+    On macOS, quitting the app with <kbd>Cmd</kbd>+<kbd>Q</kbd>, the app menu or the
+    Dock is intercepted too and reported the same way, as a
+    :attr:`flet.WindowEventType.CLOSE` event in :attr:`on_event`.
     """
 
     skip_task_bar: bool = False
