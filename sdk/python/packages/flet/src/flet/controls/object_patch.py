@@ -1225,9 +1225,13 @@ class DiffBuilder:
                         self._compare_set_field(path, field_name, raw, prev_lists)
                         continue
                     if isinstance(raw, list):
-                        old = prev_lists.pop(field_name, [])
+                        # Serialization snapshots even empty lists. A missing
+                        # snapshot must not hide a change from None to [].
+                        old = prev_lists.pop(field_name, None)
                         self._compare_values(dst, path, field_name, old, raw, frozen)
-                        self._update_list_snapshot(prev_lists, field_name, raw)
+                        # A type change already stores the new snapshot.
+                        if old is not None:
+                            self._update_list_snapshot(prev_lists, field_name, raw)
                         continue
                     if isinstance(raw, dict):
                         old = prev_dicts.pop(field_name, {})
