@@ -143,7 +143,7 @@ Builds:
 5. The [ABI](https://developer.android.com/ndk/guides/abis) to build for: `arm64-v8a` runs on nearly all Android phones sold in recent years. See [Choosing ABIs](#choosing-abis).
 6. Installs the build tools locked in your app's `uv.lock`, the `dev` dependency group with `flet-cli`, into `.tools`, a virtual environment that uses Debian's Python and that `flet build` leaves out of the app. Only the tools, without your app's own packages, so this works whatever Python version your app's `requires-python` asks for. The `flet-cli` version decides every other version in the build.
 7. The Flutter version and the python-build release that this `flet-cli` builds with. The next lines check out those versions of the source libraries.
-8. The full version of the default Python, such as `3.14.10`, from the python-build release's `manifest.json`. If your app pins another Python version, such as with `requires-python = "==3.12.*"`, replace `.default_python_version` with `"3.12"`.
+8. The full version of the default Python, such as `3.14.11`, from the python-build release's `manifest.json`. If your app pins another Python version, such as with `requires-python = "==3.12.*"`, replace `.default_python_version` with `"3.12"`.
 9. Compiles CPython for Android from source, together with the libraries it links against (OpenSSL, SQLite, libffi, bzip2, xz and zstd), and a Python for the build machine, which `flet build` uses to install your app's packages. This is the slowest step: count on 20 minutes or more per ABI.
 10. Compiles dart-bridge, the library that connects that Python to Flutter.
 11. This and the next exports point `flet build` at the builds above. See [Build steps](#build-steps).

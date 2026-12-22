@@ -71,6 +71,7 @@
 * `flet create --template extension` names the control without the project's `flet-` prefix, such as `CardSwiper` for `flet-card-swiper`, keeps the prefix when the rest doesn't start with a letter, such as `Flet3dViewer` for `flet-3d-viewer`, and prints the commands that build and run the example app ([#7187](https://github.com/flet-dev/flet/pull/7187)) by @ndonkoHenri.
 * The "Unknown control" error links to a new [Troubleshooting section](https://flet.dev/docs/troubleshooting#unknown-control) that explains its causes, such as a client built without the control's extension, and how to fix each ([#5168](https://github.com/flet-dev/flet/issues/5168), [#7228](https://github.com/flet-dev/flet/pull/7228)) by @ndonkoHenri.
 * `flet --version --json` includes `python_build`, the date of the python-build release whose Python runtimes `flet build` uses ([#7134](https://github.com/flet-dev/flet/issues/7134), [#7207](https://github.com/flet-dev/flet/pull/7207)) by @ndonkoHenri.
+* Update python-build to `20261221` and serious_python to `6.2.0`, bringing CPython `3.14.11`, which has many security fixes, and Pyodide `314.0.8` for Python 3.14; Python 3.12 and 3.13 are unchanged. Web apps that run Python 3.14 in the browser no longer support iOS 18.0 to 18.5 ([python-build#50](https://github.com/flet-dev/python-build/pull/50), [serious-python#266](https://github.com/flet-dev/serious-python/pull/266), [#7207](https://github.com/flet-dev/flet/pull/7207)) by @ndonkoHenri, @FeodorFitsner.
 
 ### Deprecations
 
