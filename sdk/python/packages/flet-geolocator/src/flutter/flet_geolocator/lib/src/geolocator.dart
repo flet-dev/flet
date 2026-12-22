@@ -14,14 +14,16 @@ class GeolocatorService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint("Geolocator(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "Geolocator(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
     registerEvents();
   }
 
   @override
   void update() {
-    debugPrint("Geolocator(${control.id}).update: ${control.properties}");
+    debugLog(() =>
+        "Geolocator(${control.id}).update: ${logValue(control.properties)}");
     registerEvents();
   }
 
@@ -51,7 +53,6 @@ class GeolocatorService extends FletService {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Geolocator.$name($args)");
     try {
       switch (name) {
         case "request_permission":

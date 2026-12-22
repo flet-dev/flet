@@ -887,7 +887,7 @@ profile never leaves a stale copy behind.
     api-private-key: ${{ secrets.APPLE_API_KEY_P8 }}
 
 - name: Build
-  run: uv run flet build ipa --build-number ${{ github.run_number }} # (3)!
+  run: uv run flet build ipa --build-number $(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT )) # (3)!
 
 - name: Upload to App Store Connect
   run: |
@@ -910,6 +910,9 @@ profile never leaves a stale copy behind.
    come from `pyproject.toml` as usual. If the profile step above did not
    install what the project asks for, the build stops immediately and lists the
    profiles that *are* installed, instead of failing later inside Xcode.
+   Each retry of the same workflow run gets a higher build number. If a newer
+   run has already uploaded a build for this app version, start a new workflow
+   run so the build number exceeds the one in App Store Connect.
 4. `altool` reads the API key from this directory, by the
    `AuthKey_<KEY_ID>.p8` name.
 5. The app record's numeric Apple ID, from **App Information → General

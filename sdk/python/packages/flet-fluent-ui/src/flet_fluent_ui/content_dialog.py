@@ -53,5 +53,5 @@ class ContentDialog(ft.DialogControl):
     """
     Whether the dialog stays open when the user clicks outside it.
 
-    The dialog can be closed with `Esc` either way.
+    The dialog can be closed with <kbd>Esc</kbd> either way.
     """

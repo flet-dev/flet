@@ -82,6 +82,7 @@ docs:
     App-wide widgets: extend/app-wide-widgets.md
     Publish an extension: extend/publishing.md
     Built-in extensions: extend/built-in-extensions.md
+  Troubleshooting: troubleshooting.md
   Contributing:
     _index: contributing/index.md
     Development setup: contributing/development-setup.md

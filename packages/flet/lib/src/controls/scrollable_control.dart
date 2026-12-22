@@ -128,7 +128,6 @@ class _ScrollableControlState extends State<ScrollableControl>
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("ScrollableControl.$name($args)");
     switch (name) {
       case "scroll_to":
         var offset = parseDouble(args["offset"]);

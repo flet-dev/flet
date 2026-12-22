@@ -56,6 +56,7 @@ class _MenuItemButtonControlState extends State<MenuItemButtonControl> {
         defaultShape: theme.useMaterial3
             ? const StadiumBorder()
             : RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)));
+    style = withInheritedTextStyle(style, theme.menuButtonTheme.style, theme);
 
     bool onClick = widget.control.hasEventHandler("click");
     bool onHover = widget.control.hasEventHandler("hover");
