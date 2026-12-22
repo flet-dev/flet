@@ -12,9 +12,10 @@ import 'package:media_kit_video/media_kit_video.dart';
 /// one, see [orientationsFor]. That video's size changes, such as the next
 /// item of a playlist, change the orientation too, until the app sets its own
 /// orientations with [setAllowedDeviceOrientations]. When the topmost video
-/// exits, the one below it applies its orientation again, and when the last
-/// one exits, the system bars and the orientations the app allows,
-/// [allowedDeviceOrientations], are restored. On other platforms, the app
+/// exits, the one below it applies its orientation again, or the orientations
+/// the app allows, [allowedDeviceOrientations], if the app set them after
+/// that video entered. When the last one exits, the system bars and the
+/// orientations the app allows are restored. On other platforms, the app
 /// enters fullscreen with [defaultEnterNativeFullscreen] and leaves it with
 /// [defaultExitNativeFullscreen] when the last video exits.
 class VideoFullscreen {
@@ -26,6 +27,11 @@ class VideoFullscreen {
   /// The orientations last requested for a video in fullscreen, so the same
   /// request isn't sent again.
   static List<DeviceOrientation>? _requested;
+
+  /// The app's [allowedDeviceOrientationsRevision] when [_requested] was
+  /// requested. Once the app sets its own orientations, the device may no
+  /// longer have [_requested], so the same orientations are requested again.
+  static int? _requestedRevision;
 
   /// Returns the video's current width and height, in pixels.
   final (int?, int?) Function() _size;
@@ -76,10 +82,13 @@ class VideoFullscreen {
       return;
     }
     if (_open.isNotEmpty) {
-      await _open.last._applyOrientation();
+      if (isMobilePlatform()) {
+        await _open.last._uncover();
+      }
       return;
     }
     _requested = null;
+    _requestedRevision = null;
     if (!isMobilePlatform()) {
       return defaultExitNativeFullscreen();
     }
@@ -90,21 +99,40 @@ class VideoFullscreen {
     ]);
   }
 
+  /// Whether the app has set its own orientations since the video entered
+  /// fullscreen, so its size no longer changes the orientation.
+  bool get _overridden =>
+      allowedDeviceOrientationsRevision != _orientationsRevision;
+
+  /// Restricts the device again to this video's orientation, now that it's
+  /// the topmost video in fullscreen, or to the orientations the app allows if
+  /// the app has set them since this video entered.
+  Future<void> _uncover() =>
+      _overridden ? _request(allowedDeviceOrientations) : _applyOrientation();
+
   /// Restricts the device to the orientation of the video's current size, if
   /// it's the topmost video in fullscreen and the app hasn't set its own
   /// orientations since it entered.
   Future<void> _applyOrientation() async {
-    if (_open.isEmpty ||
-        _open.last != this ||
-        allowedDeviceOrientationsRevision != _orientationsRevision) {
+    if (_open.isEmpty || _open.last != this || _overridden) {
       return;
     }
     final (width, height) = _size();
     final orientations = orientationsFor(width, height);
-    if (orientations == null || listEquals(orientations, _requested)) {
+    if (orientations != null) {
+      await _request(orientations);
+    }
+  }
+
+  /// Requests [orientations] unless they were the last ones requested and the
+  /// app hasn't set its own since.
+  static Future<void> _request(List<DeviceOrientation> orientations) async {
+    if (listEquals(orientations, _requested) &&
+        _requestedRevision == allowedDeviceOrientationsRevision) {
       return;
     }
     _requested = orientations;
+    _requestedRevision = allowedDeviceOrientationsRevision;
     await SystemChrome.setPreferredOrientations(orientations);
   }
 }

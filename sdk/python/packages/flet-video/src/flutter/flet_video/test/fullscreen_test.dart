@@ -111,5 +111,69 @@ void main() {
       await belowFullscreen.exit();
       expect(preferred, [_landscape, _portrait, _landscape, <String>[]]);
     });
+
+    test(
+        'requests the orientation of a video entered after the app sets its '
+        'own', () async {
+      final first = await _Video(1920, 1080).enter();
+      await setAllowedDeviceOrientations([DeviceOrientation.portraitUp]);
+
+      final second = await _Video(1920, 1080).enter();
+      expect(preferred, [
+        _landscape,
+        ['DeviceOrientation.portraitUp'],
+        _landscape,
+      ]);
+
+      await second.exit();
+      await first.exit();
+    });
+
+    test('restores the orientations the app set when the video above exits',
+        () async {
+      final below = _Video(1080, 1920);
+      final belowFullscreen = await below.enter();
+      await setAllowedDeviceOrientations([DeviceOrientation.portraitUp]);
+      final topFullscreen = await _Video(1920, 1080).enter();
+
+      await topFullscreen.exit();
+      expect(preferred, [
+        _portrait,
+        ['DeviceOrientation.portraitUp'],
+        _landscape,
+        ['DeviceOrientation.portraitUp'],
+      ]);
+
+      await below.resize(1920, 1080);
+      expect(preferred, hasLength(4));
+
+      await belowFullscreen.exit();
+      expect(preferred.last, ['DeviceOrientation.portraitUp']);
+    });
+  });
+
+  group('Video fullscreen on desktop', () {
+    setUp(() {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+              const MethodChannel('com.alexmercerind/media_kit_video'),
+              (call) async => null);
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+              const MethodChannel('com.alexmercerind/media_kit_video'), null);
+    });
+
+    test('sets no orientation when a video above another exits', () async {
+      final belowFullscreen = await _Video(1080, 1920).enter();
+      final topFullscreen = await _Video(1920, 1080).enter();
+
+      await topFullscreen.exit();
+      await belowFullscreen.exit();
+      expect(preferred, isEmpty);
+    });
   });
 }
