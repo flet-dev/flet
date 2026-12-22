@@ -377,7 +377,10 @@ class ScrollableControl(Control):
     Pointer devices allowed to drag the scrollable. Defaults to the inherited
     Flutter behavior. An empty list disables dragging. Enabling mouse dragging
     may interfere with text selection. This does not filter wheel events.
-    Nested scrollables inherit this setting unless they override it.
+    Nested scrollables inherit this setting even when the parent has
+    `scroll=None`. Set a child's `drag_devices` to `None` to restore inheritance.
+    An explicit list replaces the inherited devices. This setting alone does
+    not make the parent scrollable.
 
     Example:
         ```python

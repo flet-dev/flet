@@ -196,16 +196,16 @@ class _ScrollableControlState extends State<ScrollableControl>
     }
 
     if (scrollConfiguration == null) {
-      // Lists and grids scroll even without a scrollbar. Keep the wrapper
-      // stable when drag devices change so the scroll position survives.
-      final child = widget.wrapIntoScrollableView
-          ? widget.child
-          : ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context).copyWith(
-                dragDevices: widget.control.dragDevices,
-              ),
-              child: widget.child,
-            );
+      // Even a non-scrolling parent can configure descendant scrollables.
+      // Keep the wrapper stable across updates to preserve the subtree.
+      final inherited = ScrollConfiguration.of(context);
+      final devices = widget.control.dragDevices;
+      final child = ScrollConfiguration(
+        behavior: devices == null
+            ? inherited
+            : inherited.copyWith(dragDevices: devices),
+        child: widget.child,
+      );
       return autoScroll ? _wrapAutoScroll(child) : child;
     }
 

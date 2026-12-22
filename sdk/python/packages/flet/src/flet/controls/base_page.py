@@ -849,7 +849,10 @@ class BasePage(AdaptiveControl):
 
     @property
     def drag_devices(self) -> Optional[list[PointerDeviceType]]:
-        """The root view's :attr:`~flet.View.drag_devices`."""
+        """
+        Default drag devices for the root view and its descendants, even when
+        the page itself does not scroll. See :attr:`~flet.View.drag_devices`.
+        """
         return self.__root_view().drag_devices
 
     @drag_devices.setter

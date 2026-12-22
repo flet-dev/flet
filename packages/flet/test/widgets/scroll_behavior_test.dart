@@ -17,11 +17,11 @@ Future<Control> pumpScroll(
   final control = Control.fromMap({
     '_c': type,
     '_i': 1,
-    ...options,
     'controls': [
       for (int i = 0; i < 60; i++)
         {'_c': 'Text', '_i': i + 2, 'value': 'Item $i', 'height': 40.0}
     ],
+    ...options,
   }, backend);
   await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
       value: backend,
@@ -97,6 +97,52 @@ void main() {
     await setDevices(null);
     await drag(PointerDeviceKind.mouse, moves: false);
     await drag(PointerDeviceKind.touch, moves: true);
+  });
+
+  testWidgets('a non-scrolling column passes drag devices to its list',
+      (tester) async {
+    final column = await pumpScroll(tester, 'Column', {
+      'drag_devices': ['mouse'],
+      'controls': [
+        {
+          '_c': 'ListView',
+          '_i': 2,
+          'height': 200.0,
+          'controls': [
+            for (int i = 0; i < 40; i++)
+              {'_c': 'Text', '_i': i + 3, 'value': 'Item $i', 'height': 40.0}
+          ],
+        }
+      ],
+    });
+    final finder = find.byType(Scrollable);
+    double offset() => tester.state<ScrollableState>(finder).position.pixels;
+    Future<void> dragMouse() async {
+      await tester.drag(finder, const Offset(0, -90),
+          kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+    }
+
+    await dragMouse();
+    final first = offset();
+    expect(first, greaterThan(0));
+
+    final list = column.children('controls').single;
+    list.update({'drag_devices': <String>[]}, shouldNotify: true);
+    await tester.pumpAndSettle();
+    await dragMouse();
+    expect(offset(), first);
+
+    list.update({'drag_devices': null}, shouldNotify: true);
+    await tester.pumpAndSettle();
+    await dragMouse();
+    expect(offset(), greaterThan(first));
+
+    final last = offset();
+    column.update({'drag_devices': null}, shouldNotify: true);
+    await tester.pumpAndSettle();
+    await dragMouse();
+    expect(offset(), last);
   });
 
   for (final entry in {
