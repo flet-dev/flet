@@ -72,7 +72,6 @@ class _SearchBarControlState extends State<SearchBarControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("SearchBar.$name($args)");
     switch (name) {
       case "close_view":
         if (_controller.isOpen) {

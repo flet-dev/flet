@@ -140,7 +140,7 @@ class EditableComboBox(ft.LayoutControl):
     """
     The text in the box.
 
-    It is updated when the user picks an option, presses Enter or leaves the
+    It is updated when the user picks an option, presses <kbd>Enter</kbd> or leaves the
     box, not on every key press.
     """
 

@@ -6,6 +6,7 @@ import '../flet_service.dart';
 import '../utils/file_picker.dart';
 import '../utils/file_picker_web_options.dart'
     if (dart.library.js_interop) '../utils/file_picker_web_options_web.dart';
+import '../utils/log_value.dart';
 import '../utils/numbers.dart';
 import '../utils/platform.dart';
 import '../utils/platform_utils_web.dart'
@@ -19,7 +20,8 @@ class FilePickerService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint("FilePickerService(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "FilePickerService(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
@@ -31,7 +33,6 @@ class FilePickerService extends FletService {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("FilePicker.$name($args)");
     var dialogTitle = args["dialog_title"];
     var fileType = parseFileType(args["file_type"], FileType.any)!;
     var initialDirectory = args["initial_directory"];

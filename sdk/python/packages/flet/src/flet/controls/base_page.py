@@ -32,7 +32,7 @@ from flet.controls.material.floating_action_button import FloatingActionButton
 from flet.controls.material.navigation_bar import NavigationBar
 from flet.controls.material.navigation_drawer import NavigationDrawer
 from flet.controls.padding import Padding, PaddingValue
-from flet.controls.scrollable_control import Scrollbar
+from flet.controls.scrollable_control import DragStartBehavior, Scrollbar, ScrollPhysics
 from flet.controls.services.service import Service
 from flet.controls.transform import OffsetValue
 from flet.controls.types import (
@@ -43,6 +43,7 @@ from flet.controls.types import (
     MainAxisAlignment,
     Number,
     Orientation,
+    PointerDeviceType,
     ScrollMode,
     ThemeMode,
 )
@@ -845,6 +846,36 @@ class BasePage(AdaptiveControl):
     @scroll.setter
     def scroll(self, value: Optional[Union[ScrollMode, Scrollbar]]):
         self.__root_view().scroll = value
+
+    @property
+    def drag_devices(self) -> Optional[list[PointerDeviceType]]:
+        """
+        Default drag devices for the root view and its descendants, even when
+        the page itself does not scroll. See :attr:`~flet.View.drag_devices`.
+        """
+        return self.__root_view().drag_devices
+
+    @drag_devices.setter
+    def drag_devices(self, value: Optional[list[PointerDeviceType]]):
+        self.__root_view().drag_devices = value
+
+    @property
+    def scroll_physics(self) -> Optional[ScrollPhysics]:
+        """The root view's :attr:`~flet.View.scroll_physics`."""
+        return self.__root_view().scroll_physics
+
+    @scroll_physics.setter
+    def scroll_physics(self, value: Optional[ScrollPhysics]):
+        self.__root_view().scroll_physics = value
+
+    @property
+    def drag_start_behavior(self) -> Optional[DragStartBehavior]:
+        """The root view's :attr:`~flet.View.drag_start_behavior`."""
+        return self.__root_view().drag_start_behavior
+
+    @drag_start_behavior.setter
+    def drag_start_behavior(self, value: Optional[DragStartBehavior]):
+        self.__root_view().drag_start_behavior = value
 
     # auto_scroll
     @property

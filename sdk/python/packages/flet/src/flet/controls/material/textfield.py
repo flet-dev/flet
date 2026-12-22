@@ -233,7 +233,8 @@ class TextCapitalization(Enum):
 
 class TextInputAction(Enum):
     """
-    The action button of the onscreen keyboard, and what pressing it or `Enter` does.
+    The action button of the onscreen keyboard, and what pressing it or
+    <kbd>Enter</kbd> does.
 
     Each action lists the mobile platforms that support it. In debug builds on
     Android and iOS, a field with an action its platform doesn't support gets focus
@@ -598,9 +599,9 @@ class TextField(FormFieldControl, AdaptiveControl):
 
     shift_enter: bool = False
     """
-    Changes the behavior of `Enter` button in :attr:`multiline` textfield to be
-    chat-like, i.e. new line can be added with `Shift`+`Enter` and pressing just
-    `Enter` fires :attr:`on_submit` event.
+    Changes the behavior of <kbd>Enter</kbd> button in :attr:`multiline` textfield to
+    be chat-like, i.e. new line can be added with <kbd>Shift</kbd>+<kbd>Enter</kbd>
+    and pressing just <kbd>Enter</kbd> fires :attr:`on_submit` event.
     """
 
     ignore_up_down_keys: bool = False
@@ -857,8 +858,8 @@ class TextField(FormFieldControl, AdaptiveControl):
 
     - Web: works in every browser, with no clipboard permission prompt. A
       paste that carries files doesn't also insert text into the field.
-    - Desktop: `Ctrl`/`Cmd`+`V` reports an image on the clipboard; text is
-      pasted as usual.
+    - Desktop: <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>V</kbd> reports an image on the
+      clipboard; text is pasted as usual.
 
     Useful for attaching images to a chat message. Only the focused field
     receives pasted files.
@@ -908,9 +909,9 @@ class TextField(FormFieldControl, AdaptiveControl):
 
     On a single-line field, every action also calls :attr:`on_submit`.
     On a :attr:`multiline` field, no action calls it, and with an action other than
-    :attr:`~flet.TextInputAction.NEWLINE`, `Enter` and the keyboard's action key
-    usually perform the action instead of inserting a new line. On the web, that
-    includes `Shift+Enter` on a :attr:`shift_enter` field.
+    :attr:`~flet.TextInputAction.NEWLINE`, <kbd>Enter</kbd> and the keyboard's action
+    key usually perform the action instead of inserting a new line. On the web, that
+    includes <kbd>Shift</kbd>+<kbd>Enter</kbd> on a :attr:`shift_enter` field.
 
     With :attr:`~flet.TextInputAction.NEXT`, the next focusable control can be a
     button in this field's :attr:`~flet.FormFieldControl.suffix`.

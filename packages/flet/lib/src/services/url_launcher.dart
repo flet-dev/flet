@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../flet_service.dart';
 import '../utils/enums.dart';
 import '../utils/launch_url.dart';
+import '../utils/log_value.dart';
 import '../utils/numbers.dart';
 
 class UrlLauncherService extends FletService {
@@ -12,18 +13,18 @@ class UrlLauncherService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint("UrlLauncherService(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "UrlLauncherService(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
   }
 
   @override
   void update() {
-    debugPrint(
-        "UrlLauncherService(${control.id}).update: ${control.properties}");
+    debugLog(() =>
+        "UrlLauncherService(${control.id}).update: ${logValue(control.properties)}");
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("UrlLauncherService.$name($args)");
     switch (name) {
       case "launch_url":
         return openWebBrowser(parseUrl(args["url"]!)!,

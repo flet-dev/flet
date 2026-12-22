@@ -120,7 +120,6 @@ class _CupertinoTextFieldControlState extends State<CupertinoTextFieldControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("CupertinoTextField.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();

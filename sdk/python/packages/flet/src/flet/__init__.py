@@ -561,11 +561,13 @@ if TYPE_CHECKING:
     from flet.controls.query_string import QueryString
     from flet.controls.ref import Ref
     from flet.controls.scrollable_control import (
+        DragStartBehavior,
         OnScrollEvent,
         ScrollableControl,
         Scrollbar,
         ScrollbarOrientation,
         ScrollDirection,
+        ScrollPhysics,
         ScrollType,
     )
     from flet.controls.services.accelerometer import (
@@ -930,6 +932,7 @@ __all__ = [
     "DividerTheme",
     "DragDownEvent",
     "DragEndEvent",
+    "DragStartBehavior",
     "DragStartEvent",
     "DragTarget",
     "DragTargetEvent",
@@ -1159,6 +1162,7 @@ __all__ = [
     "ScrollEvent",
     "ScrollKey",
     "ScrollMode",
+    "ScrollPhysics",
     "ScrollType",
     "ScrollableControl",
     "Scrollbar",
@@ -1497,6 +1501,7 @@ _LAZY = {
     "DividerTheme": "flet.controls.theme",
     "DragDownEvent": "flet.controls.events",
     "DragEndEvent": "flet.controls.events",
+    "DragStartBehavior": "flet.controls.scrollable_control",
     "DragStartEvent": "flet.controls.events",
     "DragTarget": "flet.controls.core.drag_target",
     "DragTargetEvent": "flet.controls.core.drag_target",
@@ -1726,6 +1731,7 @@ _LAZY = {
     "ScrollEvent": "flet.controls.events",
     "ScrollKey": "flet.controls.keys",
     "ScrollMode": "flet.controls.types",
+    "ScrollPhysics": "flet.controls.scrollable_control",
     "ScrollType": "flet.controls.scrollable_control",
     "ScrollableControl": "flet.controls.scrollable_control",
     "Scrollbar": "flet.controls.scrollable_control",
