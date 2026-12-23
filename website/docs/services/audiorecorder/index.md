@@ -75,7 +75,7 @@ which uses the system picker. Requesting `WRITE_EXTERNAL_STORAGE` or
 :::
 See also:
 
-- [setting Android permissions](../../publish/android.md#permissions)
+- [setting Android permissions](../../publish/android/index.md#permissions)
 - [Audio formats sample rate hints](https://developer.android.com/guide/topics/media/media-formats#audio-formats)
 
 ### iOS

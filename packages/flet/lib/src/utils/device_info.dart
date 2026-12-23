@@ -182,3 +182,32 @@ DeviceOrientation? parseDeviceOrientation(String? value,
     [DeviceOrientation? defaultValue]) {
   return parseEnum(DeviceOrientation.values, value, defaultValue);
 }
+
+List<DeviceOrientation> _allowedDeviceOrientations = const [];
+int _allowedDeviceOrientationsRevision = 0;
+
+/// The device orientations the app is restricted to, as last set with
+/// [setAllowedDeviceOrientations].
+///
+/// An empty list means no restriction, so the orientations configured for the
+/// platform app apply.
+List<DeviceOrientation> get allowedDeviceOrientations =>
+    _allowedDeviceOrientations;
+
+/// Incremented by every [setAllowedDeviceOrientations] call, even one that
+/// sets the same orientations again, so code that adjusts the orientations
+/// for a while can tell that the app has set them since.
+int get allowedDeviceOrientationsRevision => _allowedDeviceOrientationsRevision;
+
+/// Restricts the app to [orientations] and records them in
+/// [allowedDeviceOrientations].
+///
+/// Code that changes the preferred orientations for a while with
+/// [SystemChrome.setPreferredOrientations] can restore the app's restriction
+/// by passing [allowedDeviceOrientations] back to it.
+Future<void> setAllowedDeviceOrientations(
+    List<DeviceOrientation> orientations) {
+  _allowedDeviceOrientations = List.unmodifiable(orientations);
+  _allowedDeviceOrientationsRevision++;
+  return SystemChrome.setPreferredOrientations(orientations);
+}
