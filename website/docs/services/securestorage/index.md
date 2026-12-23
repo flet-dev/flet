@@ -95,7 +95,7 @@ its own instead.
 
 The encryption keys stay on the device, so values restored from a backup can't be decrypted.
 To leave the app's data out of Android's cloud backups, set `allowBackup` to `false` in its
-[application attributes](../../publish/android.md#application-attributes):
+[application attributes](../../publish/android/index.md#application-attributes):
 
 ```toml title="pyproject.toml"
 [tool.flet.android.manifest_application]
@@ -128,7 +128,7 @@ isn't accepted: users need a
 [strong (Class 3)](https://source.android.com/docs/security/features/biometric/measure#biometric-classes)
 fingerprint or face enrolled.
 
-It also needs the `USE_BIOMETRIC` [permission](../../publish/android.md#permissions):
+It also needs the `USE_BIOMETRIC` [permission](../../publish/android/index.md#permissions):
 
 <Tabs groupId="flet-build--pyproject-toml">
 <TabItem value="flet-build" label="flet build">
