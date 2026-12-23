@@ -39,8 +39,8 @@ without the `tool.flet` prefix. It supports these settings:
 
 | Setting | App setting |
 | --- | --- |
-| `[android.compile_options]` | [Java compile options](../publish/android.md#java-compile-options) |
-| `[android].gradle_dependencies` | [Gradle dependencies](../publish/android.md#gradle-dependencies) |
+| `[android.compile_options]` | [Java compile options](../publish/android/index.md#java-compile-options) |
+| `[android].gradle_dependencies` | [Gradle dependencies](../publish/android/index.md#gradle-dependencies) |
 
 For example, an extension whose Flutter package requires core library
 desugaring:
