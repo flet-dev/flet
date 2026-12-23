@@ -439,6 +439,55 @@ class TestSafeTarExtractall:
 
         assert list((tmp_path / "out").iterdir()) == []
 
+    def test_preserves_filter_output_on_failure(self, tmp_path):
+        """Failed extraction removes archive entries and keeps caller files."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+
+        def stop(member, path):
+            """Records why the filter halted after the first file."""
+            if member.name == "stop.html":
+                (Path(path) / "site/audit.log").write_text("stopped")
+                raise ValueError("stopped")
+            return member
+
+        with pytest.raises(ValueError, match="stopped"):
+            self._extract(
+                tmp_path,
+                [_file("site/index.html"), _file("stop.html")],
+                extraction_filter=stop,
+            )
+
+        assert [p.name for p in (tmp_path / "out/site").iterdir()] == ["audit.log"]
+        assert (tmp_path / "out/site/audit.log").read_text() == "stopped"
+
+    def test_preflight_failure_preserves_caller_file(self, tmp_path):
+        """Validation leaves alone files created during member selection."""
+        dest = tmp_path / "out"
+
+        def chosen_members(tar):
+            """Records that member selection ran."""
+            (dest / "audit.log").write_text("selected")
+            yield from tar.getmembers()
+
+        with pytest.raises(RuntimeError):
+            self._extract(tmp_path, [_symlink("link", "./a:b")], members=chosen_members)
+
+        assert [p.name for p in dest.iterdir()] == ["audit.log"]
+
+    def test_accepts_explicit_data_filter(self, tmp_path):
+        """Selecting the built-in data filter accepts normal internal links."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+
+        dest = self._extract(
+            tmp_path,
+            [_file("index.html", b"ok"), _symlink("index", "./index.html")],
+            extraction_filter=tarfile.data_filter,
+        )
+
+        assert (dest / "index").read_bytes() == b"ok"
+
     def test_checks_only_the_given_members(self, tmp_path):
         """Only the members passed in are checked and extracted."""
         dest = self._extract(
