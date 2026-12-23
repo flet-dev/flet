@@ -137,6 +137,7 @@
 * Fix `Window.prevent_close` failing to intercept quitting a macOS app with <kbd>Cmd</kbd>+<kbd>Q</kbd>, the app menu or the Dock ([#6346](https://github.com/flet-dev/flet/issues/6346), [#7243](https://github.com/flet-dev/flet/pull/7243)) by @ndonkoHenri.
 * flet-charts: Fix `PlotlyChart` re-exporting an unchanged figure to SVG on every update, which made unrelated state changes in declarative apps lag by seconds ([#6288](https://github.com/flet-dev/flet/issues/6288), [#7241](https://github.com/flet-dev/flet/pull/7241)) by @ndonkoHenri.
 * Fix the QR code printed by `flet run --android` and `flet run --ios` being unscannable in Chinese, Japanese and Korean Windows consoles, and print the link it encodes below it ([#6638](https://github.com/flet-dev/flet/issues/6638), [#7235](https://github.com/flet-dev/flet/pull/7235)) by @ndonkoHenri.
+* Fix `Video` rotating the screen to landscape when a portrait video enters fullscreen on Android and iOS, and clearing the orientations set with `page.set_allowed_device_orientations()` when it exits ([#6054](https://github.com/flet-dev/flet/issues/6054), [#7237](https://github.com/flet-dev/flet/pull/7237)) by @ndonkoHenri.
 
 ### Documentation
 
