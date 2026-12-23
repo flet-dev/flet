@@ -1,5 +1,6 @@
 import collections
 import contextlib
+import copy
 import ntpath
 import os
 import posixpath
@@ -372,9 +373,16 @@ def _checked_extraction_filter(extraction_filter, data_filter):
     checkers = [_TarMemberChecker(fold_case=fold_case) for fold_case in (False, True)]
 
     def checked_filter(member, path):
-        """Runs `extraction_filter`, the member checks and `data_filter`."""
+        """
+        Runs `extraction_filter` on a copy of `member`, then the member checks
+        and `data_filter`.
+
+        The copy keeps a change that `extraction_filter` makes in place out of
+        the archive's cached members, so it is rejected again on a later
+        extraction from the same archive.
+        """
         original = (member.name, member.linkname, member.type)
-        filtered = extraction_filter(member, path)
+        filtered = extraction_filter(copy.copy(member), path)
         if filtered is None:
             return None
         if (filtered.name, filtered.linkname, filtered.type) != original:
@@ -488,8 +496,10 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
     each member is extracted, as `tarfile` runs it, so it sees the members
     extracted before: the members it drops aren't extracted, and each one it
     keeps is checked against the ones kept before it, before it's written. It
-    must not change a member's name, link target or type. Selecting
-    :func:`tarfile.data_filter` explicitly is equivalent to the default.
+    must not change a member's name, link target or type. It gets a copy of
+    each member, so a change it makes in place doesn't reach `tar`'s members.
+    Selecting :func:`tarfile.data_filter` explicitly is equivalent to the
+    default.
 
     Args:
         tar: Open `tarfile.TarFile` object.

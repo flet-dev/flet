@@ -419,8 +419,9 @@ class TestSafeTarExtractall:
         assert (dest / "index.html").read_bytes() == b"first"
 
     def test_rejects_extraction_filter_that_renames_in_place(self, tmp_path):
-        """A member renamed in place by `extraction_filter` fails, and the members
-        extracted before it are removed."""
+        """A member renamed in place by `extraction_filter` fails, the members
+        extracted before it are removed, and the archive keeps the member's name,
+        so extracting from it again fails too."""
         if not hasattr(tarfile, "data_filter"):
             pytest.skip("this Python has no tar extraction filters")
 
@@ -430,14 +431,18 @@ class TestSafeTarExtractall:
                 member.name = "renamed.html"
             return member
 
-        with pytest.raises(RuntimeError, match="extraction_filter"):
-            self._extract(
-                tmp_path,
-                [_file("a.html", b"ok"), _file("b.html", b"ok")],
-                extraction_filter=rename,
-            )
+        arc = tmp_path / "test.tar"
+        _make_tar(arc, [_file("a.html", b"ok"), _file("b.html", b"ok")])
+        with tarfile.open(arc) as tf:
+            tf.extraction_filter = rename
+            for attempt in ("first", "retry"):
+                dest = tmp_path / attempt
+                dest.mkdir()
+                with pytest.raises(RuntimeError, match="extraction_filter"):
+                    safe_tar_extractall(tf, dest)
 
-        assert list((tmp_path / "out").iterdir()) == []
+                assert list(dest.iterdir()) == []
+                assert tf.getnames() == ["a.html", "b.html"]
 
     def test_preserves_filter_output_on_failure(self, tmp_path):
         """Failed extraction removes archive entries and keeps caller files."""
