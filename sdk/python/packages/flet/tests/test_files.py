@@ -444,6 +444,29 @@ class TestSafeTarExtractall:
                 assert list(dest.iterdir()) == []
                 assert tf.getnames() == ["a.html", "b.html"]
 
+    def test_preserves_pax_headers_across_extractions(self, tmp_path):
+        """A filter that consumes a PAX header skips the same file on retry."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+
+        def skip_internal(member, path):
+            """Skips files marked as internal in the archive."""
+            if member.pax_headers.pop("comment", None) == "internal":
+                return None
+            return member
+
+        arc = tmp_path / "test.tar"
+        info, data = _file("notes.txt")
+        info.pax_headers["comment"] = "internal"
+        _make_tar(arc, [(info, data), _file("index.html")])
+        with tarfile.open(arc) as tf:
+            tf.extraction_filter = skip_internal
+            for attempt in ("first", "retry"):
+                dest = tmp_path / attempt
+                safe_tar_extractall(tf, dest)
+                assert (dest / "index.html").is_file()
+                assert not (dest / "notes.txt").exists()
+
     def test_preserves_filter_output_on_failure(self, tmp_path):
         """Failed extraction removes archive entries and keeps caller files."""
         if not hasattr(tarfile, "data_filter"):

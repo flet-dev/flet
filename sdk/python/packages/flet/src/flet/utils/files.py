@@ -1,6 +1,5 @@
 import collections
 import contextlib
-import copy
 import ntpath
 import os
 import posixpath
@@ -377,12 +376,11 @@ def _checked_extraction_filter(extraction_filter, data_filter):
         Runs `extraction_filter` on a copy of `member`, then the member checks
         and `data_filter`.
 
-        The copy keeps a change that `extraction_filter` makes in place out of
-        the archive's cached members, so it is rejected again on a later
-        extraction from the same archive.
+        A deep copy keeps in-place changes, including edits to `pax_headers`,
+        out of the archive's cached members across repeated extractions.
         """
         original = (member.name, member.linkname, member.type)
-        filtered = extraction_filter(copy.copy(member), path)
+        filtered = extraction_filter(member.replace(deep=True), path)
         if filtered is None:
             return None
         if (filtered.name, filtered.linkname, filtered.type) != original:
