@@ -71,6 +71,8 @@
 * Control properties can hold a `set` or `frozenset`, sent to the client as a sorted list; a value the client sends back for a field typed as a set becomes a set ([#7185](https://github.com/flet-dev/flet/pull/7185)) by @ndonkoHenri.
 * `flet create --template extension` names the control without the project's `flet-` prefix, such as `CardSwiper` for `flet-card-swiper`, keeps the prefix when the rest doesn't start with a letter, such as `Flet3dViewer` for `flet-3d-viewer`, and prints the commands that build and run the example app ([#7187](https://github.com/flet-dev/flet/pull/7187)) by @ndonkoHenri.
 * The "Unknown control" error links to a new [Troubleshooting section](https://flet.dev/docs/troubleshooting#unknown-control) that explains its causes, such as a client built without the control's extension, and how to fix each ([#5168](https://github.com/flet-dev/flet/issues/5168), [#7228](https://github.com/flet-dev/flet/pull/7228)) by @ndonkoHenri.
+* `flet --version --json` includes `python_build`, the date of the python-build release whose Python runtimes `flet build` uses ([#7134](https://github.com/flet-dev/flet/issues/7134), [#7207](https://github.com/flet-dev/flet/pull/7207)) by @ndonkoHenri.
+* Update python-build to `20261221` and serious_python to `6.2.0`, bringing CPython `3.14.11`, which has many security fixes, and Pyodide `314.0.8` for Python 3.14; Python 3.12 and 3.13 are unchanged. Web apps that run Python 3.14 in the browser no longer support iOS 18.0 to 18.5 ([python-build#50](https://github.com/flet-dev/python-build/pull/50), [serious-python#266](https://github.com/flet-dev/serious-python/pull/266), [#7207](https://github.com/flet-dev/flet/pull/7207)) by @ndonkoHenri, @FeodorFitsner.
 
 ### Deprecations
 
@@ -84,6 +86,7 @@
 * Fix client updates overwriting unsent Python changes to properties such as `page.window.maximized` and `SegmentedButton.selected` ([#6101](https://github.com/flet-dev/flet/issues/6101), [#7231](https://github.com/flet-dev/flet/pull/7231)) by @ndonkoHenri.
 * Fix a window maximized at startup on Windows going back to its normal size when the first page appears ([#6101](https://github.com/flet-dev/flet/issues/6101), [#7231](https://github.com/flet-dev/flet/pull/7231)) by @ndonkoHenri.
 * Fix a button's `style.text_style`, local or from a theme, dropping the theme's `font_family` and the button's default label style: the style now changes only what it sets, and `TextDecoration.NONE` removes a theme's decoration ([#7203](https://github.com/flet-dev/flet/issues/7203), [#7224](https://github.com/flet-dev/flet/pull/7224)) by @ndonkoHenri.
+* Fix `flet build` failing with "could not find package sky_engine" when the Flutter SDK is a fresh git clone, such as F-Droid's, that no `flutter` command has prepared yet ([#7134](https://github.com/flet-dev/flet/issues/7134), [#7207](https://github.com/flet-dev/flet/pull/7207)) by @ndonkoHenri.
 * Fix `DataTable` raising `AttributeError: 'Component' object has no attribute 'cells'` when `rows` contains components that return a `DataRow` ([#6160](https://github.com/flet-dev/flet/issues/6160), [#7238](https://github.com/flet-dev/flet/pull/7238)) by @ndonkoHenri.
 * Fix the Windows desktop client, and Windows apps built with `flet-notifications`, failing to start with "icu.dll was not found" on Windows 10 1709 to 1809, Windows Server 2019 and Windows 10 LTSC 2019 ([#7193](https://github.com/flet-dev/flet/issues/7193), [#7195](https://github.com/flet-dev/flet/pull/7195)) by @ndonkoHenri.
 * Fix `ReorderableListView` ignoring `spacing`, `divider_thickness` and `prototype_item`, and `ListView` failing in a debug client when both `item_extent` and `prototype_item` are set ([#6439](https://github.com/flet-dev/flet/issues/6439), [#7227](https://github.com/flet-dev/flet/pull/7227)) by @ndonkoHenri.
@@ -132,9 +135,11 @@
 * flet-charts: Fix `MatplotlibChart` failing with `OverflowError` or rendering nothing when its parent leaves its height or width unbounded, e.g. in a scrolling `Column` or a `Row` ([#6295](https://github.com/flet-dev/flet/issues/6295), [#7234](https://github.com/flet-dev/flet/pull/7234)) by @ndonkoHenri.
 * Fix `flet publish` leaving out app files and folders whose names start with the name of the assets or `dist` folder, such as `distance.py` or `assets2/` ([#7204](https://github.com/flet-dev/flet/pull/7204)) by @seagrady22.
 * Fix the Flet client download letting a crafted archive write outside its folder through symlinks or hardlinks; such an archive is now rejected before anything is extracted ([#7204](https://github.com/flet-dev/flet/pull/7204)) by @seagrady22.
+* Fix `PopupMenuButton` items changed while the menu is open, for example in `on_open`, showing their new `content`, `disabled`, `checked` or `height` only the next time the menu opens ([#6454](https://github.com/flet-dev/flet/issues/6454), [#7240](https://github.com/flet-dev/flet/pull/7240)) by @ndonkoHenri.
 * Fix `Window.prevent_close` failing to intercept quitting a macOS app with <kbd>Cmd</kbd>+<kbd>Q</kbd>, the app menu or the Dock ([#6346](https://github.com/flet-dev/flet/issues/6346), [#7243](https://github.com/flet-dev/flet/pull/7243)) by @ndonkoHenri.
 * flet-charts: Fix `PlotlyChart` re-exporting an unchanged figure to SVG on every update, which made unrelated state changes in declarative apps lag by seconds ([#6288](https://github.com/flet-dev/flet/issues/6288), [#7241](https://github.com/flet-dev/flet/pull/7241)) by @ndonkoHenri.
 * Fix the QR code printed by `flet run --android` and `flet run --ios` being unscannable in Chinese, Japanese and Korean Windows consoles, and print the link it encodes below it ([#6638](https://github.com/flet-dev/flet/issues/6638), [#7235](https://github.com/flet-dev/flet/pull/7235)) by @ndonkoHenri.
+* Fix `Video` rotating the screen to landscape when a portrait video enters fullscreen on Android and iOS, and clearing the orientations set with `page.set_allowed_device_orientations()` when it exits ([#6054](https://github.com/flet-dev/flet/issues/6054), [#7237](https://github.com/flet-dev/flet/pull/7237)) by @ndonkoHenri.
 
 ### Documentation
 
@@ -144,6 +149,7 @@
 * Document making a multiline `TextField` fill its parent's height with `fit_parent_size`, with a new example ([#6915](https://github.com/flet-dev/flet/issues/6915), [#7211](https://github.com/flet-dev/flet/pull/7211)) by @ndonkoHenri.
 * Add a [Snap Store](https://flet.dev/docs/publish/linux/snap-store) guide for Linux apps: create, test and publish a snap, with the settings that `flet-audio`, `flet-secure-storage`, `flet-video` and `flet-webview` need ([#7213](https://github.com/flet-dev/flet/pull/7213)) by @ndonkoHenri.
 * List what [`SecureStorage`](https://flet.dev/docs/services/securestorage#requirements) needs on each platform, such as the keychain setting for macOS apps without a provisioning profile and the permission for biometrics on Android ([#7213](https://github.com/flet-dev/flet/pull/7213)) by @ndonkoHenri.
+* Add a [Publishing to F-Droid](https://flet.dev/docs/publish/android/f-droid) page with a build recipe that compiles the Python runtime from source, as F-Droid requires ([#7134](https://github.com/flet-dev/flet/issues/7134), [#7207](https://github.com/flet-dev/flet/pull/7207)) by @ndonkoHenri.
 
 ## 1.1.4
 

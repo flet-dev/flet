@@ -287,6 +287,7 @@ class TestPackagePythonApp:
         command.config_platform = "web"
         command.python_release = SimpleNamespace(short="3.14", android_abis=())
         command.dart_exe = "dart"
+        command._ensure_flutter_sdk_packages = lambda: None
         command.verbose = 0
         command.python_app_path = command.package_app_path = (
             command.build_dir.parent / "app"
@@ -333,6 +334,74 @@ class TestPackagePythonApp:
             stamp.write_text("previous package arguments")
 
         assert packaging() == {"flutter_packages": True, "skip": False}
+
+
+class TestEnsureFlutterSdkPackages:
+    """`_ensure_flutter_sdk_packages()` preparing a Flutter SDK before packaging."""
+
+    @pytest.fixture
+    def sdk(self, tmp_path):
+        """Return a function that makes a Flutter SDK, initialized or not."""
+
+        def make(initialized):
+            """Make a Flutter SDK and return its `flutter` executable."""
+            root = tmp_path / "flutter-sdk"
+            flutter = root / "bin" / "flutter"
+            flutter.parent.mkdir(parents=True)
+            flutter.write_text("#!/bin/sh\n")
+            if initialized:
+                (root / "bin" / "cache" / "pkg" / "sky_engine").mkdir(parents=True)
+            return flutter
+
+        return make
+
+    @pytest.fixture
+    def pub_get_calls(self, command):
+        """Record the commands the build runs instead of running them."""
+        calls = []
+
+        def run(args, cwd, env=None, capture_output=True):
+            """Record a command and report success."""
+            calls.append(args)
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        command.run = run
+        command.verbose = 0
+        return calls
+
+    def test_fresh_sdk_gets_its_packages(self, command, sdk, pub_get_calls):
+        """Runs `flutter pub get` when the SDK has no `sky_engine` yet."""
+        command.flutter_exe = str(sdk(initialized=False))
+        command._ensure_flutter_sdk_packages()
+        assert pub_get_calls == [
+            [
+                command.flutter_exe,
+                "--no-version-check",
+                "--suppress-analytics",
+                "pub",
+                "get",
+            ]
+        ]
+
+    def test_initialized_sdk_is_left_alone(self, command, sdk, pub_get_calls):
+        """Runs nothing when the SDK already has `sky_engine`."""
+        command.flutter_exe = str(sdk(initialized=True))
+        command._ensure_flutter_sdk_packages()
+        assert pub_get_calls == []
+
+    def test_symlink_to_initialized_sdk_is_left_alone(
+        self, command, sdk, pub_get_calls, tmp_path
+    ):
+        """Follows a `flutter` symlink to the SDK, which has `sky_engine` already."""
+        link = tmp_path / "path-bin" / "flutter"
+        link.parent.mkdir()
+        try:
+            link.symlink_to(sdk(initialized=True))
+        except OSError:
+            pytest.skip("this system doesn't allow creating symlinks")
+        command.flutter_exe = str(link)
+        command._ensure_flutter_sdk_packages()
+        assert pub_get_calls == []
 
 
 class TestRegisterFlutterExtensions:

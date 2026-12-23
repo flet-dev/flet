@@ -109,7 +109,7 @@ alias and passwords. **Keep it somewhere safe**:
 - A lost key can only be replaced on Google Play by asking Google to reset the
   app's upload key through Play Console support, which takes time.
 - The backup is also what you'd use to build the app on your own computer with
-  [`flet build`](../../publish/android.md#signing-an-android-bundle).
+  [`flet build`](../../publish/android/index.md#signing-an-android-bundle).
 
 Until you download it, the **Android app (APK)** card and the Signing card remind
 you. Only the owner of the Studio account can download a backup.

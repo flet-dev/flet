@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'utils/fullscreen.dart';
 import 'utils/tracks.dart';
 import 'utils/video.dart';
 
@@ -26,6 +27,9 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<Duration>? _durationSub;
   final _trackSubscriptions = <StreamSubscription>[];
+
+  /// The fullscreen this video is in, if any.
+  VideoFullscreen? _fullscreen;
   late Player _player;
   late VideoController _controller;
   bool _initialized = false;
@@ -218,8 +222,8 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
       });
     }
 
-    final playlist =
-        Playlist(parseVideoMedias(control.get("playlist"), control.backend, [])!);
+    final playlist = Playlist(
+        parseVideoMedias(control.get("playlist"), control.backend, [])!);
     final autoplay = control.getBool("autoplay", false)!;
     _playlist = _copyPlaylist(control.get("playlist"));
 
@@ -246,6 +250,8 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
     _positionSub = null;
     _durationSub?.cancel();
     _durationSub = null;
+    _fullscreen?.exit();
+    _fullscreen = null;
 
     for (final subscription in _trackSubscriptions) {
       subscription.cancel();
@@ -262,7 +268,11 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
       widget.control.updateProperties({"fullscreen": true});
     }
     widget.control.triggerEvent("enter_fullscreen");
-    await defaultEnterNativeFullscreen();
+    _fullscreen?.exit();
+    final fullscreen = _fullscreen = VideoFullscreen.enter(
+        () => (_player.state.width, _player.state.height),
+        [_player.stream.width, _player.stream.height]);
+    await fullscreen.entered;
   }
 
   Future<void> _handleExitFullscreen() async {
@@ -271,7 +281,9 @@ class _VideoControlState extends State<VideoControl> with FletStoreMixin {
       widget.control.updateProperties({"fullscreen": false});
     }
     widget.control.triggerEvent("exit_fullscreen");
-    await defaultExitNativeFullscreen();
+    final fullscreen = _fullscreen;
+    _fullscreen = null;
+    await fullscreen?.exit();
   }
 
   @override

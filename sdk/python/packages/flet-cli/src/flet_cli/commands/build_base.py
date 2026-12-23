@@ -2565,6 +2565,47 @@ class BaseBuildCommand(BaseFlutterCommand):
             self.options.swift_package_manager, "swift_package_manager", True
         )
 
+    def _ensure_flutter_sdk_packages(self):
+        """
+        Make sure the Flutter SDK has its own Dart packages before `dart run`.
+
+        A Flutter SDK cloned from git, rather than unpacked from a release
+        archive, downloads `sky_engine` and its other packages the first time a
+        `flutter` command needs them. `dart run` can't download them and fails
+        to resolve the app's `flutter` dependency, so `flutter pub get` runs
+        first when they are missing. The check follows a `flutter` that is a
+        symlink, such as one on `PATH`, to the SDK it belongs to.
+        """
+
+        assert self.flutter_exe
+        assert self.flutter_dir
+
+        sky_engine = (
+            Path(self.flutter_exe).resolve().parent / "cache" / "pkg" / "sky_engine"
+        )
+        if sky_engine.exists():
+            return
+
+        # The flags go before `pub`: `flutter pub` hands every argument after
+        # it to `dart pub`, which rejects them.
+        result = self.run(
+            [
+                self.flutter_exe,
+                "--no-version-check",
+                "--suppress-analytics",
+                "pub",
+                "get",
+            ],
+            cwd=str(self.flutter_dir),
+            capture_output=self.verbose < 1,
+        )
+        if result.returncode != 0:
+            if isinstance(result.stdout, str):
+                console.log(result.stdout, style=verbose1_style)
+            if isinstance(result.stderr, str):
+                console.log(result.stderr, style=error_style)
+            self.cleanup(result.returncode)
+
     def package_python_app(self):
         """
         Package Python app and dependencies into Flutter-consumable app archive.
@@ -2882,6 +2923,8 @@ class BaseBuildCommand(BaseFlutterCommand):
                 # keep (not wipe) the permanent flutter-packages copy from the
                 # previous build.
                 self.site_packages_skipped = True
+
+            self._ensure_flutter_sdk_packages()
 
             package_result = self.run(
                 package_args,
