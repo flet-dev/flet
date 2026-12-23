@@ -110,6 +110,34 @@ def test_control_ref():
     assert page_ref.current == page
 
 
+class TestOptionalListPatch:
+    """An explicit empty list overrides an inherited setting after serialization."""
+
+    def test_disable_dragging(self):
+        """A mounted list sends an empty device list once and can restore None."""
+        view = ft.ListView()
+        b_pack(view)
+        for value in ([], None, []):
+            view.drag_devices = value
+            patch, _, _, _ = make_diff(view, show_details=False)
+            assert patch == [
+                {"op": "replace", "path": ["drag_devices"], "value": value}
+            ]
+            assert make_diff(view, show_details=False)[0] == []
+
+    def test_root_view(self):
+        """Page changes reach the already serialized root view."""
+        conn = Connection()
+        conn.pubsubhub = PubSubHub()
+        session = Session(conn)
+        page = session.page
+        root = page.views[0]
+        b_pack(root)
+        page.drag_devices = []
+        patch, _, _, _ = make_diff(root, show_details=False)
+        assert patch == [{"op": "replace", "path": ["drag_devices"], "value": []}]
+
+
 def test_optional_structural_value_restored_after_none():
     """Ensure optional structural values emit patches when restored after None."""
 
