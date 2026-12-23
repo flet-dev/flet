@@ -2,7 +2,7 @@
 
 ### Bug fixes
 
-* Fix `safe_tar_extractall()`, which unpacks the Flet desktop client, letting a crafted archive write outside its folder on Python 3.13 and older, through a `..` name such as `../flet_cache_evil/x` or through a symlink. `is_within_directory()` now compares whole path components, and `safe_tar_extractall()` and `safe_zip_extractall()` extract only into an empty folder and reject such an archive before writing anything ([#7204](https://github.com/flet-dev/flet/pull/7204), [#7239](https://github.com/flet-dev/flet/pull/7239)) by @seagrady22.
+* Fix `safe_tar_extractall()`, which unpacks the Flet desktop client, letting a crafted archive write outside its folder on Python 3.13 and older, through a `..` name such as `../flet_cache_evil/x` or through a symlink. `is_within_directory()` now compares whole path components, and `safe_tar_extractall()` and `safe_zip_extractall()` extract only into an empty folder. If tar extraction fails, it attempts to remove its own output while preserving caller-created files ([#7204](https://github.com/flet-dev/flet/pull/7204), [#7239](https://github.com/flet-dev/flet/pull/7239)) by @seagrady22.
 * Fix `flet publish` leaving out app files and folders whose names start with the name of the assets or `dist` folder, such as `distance.py` or `assets2/` ([#7204](https://github.com/flet-dev/flet/pull/7204), [#7239](https://github.com/flet-dev/flet/pull/7239)) by @seagrady22.
 
 ## 1.1.4

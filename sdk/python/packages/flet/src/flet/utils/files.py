@@ -1,4 +1,5 @@
 import collections
+import contextlib
 import ntpath
 import os
 import posixpath
@@ -388,31 +389,84 @@ def _checked_extraction_filter(extraction_filter, data_filter):
     return checked_filter, checkers
 
 
-def _empty_destination(path, existed):
-    """
-    Removes what an extraction wrote into `path`, which was empty before.
+class _TarExtractionOutputs:
+    """Tracks new archive entries and their implicit parent directories."""
 
-    Symlinks are removed, not followed.
+    def __init__(self, path):
+        """Starts tracking within the resolved extraction directory."""
+        self._root = os.path.realpath(os.fsdecode(path))
+        """The resolved extraction directory."""
+        self._pending = None
+        """Missing paths to check after extracting the current member."""
+        self._created = {}
+        """Paths created by extraction and their last observed stat results."""
 
-    Args:
-        path: Destination directory.
-        existed: Whether `path` existed before the extraction, so it is kept.
-    """
-    if not existed:
-        rmtree(path, ignore_errors=True)
-        return
-    try:
-        entries = list(os.scandir(path))
-    except OSError:
-        return
-    for entry in entries:
-        try:
-            if entry.is_dir(follow_symlinks=False):
-                rmtree(entry.path, ignore_errors=True)
+    def members(self, members, path, *, unfiltered):
+        """Yields members and records output before processing the next member."""
+        for member in members:
+            self._pending = []
+            if unfiltered:
+                self.before_write(member, path)
+            yield member
+            self._record_created()
+
+    def before_write(self, member, path):
+        """Records paths affected by the accepted member before tarfile writes."""
+        if self._pending != []:
+            return
+        self._pending = None
+        target = os.path.join(os.fsdecode(path), member.name.rstrip("/"))
+        if member.issym():
+            parent, name = os.path.split(target)
+            target = os.path.join(os.path.realpath(parent), name)
+        else:
+            target = os.path.realpath(target)
+        # The filter can be invoked again for link fallbacks and directory
+        # metadata. The first accepted member determines the output path.
+        pending = []
+        while target == self._root or is_within_directory(
+            self._root, os.path.dirname(target)
+        ):
+            try:
+                current = os.lstat(target)
+            except FileNotFoundError:
+                pending.append(target)
+            except OSError:
+                break
             else:
-                os.unlink(entry.path)
-        except OSError:
-            pass
+                created = self._created.get(target)
+                if created is not None and os.path.samestat(created, current):
+                    pending.append(target)
+                break
+            if target == self._root:
+                break
+            target = os.path.dirname(target)
+        self._pending = pending or None
+
+    def _record_created(self):
+        """Records the filesystem entries created while extracting one member."""
+        for target in reversed(self._pending or ()):
+            with contextlib.suppress(OSError):
+                self._created[target] = os.lstat(target)
+        self._pending = None
+
+    def rollback(self):
+        """Removes tracked entries and leaves other files and directories alone."""
+        self._record_created()
+        for target, created in reversed(self._created.items()):
+            try:
+                parent = os.path.dirname(target)
+                if os.path.realpath(parent) != parent:
+                    continue
+                current = os.lstat(target)
+                if not os.path.samestat(created, current):
+                    continue
+                if stat.S_ISDIR(current.st_mode):
+                    os.rmdir(target)
+                else:
+                    os.unlink(target)
+            except OSError:
+                pass
 
 
 def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
@@ -426,14 +480,16 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
     completed link graph, both case-sensitively and case-insensitively: no
     member, symlink target or hardlink target may lead outside `path`, and
     every hardlink must resolve to a previously validated regular file in the
-    selected members. Nothing is left in `path` if a check fails.
+    selected members. If extraction fails, newly extracted entries are removed
+    where possible. Files created by the caller or its filter are left in place.
 
     Where Python supports extraction filters, the `"data"` filter also runs
     while extracting. If `tar.extraction_filter` is set, it runs right before
     each member is extracted, as `tarfile` runs it, so it sees the members
     extracted before: the members it drops aren't extracted, and each one it
     keeps is checked against the ones kept before it, before it's written. It
-    must not change a member's name, link target or type.
+    must not change a member's name, link target or type. Selecting
+    :func:`tarfile.data_filter` explicitly is equivalent to the default.
 
     Args:
         tar: Open `tarfile.TarFile` object.
@@ -450,30 +506,45 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
         tarfile.TarError: If the archive can't be read.
     """
     _require_empty_destination(path)
-    existed = os.path.lexists(path)
     members = list(members) if members is not None else tar.getmembers()
     data_filter = _tar_data_filter()
     extraction_filter = getattr(tar, "extraction_filter", None)
+    if extraction_filter is not None and extraction_filter is getattr(
+        tarfile, "data_filter", None
+    ):
+        data_filter = extraction_filter
+        extraction_filter = None
+
+    checkers = []
+    if extraction_filter is None:
+        for fold_case in (False, True):
+            _check_tar_members(members, fold_case=fold_case)
+        member_filter = data_filter
+    else:
+        member_filter, checkers = _checked_extraction_filter(
+            extraction_filter, data_filter
+        )
+
+    outputs = _TarExtractionOutputs(path)
+
+    def track_filtered_member(member, destination):
+        """Tracks the actual output path for members that pass filtering."""
+        filtered = member_filter(member, destination)
+        if filtered is not None:
+            outputs.before_write(filtered, destination)
+        return filtered
+
+    kwargs = {} if member_filter is None else {"filter": track_filtered_member}
+    tracked_members = outputs.members(members, path, unfiltered=member_filter is None)
     try:
-        if extraction_filter is None:
-            for fold_case in (False, True):
-                _check_tar_members(members, fold_case=fold_case)
-            kwargs = {} if data_filter is None else {"filter": data_filter}
-            tar.extractall(path, members, numeric_owner=numeric_owner, **kwargs)
-        else:
-            checked_filter, checkers = _checked_extraction_filter(
-                extraction_filter, data_filter
-            )
-            tar.extractall(
-                path, members, numeric_owner=numeric_owner, filter=checked_filter
-            )
-            for checker in checkers:
-                checker.finish()
+        tar.extractall(path, tracked_members, numeric_owner=numeric_owner, **kwargs)
+        for checker in checkers:
+            checker.finish()
     except getattr(tarfile, "FilterError", ()) as e:
-        _empty_destination(path, existed)
+        outputs.rollback()
         raise RuntimeError(f"Attempted Path Traversal in Tar File: {e}") from e
     except BaseException:
-        _empty_destination(path, existed)
+        outputs.rollback()
         raise
 
 
