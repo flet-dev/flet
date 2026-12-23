@@ -43,7 +43,7 @@ not other topics.
 
 ## A request, step by step
 
-Type in the box and press **Enter** (**Shift+Enter** for a new line). While the agent
+Type in the box and press <kbd>Enter</kbd> (<kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line). While the agent
 works:
 
 - **The status line** shows what it's doing and for how long, such as

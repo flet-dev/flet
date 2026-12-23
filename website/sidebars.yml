@@ -1100,6 +1100,7 @@ docs:
       - types/datepickerentrymode.md
       - types/datepickermode.md
       - types/dismissdirection.md
+      - types/dragstartbehavior.md
       - types/filepickerfiletype.md
       - types/filterquality.md
       - types/floatingactionbuttonlocation.md
@@ -1136,6 +1137,7 @@ docs:
       - types/scrollbarorientation.md
       - types/scrolldirection.md
       - types/scrollmode.md
+      - types/scrollphysics.md
       - types/scrolltype.md
       - types/sliderinteraction.md
       - types/snackbarbehavior.md
