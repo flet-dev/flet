@@ -1,11 +1,12 @@
 import asyncio
 import contextlib
+import contextvars
 import dataclasses
 import inspect
 import logging
 import traceback
 import weakref
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime, timedelta, timezone
 from threading import Lock
 from typing import TYPE_CHECKING, Any, Optional
@@ -37,7 +38,12 @@ from flet.utils.object_model import (
     restore_fields,
 )
 from flet.utils.strings import random_string
-from flet.utils.validation import failing_rules, has_rules
+from flet.utils.validation import (
+    combine_errors,
+    failing_rules,
+    has_rules,
+    is_control_validation_error,
+)
 
 if TYPE_CHECKING:
     # Annotation-only (quoted at use site): deferred so a Session doesn't eagerly
@@ -48,6 +54,12 @@ logger = logging.getLogger("flet")
 patch_logger = logging.getLogger("flet_object_patch")
 
 __all__ = ["Session"]
+
+_collected_effects: contextvars.ContextVar[Optional[list[tuple[Any, Any, Any]]]] = (
+    contextvars.ContextVar("_collected_effects", default=None)
+)
+"""Effects scheduled while a patch is computed, as `(hook, setup, deps)`, held
+until the patch is sent; `None` outside of one."""
 
 _PAGE_ENVIRONMENT_FIELDS = frozenset(
     {
@@ -197,6 +209,11 @@ class Session:
         )
         self.__page = Page(self)
         self.__index[self.__page._i] = self.__page
+        self.__moves_in_flight: set[int] = set()
+        """IDs of controls whose addition was sent in an update that failed before
+        it sent their removal, so the updates that send a removal of them move
+        them. A control stays listed until such an update finds it off the
+        page."""
         self.__store: SessionStore = SessionStore()
         self.__pubsub_client = PubSubClient(conn.pubsubhub, self.__id)
         self.__method_calls: dict[str, asyncio.Future] = {}
@@ -420,54 +437,299 @@ class Session:
         Every added control is indexed before any of them runs `did_mount()`, so the
         index includes all additions in the submitted patch even if a callback raises.
 
+        A control on the page that fails validation is left out of the patch with its
+        children, and its changes stay pending until it's valid. Its error is raised
+        once, after the rest was sent.
+
+        If the patch can't be sent, the changes stay pending too, so the next update
+        sends them.
+
+        The effects that components schedule while the patch is computed are queued
+        only once it's sent, and dropped with it otherwise.
+
         Args:
             control: Current control state to patch from.
             prev_control: Previous control snapshot. If `None`, `control` is used.
             parent: Parent control context used by patch generation.
             path: Tree path used by patch generation.
             frozen: Whether object diff should treat controls as frozen.
+
+        Raises:
+            ValueError: If a control fails validation. Nothing was sent if it's one
+                that this update adds or a component rendered.
         """
-        patch, added_controls, removed_controls = self.__get_update_control_patch(
-            control=control,
-            prev_control=prev_control or control,
-            parent=parent,
-            path=path,
-            frozen=frozen,
-        )
+        self.__patch([(control, prev_control or control, parent, path, frozen)])
 
-        patch_logger.debug("\npatch removed_controls (%s):", len(removed_controls))
-        for c in removed_controls:
-            patch_logger.debug("   %s", c)
+    def patch_controls(self, controls: Sequence[BaseControl]):
+        """
+        Computes and sends the patches of several controls as one update.
 
-        if len(patch) > 1:
-            self.__send_message(
-                Message(
-                    MessageAction.PATCH_CONTROL,
-                    PatchControlBody(parent._i if parent else control._i, patch),
-                )
+        Works like :meth:`patch_control` for each of them, but every patch is
+        computed before any is sent, and the session index is updated for all of
+        them at once. A control that moves from one of them to another is then
+        handled like a move within one: if the control it leaves or joins is held
+        back or fails validation, the patch with the other half of the move waits
+        for it too.
+
+        Args:
+            controls: The controls to update.
+
+        Raises:
+            ValueError: If a control fails validation. The other controls were sent.
+        """
+        self.__patch([(control, control, None, None, False) for control in controls])
+
+    def __patch(self, targets: list[tuple[Any, Any, Any, Any, bool]]):
+        """
+        Computes, sends and commits the patches of one update.
+
+        Args:
+            targets: `(control, prev_control, parent, path, frozen)` of each patch.
+
+        Raises:
+            ValueError: If a control fails validation.
+        """
+        errors: list[ValueError] = []
+        prepared: list[tuple[Any, Any, Any, ObjectPatch, list, list]] = []
+        failed: list[tuple[set[int], set[int]]] = []
+        effects: dict[int, list[tuple[Any, Any, Any]]] = {}
+        try:
+            for control, prev_control, parent, path, frozen in targets:
+                try:
+                    with self.__collecting_effects() as collected:
+                        patch, added, removed = ObjectPatch.from_diff(
+                            prev_control,
+                            control,
+                            control_cls=BaseControl,
+                            parent=parent,
+                            path=path,
+                            frozen=frozen,
+                        )
+                    effects[id(patch)] = collected
+                except ValueError as ex:
+                    errors.append(ex)
+                    failed.append(
+                        ObjectPatch.tree_ids(prev_control, control, BaseControl)
+                    )
+                    continue
+                prepared.append((control, prev_control, parent, patch, added, removed))
+        except BaseException:
+            for *_, patch, _, _ in reversed(prepared):
+                patch.undo.restore()
+            raise
+
+        left_out = self.__hold_back_moves(prepared, failed)
+
+        sent = 0
+        try:
+            for control, _, parent, patch, _, removed in prepared:
+                patch_logger.debug("\npatch removed_controls (%s):", len(removed))
+                for c in removed:
+                    patch_logger.debug("   %s", c)
+                message = patch.to_message()
+                if len(message) > 1:
+                    self.__send_message(
+                        Message(
+                            MessageAction.PATCH_CONTROL,
+                            PatchControlBody(
+                                parent._i if parent else control._i, message
+                            ),
+                        )
+                    )
+                sent += 1
+        except BaseException:
+            for *_, patch, _, _ in reversed(prepared[sent:]):
+                patch.undo.restore()
+            for *_, patch, _, _ in prepared[:sent]:
+                self.__queue_collected_effects(effects[id(patch)])
+            self.__commit(
+                prepared[:sent],
+                unsent_removed_ids={
+                    c._i for *_, removed in prepared[sent:] for c in removed
+                },
             )
+            raise
+        for *_, patch, _, _ in prepared:
+            self.__queue_collected_effects(effects[id(patch)])
+        self.__commit(prepared)
+
+        # Left for the next update if a callback above raised.
+        held_back = [
+            item
+            for patch in [*(entry[3] for entry in prepared), *left_out]
+            for item in patch.held_back
+        ]
+        held_back_error = self.__new_validation_error(held_back)
+        if held_back_error is not None:
+            errors.append(held_back_error)
+        error = combine_errors(errors)
+        if error is not None:
+            try:
+                raise error
+            finally:
+                del error, errors, held_back_error  # The traceback holds this frame.
+
+    @staticmethod
+    def __hold_back_moves(
+        prepared: list[tuple[Any, Any, Any, ObjectPatch, list, list]],
+        failed: list[tuple[set[int], set[int]]],
+    ) -> list[ObjectPatch]:
+        """
+        Leaves out a patch that has half of a move whose other half isn't sent.
+
+        The other half isn't sent when it's in a held-back control of another
+        patch, in a target whose patch couldn't be built, or in a patch left out
+        here. A patch that adds a control the client has in such a part, or removes
+        a control that such a part holds now, would make the client hold the control
+        twice or lose it. Such a patch is taken out of `prepared` and its changes
+        stay pending, so the next update sends the move whole. As it isn't sent,
+        it can hold back other patches in turn.
+
+        A control that a patch both removes and adds moves within that patch, which
+        :meth:`ObjectPatch.from_diff` checks.
+
+        Args:
+            prepared: `(control, prev_control, parent, patch, added, removed)` of
+                each patch.
+            failed: IDs of each target whose patch couldn't be built, as the client
+                has them and as the target holds them now.
+
+        Returns:
+            The patches left out. Their held-back controls still failed validation,
+                so their errors are raised with the others.
+        """
+        left_out: list[ObjectPatch] = []
+        unsent: list[tuple[Optional[ObjectPatch], set[int], set[int]]] = [
+            (None, client_ids, current_ids) for client_ids, current_ids in failed
+        ]
+        for *_, patch, _, _ in prepared:
+            if patch.held_back_client_ids or patch.held_back_current_ids:
+                unsent.append(
+                    (patch, patch.held_back_client_ids, patch.held_back_current_ids)
+                )
+        changed = True
+        while changed:
+            changed = False
+            for entry in list(prepared):
+                control, prev_control, _, patch, added, removed = entry
+                added_ids = {c._i for c in added}
+                removed_ids = {c._i for c in removed}
+                moved_in = added_ids - removed_ids
+                moved_out = removed_ids - added_ids
+                if any(
+                    owner is not patch
+                    and (moved_in & client_ids or moved_out & current_ids)
+                    for owner, client_ids, current_ids in unsent
+                ):
+                    patch.undo.restore()
+                    prepared.remove(entry)
+                    left_out.append(patch)
+                    unsent.append(
+                        (
+                            None,
+                            *ObjectPatch.tree_ids(prev_control, control, BaseControl),
+                        )
+                    )
+                    changed = True
+        return left_out
+
+    def __commit(
+        self,
+        prepared: list[tuple[Any, Any, Any, ObjectPatch, list, list]],
+        unsent_removed_ids: Optional[set[int]] = None,
+    ):
+        """
+        Updates the session index for sent patches, then runs lifecycle callbacks.
+
+        The whole index is committed before the callbacks, so a control that one
+        patch removes and another adds stays indexed and mounted, and a failed
+        callback doesn't roll back what the client already has.
+
+        When an update fails after sending only some of its patches, a control
+        whose addition was sent while its removal wasn't is moving: it isn't
+        mounted again, and no later update that sends a removal of it unindexes
+        or unmounts it while it's still on the page. It stops moving once such
+        an update finds it off the page, so a removal sent for a later move
+        doesn't end the wait for the first one.
+
+        Args:
+            prepared: `(control, prev_control, parent, patch, added, removed)` of
+                each sent patch.
+            unsent_removed_ids: IDs of the controls that the update's unsent
+                patches remove.
+        """
+        added_controls = [c for *_, added, _ in prepared for c in added]
+        removed_controls = []
+        removed_ids = set()
+        for *_, removed in prepared:
+            for c in removed:
+                if c._i not in removed_ids:
+                    removed_ids.add(c._i)
+                    removed_controls.append(c)
+        if unsent_removed_ids:
+            self.__moves_in_flight.update(
+                c._i for c in added_controls if c._i in unsent_removed_ids
+            )
+        if self.__moves_in_flight:
+            in_flight = removed_ids & self.__moves_in_flight
+            if in_flight:
+                on_page = {
+                    i
+                    for i in in_flight
+                    if self.__find_live_control(self.__page, i) is not None
+                }
+                self.__moves_in_flight.difference_update(in_flight - on_page)
+                removed_controls = [c for c in removed_controls if c._i not in on_page]
 
         patch_logger.debug("\npatch added_controls: (%s)", len(added_controls))
         for ac in added_controls:
             patch_logger.debug("   %s", ac)
 
-        # Commit the entire index before lifecycle callbacks. A failed send must
-        # neither unmount existing controls nor remove them from the index, and
-        # a failed callback must not roll back an already-submitted service.
+        added_ids = {added_control._i for added_control in added_controls}
         for removed_control in removed_controls:
-            self.__index.pop(removed_control._i, None)
+            if removed_control._i not in added_ids:
+                self.__index.pop(removed_control._i, None)
         for added_control in added_controls:
             self.__index[added_control._i] = added_control
 
-        added_ids = {added_control._i for added_control in added_controls}
         for removed_control in removed_controls:
             if removed_control._i not in added_ids:
                 removed_control.will_unmount()
 
-        removed_ids = {removed_control._i for removed_control in removed_controls}
+        removed_ids.update(unsent_removed_ids or ())
         for added_control in added_controls:
             if added_control._i not in removed_ids:
                 added_control.did_mount()
+
+    @staticmethod
+    def __new_validation_error(
+        held_back: list[tuple[BaseControl, ValueError]],
+    ) -> Optional[ValueError]:
+        """
+        Returns the error to raise for the controls an update left out, and empties
+        the list.
+
+        A control that stays invalid is left out of every update, but its error is
+        raised only once, so that the code updating the rest of the page keeps
+        running.
+
+        Args:
+            held_back: The controls left out, each with its error.
+
+        Returns:
+            The error not raised before, one that lists them all if there are
+                several, or `None`.
+        """
+        errors = []
+        for control, error in held_back:
+            signature = (type(error), str(error))
+            if control._reported_error == signature:
+                logger.debug("%s is still invalid, not updated: %s", control, error)
+                continue
+            object.__setattr__(control, "_reported_error", signature)
+            errors.append(error)
+        held_back.clear()
+        return combine_errors(errors)
 
     def apply_patch(self, control_id: int, patch: dict[str, Any]):
         """
@@ -675,7 +937,7 @@ class Session:
         Returns:
             Serialized page patch payload suitable for register-client responses.
         """
-        patch, added_controls, _ = self.__get_update_control_patch(
+        patch, added_controls, _, _, _ = self.__get_update_control_patch(
             self.__page, prev_control=None
         )
 
@@ -1132,7 +1394,12 @@ class Session:
             frozen: Whether diff generation should treat controls as frozen.
 
         Returns:
-            Tuple of `(patch_message, added_controls, removed_controls)`.
+            Tuple of
+                `(patch_message, added_controls, removed_controls, held_back, undo)`,
+                where `held_back` are the controls left out of the patch because
+                they failed validation, each with its error, and `undo` the
+                :class:`~flet.controls.object_patch.TrackingUndo` to restore if the
+                patch can't be sent.
         """
         # start_time = datetime.now()
 
@@ -1155,7 +1422,13 @@ class Session:
 
         # print("\n\npatch:", patch)
 
-        return patch.to_message(), added_controls, removed_controls
+        return (
+            patch.to_message(),
+            added_controls,
+            removed_controls,
+            patch.held_back,
+            patch.undo,
+        )
 
     def schedule_update(self, control: BaseControl):
         """
@@ -1182,7 +1455,57 @@ class Session:
         """
         logger.debug("Schedule_effect(%s, %s)", hook, is_cleanup)
         # Keep the hook alive until cleanup and capture this render's setup.
-        self.__enqueue(effect=(hook, None if is_cleanup else hook.setup))
+        self.__queue_effect(hook, None if is_cleanup else hook.setup, hook.deps)
+
+    def __queue_effect(
+        self,
+        hook: "EffectHook",
+        setup: Callable[[], Any | Awaitable[Any]] | None,
+        deps: Optional[list[Any]],
+    ):
+        """
+        Queues an effect setup, or cleanup if `setup` is `None`, or holds it with
+        the patch being computed.
+
+        A queued setup's `deps` become the hook's `prev_deps`, which the next
+        render compares its dependencies with, so a render whose effects are
+        dropped with its patch doesn't count.
+
+        Args:
+            hook: Effect hook to process.
+            setup: The setup to run, or `None` to run the cleanup.
+            deps: The dependencies the setup was scheduled with.
+        """
+        collected = _collected_effects.get()
+        if collected is not None:
+            collected.append((hook, setup, deps))
+            return
+        if setup is not None:
+            hook.prev_deps = deps
+        self.__enqueue(effect=(hook, setup))
+
+    @contextlib.contextmanager
+    def __collecting_effects(self):
+        """
+        Holds the effects scheduled inside the block, such as by components that
+        render while a patch is computed, in the list it yields.
+        """
+        collected: list[tuple[Any, Any, Any]] = []
+        token = _collected_effects.set(collected)
+        try:
+            yield collected
+        finally:
+            _collected_effects.reset(token)
+
+    def __queue_collected_effects(self, collected: list[tuple[Any, Any, Any]]):
+        """
+        Queues the effects held with a patch that was sent.
+
+        Args:
+            collected: `(hook, setup, deps)` of each effect, in scheduling order.
+        """
+        for hook, setup, deps in collected:
+            self.__queue_effect(hook, setup, deps)
 
     def start_updates_scheduler(self):
         """
@@ -1290,8 +1613,13 @@ class Session:
         Background loop that drains queued updates and effect operations.
 
         The scheduler waits for work signals, updates pending controls, then executes
-        pending effect hook setup/cleanup callbacks. Errors inside effect processing
-        are reported to the client via :meth:`error`.
+        pending effect hook setup/cleanup callbacks. An error in an update or effect
+        doesn't stop the others. It's reported to the client via :meth:`error`, except
+        the error of a control that fails validation, which is only logged: the
+        update sent the rest of its changes, or none so that the next one sends them
+        all, so the app keeps working and the error screen mustn't cover it. A
+        `ValueError` raised by the app's own code, such as a component's render, is
+        reported.
         """
         # The task copies the context of whoever started it, often an event
         # handler. Its updates must not count as that handler's `.update()`.
@@ -1307,7 +1635,14 @@ class Session:
                     self.__pending_updates = set()
 
                 for control in pending_updates:
-                    control.update()
+                    try:
+                        control.update()
+                    except Exception as ex:
+                        if is_control_validation_error(ex):
+                            logger.error("A control failed validation", exc_info=True)
+                        else:
+                            logger.error("Unhandled error in an update", exc_info=True)
+                            self.error(f"{ex}\n{traceback.format_exc()}")
 
                 # Process pending effects
                 with self.__updates_lock:

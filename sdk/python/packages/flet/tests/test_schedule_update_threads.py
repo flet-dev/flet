@@ -156,7 +156,7 @@ async def test_effect_scheduled_from_a_worker_thread_runs(session, monkeypatch):
     setup = object()
 
     class _Hook:
-        pass
+        deps = None
 
     hook = _Hook()
     hook.setup = setup
@@ -221,6 +221,7 @@ async def test_effect_from_a_thread_after_close_is_not_queued():
 
     class _Hook:
         setup = None
+        deps = None
 
     errors = _run_in_threads(lambda i: session.schedule_effect(_Hook(), False), 1)
     await asyncio.sleep(0.05)

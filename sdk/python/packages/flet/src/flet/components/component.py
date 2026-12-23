@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import functools
 import logging
 import weakref
 from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Any, Callable, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, TypeVar
 
 from flet.components.hooks.hook import Hook
 from flet.components.hooks.use_effect import EffectHook
@@ -15,6 +16,9 @@ from flet.components.utils import (
 )
 from flet.controls.base_control import BaseControl, control
 from flet.controls.context import context
+
+if TYPE_CHECKING:
+    from flet.controls.object_patch import TrackingUndo
 
 logger = logging.getLogger("flet_components")
 logger.setLevel(logging.INFO)
@@ -112,6 +116,35 @@ class Component(BaseControl):
         self._state = other._state
         self._state.change_owner(self)
         other._stale = True
+
+    def _record_migration_undo(self, other: BaseControl, undo: TrackingUndo) -> None:
+        """
+        Record how to reverse `_migrate_state(other)`: the `_stale` flag of `other`,
+        the owner and subscription of each of its hooks, and its observable
+        subscriptions. Rendering this component disposes the subscriptions they
+        share and makes new ones, for its arguments and in hooks such as
+        `use_state()` and `use_context()`, so undoing it gives `other` its own
+        subscriptions back.
+        """
+        super()._record_migration_undo(other, undo)
+        if not isinstance(other, Component) or self.fn is not other.fn:
+            return
+        undo.log.append((other.__dict__, "_stale", other._stale))
+        for hook in other._state.hooks:
+            attrs = getattr(hook, "__dict__", None)
+            if attrs is None:
+                continue
+            for name in ("_component", "subscription"):
+                if name in attrs:
+                    undo.log.append((attrs, name, attrs[name]))
+        subscriptions = list(other._state.observable_subscriptions)
+        for subscription in subscriptions:
+            undo.log.append(
+                (subscription.__dict__, "_component", subscription._component)
+            )
+        undo.actions.append(
+            functools.partial(other._restore_observable_subscriptions, subscriptions)
+        )
 
     def update(self):
         """
@@ -278,6 +311,25 @@ class Component(BaseControl):
             subscription.dispose()
             self._state.observable_subscriptions.remove(subscription)
 
+    def _restore_observable_subscriptions(
+        self, subscriptions: list[ObservableSubscription]
+    ):
+        """
+        Replace the observable subscriptions with `subscriptions`, which this
+        component had before a render that was undone: the subscriptions that
+        render made are disposed, and those it disposed subscribe again.
+
+        Args:
+            subscriptions: The subscriptions to restore.
+        """
+        kept = {id(subscription) for subscription in subscriptions}
+        for subscription in self._state.observable_subscriptions:
+            if id(subscription) not in kept:
+                subscription.dispose()
+        self._state.observable_subscriptions[:] = subscriptions
+        for subscription in subscriptions:
+            subscription.renew()
+
     def _detach_observable_subscriptions(self):
         """
         Dispose and clear all observable subscriptions for this component.
@@ -326,7 +378,9 @@ class Component(BaseControl):
         Schedule effect hooks that should run after re-render.
 
         Effects with empty dependencies are ignored after mount; all others are
-        evaluated against previous dependencies and cleanup state.
+        evaluated against the dependencies of their last queued setup and cleanup
+        state. Dependencies equal to those become the ones the next render is
+        compared with, so a replaced collection is the one watched.
         """
 
         if not self._state.mounted:
@@ -344,6 +398,8 @@ class Component(BaseControl):
                     if hook.has_cleanup():
                         self._schedule_effect(hook, is_cleanup=True)
                     self._schedule_effect(hook, is_cleanup=False)
+                else:
+                    hook.prev_deps = hook.deps
 
     def _run_unmount_effects(self):
         """

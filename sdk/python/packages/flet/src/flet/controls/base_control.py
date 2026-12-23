@@ -44,6 +44,8 @@ else:
 
 
 if TYPE_CHECKING:
+    from flet.controls.object_patch import TrackingUndo
+
     from .keys import KeyValue
     from .page import Page
 
@@ -381,6 +383,12 @@ class BaseControl:
     A dictionary for storing internal control configuration.
     """
 
+    _reported_error: ClassVar[Optional[tuple[type, str]]] = None
+    """
+    Type and message of the validation error already raised for this control, while
+    it's still invalid.
+    """
+
     def __post_init__(self, ref: Optional[Ref[Any]]):
         """
         Finalize control bootstrap after dataclass initialization.
@@ -535,11 +543,12 @@ class BaseControl:
         if frozen is not None:
             del self._frozen
 
-        self.before_update()
-        validate(self, suppress_repeated_errors=True)
-
-        if frozen is not None:
-            self._frozen = frozen
+        try:
+            self.before_update()
+            validate(self)
+        finally:
+            if frozen is not None:
+                self._frozen = frozen
 
     def before_event(self, e: ControlEvent):
         """
@@ -609,6 +618,10 @@ class BaseControl:
 
         Call after changing control state or properties. The control must be
         attached to a page and not marked as frozen.
+
+        Raises:
+            ValueError: If a control fails validation. See
+                :meth:`flet.Page.update` for what is sent then.
         """
         self.__check_updatable()
         self.page.update(self)
@@ -752,6 +765,21 @@ class BaseControl:
                 await session.after_event(self)
             finally:
                 context._restore_auto_update(auto_update_token)
+
+    def _record_migration_undo(
+        self, other: "BaseControl", undo: "TrackingUndo"
+    ) -> None:
+        """
+        Record in `undo` how to reverse what `_migrate_state(other)` changes outside
+        this control, so a diff that fails can undo it.
+
+        Override along with `_migrate_state()` when it changes `other` or objects
+        they share.
+
+        Args:
+            other: The control whose state migrates to this one.
+            undo: The undo record of the diff.
+        """
 
     def _migrate_state(self, other: "BaseControl"):
         """

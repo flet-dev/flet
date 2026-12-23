@@ -120,6 +120,13 @@ def test_memo_recomputes_after_manual_notify():
     assert len(calls) == 2
 
 
+def _queue_effect(hook, is_cleanup=False):
+    """Records a queued setup's dependencies, as the session does when it queues
+    the setup."""
+    if not is_cleanup:
+        hook.prev_deps = hook.deps
+
+
 def test_effect_reruns_after_list_changes_in_place():
     store = Store()
     scheduled = []
@@ -128,11 +135,17 @@ def test_effect_reruns_after_list_changes_in_place():
         ft.use_effect(lambda: None, [store.items])
 
     component = Component(fn=body, args=(), kwargs={})
-    component._schedule_effect = (  # type: ignore[method-assign]
-        lambda hook, is_cleanup=False: scheduled.append(is_cleanup)
-    )
+
+    def schedule(hook, is_cleanup=False):
+        """Record the scheduled operation and queue it."""
+        scheduled.append(is_cleanup)
+        _queue_effect(hook, is_cleanup)
+
+    component._schedule_effect = schedule  # type: ignore[method-assign]
     render(component)
     component._state.mounted = True
+    component._run_mount_effects()
+    scheduled.clear()
 
     render(component)
     component._run_render_effects()
@@ -156,7 +169,13 @@ def render_hook(request):
             hook(lambda: runs.append(1), [dependency()])
 
         component = Component(fn=body, args=(), kwargs={})
-        component._schedule_effect = lambda hook, is_cleanup=False: hook.setup()
+
+        def run(hook, is_cleanup=False):
+            """Queue the effect and run its setup right away."""
+            _queue_effect(hook, is_cleanup)
+            hook.setup()
+
+        component._schedule_effect = run
 
         def render_and_count():
             render(component)
