@@ -94,6 +94,18 @@ void main() {
           expect(find.byType(Divider), findsNothing);
         });
 
+        testWidgets('treats negative spacing as zero', (tester) async {
+          await _pumpList(tester, props: {
+            'spacing': -1,
+            'divider_thickness': 3,
+            'build_controls_on_demand': onDemand,
+          });
+
+          expect(_top(tester, 1) - _top(tester, 0), 50);
+          expect(_top(tester, 2) - _top(tester, 1), 50);
+          expect(find.byType(Divider), findsNothing);
+        });
+
         testWidgets('puts spacing between items in reverse', (tester) async {
           await _pumpList(tester, props: {
             'spacing': 20,

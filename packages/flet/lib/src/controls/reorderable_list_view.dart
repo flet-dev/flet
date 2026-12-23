@@ -67,7 +67,7 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
     final desktop = platform == TargetPlatform.linux ||
         platform == TargetPlatform.windows ||
         platform == TargetPlatform.macOS;
-    final gap = index == _controls.length - 1 ? 0.0 : spacing;
+    final gap = spacing > 0 && index < _controls.length - 1 ? spacing : 0.0;
     final textDirection = Directionality.of(context);
     final before = reverse ? gap : 0.0;
     final after = reverse ? 0.0 : gap;
