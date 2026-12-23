@@ -54,6 +54,7 @@ __all__ = [
     "Value",
     "control",
     "skip_field",
+    "unsupported_field",
     "value",
 ]
 
@@ -98,6 +99,20 @@ def skip_field():
     participate in UI reconciliation/serialization.
     """
     return field(default=None, metadata={"skip": True})
+
+
+def unsupported_field():
+    """
+    Creates a dataclass field that takes an inherited field out of a class that
+    can't support it.
+
+    The constructor doesn't accept the field, its repr and `==` leave it out, and a
+    value set on the attribute is never sent to the client. CrocoDocs leaves the
+    field off the class's docs page.
+    """
+    return field(
+        default=None, init=False, repr=False, compare=False, metadata={"skip": True}
+    )
 
 
 T = TypeVar("T", bound="BaseControl")
