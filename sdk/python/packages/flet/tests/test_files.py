@@ -444,6 +444,32 @@ class TestSafeTarExtractall:
                 assert list(dest.iterdir()) == []
                 assert tf.getnames() == ["a.html", "b.html"]
 
+    def test_isolates_filter_changes_to_member_metadata(self, tmp_path):
+        """A filter can edit its copy of the headers without affecting a retry."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+
+        def skip_drafts(member, path):
+            """Removes the comment from its copy and skips drafts."""
+            return (
+                None if member.pax_headers.pop("comment", None) == "draft" else member
+            )
+
+        arc = tmp_path / "test.tar"
+        info, data = _file("index.html", b"draft")
+        info.pax_headers["comment"] = "draft"
+        _make_tar(arc, [(info, data)])
+        with tarfile.open(arc) as tf:
+            tf.extraction_filter = skip_drafts
+            for attempt in ("first", "retry"):
+                dest = tmp_path / attempt
+                dest.mkdir()
+                safe_tar_extractall(tf, dest)
+
+                assert list(dest.iterdir()) == []
+
+            assert tf.getmember("index.html").pax_headers["comment"] == "draft"
+
     def test_preserves_filter_output_on_failure(self, tmp_path):
         """Failed extraction removes archive entries and keeps caller files."""
         if not hasattr(tarfile, "data_filter"):
