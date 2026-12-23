@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
 import 'package:window_manager/window_manager.dart';
@@ -58,6 +59,7 @@ class WindowService extends FletService with WindowListener {
   bool _isClosing = false;
   bool _applyingDeferredPlacement = false;
   bool _listenersAttached = false;
+  AppLifecycleListener? _appExitListener;
 
   WindowService({required super.control});
 
@@ -68,6 +70,10 @@ class WindowService extends FletService with WindowListener {
       return;
     }
     debugPrint("WindowService(${control.id}).init");
+    if (isMacOSDesktop() && control.backend.controlId == null) {
+      _appExitListener =
+          AppLifecycleListener(onExitRequested: _onAppExitRequested);
+    }
     _initWindowState();
   }
 
@@ -499,6 +505,8 @@ class WindowService extends FletService with WindowListener {
 
   @override
   void dispose() {
+    _appExitListener?.dispose();
+    _appExitListener = null;
     if (_listenersAttached) {
       windowManager.removeListener(this);
       control.removeInvokeMethodListener(_invokeMethod);
@@ -506,6 +514,40 @@ class WindowService extends FletService with WindowListener {
       _listenersAttached = false;
     }
     super.dispose();
+  }
+
+  /// Answers a request to quit the application on macOS.
+  ///
+  /// Cmd+Q, the application menu's Quit item and the Dock's Quit end the app
+  /// through `NSApplication.terminate:`, which never asks the window whether
+  /// it may close, so window_manager's prevent-close check does not see them.
+  /// Flutter's app delegate turns the request into a cancelable
+  /// `System.requestAppExit` that arrives here. While `prevent_close` is set
+  /// and the window is not being destroyed, the quit is cancelled and reported
+  /// as a `close` window event, the same event the window's close button
+  /// sends, so the app can confirm and then call `destroy`.
+  ///
+  /// The quit goes ahead while no Python session can answer that event: the
+  /// client is still connecting or reconnecting, or it shows the app's startup
+  /// or crash error. `prevent_close` can still be set on the native window
+  /// then, and cancelling would leave an app nobody can quit.
+  ///
+  /// It is registered on macOS only, and only for the top-level app: on
+  /// Windows and Linux the engine's exit request comes from closing the window
+  /// itself, which window_manager already intercepts, and an embedded app
+  /// shares the host's native window, so its answer must not keep the host
+  /// from quitting. It is registered in [init] rather than once the window
+  /// state is loaded, so that [dispose] always removes it.
+  Future<AppExitResponse> _onAppExitRequested() async {
+    final backend = control.backend;
+    if ((_preventClose ?? false) &&
+        !_isClosing &&
+        !backend.isLoading &&
+        backend.error.isEmpty) {
+      onWindowEvent("close");
+      return AppExitResponse.cancel;
+    }
+    return AppExitResponse.exit;
   }
 
   @override
