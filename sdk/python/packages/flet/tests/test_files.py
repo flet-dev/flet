@@ -348,6 +348,11 @@ class TestSafeTarExtractall:
                 [_symlink("s", "."), _hardlink("s/../hard", "benign.txt")],
                 id="hardlink-name-traversal",
             ),
+            pytest.param([_symlink("link", "./a:b")], id="normalized-target-drive"),
+            pytest.param(
+                [_dir("dir"), _symlink("link", "dir/../C:notes")],
+                id="normalized-target-drive-after-parent",
+            ),
             pytest.param([_special("pipe", tarfile.FIFOTYPE)], id="fifo"),
             pytest.param([_special("dev", tarfile.CHRTYPE)], id="char-device"),
         ],
@@ -430,16 +435,6 @@ class TestSafeTarExtractall:
                 tmp_path,
                 [_file("a.html", b"ok"), _file("b.html", b"ok")],
                 extraction_filter=rename,
-            )
-
-        assert list((tmp_path / "out").iterdir()) == []
-
-    def test_rejects_symlink_whose_normalized_target_has_a_drive(self, tmp_path):
-        """A symlink target that `normpath()` turns into a drive-prefixed path
-        fails the archive before anything is written."""
-        with pytest.raises(RuntimeError, match="Path Traversal"):
-            self._extract(
-                tmp_path, [_file("benign.txt", b"ok"), _symlink("link", "./a:b")]
             )
 
         assert list((tmp_path / "out").iterdir()) == []
