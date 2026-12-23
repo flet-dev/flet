@@ -5,6 +5,7 @@ import sys
 import tarfile
 import tempfile
 import zipfile
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -189,8 +190,8 @@ def data_filter(request, monkeypatch):
     if not request.param:
         monkeypatch.setattr(
             files,
-            "_tar_filter_kwargs",
-            lambda: {"filter": "fully_trusted"} if supported else {},
+            "_tar_data_filter",
+            lambda: tarfile.fully_trusted_filter if supported else None,
         )
     return request.param
 
@@ -200,13 +201,16 @@ def data_filter(request, monkeypatch):
 class TestSafeTarExtractall:
     """Tests for :func:`flet.utils.safe_tar_extractall`."""
 
-    def _extract(self, tmp_path, entries, members=None):
-        """Archives `entries` and extracts them into `tmp_path / "out"`."""
+    def _extract(self, tmp_path, entries, members=None, extraction_filter=None):
+        """Archives `entries` and extracts them into `tmp_path / "out"`, with
+        `extraction_filter` as the archive's `TarFile.extraction_filter`."""
         arc = tmp_path / "test.tar"
         dest = tmp_path / "out"
         dest.mkdir(exist_ok=True)
         _make_tar(arc, entries)
         with tarfile.open(arc) as tf:
+            if extraction_filter is not None:
+                tf.extraction_filter = extraction_filter
             chosen = members(tf) if members else None
             safe_tar_extractall(tf, dest, chosen)
         return dest
@@ -326,6 +330,16 @@ class TestSafeTarExtractall:
                 ],
                 id="parent-after-forward-reference-symlinks",
             ),
+            pytest.param(
+                [
+                    _file("versions/README", b"versions"),
+                    _file("README", b"root"),
+                    _dir("versions/v1"),
+                    _symlink("current", "versions/v1"),
+                    _symlink("release-notes", "current/../README"),
+                ],
+                id="inside-target-changed-by-normpath",
+            ),
             pytest.param([_hardlink("hard", "../escaped.txt")], id="hardlink-escape"),
             pytest.param(
                 [_symlink("s", "a"), _hardlink("hard", "s")], id="hardlink-to-symlink"
@@ -333,6 +347,11 @@ class TestSafeTarExtractall:
             pytest.param(
                 [_symlink("s", "."), _hardlink("s/../hard", "benign.txt")],
                 id="hardlink-name-traversal",
+            ),
+            pytest.param([_symlink("link", "./a:b")], id="normalized-target-drive"),
+            pytest.param(
+                [_dir("dir"), _symlink("link", "dir/../C:notes")],
+                id="normalized-target-drive-after-parent",
             ),
             pytest.param([_special("pipe", tarfile.FIFOTYPE)], id="fifo"),
             pytest.param([_special("dev", tarfile.CHRTYPE)], id="char-device"),
@@ -345,6 +364,157 @@ class TestSafeTarExtractall:
 
         assert list((tmp_path / "out").iterdir()) == []
         assert not (tmp_path / "escaped.txt").exists()
+
+    def test_keeps_the_members_extraction_filter_drops_out(self, tmp_path):
+        """Members the archive's `extraction_filter` drops aren't extracted."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+        seen = []
+
+        def html_only(member, path):
+            """Keeps directories and HTML files."""
+            seen.append(member.name)
+            return member if member.isdir() or member.name.endswith(".html") else None
+
+        dest = self._extract(
+            tmp_path,
+            [_dir("site"), _file("site/index.html", b"ok"), _file("site/notes.txt")],
+            extraction_filter=html_only,
+        )
+
+        assert seen[:3] == ["site", "site/index.html", "site/notes.txt"]
+        assert (dest / "site/index.html").read_bytes() == b"ok"
+        assert not (dest / "site/notes.txt").exists()
+
+    def test_rejects_extraction_filter_that_renames_without_writing(self, tmp_path):
+        """An `extraction_filter` that renames a member fails before writing."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+
+        def rename(member, path):
+            """Moves every member out of the destination."""
+            return member.replace(name=f"../{member.name}")
+
+        with pytest.raises(RuntimeError, match="extraction_filter"):
+            self._extract(tmp_path, [_file("benign.txt")], extraction_filter=rename)
+
+        assert list((tmp_path / "out").iterdir()) == []
+        assert not (tmp_path / "benign.txt").exists()
+
+    def test_runs_extraction_filter_after_the_members_before(self, tmp_path):
+        """`extraction_filter` sees the members extracted before the one it gets."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+
+        def keep_first(member, path):
+            """Drops a member whose file was already extracted."""
+            return None if (Path(path) / member.name).exists() else member
+
+        dest = self._extract(
+            tmp_path,
+            [_file("index.html", b"first"), _file("index.html", b"second")],
+            extraction_filter=keep_first,
+        )
+
+        assert (dest / "index.html").read_bytes() == b"first"
+
+    def test_rejects_extraction_filter_that_renames_in_place(self, tmp_path):
+        """A member renamed in place by `extraction_filter` fails, the members
+        extracted before it are removed, and the archive keeps the member's name,
+        so extracting from it again fails too."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+
+        def rename(member, path):
+            """Renames `b.html` without copying its member."""
+            if member.name == "b.html":
+                member.name = "renamed.html"
+            return member
+
+        arc = tmp_path / "test.tar"
+        _make_tar(arc, [_file("a.html", b"ok"), _file("b.html", b"ok")])
+        with tarfile.open(arc) as tf:
+            tf.extraction_filter = rename
+            for attempt in ("first", "retry"):
+                dest = tmp_path / attempt
+                dest.mkdir()
+                with pytest.raises(RuntimeError, match="extraction_filter"):
+                    safe_tar_extractall(tf, dest)
+
+                assert list(dest.iterdir()) == []
+                assert tf.getnames() == ["a.html", "b.html"]
+
+    def test_preserves_pax_headers_across_extractions(self, tmp_path):
+        """A filter that consumes a PAX header skips the same file on retry."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+
+        def skip_internal(member, path):
+            """Skips files marked as internal in the archive."""
+            if member.pax_headers.pop("comment", None) == "internal":
+                return None
+            return member
+
+        arc = tmp_path / "test.tar"
+        info, data = _file("notes.txt")
+        info.pax_headers["comment"] = "internal"
+        _make_tar(arc, [(info, data), _file("index.html")])
+        with tarfile.open(arc) as tf:
+            tf.extraction_filter = skip_internal
+            for attempt in ("first", "retry"):
+                dest = tmp_path / attempt
+                safe_tar_extractall(tf, dest)
+                assert (dest / "index.html").is_file()
+                assert not (dest / "notes.txt").exists()
+
+    def test_preserves_filter_output_on_failure(self, tmp_path):
+        """Failed extraction removes archive entries and keeps caller files."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+
+        def stop(member, path):
+            """Records why the filter halted after the first file."""
+            if member.name == "stop.html":
+                (Path(path) / "site/audit.log").write_text("stopped")
+                raise ValueError("stopped")
+            return member
+
+        with pytest.raises(ValueError, match="stopped"):
+            self._extract(
+                tmp_path,
+                [_file("site/index.html"), _file("stop.html")],
+                extraction_filter=stop,
+            )
+
+        assert [p.name for p in (tmp_path / "out/site").iterdir()] == ["audit.log"]
+        assert (tmp_path / "out/site/audit.log").read_text() == "stopped"
+
+    def test_preflight_failure_preserves_caller_file(self, tmp_path):
+        """Validation leaves alone files created during member selection."""
+        dest = tmp_path / "out"
+
+        def chosen_members(tar):
+            """Records that member selection ran."""
+            (dest / "audit.log").write_text("selected")
+            yield from tar.getmembers()
+
+        with pytest.raises(RuntimeError):
+            self._extract(tmp_path, [_symlink("link", "./a:b")], members=chosen_members)
+
+        assert [p.name for p in dest.iterdir()] == ["audit.log"]
+
+    def test_accepts_explicit_data_filter(self, tmp_path):
+        """Selecting the built-in data filter accepts normal internal links."""
+        if not hasattr(tarfile, "data_filter"):
+            pytest.skip("this Python has no tar extraction filters")
+
+        dest = self._extract(
+            tmp_path,
+            [_file("index.html", b"ok"), _symlink("index", "./index.html")],
+            extraction_filter=tarfile.data_filter,
+        )
+
+        assert (dest / "index").read_bytes() == b"ok"
 
     def test_checks_only_the_given_members(self, tmp_path):
         """Only the members passed in are checked and extracted."""

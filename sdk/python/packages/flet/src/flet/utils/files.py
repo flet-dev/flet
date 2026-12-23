@@ -1,6 +1,8 @@
 import collections
+import contextlib
 import ntpath
 import os
+import posixpath
 import shutil
 import stat
 import sys
@@ -181,6 +183,143 @@ def _check_zip_members(infos, *, windows_names):
             )
 
 
+class _TarMemberChecker:
+    """
+    Checks that extracting tar members in order writes only inside the root.
+
+    Each member is checked against the members added before it, as
+    :meth:`add` receives them. A symlink must resolve to the same target
+    whether or not `..` components are first removed from its text with
+    `normpath()`, as the `"data"` extraction filter does: removing `x/..` skips
+    a symlink at `x` that the OS would follow. :meth:`finish` checks every
+    symlink again once all of them are known.
+    """
+
+    def __init__(self, *, fold_case):
+        """
+        Starts a check of an extraction.
+
+        Args:
+            fold_case: Whether to compare names case-insensitively, as a
+                case-insensitive file system would.
+        """
+        self._fold_case = fold_case
+        self._symlinks = {}
+        """Resolved symlink location to target components, for the symlinks
+        added so far."""
+        self._symlink_entries = []
+        """`(member, parent, target)` of each symlink added, for :meth:`finish`."""
+        self._regular_files = set()
+        """Resolved locations of the regular files added so far."""
+
+    def _split(self, name, **kwargs):
+        """Splits `name` with :func:`_split_archive_path`, folding case if asked."""
+        return _split_archive_path(
+            name.casefold() if self._fold_case else name, **kwargs
+        )
+
+    @staticmethod
+    def _unsafe(member):
+        """Returns the error to raise for `member`."""
+        return RuntimeError(f"Attempted Path Traversal in Tar File: {member.name!r}")
+
+    def add(self, member):
+        """
+        Checks `member`, extracted after the members added before it.
+
+        Adding a directory or a regular file again changes nothing, as when
+        `tarfile` filters directories again to set their attributes.
+
+        Args:
+            member: `tarfile.TarInfo` object.
+
+        Raises:
+            RuntimeError: If the member or its link target escapes the root,
+                a hardlink doesn't refer to a regular file added before it, or
+                the member has an unsupported type.
+        """
+        if not (member.isreg() or member.isdir() or member.issym() or member.islnk()):
+            raise RuntimeError(f"Unsupported tar member type: {member.name!r}")
+
+        parts = self._split(member.name)
+        if parts is None or (not parts and not member.isdir()):
+            raise self._unsafe(member)
+
+        # A file is written through a symlink at its own path, and a hardlink
+        # that can't be created is extracted as such a file.
+        resolved = _resolve_archive_path(parts, self._symlinks)
+        if resolved is None:
+            raise self._unsafe(member)
+        if member.isreg():
+            self._regular_files.add(resolved)
+            return
+        if member.isdir():
+            return
+
+        parent = _resolve_archive_path(parts[:-1], self._symlinks)
+        if parent is None:
+            raise self._unsafe(member)
+        location = (*parent, parts[-1])
+
+        if member.issym():
+            target = self._split(member.linkname, allow_parent=True)
+            target_resolved = (
+                None
+                if target is None
+                else _resolve_archive_path((*parent, *target), self._symlinks)
+            )
+            if target_resolved is None:
+                raise self._unsafe(member)
+            self._symlinks[location] = target
+            self._regular_files.discard(location)
+            self._symlink_entries.append((member, parent, target))
+        else:
+            # A hardlink target is relative to the root and must refer to a
+            # previously validated regular file in the selected member set.
+            target = self._split(member.linkname)
+            if not target:
+                raise self._unsafe(member)
+            target_raw = _resolve_archive_path(
+                target, self._symlinks, follow_last=False
+            )
+            target_resolved = _resolve_archive_path(target, self._symlinks)
+            if (
+                target_raw is None
+                or target_resolved is None
+                or target_raw in self._symlinks
+                or target_resolved not in self._regular_files
+            ):
+                raise self._unsafe(member)
+            self._regular_files.add(resolved)
+
+    def finish(self):
+        """
+        Checks every symlink added again, now that all of them are known.
+
+        Raises:
+            RuntimeError: If a symlink escapes the root through a symlink added
+                after it, or its target changes once `..` components are
+                removed from its text.
+        """
+        for member, parent, target in self._symlink_entries:
+            target_resolved = _resolve_archive_path((*parent, *target), self._symlinks)
+            if target_resolved is None:
+                raise self._unsafe(member)
+            normalized = self._split(
+                posixpath.normpath(member.linkname), allow_parent=True
+            )
+            if normalized is None:
+                raise self._unsafe(member)
+            if (
+                _resolve_archive_path((*parent, *normalized), self._symlinks)
+                != target_resolved
+            ):
+                raise RuntimeError(
+                    f"Tar symlink target goes through a symlink before '..': "
+                    f"{member.name!r}"
+                )
+
+
 def _check_tar_members(members, *, fold_case):
     """
     Checks that extracting `members` in order writes only inside the root.
@@ -191,91 +330,149 @@ def _check_tar_members(members, *, fold_case):
             case-insensitive file system would.
 
     Raises:
-        RuntimeError: If a member or link target escapes the root or a member
-            has an unsupported type.
+        RuntimeError: If a member or link target escapes the root, a symlink's
+            target changes once `..` components are removed from its text, or
+            a member has an unsupported type.
     """
-
-    def split(name, **kwargs):
-        """Splits `name` with :func:`_split_archive_path`, folding case if asked."""
-        return _split_archive_path(name.casefold() if fold_case else name, **kwargs)
-
-    def unsafe(member):
-        """Returns the error to raise for `member`."""
-        return RuntimeError(f"Attempted Path Traversal in Tar File: {member.name!r}")
-
-    symlinks = {}
-    symlink_entries = []
-    regular_files = set()
+    checker = _TarMemberChecker(fold_case=fold_case)
     for member in members:
-        if not (member.isreg() or member.isdir() or member.issym() or member.islnk()):
-            raise RuntimeError(f"Unsupported tar member type: {member.name!r}")
-
-        parts = split(member.name)
-        if parts is None or (not parts and not member.isdir()):
-            raise unsafe(member)
-
-        # A file is written through a symlink at its own path, and a hardlink
-        # that can't be created is extracted as such a file.
-        resolved = _resolve_archive_path(parts, symlinks)
-        if resolved is None:
-            raise unsafe(member)
-        if member.isreg():
-            regular_files.add(resolved)
-            continue
-        if member.isdir():
-            continue
-
-        parent = _resolve_archive_path(parts[:-1], symlinks)
-        if parent is None:
-            raise unsafe(member)
-        location = (*parent, parts[-1])
-
-        if member.issym():
-            target = split(member.linkname, allow_parent=True)
-            target_resolved = (
-                None
-                if target is None
-                else _resolve_archive_path((*parent, *target), symlinks)
-            )
-            if target_resolved is None:
-                raise unsafe(member)
-            symlinks[location] = target
-            regular_files.discard(location)
-            symlink_entries.append((member, parent, target))
-        else:
-            # A hardlink target is relative to the root and must refer to a
-            # previously validated regular file in the selected member set.
-            target = split(member.linkname)
-            if not target:
-                raise unsafe(member)
-            target_raw = _resolve_archive_path(target, symlinks, follow_last=False)
-            target_resolved = _resolve_archive_path(target, symlinks)
-            if (
-                target_raw is None
-                or target_resolved is None
-                or target_raw in symlinks
-                or target_resolved not in regular_files
-            ):
-                raise unsafe(member)
-            regular_files.add(resolved)
-
-    # Recheck every symlink once the full symlink graph is known so forward
-    # references and multi-link cycles are rejected before extraction.
-    for member, parent, target in symlink_entries:
-        target_resolved = _resolve_archive_path((*parent, *target), symlinks)
-        if target_resolved is None:
-            raise unsafe(member)
+        checker.add(member)
+    checker.finish()
 
 
-def _tar_filter_kwargs():
+def _tar_data_filter():
     """
-    Returns the `TarFile.extractall()` arguments that select the `"data"` filter.
+    Returns the extraction filter that every extracted member goes through.
 
     Returns:
-        `{"filter": "data"}` where Python supports extraction filters, otherwise
-            an empty dict.
+        `tarfile.data_filter` where Python supports extraction filters,
+            otherwise `None`.
     """
-    return {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
+    return getattr(tarfile, "data_filter", None)
+
+
+def _checked_extraction_filter(extraction_filter, data_filter):
+    """
+    Wraps the archive's own extraction filter in the checks of each member.
+
+    `tarfile` calls the returned filter right before it extracts each member,
+    as it calls `extraction_filter`, so `extraction_filter` sees the members
+    extracted before. A member that `extraction_filter` keeps is checked
+    against the members kept before it, then goes through `data_filter`.
+
+    Args:
+        extraction_filter: The archive's `TarFile.extraction_filter`.
+        data_filter: The filter every kept member goes through, or `None`.
+
+    Returns:
+        The filter to extract with, and the checkers to finish once the
+            extraction is done, one comparing names case-sensitively and one
+            case-insensitively.
+    """
+    checkers = [_TarMemberChecker(fold_case=fold_case) for fold_case in (False, True)]
+
+    def checked_filter(member, path):
+        """
+        Runs `extraction_filter` on a copy of `member`, then the member checks
+        and `data_filter`.
+
+        A deep copy keeps in-place changes, including edits to `pax_headers`,
+        out of the archive's cached members across repeated extractions.
+        """
+        original = (member.name, member.linkname, member.type)
+        filtered = extraction_filter(member.replace(deep=True), path)
+        if filtered is None:
+            return None
+        if (filtered.name, filtered.linkname, filtered.type) != original:
+            raise RuntimeError(
+                "TarFile.extraction_filter changed the name, link target or type "
+                f"of tar member {original[0]!r}"
+            )
+        for checker in checkers:
+            checker.add(filtered)
+        return filtered if data_filter is None else data_filter(filtered, path)
+
+    return checked_filter, checkers
+
+
+class _TarExtractionOutputs:
+    """Tracks new archive entries and their implicit parent directories."""
+
+    def __init__(self, path):
+        """Starts tracking within the resolved extraction directory."""
+        self._root = os.path.realpath(os.fsdecode(path))
+        """The resolved extraction directory."""
+        self._pending = None
+        """Missing paths to check after extracting the current member."""
+        self._created = {}
+        """Paths created by extraction and their last observed stat results."""
+
+    def members(self, members, path, *, unfiltered):
+        """Yields members and records output before processing the next member."""
+        for member in members:
+            self._pending = []
+            if unfiltered:
+                self.before_write(member, path)
+            yield member
+            self._record_created()
+
+    def before_write(self, member, path):
+        """Records paths affected by the accepted member before tarfile writes."""
+        if self._pending != []:
+            return
+        self._pending = None
+        target = os.path.join(os.fsdecode(path), member.name.rstrip("/"))
+        if member.issym():
+            parent, name = os.path.split(target)
+            target = os.path.join(os.path.realpath(parent), name)
+        else:
+            target = os.path.realpath(target)
+        # The filter can be invoked again for link fallbacks and directory
+        # metadata. The first accepted member determines the output path.
+        pending = []
+        while target == self._root or is_within_directory(
+            self._root, os.path.dirname(target)
+        ):
+            try:
+                current = os.lstat(target)
+            except FileNotFoundError:
+                pending.append(target)
+            except OSError:
+                break
+            else:
+                created = self._created.get(target)
+                if created is not None and os.path.samestat(created, current):
+                    pending.append(target)
+                break
+            if target == self._root:
+                break
+            target = os.path.dirname(target)
+        self._pending = pending or None
+
+    def _record_created(self):
+        """Records the filesystem entries created while extracting one member."""
+        for target in reversed(self._pending or ()):
+            with contextlib.suppress(OSError):
+                self._created[target] = os.lstat(target)
+        self._pending = None
+
+    def rollback(self):
+        """Removes tracked entries and leaves other files and directories alone."""
+        self._record_created()
+        for target, created in reversed(self._created.items()):
+            try:
+                parent = os.path.dirname(target)
+                if os.path.realpath(parent) != parent:
+                    continue
+                current = os.lstat(target)
+                if not os.path.samestat(created, current):
+                    continue
+                if stat.S_ISDIR(current.st_mode):
+                    os.rmdir(target)
+                else:
+                    os.unlink(target)
+            except OSError:
+                pass
 
 
 def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
@@ -289,10 +486,18 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
     completed link graph, both case-sensitively and case-insensitively: no
     member, symlink target or hardlink target may lead outside `path`, and
     every hardlink must resolve to a previously validated regular file in the
-    selected members. Nothing is written if a check fails.
+    selected members. If extraction fails, newly extracted entries are removed
+    where possible. Files created by the caller or its filter are left in place.
 
     Where Python supports extraction filters, the `"data"` filter also runs
-    while extracting.
+    while extracting. If `tar.extraction_filter` is set, it runs right before
+    each member is extracted, as `tarfile` runs it, so it sees the members
+    extracted before: the members it drops aren't extracted, and each one it
+    keeps is checked against the ones kept before it, before it's written. It
+    must not change a member's name, link target or type. It gets a copy of
+    each member, so a change it makes in place doesn't reach `tar`'s members.
+    Selecting :func:`tarfile.data_filter` explicitly is equivalent to the
+    default.
 
     Args:
         tar: Open `tarfile.TarFile` object.
@@ -302,21 +507,53 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
 
     Raises:
         FileExistsError: If `path` is a directory that isn't empty.
-        RuntimeError: If a member could write outside `path` or has an
-            unsupported type.
+        RuntimeError: If a member could write outside `path`, a symlink
+            depends on a symlink before a `..` in its target, a member has an
+            unsupported type, or `tar.extraction_filter` changes a member's
+            name, link target or type.
         tarfile.TarError: If the archive can't be read.
     """
     _require_empty_destination(path)
     members = list(members) if members is not None else tar.getmembers()
-    for fold_case in (False, True):
-        _check_tar_members(members, fold_case=fold_case)
+    data_filter = _tar_data_filter()
+    extraction_filter = getattr(tar, "extraction_filter", None)
+    if extraction_filter is not None and extraction_filter is getattr(
+        tarfile, "data_filter", None
+    ):
+        data_filter = extraction_filter
+        extraction_filter = None
 
-    try:
-        tar.extractall(
-            path, members, numeric_owner=numeric_owner, **_tar_filter_kwargs()
+    checkers = []
+    if extraction_filter is None:
+        for fold_case in (False, True):
+            _check_tar_members(members, fold_case=fold_case)
+        member_filter = data_filter
+    else:
+        member_filter, checkers = _checked_extraction_filter(
+            extraction_filter, data_filter
         )
+
+    outputs = _TarExtractionOutputs(path)
+
+    def track_filtered_member(member, destination):
+        """Tracks the actual output path for members that pass filtering."""
+        filtered = member_filter(member, destination)
+        if filtered is not None:
+            outputs.before_write(filtered, destination)
+        return filtered
+
+    kwargs = {} if member_filter is None else {"filter": track_filtered_member}
+    tracked_members = outputs.members(members, path, unfiltered=member_filter is None)
+    try:
+        tar.extractall(path, tracked_members, numeric_owner=numeric_owner, **kwargs)
+        for checker in checkers:
+            checker.finish()
     except getattr(tarfile, "FilterError", ()) as e:
+        outputs.rollback()
         raise RuntimeError(f"Attempted Path Traversal in Tar File: {e}") from e
+    except BaseException:
+        outputs.rollback()
+        raise
 
 
 def safe_zip_extractall(zf, path="."):
