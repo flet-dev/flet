@@ -385,4 +385,6 @@ Thanks to everyone who contributed code, reported a bug, shared a small app that
 
 What would you put in the dashboard at the top of this post? We'd love to see what you build with Flet 1.2. Share it in [GitHub Discussions](https://github.com/flet-dev/flet/discussions) or on [Discord](https://discord.gg/dzWXP8SHG8).
 
+It's Christmas Eve, and we’ve tucked Flet 1.2 under the tree. 🎄 From all of us on the Flet team, Merry Christmas and happy holidays! We hope you get some time to put the laptop away and enjoy the company of the people you love.
+
 Happy Flet-ing!
