@@ -21,7 +21,7 @@ def main(page: ft.Page):
         page.update()
 
     def handle_style_change(e: ft.Event[ft.SegmentedButton]):
-        apply_style(e.control.selected[0])
+        apply_style(next(iter(e.control.selected)))
 
     def handle_theme_toggle(e: ft.Event[ft.Button]):
         if page.theme_mode == ft.ThemeMode.LIGHT:
@@ -45,7 +45,7 @@ def main(page: ft.Page):
                 spacing=16,
                 controls=[
                     ft.SegmentedButton(
-                        selected=["default"],
+                        selected={"default"},
                         on_change=handle_style_change,
                         segments=[
                             ft.Segment(value="default", label=ft.Text("Default")),

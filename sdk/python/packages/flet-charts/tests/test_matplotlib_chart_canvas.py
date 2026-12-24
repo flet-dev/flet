@@ -3,7 +3,7 @@
 ``_send_and_wait`` awaits Dart's ``[0xFF]`` frame-applied ack. A frame in
 flight when the platform view is disposed (e.g. the chart's tab is switched
 away) loses its ack silently — ``DataChannel.send`` on a disposed channel is
-a no-op — and an unbounded await would park ``MatplotlibChart._receive_loop``
+a no-op — and an unbounded await would park ``_MatplotlibChartEngine._receive_loop``
 (the sole frame consumer) for the rest of the session, with no exception to
 observe. Recovery is two-layered:
 
@@ -21,7 +21,7 @@ import asyncio
 import types
 
 from flet_charts import matplotlib_chart_canvas
-from flet_charts.matplotlib_chart import MatplotlibChart
+from flet_charts.matplotlib_chart import _MatplotlibChartEngine
 from flet_charts.matplotlib_chart_canvas import MatplotlibChartCanvas
 
 
@@ -69,17 +69,21 @@ def _make_chart_standin():
     chart._receive_queue = asyncio.Queue()
     chart._waiting = False
     chart.img_count = 0
-    chart._MatplotlibChart__image_mode = "full"
-    chart._handle_message = types.MethodType(MatplotlibChart._handle_message, chart)
+    chart._image_mode = "full"
+    chart._generation = 0
+    chart._disposed = False
+    chart._handle_message = types.MethodType(
+        _MatplotlibChartEngine._handle_message, chart
+    )
     return chart, canvas
 
 
 def _feed_frame(chart):
-    chart._receive_queue.put_nowait((True, ("raw", b"frame")))
+    chart._receive_queue.put_nowait((0, True, ("raw", b"frame")))
 
 
 def _start_loop(chart):
-    return asyncio.create_task(MatplotlibChart._receive_loop(chart))
+    return asyncio.create_task(_MatplotlibChartEngine._receive_loop(chart))
 
 
 def test_healthy_channel_drains_frames():

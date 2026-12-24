@@ -689,3 +689,47 @@ def test_use_dialog_rejects_non_dialog_control():
     component = Component(fn=body, args=(), kwargs={})
     with pytest.raises(TypeError, match="got Container"):
         render_component(component, page)
+
+
+@pytest.mark.asyncio
+async def test_use_dialog_dismiss_after_rerender_reports_closed():
+    """A dialog re-rendered while open is closed in `on_dismiss` by the client."""
+    seen_open: list[bool] = []
+    set_title = None
+
+    @ft.component
+    def App():
+        nonlocal set_title
+        title, set_title = ft.use_state("first")
+        ft.use_dialog(
+            ft.AlertDialog(
+                title=ft.Text(title),
+                on_dismiss=lambda e: seen_open.append(e.control.open),
+            )
+        )
+        return ft.Text("page")
+
+    conn = _RecordingConnection()
+    conn.pubsubhub = PubSubHub()
+    session = Session(conn)
+    token = _context_page.set(session.page)
+    session.start_updates_scheduler()
+    try:
+        session.page.render(App)
+        session.get_page_patch()
+        await flush_async()
+
+        set_title("second")
+        await asyncio.sleep(0.05)
+        dialog = session.page._dialogs.controls[-1]
+        assert dialog.title.value == "second"
+
+        session.apply_patch(dialog._i, {"open": False})
+        await session.dispatch_event(dialog._i, "dismiss", None)
+        await flush_async()
+
+        assert seen_open == [False]
+    finally:
+        session.close()
+        await flush_async()
+        _context_page.reset(token)

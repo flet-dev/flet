@@ -129,6 +129,10 @@ Current mappings:
 
 Controls which class members are hidden from API output (e.g. `init`, `before_update`).
 
+Members whose names start with `_` are hidden too, and so is a field assigned
+`unsupported_field()`: that is how a class takes out an inherited field it can't
+support.
+
 ## `sidebars.yml` Format
 
 [website/sidebars.yml](../../website/sidebars.yml) is the hand-authored sidebar source.

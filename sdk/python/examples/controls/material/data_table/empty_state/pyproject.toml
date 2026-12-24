@@ -1,0 +1,27 @@
+[project]
+name = "data-table-empty-state"
+version = "1.0.0"
+description = "Shows a placeholder under the header of a scrolling DataTable that has no rows."
+requires-python = ">=3.10"
+keywords = ["data table", "empty state", "placeholder"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Layout/DataTable"]
+
+[tool.flet.metadata]
+title = "Empty state"
+docs_intro = "`empty` shows a placeholder under the header when the table has no rows."
+controls = ["SafeArea", "DataTable", "DataColumn", "Text"]
+layout_pattern = "table-view"
+complexity = "basic"
+features = ["empty table state", "scrolling mode"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"

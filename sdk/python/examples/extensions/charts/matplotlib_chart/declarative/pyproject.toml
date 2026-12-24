@@ -1,0 +1,27 @@
+[project]
+name = "charts-matplotlib-chart-declarative"
+version = "1.0.0"
+description = "Matplotlib figure in a declarative app, redrawn as a slider and a switch change its data."
+requires-python = ">=3.10"
+keywords = ["charts", "matplotlib-chart", "flet"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet", "flet-charts", "matplotlib", "numpy"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Charts/MatplotlibChart", "Declarative"]
+
+[tool.flet.metadata]
+title = "Declarative"
+docs_intro = "The figure is created once with [`use_memo`](https://flet.dev/docs/types/usememo) and changed on each render."
+controls = ["SafeArea", "Slider", "Switch", "MatplotlibChartWithToolbar"]
+layout_pattern = "single-chart"
+complexity = "basic"
+features = ["chart visualization", "interactive toolbar", "save to file"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"

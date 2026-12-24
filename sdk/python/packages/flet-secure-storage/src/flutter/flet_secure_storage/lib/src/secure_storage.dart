@@ -32,14 +32,16 @@ class SecureStorageService extends FletService {
   @override
   void init() {
     super.init();
-    debugPrint("SecureStorageService(${control.id}).init: ${control.properties}");
+    debugLog(() =>
+        "SecureStorageService(${control.id}).init: ${logValue(control.properties)}");
     control.addInvokeMethodListener(_invokeMethod);
     _updateListeners();
   }
 
   @override
   void update() {
-    debugPrint("SecureStorageService(${control.id}).update: ${control.properties}");
+    debugLog(() =>
+        "SecureStorageService(${control.id}).update: ${logValue(control.properties)}");
     _updateListeners();
   }
 

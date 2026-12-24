@@ -35,7 +35,7 @@ web (Pyodide) is unchanged.
 
 For the maintained feature documentation, including examples, wildcard behavior, and the current
 list of known affected packages, see
-[Android packaging: extract packages](../../../publish/android.md#extract-packages).
+[Android packaging: extract packages](../../../publish/android/index.md#extract-packages).
 
 ## Symptoms
 
@@ -84,6 +84,6 @@ so `__file__`-relative reads work again.
 
 ## References
 
-- [Android packaging: extract packages](../../../publish/android.md#extract-packages)
+- [Android packaging: extract packages](../../../publish/android/index.md#extract-packages)
 - [`flet build` CLI reference](../../../cli/flet-build.md)
 - Release notes: [Flet 0.86.0](../../release-notes.md)

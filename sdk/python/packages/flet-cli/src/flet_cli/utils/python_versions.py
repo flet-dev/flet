@@ -18,17 +18,18 @@ import shutil
 import urllib.request
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 from typing import Callable, Optional
 
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
-from flet_cli.utils.template_cache import get_cache_root
+from flet_cli.utils.template_cache import ensure_cache_root, get_cache_root
 
 # python-build release this flet pins. Keep in sync with serious_python's
 # `pythonReleaseDate` (lib/src/python_versions.dart) — both should track the
 # same python-build release.
-PYTHON_BUILD_RELEASE_DATE = "20261027"
+PYTHON_BUILD_RELEASE_DATE = "20261221"
 
 RELEASE_DATE_ENV = "FLET_PYTHON_BUILD_RELEASE_DATE"
 MANIFEST_PATH_ENV = "FLET_PYTHON_BUILD_MANIFEST"
@@ -53,8 +54,39 @@ class PythonRelease:
     prerelease: bool
 
 
-def _resolve_release_date() -> str:
+def get_python_build_release_date() -> str:
+    """Return the python-build release date that this flet-cli builds with.
+
+    It is :data:`PYTHON_BUILD_RELEASE_DATE` unless `FLET_PYTHON_BUILD_RELEASE_DATE`
+    overrides it. The date is also the tag of that release in the python-build
+    repository.
+    """
     return os.environ.get(RELEASE_DATE_ENV) or PYTHON_BUILD_RELEASE_DATE
+
+
+def _manifest_cache_path(cache_root: Path, date: str) -> Path:
+    return cache_root / "python-build" / f"manifest-{date}.json"
+
+
+def get_cached_manifest() -> Optional[dict]:
+    """
+    Return the python-build manifest this Flet uses, without downloading it.
+
+    Returns:
+        The manifest from `FLET_PYTHON_BUILD_MANIFEST` or the cache, or `None`
+            when neither has it.
+    """
+    local = os.environ.get(MANIFEST_PATH_ENV)
+    path = (
+        Path(local)
+        if local
+        else _manifest_cache_path(get_cache_root(), get_python_build_release_date())
+    )
+    try:
+        with path.open(encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
 
 
 def _load_manifest() -> dict:
@@ -71,9 +103,9 @@ def _load_manifest() -> dict:
         with open(local, encoding="utf-8") as f:
             return json.load(f)
 
-    date = _resolve_release_date()
+    date = get_python_build_release_date()
     url = _MANIFEST_URL.format(date=date)
-    cache_path = get_cache_root() / "python-build" / f"manifest-{date}.json"
+    cache_path = _manifest_cache_path(ensure_cache_root(), date)
 
     if not (cache_path.exists() and cache_path.stat().st_size > 0):
         cache_path.parent.mkdir(parents=True, exist_ok=True)

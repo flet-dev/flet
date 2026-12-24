@@ -11,8 +11,10 @@ import {ClassMembers, ClassSummary, CodeExample, Image} from '@site/src/componen
 
 ## Examples
 
-<CodeExample path={frontMatter.examples + '/banner_ad_and_interstitial_ad/main.py'} language="python" />
+<CodeExample path={frontMatter.examples + '/banner_ad/main.py'} language="python" />
 
-<Image src={frontMatter.example_images + '/example_1.gif'} width="55%" />
+<Image src={frontMatter.example_images + '/banner_ad.png'} alt="BannerAd on Android and iOS" width="75%" />
+
+<CodeExample path={frontMatter.examples + '/banner_ad_sizes/main.py'} language="python" />
 
 <ClassMembers name={frontMatter.class_name} />

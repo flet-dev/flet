@@ -120,7 +120,7 @@ class Canvas(LayoutControl):
 
         Returns:
             bytes: The captured image in PNG format, or an empty result
-            if no capture has been made.
+                if no capture has been made.
         """
         return await self._invoke_method("get_capture")
 

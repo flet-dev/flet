@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+      No WebAuth activity here: the custom-scheme redirect activity is
+      declared by the app's own manifest with its resolved scheme —
+      `flet build` renders it into the app template. Declaring it in this
+      library manifest would require a manifest placeholder that
+      non-`flet build` hosts do not define, breaking their manifest merge.
+      Those hosts therefore get the Auth Tab path only (no Custom Tab
+      fallback). Auth Tab itself does not need an intent-filter.
+    -->
+    <application>
+    </application>
+</manifest>

@@ -43,10 +43,11 @@ class _DropdownM2ControlState extends State<DropdownM2Control> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("DropdownM2.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();
+      case "blur":
+        _focusNode.unfocus();
       default:
         throw Exception("Unknown DropdownM2 method: $name");
     }

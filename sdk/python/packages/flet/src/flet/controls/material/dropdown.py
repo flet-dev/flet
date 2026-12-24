@@ -1,7 +1,7 @@
 from dataclasses import field
 from typing import Annotated, Optional
 
-from flet.controls.base_control import control
+from flet.controls.base_control import ClientPolicy, control
 from flet.controls.border_radius import BorderRadiusValue
 from flet.controls.buttons import ButtonStyle
 from flet.controls.control import Control
@@ -10,7 +10,11 @@ from flet.controls.control_state import ControlStateValue
 from flet.controls.layout_control import LayoutControl
 from flet.controls.material.form_field_control import InputBorder
 from flet.controls.material.menu_bar import MenuStyle
-from flet.controls.material.textfield import InputFilter, TextCapitalization
+from flet.controls.material.textfield import (
+    InputFilter,
+    TextCapitalization,
+    TextInputAction,
+)
 from flet.controls.padding import PaddingValue
 from flet.controls.text_style import TextStyle
 from flet.controls.types import (
@@ -89,6 +93,12 @@ class Dropdown(LayoutControl):
     A dropdown control that allows users to select a single option from a list of \
     :attr:`options`.
 
+    Without a :attr:`~flet.LayoutControl.width`, a dropdown is as wide as its
+    widest option, except when its parent stretches it. It fills the width of a
+    non-wrapping :class:`~flet.Column` or a :class:`~flet.View` with
+    `horizontal_alignment=CrossAxisAlignment.STRETCH`, and the width of a
+    vertical :class:`~flet.ListView`.
+
     Example:
     ```python
     ft.Dropdown(
@@ -102,7 +112,9 @@ class Dropdown(LayoutControl):
     ```
     """
 
-    value: Optional[str] = None
+    value: Annotated[
+        Optional[str], ClientPolicy.WRITABLE, ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     The :attr:`flet.DropdownOption.key` of the dropdown :attr:`options`
     corresponding to the selected option.
@@ -113,7 +125,7 @@ class Dropdown(LayoutControl):
     A list of options to display in the dropdown.
     """
 
-    text: Optional[str] = None
+    text: Annotated[Optional[str], ClientPolicy.WRITABLE] = None
     """
     The text entered in the text field.
     """
@@ -155,20 +167,46 @@ class Dropdown(LayoutControl):
     Whether the dropdown allows editing of the text input field.
     """
 
+    height: Optional[Number] = field(default=None, kw_only=True)
+    """
+    The height of the field, in virtual pixels.
+
+    The text, the :attr:`leading_icon` and the trailing arrow are centered in
+    the field, and any :attr:`helper_text` or :attr:`error_text` is shown below
+    it. Below 48, the field is :attr:`dense`.
+
+    Note:
+        A field too short for its content, such as a floating :attr:`label`
+        above the text under an underline :attr:`border`, is cut to this
+        height, or grows to fit if it shows helper or error text.
+
+        With Material 2 (:attr:`flet.Theme.use_material3` set to `False`), the
+        trailing arrow doesn't have room for its icon below a height of about 42.
+    """
+
     menu_height: Optional[Number] = None
     """
-    The height of the dropdown menu.
+    The maximum height of the dropdown menu.
 
-    If this is `None`, the menu will display as many
-    items as possible on the screen.
+    A menu whose options need less height is shorter, and a menu whose options
+    need more scrolls. If this is `None`, the menu shows as many options as fit
+    on the screen.
+
+    Note:
+        With :attr:`menu_width` also set, the menu is exactly this tall.
     """
 
     menu_width: Optional[Number] = None
     """
-    The width of the dropdown menu.
+    The width of the dropdown menu, narrower or wider than the field.
 
-    If this is `None`, the menu width will be the same as
-    input textfield width.
+    If this is `None`, the menu is as wide as the field, or as its widest option
+    if that is wider.
+
+    Note:
+        With a maximum height also set, by :attr:`menu_height` or the
+        :attr:`~flet.MenuStyle.max_size` of :attr:`menu_style`, the menu is
+        exactly that tall.
     """
 
     menu_style: Optional[MenuStyle] = None
@@ -180,7 +218,8 @@ class Dropdown(LayoutControl):
 
     expanded_insets: Optional[PaddingValue] = None
     """
-    The insets for the expanded dropdown menu.
+    The insets for the expanded dropdown menu: the horizontal space it leaves
+    on each side when :attr:`~flet.Control.expand` is set.
     """
 
     selected_suffix: Optional[Control] = None
@@ -223,7 +262,9 @@ class Dropdown(LayoutControl):
     states.
     """
 
-    on_select: Optional[ControlEventHandler["Dropdown"]] = None
+    on_select: Annotated[
+        Optional[ControlEventHandler["Dropdown"]], ClientPolicy.ENABLED_ONLY
+    ] = None
     """
     Called when the selected item of this dropdown has changed.
     """
@@ -388,11 +429,18 @@ class Dropdown(LayoutControl):
     content_padding: Optional[PaddingValue] = None
     """
     The padding for the input decoration's container.
+
+    With :attr:`height` set, only the left and right padding apply: the text is
+    centered vertically in the field.
     """
 
     dense: bool = False
     """
-    Whether the TextField is part of a dense form (i.e., uses less vertical space).
+    Whether the field uses less vertical space, as a dense
+    :class:`~flet.TextField` does.
+
+    It also makes the field's icons smaller. With :attr:`height` set, the
+    height decides how tall the field is.
     """
 
     filled: bool = False
@@ -410,7 +458,13 @@ class Dropdown(LayoutControl):
 
     hover_color: Optional[ColorValue] = None
     """
-    The color of the dropdown input text field when hovered.
+    The color blended over the input field's fill color while the mouse hovers
+    over it.
+
+    Note:
+        In Material 3, it's visible only when :attr:`filled` is `True`. In
+        Material 2 (:attr:`flet.Theme.use_material3` set to `False`), it also
+        tints the border of an unfilled field.
     """
 
     hint_text: Optional[str] = None
@@ -441,9 +495,34 @@ class Dropdown(LayoutControl):
     The :class:`~flet.TextStyle` to use for :attr:`helper_text`.
     """
 
+    text_input_action: Optional[TextInputAction] = None
+    """
+    The action button of the onscreen keyboard while the text input is
+    :attr:`editable`.
+
+    Every action also selects the highlighted option, if any, and closes the menu.
+
+    If not set, :attr:`~flet.TextInputAction.DONE` is used.
+    """
+
+    def init(self):
+        super().init()
+        # The client sizes the field itself: `height` is the field's height,
+        # with any helper or error text below it, and `width` is passed to the
+        # menu, whose width follows the field's.
+        self._internals["skip_properties"] = ["width", "height"]
+
     def __contains__(self, item):
         return item in self.options
 
     async def focus(self):
         """Requests focus for this control."""
         await self._invoke_method("focus")
+
+    async def blur(self):
+        """
+        Removes focus from this control.
+
+        On mobile, this also hides the on-screen keyboard.
+        """
+        await self._invoke_method("blur")

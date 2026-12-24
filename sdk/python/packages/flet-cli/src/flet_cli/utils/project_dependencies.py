@@ -30,6 +30,7 @@ FLET_PACKAGES = frozenset(
         "flet-datatable2",
         "flet-desktop",
         "flet-flashlight",
+        "flet-fluent-ui",
         "flet-geolocator",
         "flet-local-auth",
         "flet-lottie",
@@ -198,7 +199,7 @@ def pin_flet_dependencies(dependencies: list[str], flet_version: str) -> list[st
 
     Returns:
         The pinned requirements, or `dependencies` as they are when `flet` itself
-        comes from a path or URL, such as the one `dev_packages` sets.
+            comes from a path or URL, such as the one `dev_packages` sets.
 
     Raises:
         FletVersionConflictError: If a requirement without an environment marker
@@ -397,7 +398,7 @@ def read_requirements(path: Path) -> list[str]:
 
     Returns:
         The requirements without their options, the targets of `-e` options, and
-        the URLs of `-r` includes, whose requirements can't be read here.
+            the URLs of `-r` includes, whose requirements can't be read here.
     """
     requirements = []
     for text, constraint in _requirements_files(path):

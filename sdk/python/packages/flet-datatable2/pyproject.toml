@@ -1,7 +1,7 @@
 [project]
 name = "flet-datatable2"
 version = "0.1.0"
-description = "Enhanced data table widgets for Flet apps."
+description = "Deprecated: DataTable2 is now flet.DataTable with scroll set."
 readme = "README.md"
 authors = [{ name = "Flet contributors", email = "hello@flet.dev" }]
 license = "Apache-2.0"
@@ -12,15 +12,9 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://flet.dev"
-Documentation = "https://flet.dev/docs/controls/datatable2"
+Documentation = "https://flet.dev/docs/controls/datatable"
 Repository = "https://github.com/flet-dev/flet/tree/main/sdk/python/packages/flet-datatable2"
 Issues = "https://github.com/flet-dev/flet/issues"
-
-[tool.setuptools.package-data]
-"flutter.flet_datatable2" = [
-    "pubspec.yaml",
-    "lib/**",
-]
 
 [build-system]
 requires = ["setuptools"]

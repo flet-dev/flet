@@ -88,7 +88,9 @@ class FletStaticFiles(StaticFiles):
             `"canvaskit"`.
         route_url_strategy: Routing URL strategy, as a `RouteUrlStrategy` or its
             value, e.g. `"hash"`.
-        no_cdn: Whether not load CanvasKit, Pyodide, and fonts from CDN.
+        no_cdn: Whether not load CanvasKit, Pyodide, and fonts from CDN. The
+            Rive engine that `Rive` controls need is always loaded from the
+            app's own server.
         websocket_endpoint_path: Path of Flet app WebSocket handler. A path
             without a leading `/` is resolved against the app mount path.
             Defaults to `ws`.

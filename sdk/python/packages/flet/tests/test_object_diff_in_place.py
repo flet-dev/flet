@@ -855,3 +855,57 @@ def test_list_without_keys_children_must_be_updated():
             },
         ],
     )
+
+
+@control("Bag")
+class Bag(Control):
+    """A control with a dict field and a list field."""
+
+    data: dict = field(default_factory=dict)
+    rows: list = field(default_factory=list)
+
+
+class TestNestedContainersChangedInPlace:
+    """Lists and dicts inside list and dict fields are diffed after in-place edits."""
+
+    def test_list_in_dict(self):
+        """An item appended to a list in a dict field is sent."""
+        bag = Bag(data={"x": [1]})
+        b_pack(bag)
+        bag.data["x"].append(2)
+
+        ops = make_diff(bag, show_details=False)[0]
+        assert ops == [{"op": "add", "path": ["data", "x", 1], "value": 2}]
+        assert make_diff(bag, show_details=False)[0] == []
+
+    def test_dict_in_list(self):
+        """A key changed in a dict in a list field is sent."""
+        bag = Bag(rows=[{"a": 1}])
+        b_pack(bag)
+        bag.rows[0]["a"] = 2
+
+        ops = make_diff(bag, show_details=False)[0]
+        assert ops == [{"op": "replace", "path": ["rows", 0, "a"], "value": 2}]
+        assert make_diff(bag, show_details=False)[0] == []
+
+    def test_dict_in_dict_after_a_diff(self):
+        """A nested dict keeps being diffed after the diff that sent its last edit."""
+        bag = Bag(data={"x": {"a": 1}})
+        b_pack(bag)
+        bag.data["x"]["a"] = 2
+        make_diff(bag, show_details=False)
+        bag.data["x"]["b"] = 3
+
+        ops = make_diff(bag, show_details=False)[0]
+        assert ops == [{"op": "add", "path": ["data", "x", "b"], "value": 3}]
+
+    def test_control_removed_from_a_nested_list(self):
+        """A control removed from a list in a list field is reported as removed."""
+        child = Text("child")
+        bag = Bag(rows=[[child]])
+        b_pack(bag)
+        bag.rows[0].pop()
+
+        ops, _, _, removed = make_diff(bag, show_details=False)
+        assert ops == [{"op": "remove", "path": ["rows", 0, 0], "value": child}]
+        assert child in removed

@@ -7,6 +7,8 @@ import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
 /// In-memory transport: lets the test inject inbound protocol messages.
 class _FakeChannel implements FletBackendChannel {
   late FletBackendChannelOnPacketCallback _onPacket;
+  bool disconnected = false;
+  int sendsAfterDisconnect = 0;
 
   FletBackendChannelBuilder get builder => ({
         required FletBackendChannelOnPacketCallback onPacket,
@@ -41,10 +43,12 @@ class _FakeChannel implements FletBackendChannel {
   int get defaultReconnectIntervalMs => 300000;
 
   @override
-  void send(Uint8List packet) {}
+  void send(Uint8List packet) {
+    if (disconnected) sendsAfterDisconnect++;
+  }
 
   @override
-  void disconnect() {}
+  void disconnect() => disconnected = true;
 }
 
 FletBackend _root() => FletBackend(
@@ -95,6 +99,30 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 150)); // quiet > 300 ms
     await tester.pump(); // the frame that shows the last update
+    expect(result, {"status": "idle", "error": null});
+
+    app.backend.dispose();
+    parent.dispose();
+  });
+
+  testWidgets('requireUpdate: false is idle after a quiet period alone',
+      (tester) async {
+    final parent = _root();
+    final app = _embedded(parent);
+    await tester.pump();
+
+    Map<String, dynamic>? result;
+    app.backend
+        .waitIdle(idleMs: 300, timeoutMs: 10000, requireUpdate: false)
+        .then((r) => result = r);
+
+    await tester.pump(const Duration(milliseconds: 200));
+    app.channel.patch(); // an update still restarts the quiet period
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(result, isNull);
+
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump();
     expect(result, {"status": "idle", "error": null});
 
     app.backend.dispose();
@@ -172,6 +200,37 @@ void main() {
     await tester.pump();
     expect(result?["status"], "error");
 
+    parent.dispose();
+  });
+
+  testWidgets('disposing a pending host request closes the guest channel',
+      (tester) async {
+    final parent = _root();
+    parent.page.update({
+      "guest": {"_c": "FletApp", "_i": 7, "on_guest_request": true}
+    });
+    final app = _embedded(parent);
+    await tester.pump();
+    app.backend.isLoading = false;
+    Map<String, dynamic>? reply;
+    app.backend.page.addInvokeMethodListener((name, args) async {
+      reply = await app.backend.requestHost(args["name"], null);
+      return reply;
+    });
+
+    app.channel.deliver(MessageAction.invokeControlMethod, {
+      "control_id": app.backend.page.id,
+      "call_id": "pending",
+      "name": "request_host",
+      "args": {"name": "share"}
+    });
+    expect(reply, isNull);
+    app.backend.dispose();
+    await tester.pump();
+    expect(reply?["error"],
+        {"kind": "unhandled", "message": "The app was closed."});
+    expect(app.channel.sendsAfterDisconnect, 0);
+    expect(app.channel.disconnected, isTrue);
     parent.dispose();
   });
 

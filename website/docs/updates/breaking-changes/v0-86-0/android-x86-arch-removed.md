@@ -57,7 +57,7 @@ instead; x86 images are only published for long-obsolete API levels.
 
 All three supported ABIs — `arm64-v8a`, `x86_64`, and `armeabi-v7a` — are available for
 every [bundled Python version](../../../publish/index.md#choosing-a-python-version); see
-[supported target architectures](../../../publish/android.md#supported-target-architectures).
+[supported target architectures](../../../publish/android/index.md#supported-target-architectures).
 
 ## Timeline
 
@@ -65,6 +65,6 @@ every [bundled Python version](../../../publish/index.md#choosing-a-python-versi
 
 ## References
 
-- [Android: supported target architectures](../../../publish/android.md#supported-target-architectures)
+- [Android: supported target architectures](../../../publish/android/index.md#supported-target-architectures)
 - [Flutter Android deployment docs](https://docs.flutter.dev/deployment/android)
 - Release notes: [Flet 0.86.0](../../release-notes.md)

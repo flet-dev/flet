@@ -14,6 +14,11 @@ Use this skill when you:
 Do not use this skill for non-deprecation validation logic; use
 [`flet-validation`](../flet-validation/SKILL.md).
 
+To take an inherited property out of a class that can't support it, follow
+"Inherited properties a class doesn't support" in
+[`docs-conventions`](../docs-conventions/SKILL.md), then this skill's
+"Release Docs Updates".
+
 ## Source Of Truth
 
 - Runtime decorators and warning helpers: `sdk/python/packages/flet/src/flet/utils/deprecated.py`

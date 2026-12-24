@@ -13,9 +13,12 @@ import '../utils/events.dart';
 import '../utils/gradient.dart';
 import '../utils/misc.dart';
 import '../utils/numbers.dart';
+import '../utils/scrollbar.dart';
 import '../utils/text.dart';
 import '../utils/tooltip.dart';
+import '../widgets/error.dart';
 import 'base_controls.dart';
+import 'datatable_scrolling.dart';
 import 'text.dart';
 
 /// A table with at least this many rows, all of one fixed height, builds only
@@ -29,6 +32,29 @@ const int _chunkRows = 10;
 /// measure its width up front.
 const int _seedWidestTexts = 4;
 const int _seedWidestWords = 2;
+
+/// Returns an error message when a visible row of the table in [control] has
+/// more or fewer visible cells than the table has visible columns, else `null`.
+///
+/// Python checks the rows given as `DataRow`s, but not the row a component
+/// renders, which only the client sees. Every row notifies the table of its
+/// changes, so a row that gets the missing cells later clears the error.
+String? _cellsCountError(Control control) {
+  final columns = control.children("columns").length;
+  final rows = control.children("rows");
+  for (final row in rows) {
+    row.notifyParent = true;
+  }
+  for (final row in rows) {
+    final cells = row.children("cells").length;
+    if (cells != columns) {
+      return "Each visible DataRow must contain exactly as many visible "
+          "DataCells as there are visible DataColumns ($columns), but a row has "
+          "$cells.";
+    }
+  }
+  return null;
+}
 
 class DataTableControl extends StatelessWidget {
   final Control control;
@@ -68,6 +94,24 @@ class DataTableControl extends StatelessWidget {
             horizontalInside: horizontalLines ?? BorderSide.none,
             verticalInside: verticalLines ?? BorderSide.none)
         : null;
+
+    var cellsError = _cellsCountError(control);
+    if (cellsError != null) {
+      return ErrorControl(cellsError);
+    }
+
+    // With `scroll` set, the table fills its parent and scrolls itself.
+    var scrollMode = control.getScrollMode("scroll");
+    if (scrollMode != null) {
+      return LayoutControl(
+          control: control,
+          child: ScrollingDataTable(
+              control: control,
+              scrollMode: scrollMode,
+              decoration: decoration,
+              border: tableBorder));
+    }
+
     var clipBehavior = control.getClipBehavior("clip_behavior", Clip.none)!;
     var dataRowMinHeight = control.getDouble("data_row_min_height");
     var dataRowMaxHeight = control.getDouble("data_row_max_height");
@@ -80,6 +124,14 @@ class DataTableControl extends StatelessWidget {
 
     var columnControls = control.children("columns");
     var rowControls = control.children("rows");
+    // A column with a `width` is that wide in every table that draws it.
+    var fixedWidths = [
+      for (var column in columnControls)
+        switch (column.getDouble("width") ?? column.getDouble("fixed_width")) {
+          var w? => FixedColumnWidth(w),
+          null => null,
+        }
+    ];
 
     DataTable buildTable({
       required List<DataColumn> columns,
@@ -121,13 +173,14 @@ class DataTableControl extends StatelessWidget {
 
     DataColumn buildColumn(Control column,
         {TableColumnWidth? width, bool label = true}) {
+      var fixedWidth = fixedWidths[columnControls.indexOf(column)];
       column.notifyParent = true;
       var tooltip = label
           ? parseTooltip(column.get("tooltip"), context, const Placeholder())
           : null;
       return DataColumn(
         numeric: column.getBool("numeric", false)!,
-        columnWidth: width,
+        columnWidth: fixedWidth ?? width,
         tooltip: tooltip?.message,
         headingRowAlignment:
             column.getMainAxisAlignment("heading_row_alignment"),
@@ -204,25 +257,37 @@ class DataTableControl extends StatelessWidget {
         rowHeight <= 0 ||
         rowHeight != maxRowHeight ||
         (selectableCount != 0 && selectableCount != rowControls.length)) {
+      // With no rows, `empty` shows under the header, inside the table's
+      // decoration and as wide as the table.
+      var empty = rowControls.isEmpty ? control.buildWidget("empty") : null;
       // DataTable paints every row on each paint, with no culling. Inside a
       // scrolling parent, every scroll frame would repaint the whole table;
       // the boundary keeps its recorded picture and only moves it.
-      return LayoutControl(
-          control: control,
-          child: RepaintBoundary(
-              child: buildTable(
+      Widget table = RepaintBoundary(
+          child: buildTable(
+        decoration: empty != null
+            ? const BoxDecoration()
+            : decoration ?? defaultDecoration,
+        border: tableBorder,
+        headingRowHeight: headingRowHeight,
+        headingRowColor: headingRowColor,
+        sortColumnIndex: sortColumnIndex,
+        onSelectAll: control.hasEventHandler("select_all")
+            ? (bool? selected) => control.triggerEvent("select_all", selected)
+            : null,
+        columns: columnControls.map(buildColumn).toList(),
+        rows: rowControls.map(buildRow).toList(),
+      ));
+      if (empty != null) {
+        table = Container(
             decoration: decoration ?? defaultDecoration,
-            border: tableBorder,
-            headingRowHeight: headingRowHeight,
-            headingRowColor: headingRowColor,
-            sortColumnIndex: sortColumnIndex,
-            onSelectAll: control.hasEventHandler("select_all")
-                ? (bool? selected) =>
-                    control.triggerEvent("select_all", selected)
-                : null,
-            columns: columnControls.map(buildColumn).toList(),
-            rows: rowControls.map(buildRow).toList(),
-          )));
+            child: IntrinsicWidth(
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [table, _EmptyPlaceholder(child: empty)])));
+      }
+      return LayoutControl(control: control, child: table);
     }
 
     // Rows that aren't built still rebuild the table when they change, and
@@ -250,7 +315,9 @@ class DataTableControl extends StatelessWidget {
         var content = cell.child("content", visibleOnly: false);
         if (content != null) _notifyTable(content);
         var text = _cellText(cell);
-        if (text == null || c >= widest.length) continue;
+        if (text == null || c >= widest.length || fixedWidths[c] != null) {
+          continue;
+        }
         var (width, word) = glyphs.estimate(text);
         widest[c].add(width, cell);
         widestWords[c].add(word, cell);
@@ -268,7 +335,8 @@ class DataTableControl extends StatelessWidget {
         control.getDouble("checkbox_horizontal_margin"),
         control.getDouble("column_spacing"),
         control.getDouble("horizontal_margin"),
-        showCheckboxColumn);
+        showCheckboxColumn,
+        Object.hashAll(fixedWidths.map((w) => w?.value)));
     // Each column's candidates, a few rows deep: the table that measures them
     // only needs each column's cells, not whole rows.
     var seedCells = [
@@ -408,6 +476,24 @@ class DataTableControl extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Only the header determines the empty table's intrinsic width. The Column
+/// then lays the placeholder out at that width, even if it contains a viewport.
+class _EmptyPlaceholder extends SingleChildRenderObjectWidget {
+  const _EmptyPlaceholder({required super.child});
+
+  @override
+  RenderProxyBox createRenderObject(BuildContext context) =>
+      _RenderEmptyPlaceholder();
+}
+
+class _RenderEmptyPlaceholder extends RenderProxyBox {
+  @override
+  double computeMinIntrinsicWidth(double height) => 0;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => 0;
 }
 
 /// Makes [control], and every control inside it, notify its parent of a

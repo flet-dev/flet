@@ -12,7 +12,7 @@ dev = ["flet-cli", "flet-desktop", "flet-web"]
 
 [tool.flet.gallery]
 categories = ["Display/WebView"]
-platforms = ["macos", "ios", "android"]
+platforms = ["macos", "windows", "linux", "ios", "android"]
 
 [tool.flet.metadata]
 title = "WebView"
@@ -22,6 +22,7 @@ complexity = "basic"
 features = ["page lifecycle events"]
 
 [tool.flet]
+desktop_flavor = "full"
 org = "dev.flet"
 company = "Flet"
 copyright = "Copyright (C) 2023-2026 by Flet"

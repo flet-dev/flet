@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import quote, urlparse, urlunparse
 
-import qrcode
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
@@ -29,6 +28,7 @@ from flet.utils import (
 )
 from flet_cli.commands.base import BaseCommand
 from flet_cli.utils.pyproject_toml import load_pyproject_toml
+from flet_cli.utils.terminal_qr_code import print_terminal_qr_code
 
 
 def resolve_assets_dir(script_dir: Path, assets_dir: Optional[str]) -> Optional[str]:
@@ -474,6 +474,28 @@ class Command(BaseCommand):
             my_observer.stop()
             my_observer.join()
 
+        if my_event_handler.error:
+            print(f"Error: {my_event_handler.error}")
+            sys.exit(1)
+
+
+def _printable_url(url: str) -> str:
+    """
+    Returns `url` as it can be printed to stdout.
+
+    Args:
+        url: The URL to print.
+
+    Returns:
+        `url`, or `url` percent-encoded if the encoding of stdout can't
+            represent it.
+    """
+    try:
+        url.encode(getattr(sys.stdout, "encoding", None) or "utf-8")
+    except (LookupError, UnicodeEncodeError):
+        return quote(url, safe=":/%")
+    return url
+
 
 class Handler(FileSystemEventHandler):
     """
@@ -533,6 +555,8 @@ class Handler(FileSystemEventHandler):
         self.flet_app_temp_dir = flet_app_temp_dir
         self.verbose = verbose
         self.terminate = threading.Event()
+        # Why the desktop view could not be opened, if it could not.
+        self.error = None
 
     def start_process(self):
         """
@@ -688,8 +712,10 @@ class Handler(FileSystemEventHandler):
         """
         Open desktop view for the current page URL and block until it exits.
 
-        After the desktop view process exits, the child app process is
-        terminated and the handler termination event is set.
+        After the desktop view process exits, or when it cannot be opened, the
+        child app process is terminated and the handler termination event is
+        set. A desktop view that cannot be opened, such as on a system without
+        a Flet desktop client build, is recorded in `error`.
         """
 
         try:
@@ -702,13 +728,19 @@ class Handler(FileSystemEventHandler):
                 no_impeller=self.no_impeller,
                 app_dir=os.path.dirname(self.script_path),
             )
-            explain_client_exit(self.fvp.wait())
+            returncode = self.fvp.wait()
+            explain_client_exit(returncode)
+            if returncode != 0:
+                self.error = f"Desktop client exited with status {returncode}."
+        except Exception as e:
+            # Exceptions in this worker must reach the CLI main thread.
+            self.error = str(e) or type(e).__name__
+        finally:
             self.p.send_signal(signal.SIGTERM)
             try:
                 self.p.wait(2)
             except subprocess.TimeoutExpired:
                 self.p.kill()
-        finally:
             self.terminate.set()
 
     def restart_program(self):
@@ -728,6 +760,11 @@ class Handler(FileSystemEventHandler):
         """
         Print a LAN URL and terminal QR code for connecting from a mobile device.
 
+        The link encoded in the QR code is also printed as text below it, so it
+        can be opened on the device when the code can't be scanned or shown. The
+        LAN URL is printed percent-encoded if stdout can't encode it as is, such
+        as a Korean path with a Chinese code page.
+
         Args:
             orig_url: URL emitted by the running app process.
             android: Whether to generate an Android launcher URL format.
@@ -739,7 +776,7 @@ class Handler(FileSystemEventHandler):
             (u.scheme, f"{ip_addr}:{u.port}", u.path, None, None, None)
         )
         # self.clear_console()
-        print("App is running on:", lan_url)
+        print("App is running on:", _printable_url(lan_url))
         print("")
         qr_url = (
             urlunparse(
@@ -757,13 +794,12 @@ class Handler(FileSystemEventHandler):
                 ("flet", "flet-host", quote(lan_url, safe=""), None, None, None)
             )
         )
-        # print(qr_url)
-        qr = qrcode.QRCode()
-        qr.add_data(qr_url)
-        qr.print_ascii(invert=True)
-        # qr.print_tty()
-        print("")
-        print("Scan QR code above with Camera app.")
+        if print_terminal_qr_code(qr_url):
+            print("")
+            print("Scan QR code above with Camera app, or open on the device:")
+        else:
+            print("Open on the device:")
+        print(qr_url)
 
     def clear_console(self):
         """
