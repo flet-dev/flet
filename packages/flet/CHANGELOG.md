@@ -20,6 +20,10 @@
 * `ErrorControl` takes an optional `url`, a page that explains the error, linked by "Learn more" under the description, and is only as tall as its content ([#5168](https://github.com/flet-dev/flet/issues/5168), [#7228](https://github.com/flet-dev/flet/pull/7228)) by @ndonkoHenri.
 * Add `setAllowedDeviceOrientations()` and the `allowedDeviceOrientations` and `allowedDeviceOrientationsRevision` getters: the page's `set_allowed_device_orientations` method records the orientations it applies, so an extension that changes the preferred orientations for a while, like `flet-video` in fullscreen, can restore them ([#6054](https://github.com/flet-dev/flet/issues/6054), [#7237](https://github.com/flet-dev/flet/pull/7237)) by @ndonkoHenri.
 
+## 1.1.5
+
+_No changes in the `flet` Dart package; version bumped for release coordination with the Python-side fix that keeps `safe_tar_extractall()` and `safe_zip_extractall()` inside the destination folder ([#7204](https://github.com/flet-dev/flet/pull/7204), [#7239](https://github.com/flet-dev/flet/pull/7239))._
+
 ## 1.1.4
 
 * `openWebBrowser()` and `openWindow()` return whether they opened the URL: on web they refuse a URL whose scheme is in `blockedWebUrlSchemes` (`javascript`, `blob`, `filesystem`), read by `webUrlScheme()` the way a browser reads it; `isOpenableWebUrl()` is the check. `openWebBrowser(embedded: true)` turns a `_self`/`_parent`/`_top` target into `_blank` (`launchTarget()`), and every caller (`UrlLauncherService`, `runControlActions()`, text spans, `Markdown` links) passes `control.backend.isEmbedded`, a new public getter on `FletBackend`. `openWindow()` prefixes a window name starting with `_` with `flet` (`popupWindowName()`) ([#7136](https://github.com/flet-dev/flet/pull/7136)) by @FeodorFitsner.
