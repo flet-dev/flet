@@ -1,7 +1,7 @@
 ---
 slug: flet-v-1-2-release-announcement
-description: "Build a Fluent dashboard, freeze table columns, sign in across platforms and let an AI agent try your embedded Flet app."
-title: "Flet 1.2: Fluent UI, scrolling data tables and cross-platform sign-in"
+description: "Build a Fluent dashboard, prepare your Android app for F-Droid, freeze table columns and sign in across platforms."
+title: "Flet 1.2: Fluent UI, F-Droid support and cross-platform sign-in"
 authors: [feodor, henri]
 tags: [releases]
 toc_max_heading_level: 2
@@ -19,6 +19,7 @@ That's a Flet app. You can [run the dashboard yourself](https://github.com/flet-
 There's a lot more in 1.2, especially if you're building an app that people use at their desks and take with them on their phones.
 
 * **Fluent UI** brings Windows-style controls, themes and icons to Flet.
+* **[F-Droid support](/blog/flet-v-1-2-release-announcement#publishing-to-f-droid)** lets F-Droid build your Android app from source, right down to the Python runtime.
 * **Scrolling data tables** keep column headings and row labels in view as you explore a wide spreadsheet.
 * **`WebView` on Windows and Linux** completes support for all six Flet platforms.
 * **`WebAuth`** brings browser-based sign-in to desktop, mobile and web apps, including apps running in Pyodide.
@@ -89,6 +90,18 @@ ft.run(main)
 Notice the ordinary `ft.Column` inside `fluent.Theme`. You can use the layout controls you already know and apply a Fluent theme to just one part of a page. By default, Fluent controls follow the page's light or dark mode. The extension also comes with [`FluentIcons`](https://flet.dev/docs/controls/fluentui/types/fluenticons).
 
 Thanks to [@InesaFitsner](https://github.com/InesaFitsner) for bringing Fluent UI to Flet in [#7145](https://github.com/flet-dev/flet/pull/7145)!
+
+## Publishing to F-Droid
+
+You can now submit your free and open source Flet app to [F-Droid](https://f-droid.org/). The key to making this work was getting Python itself into the build.
+
+Normally, `flet build apk` downloads a copy of Python already compiled for Android. F-Droid builds apps on its own servers and needs to compile that runtime from source. Our new build recipe compiles CPython and the library that connects it to Flutter, then tells `flet build apk` to use those local builds. The recipe uses `flet --version --json` to select the Flutter and `python-build` versions that match your Flet CLI.
+
+Start by checking your dependencies. Pure Python packages are the easiest fit. Packages with native code, such as NumPy or Pillow, need their own Android builds, and proprietary SDKs such as Google Mobile Ads rule out extensions like `flet-ads`.
+
+The [Publishing to F-Droid guide](https://flet.dev/docs/publish/android/f-droid) walks you through adapting the recipe for your app, testing it locally with `fdroid build` and submitting it to [`fdroiddata`](https://gitlab.com/fdroid/fdroiddata). It also shows how to set up automatic updates from your Git tags.
+
+Thanks to [@ndonkoHenri](https://github.com/ndonkoHenri) for [bringing F-Droid support to Flet](https://github.com/flet-dev/flet/pull/7207)!
 
 ## Scrolling tables with a fixed header
 
