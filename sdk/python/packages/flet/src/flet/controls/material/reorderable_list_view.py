@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Optional
 
-from flet.controls.base_control import control
+from flet.controls.base_control import control, unsupported_field
 from flet.controls.control import Control
 from flet.controls.control_event import (
     Event,
@@ -73,6 +73,12 @@ class ReorderableListView(ListView):
         fired, but it doesn't reorder the `controls` list automatically. So, to keep
         `controls` list in sync with the UI, reorder this list inside your
         :attr:`on_reorder` event handler. See :attr:`on_reorder` for an example.
+    """
+
+    semantic_child_count: Optional[int] = unsupported_field()
+    """
+    Not available: the list can't set the number of children that contribute
+    semantic information.
     """
 
     anchor: Number = 0.0

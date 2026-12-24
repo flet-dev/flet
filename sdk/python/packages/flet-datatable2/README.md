@@ -3,47 +3,37 @@
 [![pypi](https://img.shields.io/pypi/v/flet-datatable2.svg)](https://pypi.python.org/pypi/flet-datatable2)
 [![downloads](https://static.pepy.tech/badge/flet-datatable2/month)](https://pepy.tech/project/flet-datatable2)
 [![python](https://img.shields.io/badge/python-%3E%3D3.10-%2334D058)](https://pypi.org/project/flet-datatable2)
-[![docstring coverage](https://flet.dev/docs/assets/badges/docs-coverage/flet-datatable2.svg)](https://flet.dev/docs/assets/badges/docs-coverage/flet-datatable2.svg)
 [![license](https://img.shields.io/badge/License-Apache_2.0-green.svg)](https://github.com/flet-dev/flet/blob/main/sdk/python/packages/flet-datatable2/LICENSE)
 
-An enhanced data table for [Flet](https://flet.dev) apps that builds on the built-in component by adding sticky headers,
-fixed top rows, and fixed left columns while preserving all core features.
+> **Deprecated since Flet 1.2.0, to be removed in Flet 1.5.0.**
+> `DataTable2` is now part of Flet: use [`ft.DataTable`](https://flet.dev/docs/controls/datatable/)
+> with `scroll` set. See the [migration guide](https://flet.dev/docs/updates/breaking-changes/v1-2-0/datatable2-merged-into-datatable).
 
-> **[Try flet-datatable2 in Flet Studio](https://studio.flet.dev/gallery/layout/datatable2/example/extensions/datatable2/sortable_and_selectable?utm_source=pypi&utm_medium=readme&utm_campaign=flet-datatable2)**
->
-> Create, run, and share Python apps in your browser. Start from an example, write your own code, or get help from the AI agent. No installation required.
+This package keeps existing apps working: `DataTable2`, `DataColumn2` and `DataRow2` are now
+thin wrappers that send Flet's own `DataTable`, `DataColumn` and `DataRow`, with their renamed
+properties mapped, and warn that they are deprecated. The package no longer has a Flutter part,
+so `flet build` doesn't need to bundle an extension for it.
 
-It is based on [data_table_2](https://pub.dev/packages/data_table_2) Flutter package.
+## Migrating
 
-## Documentation
+| flet-datatable2 | Flet 1.2 |
+|---|---|
+| `fdt.DataTable2(...)` | `ft.DataTable(scroll=ft.ScrollMode.AUTO, ...)` |
+| `fdt.DataColumn2(size=S, fixed_width=w)` | `ft.DataColumn(size=ft.DataColumnSize.S, width=w)` |
+| `fdt.DataRow2(specific_row_height=h, on_tap=...)` | `ft.DataRow(height=h, on_tap=...)` |
+| `data_row_height=h` | `data_row_min_height=h, data_row_max_height=h` |
+| `min_width=w` | `min_content_width=w` |
+| `bottom_margin=m` | `bottom_padding=m` |
+| Both `visible_*_scroll_bar` flags set to `True` | `scroll=ft.ScrollMode.ALWAYS` |
+| `fdt.DataColumnSize` | `ft.DataColumnSize` |
+| Every other property | Same name on `ft.DataTable` |
 
-You can find its documentation [here](https://flet.dev/docs/controls/datatable2/).
+`DataColumn.width` includes all cell padding. To preserve a legacy fixed column's
+rendered width, start with `max(50, fixed_width)` and include any outside table
+margin on that column. For example, a last column with `fixed_width=80` and
+the default 24-pixel horizontal margin becomes `width=104`.
 
-## Platform Support
+The deprecated wrapper also supports setting scrollbar visibility separately
+for each axis. On the core table, `scroll` applies to both axes.
 
-This package supports the following platforms:
-
-| Platform | Windows | macOS | Linux | iOS | Android | Web |
-|----------|---------|-------|-------|-----|---------|-----|
-| Supported|    ✅    |   ✅   |   ✅   |  ✅  |    ✅    |  ✅  |
-
-## Usage
-
-### Installation
-
-To install the `flet-datatable2` package and add it to your project dependencies:
-
-- Using `uv`:
-    ```bash
-    uv add flet-datatable2
-    ```
-
-- Using `pip`:
-    ```bash
-    pip install flet-datatable2
-    ```
-    After this, you will have to manually add this package to your `requirements.txt` or `pyproject.toml`.
-
-### Examples
-
-For examples, see [these](https://github.com/flet-dev/flet/tree/main/sdk/python/examples/extensions/datatable2).
+Then remove `flet-datatable2` from your project's dependencies.

@@ -75,7 +75,7 @@ All options are optional:
 
 :::tip
 This boot screen is a complete, real-world example of the
-[`createBootScreen`](../../extend/user-extensions.md#boot-screen) extension hook —
+[`createBootScreen`](../../extend/boot-screens.md) extension hook —
 see its source under `flet-spinkit`'s `src/flutter/flet_spinkit/lib/src/boot_screen.dart`.
 :::
 

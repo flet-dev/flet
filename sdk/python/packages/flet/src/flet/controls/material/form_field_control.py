@@ -1,5 +1,5 @@
 from dataclasses import field
-from typing import Annotated, Optional, Union
+from typing import Annotated, Optional
 
 from flet.controls.base_control import control, value
 from flet.controls.border import BorderSide
@@ -15,7 +15,6 @@ from flet.controls.types import (
     IconDataOrControl,
     Number,
     StrOrControl,
-    VerticalAlignment,
 )
 from flet.utils.deprecated import deprecated_warning
 from flet.utils.validation import V
@@ -178,15 +177,6 @@ class FormFieldControl(LayoutControl):
     text_style: Optional[TextStyle] = None
     """
     The :class:`~flet.TextStyle` to use for the text being edited.
-    """
-
-    text_vertical_align: Optional[Union[VerticalAlignment, Number]] = None
-    """
-    Defines how the text should be aligned vertically.
-
-    Value can either be a number ranging from `-1.0` (topmost location) to `1.0`
-    (bottommost location) or of type :class:`~flet.VerticalAlignment`
-    Defaults to `VerticalAlignment.CENTER`.
     """
 
     label: Optional[StrOrControl] = None
@@ -541,20 +531,6 @@ class FormFieldControl(LayoutControl):
         :attr:`counter`, :attr:`icon`, :attr:`prefix`, or :attr:`suffix`.
     """
 
-    fit_parent_size: bool = False
-    """
-    Whether the editable area should expand to fill the height of its parent.
-
-    For controls that support expanding text input, such as
-    :class:`~flet.TextField`,
-    setting this to `True` expands the editable area to fill the parent and clears the
-    line count constraints.
-
-    Note:
-        When enabled, :attr:`flet.TextField.min_lines` and
-        :attr:`flet.TextField.max_lines` must effectively remain unset.
-    """
-
     suffix_style: Optional[TextStyle] = None
     """
     The text style to use for :attr:`suffix`.
@@ -563,12 +539,13 @@ class FormFieldControl(LayoutControl):
     async def focus(self):
         """
         Request focus for this control.
-
-        Example:
-            ```python
-            async def main(page: ft.Page):
-                page.add(ctf := ft.TextField())
-                await ctf.focus()
-            ```
         """
         await self._invoke_method("focus")
+
+    async def blur(self):
+        """
+        Remove focus from this control.
+
+        On mobile, this also hides the on-screen keyboard.
+        """
+        await self._invoke_method("blur")

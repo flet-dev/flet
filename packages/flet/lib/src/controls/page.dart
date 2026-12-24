@@ -27,6 +27,7 @@ import '../services/service_registry.dart';
 import '../utils/animations.dart';
 import '../utils/device_info.dart';
 import '../utils/locale.dart';
+import '../utils/log_value.dart';
 import '../utils/numbers.dart';
 import '../utils/package_info.dart';
 import '../utils/platform.dart';
@@ -71,8 +72,13 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
   bool _keyboardHandlerSubscribed = false;
   List<Locale>? _locales;
   String? _prevViewRoutes;
-  final Set<String> _pendingPoppedViewRoutes = <String>{};
-  final Set<String> _sentViewPopEventsForRoutes = <String>{};
+  // Views popped here (the app bar's Back, the system back, a swipe) that the
+  // app hasn't removed yet, by control id rather than route: two views on the
+  // stack may share a route, and popping one must not hide the other.
+  final Set<int> _pendingPoppedViewIds = <int>{};
+  final Set<int> _sentViewPopEventsForIds = <int>{};
+  // The view behind each Navigator page of the last build.
+  final Map<LocalKey, Control> _viewsByPageKey = <LocalKey, Control>{};
 
   final Map<int, MultiView> _multiViews = <int, MultiView>{};
   bool _registeredFromMultiViews = false;
@@ -99,6 +105,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     super.initState();
 
     WidgetsBinding.instance.addObserver(this);
+    widget.control.backend.pageNavigatorKey = _navigatorKey;
     _updateMultiViews();
 
     _routeParser = RouteParser();
@@ -230,6 +237,9 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
   @override
   void dispose() {
     debugPrint("Page.dispose: ${widget.control.id}");
+    if (identical(widget.control.backend.pageNavigatorKey, _navigatorKey)) {
+      widget.control.backend.pageNavigatorKey = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     _routeState.removeListener(_routeChanged);
     _appLifecycleListener.dispose();
@@ -302,8 +312,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         _embeddedWindow?.dispose();
         _embeddedWindow = EmbeddedWindowService(
           control: pageWindow,
-          onAction: (name, args) =>
-              _embeddedScope?.onWindowAction(name, args),
+          onAction: (name, args) => _embeddedScope?.onWindowAction(name, args),
         );
       } else if (pageWindow == null && _embeddedWindow != null) {
         _embeddedWindow?.dispose();
@@ -328,8 +337,6 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("Page.$name($args)");
-
     switch (name) {
       case "take_screenshot":
         {
@@ -397,6 +404,12 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         return await getDeviceInfo();
       case "get_package_info":
         return await getPackageInfo();
+      case "request_host":
+        var timeoutMs = parseInt(args["timeout_ms"]);
+        return widget.control.backend.requestHost(
+            args["name"]?.toString() ?? "", args["args"],
+            timeout:
+                timeoutMs != null ? Duration(milliseconds: timeoutMs) : null);
       case "set_allowed_device_orientations":
         if (isMobilePlatform()) {
           var orientations = args["orientations"]
@@ -404,7 +417,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
                   .whereType<DeviceOrientation>()
                   .toList() ??
               List<DeviceOrientation>.from(DeviceOrientation.values);
-          await SystemChrome.setPreferredOrientations(orientations);
+          await setAllowedDeviceOrientations(orientations);
         }
         break;
 
@@ -425,7 +438,8 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         in WidgetsBinding.instance.platformDispatcher.views) {
       if (!_multiViews.containsKey(view.viewId)) {
         var initialData = getViewInitialData(view.viewId);
-        debugPrint("View initial data ${view.viewId}: $initialData");
+        debugLog(
+            () => "View initial data ${view.viewId}: ${logValue(initialData)}");
         _multiViews[view.viewId] = MultiView(
             viewId: view.viewId, flutterView: view, initialData: initialData);
         if (triggerAddViewEvent) {
@@ -468,20 +482,47 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     _embeddedScope?.onRouteChanged(_routeState.route);
   }
 
-  void _markViewAsPopped(String routeStr) {
-    if (_pendingPoppedViewRoutes.add(routeStr) && mounted) {
+  static String _viewRoute(Control view) =>
+      view.getString("route", view.id.toString()) ?? view.id.toString();
+
+  void _markViewAsPopped(Control view) {
+    if (_pendingPoppedViewIds.add(view.id) && mounted) {
       setState(() {});
     }
-    if (_sentViewPopEventsForRoutes.add(routeStr)) {
-      widget.control
-          .triggerEventWithoutSubscribers("view_pop", {"route": routeStr});
+    if (_sentViewPopEventsForIds.add(view.id)) {
+      widget.control.triggerEventWithoutSubscribers(
+          "view_pop", {"route": _viewRoute(view)});
     }
   }
 
+  /// Whether the page [Navigator]'s top route is a pageless one, such as a
+  /// dialog, picker, sheet or menu shown over the top View.
+  bool _hasPagelessRouteOnTop() {
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) {
+      return false;
+    }
+    Route<dynamic>? topRoute;
+    navigator.popUntil((route) {
+      topRoute = route;
+      return true;
+    });
+    return topRoute != null && topRoute!.settings is! Page;
+  }
+
+  /// Handles a system Back (Android back button or gesture, browser back).
+  ///
+  /// Pops the top View by sending `view_pop` when the page has more than one
+  /// View, the top View can pop, has no `on_confirm_pop` handler and has no
+  /// dialog, picker, sheet or menu over it. Returns `null` otherwise, so the
+  /// page [Navigator] handles the Back: it closes the route on top, if any.
   Future<bool?> _handleSystemPopRoute() async {
     debugPrint("Page._handleSystemPopRoute");
-    final views = widget.control.children("views");
-    if (views.length <= 1) {
+    final views = widget.control
+        .children("views")
+        .where((v) => !_pendingPoppedViewIds.contains(v.id))
+        .toList();
+    if (views.length <= 1 || _hasPagelessRouteOnTop()) {
       return null;
     }
 
@@ -492,9 +533,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
       return null;
     }
 
-    final routeStr = topView.getString("route", topView.id.toString()) ??
-        topView.id.toString();
-    _markViewAsPopped(routeStr);
+    _markViewAsPopped(topView);
     return true;
   }
 
@@ -524,6 +563,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
             "keyboard_event",
             KeyboardEvent(
                     key: k.keyLabel,
+                    physicalKey: e.physicalKey.usbHidUsage,
                     isAltPressed: HardwareKeyboard.instance.isAltPressed,
                     isControlPressed:
                         HardwareKeyboard.instance.isControlPressed,
@@ -647,8 +687,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     // the window it draws - or nowhere. `null` makes WidgetsApp skip its
     // `Title` widget on the web, which would otherwise overwrite the host
     // page's browser tab title.
-    String? windowTitle =
-        _isEmbedded ? null : control.getString("title", "")!;
+    String? windowTitle = _isEmbedded ? null : control.getString("title", "")!;
 
     var newLightTheme = control.getTheme("theme", context, Brightness.light);
     var newDarkTheme = control.getString("dark_theme") == null
@@ -681,10 +720,24 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         ? darkTheme
         : lightTheme;
 
+    final extensions = FletBackend.of(context).extensions;
+
+    // Lets extensions wrap the navigator, so that what they provide (for
+    // example a design system's theme) reaches routes and popups too.
+    Widget extensionsBuilder(BuildContext context, Widget? child) {
+      var result = child ?? const SizedBox.shrink();
+      for (final extension in extensions) {
+        result = extension.wrapApp(context, result);
+      }
+      return result;
+    }
+
     Widget scaffoldMessengerBuilder(BuildContext context, Widget? child) {
       return Theme(
           data: materialTheme ?? lightTheme ?? ThemeData(),
-          child: ScaffoldMessenger(child: child ?? const SizedBox.shrink()));
+          child: ScaffoldMessenger(
+              child: Builder(
+                  builder: (context) => extensionsBuilder(context, child))));
     }
 
     var showSemanticsDebugger =
@@ -743,6 +796,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
                 darkTheme: darkTheme,
                 themeMode: themeMode,
                 themeAnimationStyle: themeAnimationStyle,
+                builder: extensionsBuilder,
                 supportedLocales: localeConfiguration.supportedLocales,
                 locale: localeConfiguration.locale,
                 localizationsDelegates: localizationsDelegates,
@@ -761,6 +815,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
                 darkTheme: darkTheme,
                 themeMode: themeMode,
                 themeAnimationStyle: themeAnimationStyle,
+                builder: extensionsBuilder,
                 localizationsDelegates: localizationsDelegates,
                 supportedLocales: localeConfiguration.supportedLocales,
                 locale: localeConfiguration.locale,
@@ -797,21 +852,15 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     var backend = FletBackend.of(context);
 
     var views = widget.control.children("views");
-    final viewRouteValues = views
-        .map((v) => v.getString("route", v.id.toString()))
-        .whereType<String>()
-        .toSet();
-    _pendingPoppedViewRoutes
-        .removeWhere((route) => !viewRouteValues.contains(route));
-    _sentViewPopEventsForRoutes
-        .removeWhere((route) => !viewRouteValues.contains(route));
+    // A popped view stays hidden until the app removes it from `views`.
+    final viewIds = views.map((v) => v.id).toSet();
+    _pendingPoppedViewIds.removeWhere((id) => !viewIds.contains(id));
+    _sentViewPopEventsForIds.removeWhere((id) => !viewIds.contains(id));
 
-    final effectiveViews = _pendingPoppedViewRoutes.isEmpty
+    final effectiveViews = _pendingPoppedViewIds.isEmpty
         ? views
-        : views
-            .where((v) => !_pendingPoppedViewRoutes
-                .contains(v.getString("route", v.id.toString())))
-            .toList();
+        : views.where((v) => !_pendingPoppedViewIds.contains(v.id)).toList();
+    _viewsByPageKey.clear();
 
     List<Page<dynamic>> pages = [];
     if (effectiveViews.isEmpty) {
@@ -832,8 +881,17 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
           .map((v) => v.getString("route", v.id.toString()))
           .join();
 
+      final usedRoutes = <String>{};
       pages = effectiveViews.map((view) {
-        var key = ValueKey(view.getString("route", view.id.toString()));
+        // Keyed by route, so a view replaced by another with the same route
+        // (tab roots, say) doesn't animate like a push. A second view with a
+        // route already on the stack gets its own key: Navigator pages need
+        // unique keys.
+        final route = _viewRoute(view);
+        final LocalKey key = usedRoutes.add(route)
+            ? ValueKey(route)
+            : ValueKey("$route#${view.id}");
+        _viewsByPageKey[key] = view;
         var child = ControlWidget(control: view);
 
         //debugPrint("ROUTES: $_prevViewRoutes $viewRoutes");
@@ -868,14 +926,10 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
           return;
         }
 
-        final pageKey = page.key;
-        final routeValue = pageKey is ValueKey ? pageKey.value : null;
-        if (routeValue == null) {
-          return;
+        final view = _viewsByPageKey[page.key];
+        if (view != null) {
+          _markViewAsPopped(view);
         }
-
-        final routeStr = routeValue.toString();
-        _markViewAsPopped(routeStr);
       },
     );
   }

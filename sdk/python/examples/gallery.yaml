@@ -25,7 +25,6 @@ categories:
     Control:
     CupertinoListTile:
     DataTable:
-    DataTable2:
     Dismissible:
     Divider:
     ExpansionPanelList:
@@ -146,6 +145,7 @@ categories:
     _description: Plotting and data viz
     BarChart:
     CandlestickChart:
+    GaugeChart:
     LineChart:
     MatplotlibChart:
     PieChart:

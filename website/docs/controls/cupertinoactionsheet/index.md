@@ -2,7 +2,6 @@
 class_name: "flet.CupertinoActionSheet"
 examples: "controls/cupertino/cupertino_action_sheet"
 example_images: "test-images/examples/controls/cupertino/golden/macos/cupertino_action_sheet"
-example_media: "examples/controls/cupertino/cupertino_action_sheet/media"
 title: "CupertinoActionSheet"
 ---
 
@@ -14,6 +13,6 @@ import {ClassMembers, ClassSummary, CodeExample, Image} from '@site/src/componen
 
 <CodeExample path={frontMatter.examples + '/cupertino_action_sheet/main.py'} language="python" />
 
-<Image src={frontMatter.example_media + '/basic.png'} alt="basic" width="55%" />
+<Image src={frontMatter.example_images + '/basic.png'} width="40%" />
 
 <ClassMembers name={frontMatter.class_name} />

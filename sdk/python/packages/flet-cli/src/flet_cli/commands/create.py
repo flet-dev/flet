@@ -162,6 +162,10 @@ class Command(BaseCommand):
             template_data["description"] = options.description
 
         # print("Template data:", template_data)
+        gitignore = out_dir / ".gitignore"
+        existing_gitignore = (
+            gitignore.read_text(encoding="utf-8") if gitignore.is_file() else None
+        )
         try:
             cookiecutter(
                 template_url,
@@ -178,11 +182,17 @@ class Command(BaseCommand):
             )
             exit(1)
 
+        if existing_gitignore is not None:
+            _merge_gitignore(gitignore, existing_gitignore)
+
         console.print(
             "The app has been created.\n", style=Style(color="green", bold=True)
         )
 
-        self._print_next_steps(out_dir, output_directory, with_tests=True)
+        if options.template == "extension":
+            self._print_extension_next_steps(out_dir, project_name, platform_name)
+        else:
+            self._print_next_steps(out_dir, output_directory, with_tests=True)
 
     def _create_from_example(self, options: argparse.Namespace) -> None:
         """
@@ -271,6 +281,40 @@ class Command(BaseCommand):
         )
         self._print_next_steps(out_dir, output_directory, with_tests=False)
 
+    def _print_extension_next_steps(
+        self, out_dir: Path, project_name: str, platform_name: str
+    ) -> None:
+        """
+        Print the commands that build and run the example app of a new extension.
+
+        An extension has no app of its own: its example app, in
+        `examples/<package>_example`, builds a client that includes the
+        extension and runs with it.
+
+        Args:
+            out_dir: Resolved directory of the new extension.
+            project_name: Name of the extension's Python distribution.
+            platform_name: Name of the current OS, as `platform.system()` gives it
+                in lower case.
+        """
+
+        example_dir = out_dir / "examples" / f"{project_name.replace('-', '_')}_example"
+        build_platform = {"darwin": "macos", "windows": "windows"}.get(
+            platform_name, "linux"
+        )
+
+        console.print(f"cd {escape(quote_for_shell(os.path.relpath(example_dir)))}\n")
+        console.print(
+            "[cyan]Build a client that includes the extension, "
+            "then run the example app:[/cyan]\n"
+        )
+        console.print(f"uv run flet build {build_platform}")
+        console.print("uv run flet run\n")
+        console.print(
+            "Rebuild after changing the extension's Dart code. See "
+            "https://flet.dev/docs/extend/user-extensions\n"
+        )
+
     def _print_next_steps(
         self, out_dir: Path, output_directory: str, with_tests: bool
     ) -> None:
@@ -307,3 +351,30 @@ class Command(BaseCommand):
             # print testing step
             console.print("[cyan]Run the integration tests:[/cyan]\n")
             console.print("flet test\n")
+
+
+def _merge_gitignore(path: Path, existing: str) -> None:
+    """
+    Restore a project's own `.gitignore` after a template replaced it.
+
+    The template's rules that `existing` lacks are added at its end, so the
+    project keeps its own rules and gets the template's.
+
+    Args:
+        path: The `.gitignore` the template wrote.
+        existing: The project's `.gitignore` before the template was rendered.
+    """
+
+    present = {line.strip() for line in existing.splitlines()}
+    template = path.read_text(encoding="utf-8") if path.is_file() else ""
+    missing = [
+        rule
+        for rule in (line.strip() for line in template.splitlines())
+        if rule and not rule.startswith("#") and rule not in present
+    ]
+    text = existing
+    if missing:
+        if text and not text.endswith("\n"):
+            text += "\n"
+        text += ("\n" if text.strip() else "") + "\n".join(missing) + "\n"
+    path.write_text(text, encoding="utf-8")

@@ -31,7 +31,6 @@ class _ShadIconButtonControlState extends State<ShadIconButtonControl> {
   }
 
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
-    debugPrint("ShadIconButton.$name($args)");
     switch (name) {
       case "focus":
         _focusNode.requestFocus();

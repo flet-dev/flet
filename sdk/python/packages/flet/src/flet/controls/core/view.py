@@ -1,11 +1,14 @@
 from dataclasses import field
-from typing import TYPE_CHECKING, Optional, Union
+from typing import TYPE_CHECKING, Annotated, Optional, Union
 
+from flet.controls.alignment import Alignment
+from flet.controls.animation import AnimationValue
 from flet.controls.base_control import BaseControl, control
 from flet.controls.box import BoxDecoration
 from flet.controls.control import Control
-from flet.controls.control_event import ControlEventHandler
-from flet.controls.layout_control import LayoutControl
+from flet.controls.control_event import ControlEventHandler, EventHandler
+from flet.controls.layout_control import LayoutSizeChangeEvent
+from flet.controls.margin import MarginValue
 from flet.controls.material.app_bar import AppBar
 from flet.controls.material.bottom_app_bar import BottomAppBar
 from flet.controls.material.floating_action_button import FloatingActionButton
@@ -14,7 +17,13 @@ from flet.controls.material.navigation_drawer import NavigationDrawer
 from flet.controls.padding import Padding, PaddingValue
 from flet.controls.scrollable_control import ScrollableControl
 from flet.controls.services.service import Service
-from flet.controls.transform import OffsetValue
+from flet.controls.transform import (
+    Flip,
+    OffsetValue,
+    RotateValue,
+    ScaleValue,
+    Transform,
+)
 from flet.controls.types import (
     ColorValue,
     CrossAxisAlignment,
@@ -22,6 +31,7 @@ from flet.controls.types import (
     MainAxisAlignment,
     Number,
 )
+from flet.utils.validation import V
 
 if TYPE_CHECKING:
     # Annotation-only (quoted below): deferred so a View doesn't eagerly pull the
@@ -35,7 +45,7 @@ __all__ = ["View"]
 
 
 @control("View")
-class View(ScrollableControl, LayoutControl):
+class View(ScrollableControl):
     """
     View is the top most container for all other controls.
 
@@ -82,6 +92,51 @@ class View(ScrollableControl, LayoutControl):
     A navigation bar (:class:`~flet.NavigationBar` or \
     :class:`~flet.CupertinoNavigationBar`) control to display at the bottom of the \
     `Page`.
+    """
+
+    extend_body_behind_appbar: bool = field(default=False, kw_only=True)
+    """
+    Whether the :attr:`appbar` overlays the body.
+
+    If `True`, the body extends up behind the app bar: it starts at the top of the
+    view and the app bar is drawn over it, so the body shows through an app bar
+    whose `bgcolor` is translucent. If `False`, the body starts below the app bar.
+
+    The app bar overlays whatever is at the top of the body. A vertically
+    scrolling :class:`~flet.ListView` or :class:`~flet.GridView` without its own
+    `padding` is padded by the app bar's height, so its first item starts below
+    the app bar and the items scroll behind it. To keep other content clear of the
+    app bar, such as a horizontal list, wrap it in a :class:`~flet.SafeArea`.
+
+    Note:
+        Has no effect on a :class:`~flet.CupertinoAppBar`, or on an
+        :class:`~flet.AppBar` that a page with
+        :attr:`~flet.AdaptiveControl.adaptive` set shows as one on iOS and macOS.
+        Those overlay the body whenever their `bgcolor` is translucent, such as
+        `ft.Colors.with_opacity(0.8, ft.Colors.WHITE)`, but they show that color
+        only once content scrolls under them, and the page background before.
+        To see the body through them right away, set
+        :attr:`~flet.CupertinoAppBar.automatic_background_visibility` to `False`;
+        :attr:`~flet.CupertinoAppBar.enable_background_filter_blur` blurs what
+        shows through. To keep the body below a translucent one, wrap it in a
+        :class:`~flet.SafeArea`.
+    """
+
+    extend_body_behind_bottom_bar: bool = field(default=False, kw_only=True)
+    """
+    Whether the :attr:`navigation_bar` or :attr:`bottom_appbar` overlays the body.
+
+    If `True`, the body extends down behind the bar: it ends at the bottom of the
+    view and the bar is drawn over it, so the body shows through a bar whose
+    `bgcolor` is translucent, or around the notch that a
+    :class:`~flet.BottomAppBar` cuts for the :attr:`floating_action_button`. If
+    `False`, the body ends above the bar.
+
+    The bar overlays whatever is at the bottom of the body. A vertically
+    scrolling :class:`~flet.ListView` or :class:`~flet.GridView` without its own
+    `padding` is padded by the bar's height, so the items scroll behind the bar
+    but the last one stops above it. To keep other content clear of the bar, such
+    as a horizontal list, wrap it in a :class:`~flet.SafeArea`.
     """
 
     drawer: Optional[NavigationDrawer] = None
@@ -156,6 +211,351 @@ class View(ScrollableControl, LayoutControl):
     An event handler that is called when the view is about to be popped.
     You can use this event to confirm or cancel the pop action by calling
     :meth:`confirm_pop` method.
+    """
+
+    size_change_interval: int = 10
+    """
+    Sampling interval in milliseconds for :attr:`on_size_change` event.
+
+    Setting to `0` calls :attr:`on_size_change` immediately on every change.
+    """
+
+    on_size_change: Optional[EventHandler[LayoutSizeChangeEvent["View"]]] = None
+    """
+    Called when the size of this view's body changes.
+
+    The body is the area between the app bar and the bottom navigation bar or
+    bottom app bar, including :attr:`padding`; it also covers a bar it extends
+    behind (see :attr:`extend_body_behind_appbar` and
+    :attr:`extend_body_behind_bottom_bar`). It shrinks while the on-screen
+    keyboard is shown. For the size of the whole window, use
+    :attr:`flet.Page.on_resize`.
+
+    :attr:`size_change_interval` defines how often this event is called.
+    """
+
+    width: Annotated[
+        Optional[Number],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    height: Annotated[
+        Optional[Number],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    min_width: Annotated[
+        Optional[Number],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    max_width: Annotated[
+        Optional[Number],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    min_height: Annotated[
+        Optional[Number],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    max_height: Annotated[
+        Optional[Number],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    left: Annotated[
+        Optional[Number],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    top: Annotated[
+        Optional[Number],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    right: Annotated[
+        Optional[Number],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    bottom: Annotated[
+        Optional[Number],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    align: Annotated[
+        Optional[Alignment],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    margin: Annotated[
+        Optional[MarginValue],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    rotate: Annotated[
+        Optional[RotateValue],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    scale: Annotated[
+        Optional[ScaleValue],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    offset: Annotated[
+        Optional[OffsetValue],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    flip: Annotated[
+        Optional[Flip],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    transform: Annotated[
+        Optional[Transform],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    aspect_ratio: Annotated[
+        Optional[Number],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    animate_opacity: Annotated[
+        Optional[AnimationValue],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    animate_size: Annotated[
+        Optional[AnimationValue],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    animate_position: Annotated[
+        Optional[AnimationValue],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    animate_align: Annotated[
+        Optional[AnimationValue],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    animate_margin: Annotated[
+        Optional[AnimationValue],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    animate_rotation: Annotated[
+        Optional[AnimationValue],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    animate_scale: Annotated[
+        Optional[AnimationValue],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    animate_offset: Annotated[
+        Optional[AnimationValue],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
+    """
+
+    on_animation_end: Annotated[
+        Optional[ControlEventHandler["View"]],
+        V.deprecated(
+            version="1.2.0",
+            delete_version="1.5.0",
+            reason="A View always fills its page, so this property has no effect.",
+        ),
+    ] = None
+    """
+    Has no effect.
     """
 
     def init(self):

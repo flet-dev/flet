@@ -5,10 +5,13 @@ import flet.testing as ftt
 from examples.controls.material.data_table.adaptive_row_heights import (
     main as adaptive_row_heights,
 )
+from examples.controls.material.data_table.column_widths import main as column_widths
 from examples.controls.material.data_table.data_table import main as basic
+from examples.controls.material.data_table.empty_state import main as empty_state
 from examples.controls.material.data_table.handling_events import (
     main as handling_events,
 )
+from examples.controls.material.data_table.scrolling import main as scrolling
 from examples.controls.material.data_table.sortable_and_selectable import (
     main as sortable_and_selectable,
 )
@@ -306,3 +309,44 @@ async def test_spacing(flet_app_function: ftt.FletTestApp):
         "spacing_flow",
         duration=1000,
     )
+
+
+async def _screenshot(app: ftt.FletTestApp, name: str, width: int, height: int):
+    app.page.enable_screenshots = True
+    app.resize_page(width, height)
+    app.page.update()
+    await app.tester.pump_and_settle()
+    app.assert_screenshot(
+        name,
+        await app.page.take_screenshot(pixel_ratio=app.screenshots_pixel_ratio),
+    )
+
+
+@pytest.mark.parametrize(
+    "flet_app_function",
+    [{"flet_app_main": column_widths.main}],
+    indirect=True,
+)
+@pytest.mark.asyncio(loop_scope="function")
+async def test_column_widths(flet_app_function: ftt.FletTestApp):
+    await _screenshot(flet_app_function, "column_widths", 640, 260)
+
+
+@pytest.mark.parametrize(
+    "flet_app_function",
+    [{"flet_app_main": empty_state.main}],
+    indirect=True,
+)
+@pytest.mark.asyncio(loop_scope="function")
+async def test_empty_state(flet_app_function: ftt.FletTestApp):
+    await _screenshot(flet_app_function, "empty_state", 500, 200)
+
+
+@pytest.mark.parametrize(
+    "flet_app_function",
+    [{"flet_app_main": scrolling.main}],
+    indirect=True,
+)
+@pytest.mark.asyncio(loop_scope="function")
+async def test_scrolling(flet_app_function: ftt.FletTestApp):
+    await _screenshot(flet_app_function, "scrolling", 500, 400)

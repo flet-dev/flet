@@ -1,0 +1,27 @@
+[project]
+name = "cupertino-sheet"
+version = "1.0.0"
+description = "Opens an iOS-style CupertinoSheet with a drag handle that closes by dragging it down or with a button, and logs each dismissal."
+requires-python = ">=3.10"
+keywords = ["cupertino", "sheet", "dialog", "drag to dismiss"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Dialogs/CupertinoSheet"]
+
+[tool.flet.metadata]
+title = "CupertinoSheet"
+docs_intro = "Opens a sheet with a [drag handle][flet.CupertinoSheet.show_drag_handle] using [`show_dialog()`][flet.BasePage.show_dialog]. Drag it down or tap Close to dismiss it; each [`on_dismiss`][flet.DialogControl.on_dismiss] adds a line to the page."
+controls = ["SafeArea", "Column", "CupertinoFilledButton", "CupertinoSheet", "Container", "Text", "CupertinoButton"]
+layout_pattern = "single-panel"
+complexity = "basic"
+features = ["open dialog", "drag to dismiss", "drag handle", "dismiss callback"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"

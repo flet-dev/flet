@@ -1,7 +1,11 @@
+import asyncio
 import sys
 from typing import ForwardRef, get_args, get_origin, get_type_hints
 
+import pytest
+
 from flet.controls.base_page import PageResizeEvent
+from flet.controls.context import _context_page
 from flet.controls.control_event import ControlEvent, Event, get_event_field_type
 from flet.controls.core.column import Column
 from flet.controls.core.interactive_viewer import (
@@ -19,6 +23,7 @@ from flet.controls.page import Page
 from flet.controls.scrollable_control import OnScrollEvent
 from flet.controls.types import PointerDeviceType
 from flet.messaging.connection import Connection
+from flet.messaging.protocol import MessageAction
 from flet.messaging.session import Session
 from flet.pubsub.pubsub_hub import PubSubHub
 from flet.utils.from_dict import from_dict
@@ -184,3 +189,50 @@ def test_get_type_hints_control_event_forward_ref():
 
     hints = get_type_hints(handler, include_extras=True)
     assert hints["event"] == ControlEvent
+
+
+class _RecordingConnection(Connection):
+    """Keeps the messages the session sends to the client."""
+
+    def __init__(self):
+        super().__init__()
+        self.messages = []
+        """The messages sent so far, oldest first."""
+
+    def send_message(self, message):
+        """Records `message`."""
+        self.messages.append(message)
+
+
+@pytest.mark.asyncio
+async def test_event_for_a_removed_control_is_dropped():
+    """An event for a control that was taken off the page, but that the session
+    still has indexed, is ignored and doesn't crash the session. A client can
+    queue one, such as `size_change`, just before the control is removed."""
+    conn = _RecordingConnection()
+    conn.pubsubhub = PubSubHub()
+    conn.loop = asyncio.get_running_loop()
+    session = Session(conn)
+    token = _context_page.set(session.page)
+    calls = []
+    try:
+        box = Container(on_size_change=lambda e: calls.append(e))
+        session.page.add(box)
+        session.get_page_patch()
+        control_id = box._i
+
+        # Detached but still indexed: off the page tree, parent link gone.
+        session.page.controls.remove(box)
+        box._parent = None
+
+        await session.dispatch_event(control_id, "size_change", {"w": 1, "h": 1})
+        await asyncio.sleep(0)
+
+        crashes = [
+            m for m in conn.messages if m.action == MessageAction.SESSION_CRASHED
+        ]
+        assert crashes == []
+        assert calls == []
+    finally:
+        session.close()
+        _context_page.reset(token)

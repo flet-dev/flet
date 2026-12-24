@@ -4,6 +4,7 @@ import os
 import pytest
 
 import examples.extensions.charts.matplotlib_chart.bar_chart.main as bar_chart
+import examples.extensions.charts.matplotlib_chart.declarative.main as declarative
 import examples.extensions.charts.matplotlib_chart.handle_events.main as handle_events
 import examples.extensions.charts.matplotlib_chart.three_d.main as three_d
 import examples.extensions.charts.matplotlib_chart.toolbar.main as toolbar
@@ -101,6 +102,36 @@ async def test_three_d(flet_app_function: ftt.FletTestApp):
     await flet_app_function.tester.pump_and_settle()
     flet_app_function.assert_screenshot(
         "three_d",
+        await flet_app_function.page.take_screenshot(
+            pixel_ratio=flet_app_function.screenshots_pixel_ratio
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "flet_app_function",
+    [{"flet_app_main": at_screenshot_pixel_ratio(declarative.main)}],
+    indirect=True,
+)
+@pytest.mark.asyncio(loop_scope="function")
+async def test_declarative(flet_app_function: ftt.FletTestApp):
+    flet_app_function.page.enable_screenshots = True
+    flet_app_function.page.update()
+    await flet_app_function.tester.pump_and_settle()
+    flet_app_function.assert_screenshot(
+        "declarative_sine",
+        await flet_app_function.page.take_screenshot(
+            pixel_ratio=flet_app_function.screenshots_pixel_ratio
+        ),
+    )
+
+    # Rendering again must redraw the figure in the same chart.
+    await flet_app_function.tester.tap(
+        await flet_app_function.tester.find_by_text("Cosine")
+    )
+    await flet_app_function.tester.pump_and_settle()
+    flet_app_function.assert_screenshot(
+        "declarative_cosine",
         await flet_app_function.page.take_screenshot(
             pixel_ratio=flet_app_function.screenshots_pixel_ratio
         ),

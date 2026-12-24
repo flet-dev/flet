@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
+import anyio
 import msgpack
 from fastapi import WebSocket, WebSocketDisconnect
 
@@ -37,6 +38,7 @@ from flet_web.uploads import build_upload_url
 
 logger = logging.getLogger(flet_fastapi.__name__)
 transport_log = logging.getLogger("flet_transport")
+
 
 DEFAULT_FLET_SESSION_TIMEOUT = 3600
 DEFAULT_FLET_OAUTH_STATE_TIMEOUT = 600
@@ -85,6 +87,8 @@ class FletApp(Connection):
         logger.info(f"New FletApp: {self.__id}")
 
         self.__session = None
+        self.__registered = False
+        """Whether the client has registered on this connection, which it does once."""
         self.loop = loop
         self.executor = executor
         self.__main = main
@@ -144,15 +148,24 @@ class FletApp(Connection):
 
         await self.__websocket.accept()
         self.__send_queue = asyncio.Queue()
-        send_loop_task = asyncio.create_task(self.__send_loop())
-        await self.__receive_loop()
-        await send_loop_task
+        try:
+            async with anyio.create_task_group() as tasks:
+                tasks.start_soon(self.__send_loop, tasks.cancel_scope)
+                # Keep registration and disconnect in the same app context.
+                await self.__receive_loop()
+                tasks.cancel_scope.cancel()
+        finally:
+            self.__websocket = None
+            self.__send_queue = None
 
-        # disconnect this connection from a session
-        await app_manager.disconnect_session(
-            self.__get_unique_session_id(self.__session.id),
-            self.__session_timeout_seconds,
-        )
+            # disconnect this connection from a session, unless the session
+            # has already moved to another connection
+            session = self.__session
+            if session is not None and session.connection is self:
+                await app_manager.disconnect_session(
+                    self.__get_unique_session_id(session.id),
+                    self.__session_timeout_seconds,
+                )
 
     async def __on_session_created(self):
         """
@@ -204,29 +217,19 @@ class FletApp(Connection):
             )
             session.error(str(e))
 
-    async def __send_loop(self):
-        """
-        Drain outbound message queue and forward packed frames to WebSocket.
-
-        The loop stops when `None` sentinel is received, then clears transport
-        references.
-        """
-
+    async def __send_loop(self, cancel_scope: anyio.CancelScope):
+        """Send queued frames and stop the receive loop if a send fails."""
         assert self.__websocket
         assert self.__send_queue
         while True:
             message = await self.__send_queue.get()
-            if message is None:
-                break
-
             try:
                 await self.__websocket.send_bytes(message)
-            except Exception:
-                # re-enqueue the message to repeat it when re-connected
-                # self.__send_queue.put_nowait(message)
-                raise
-        self.__websocket = None
-        self.__send_queue = None
+            except Exception as e:
+                if not isinstance(e, WebSocketDisconnect):
+                    logger.warning(f"Send loop error: {e}", exc_info=True)
+                cancel_scope.cancel()
+                return
 
     async def __receive_loop(self):
         """
@@ -236,9 +239,6 @@ class FletApp(Connection):
         `[type:u8][payload]`. type=0x00 is a MsgPack-encoded Flet protocol
         frame; type=0x01 is a raw DataChannel frame
         (`[channel_id:u32 LE][bytes]`).
-
-        On disconnect/error, terminates send loop via queue sentinel when a
-        session is active.
         """
 
         assert self.__websocket
@@ -270,9 +270,6 @@ class FletApp(Connection):
         except Exception as e:
             if not isinstance(e, WebSocketDisconnect):
                 logger.warning(f"Receive loop error: {e}", exc_info=True)
-            if self.__session:
-                # terminate __send_loop
-                await self.__send_queue.put(None)
 
     async def __on_message(self, data: Any):
         """
@@ -291,6 +288,11 @@ class FletApp(Connection):
         transport_log.debug("_on_message: %s %s", action, body)
         task = None
         if action == MessageAction.REGISTER_CLIENT:
+            if self.__registered:
+                logger.debug("Ignored a repeated registration on the same connection.")
+                return
+            self.__registered = True
+
             req = RegisterClientRequestBody(**body)
 
             new_session = False
@@ -434,6 +436,8 @@ class FletApp(Connection):
         """
 
         transport_log.debug("send_message: %s", message)
+        if self.__send_queue is None:
+            return  # client disconnected — the message is moot
         body = msgpack.packb(
             [message.action, message.body],
             default=configure_encode_object_for_msgpack(BaseControl),

@@ -202,3 +202,6 @@ module.exports = function remarkCodeAnnotations() {
     });
   };
 };
+
+module.exports.renderListItem = renderListItem;
+module.exports.isBoundary = isBoundary;

@@ -378,6 +378,26 @@ def _value_text(obj: Any) -> str | None:
     return str(value)
 
 
+def _is_unsupported_field(obj: Any) -> bool:
+    """Return True if a Griffe attribute is assigned `unsupported_field()`.
+
+    A class uses it to take out a field it inherits but can't support, so the field
+    isn't documented on that class.
+    """
+    value = _value_text(obj)
+    if value is None:
+        return False
+    try:
+        node = ast.parse(value, mode="eval").body
+    except SyntaxError:
+        return False
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+    return name == "unsupported_field"
+
+
 def _bases_text(obj: Any) -> list[str]:
     """Return the list of base-class path strings for a Griffe class object."""
     target = _unwrap(obj)
@@ -618,6 +638,8 @@ def _class_entry(obj: Any) -> dict[str, Any]:
                 events.append(item)
             elif not item["name"].startswith("_"):
                 if _is_filtered_member("properties", item["name"]):
+                    continue
+                if _is_unsupported_field(member):
                     continue
                 properties.append(item)
         elif member_type == "Function" and not member.name.startswith("_"):

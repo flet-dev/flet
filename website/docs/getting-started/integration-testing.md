@@ -28,7 +28,7 @@ Put your tests in a `tests/` directory at the **root of your app** — a sibling
 `src/`, not inside it (`src/` is what gets packaged into the on-device app; your
 test code stays on the host and drives the app):
 
-```
+```tree
 my_app/
 ├── pyproject.toml
 ├── src/
@@ -404,10 +404,10 @@ uv run pytest -s -o log_cli=true -o log_cli_level=DEBUG
 
 | `flet test` option | Environment variable |
 | --- | --- |
-| `[platform]` | `FLET_TEST_PLATFORM` (e.g. `ios`, `android`) |
-| `-d`, `--device-id` | `FLET_TEST_DEVICE` |
-| `-u`, `--update-goldens` | `FLET_TEST_GOLDEN=1` |
-| `--update-failed-goldens` | `FLET_TEST_GOLDEN=failed` |
+| `[platform]` | [`FLET_TEST_PLATFORM`](../reference/environment-variables.md#flet_test_platform) (e.g. `ios`, `android`) |
+| `-d`, `--device-id` | [`FLET_TEST_DEVICE`](../reference/environment-variables.md#flet_test_device) |
+| `-u`, `--update-goldens` | [`FLET_TEST_GOLDEN=1`](../reference/environment-variables.md#flet_test_golden) |
+| `--update-failed-goldens` | [`FLET_TEST_GOLDEN=failed`](../reference/environment-variables.md#flet_test_golden) |
 
 ```bash
 # run on an iOS simulator and (re)record golden screenshots

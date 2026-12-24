@@ -1,85 +1,46 @@
 from typing import Optional
 
 import flet as ft
+from flet.utils.deprecated import deprecated_class
+
+from ._compat import legacy_positional
 
 __all__ = ["DataRow2"]
 
 
-@ft.control("DataRow2")
+@deprecated_class(
+    reason="Use ft.DataRow instead: specific_row_height is now height.",
+    docs_reason="Use :class:`~flet.DataRow` instead: `specific_row_height` is now "
+    ":attr:`~flet.DataRow.height`.",
+    version="1.2.0",
+    delete_version="1.5.0",
+)
+@legacy_positional(
+    "cells",
+    "color",
+    "selected",
+    "on_long_press",
+    "on_select_change",
+    "decoration",
+    "specific_row_height",
+    "on_double_tap",
+    "on_secondary_tap",
+    "on_secondary_tap_down",
+    "on_tap",
+)
+@ft.control
 class DataRow2(ft.DataRow):
     """
-    Extends :class:`flet.DataRow`, adding row-level `tap` events.
+    A row of a :class:`~flet_datatable2.DataTable2`.
 
-    There are also :attr:`on_secondary_tap` and :attr:`on_secondary_tap_down`,
-    which are not available in :class:`~flet.DataCell`s and can be useful in
-    desktop settings to handle right-click actions.
-    """
-
-    decoration: Optional[ft.BoxDecoration] = None
-    """
-    Decoration to be applied to this row.
-
-    Note:
-        If provided,
-        :attr:`flet.DataTable.divider_thickness`
-        has no effect.
+    `DataRow2` sends a :class:`~flet.DataRow`, with :attr:`specific_row_height`
+    as :attr:`flet.DataRow.height`. Row decoration and tap events are now
+    :class:`~flet.DataRow` properties.
     """
 
     specific_row_height: Optional[ft.Number] = None
     """
-    Specific row height.
+    The height of the row, in virtual pixels.
 
-    Falls back to :attr:`flet_datatable2.DataTable2.data_row_height` if not set.
-    """
-
-    on_double_tap: Optional[ft.ControlEventHandler["DataRow2"]] = None
-    """
-    Fires when the row is double-tapped.
-
-    Note:
-        Won't be called if tapped cell has any tap event handlers
-        (:attr:`~flet.DataCell.on_tap`,
-        :attr:`~flet.DataCell.on_double_tap`,
-        :attr:`~flet.DataCell.on_long_press`,
-        :attr:`~flet.DataCell.on_tap_cancel`,
-        :attr:`~flet.DataCell.on_tap_down`) set.
-    """
-
-    on_secondary_tap: Optional[ft.ControlEventHandler["DataRow2"]] = None
-    """
-    Fires when the row is right-clicked (secondary tap).
-
-    Note:
-        Won't be called if tapped cell has any tap event handlers
-        (:attr:`~flet.DataCell.on_tap`,
-        :attr:`~flet.DataCell.on_double_tap`,
-        :attr:`~flet.DataCell.on_long_press`,
-        :attr:`~flet.DataCell.on_tap_cancel`,
-        :attr:`~flet.DataCell.on_tap_down`) set.
-    """
-
-    on_secondary_tap_down: Optional[ft.ControlEventHandler["DataRow2"]] = None
-    """
-    Fires when the row is right-clicked (secondary tap down).
-
-    Note:
-        Won't be called if tapped cell has any tap event handlers
-        (:attr:`~flet.DataCell.on_tap`,
-        :attr:`~flet.DataCell.on_double_tap`,
-        :attr:`~flet.DataCell.on_long_press`,
-        :attr:`~flet.DataCell.on_tap_cancel`,
-        :attr:`~flet.DataCell.on_tap_down`) set.
-    """
-
-    on_tap: Optional[ft.EventHandler[ft.TapEvent["DataRow2"]]] = None
-    """
-    Fires when the row is tapped.
-
-    Note:
-        Won't be called if tapped cell has any tap event handlers
-        (:attr:`~flet.DataCell.on_tap`,
-        :attr:`~flet.DataCell.on_double_tap`,
-        :attr:`~flet.DataCell.on_long_press`,
-        :attr:`~flet.DataCell.on_tap_cancel`,
-        :attr:`~flet.DataCell.on_tap_down`) set.
+    Use :attr:`flet.DataRow.height` instead.
     """

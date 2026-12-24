@@ -24,7 +24,7 @@ see [`flet pack`](using-pyinstaller.md).
 
 Use the following matrix to determine on which OS `flet build` can be run in order to target each platform:
 
-| Run on | [apk/aab](./android.md) | [ipa/ios-simulator](./ios.md) | [macos](./macos.md) | [linux](./linux.md) | [windows](./windows.md) | [web](./web/index.md) |
+| Run on | [apk/aab](./android/index.md) | [ipa/ios-simulator](./ios.md) | [macos](./macos.md) | [linux](./linux/index.md) | [windows](./windows.md) | [web](./web/index.md) |
 |--------|---------|-------------------|-------|-------|---------|-----|
 | macOS  | ✅      | ✅                | ✅    |       |         | ✅  |
 | Windows| ✅      |                   |       | ✅ (WSL) | ✅   | ✅  |
@@ -153,7 +153,8 @@ listing the versions you can choose from.
 
 For web builds (`flet build web` / `flet publish`), the matching Pyodide
 runtime is downloaded into the build output and cached under
-`~/.flet/pyodide/<version>/` on first use, so subsequent builds reuse it. The
+`~/.flet/cache/pyodide/<version>/` on first use, so subsequent builds reuse it
+([`flet clean --cache`](../cli/flet-clean.md#--cache) deletes it). The
 older `0.27.5` bundle that used to ship inside the build template has been
 removed in favour of this per-build, versioned download.
 
@@ -263,7 +264,7 @@ For list and table settings (such as `app.exclude`, `app.include`, `source_packa
 
 ```toml
 [tool.flet]
-source_packages = ["numpy"]
+source_packages = ["docopt"]
 
 [tool.flet.ios]
 source_packages = []    # no source builds on iOS
@@ -475,8 +476,8 @@ artifact = "My Awesome App"
 ### Organization name
 
 :::note[Platform support]
-[Android](android.md), [iOS](ios.md),
-[macOS](macos.md), and [Linux](linux.md) only.
+[Android](android/index.md), [iOS](ios.md),
+[macOS](macos.md), and [Linux](linux/index.md) only.
 :::
 
 The organization name in reverse domain name notation, typically in the form
@@ -511,8 +512,8 @@ org = "com.mycompany"
 ### Bundle ID
 
 :::note[Platform support]
-[Android](android.md), [iOS](ios.md),
-[macOS](macos.md), and [Linux](linux.md) only.
+[Android](android/index.md), [iOS](ios.md),
+[macOS](macos.md), and [Linux](linux/index.md) only.
 :::
 
 The bundle ID for the application, typically in the form `"com.mycompany.my_app"`.
@@ -547,13 +548,13 @@ bundle_id = "com.mycompany.my_app"
 ### Description
 
 :::note[Platform support]
-[Web](web/static-website/index.md#flet-build-web) and [Linux](linux.md) only.
+[Web](web/static-website/index.md#flet-build-web) and [Linux](linux/index.md) only.
 :::
 
 A short description of the application. On web builds it becomes the
 `<meta name="description">` tag and the PWA manifest's `description`; on Linux
 it becomes the [`Comment`](https://specifications.freedesktop.org/desktop-entry/latest/recognized-keys.html#key-comment) of the generated
-[desktop entry](linux.md#app-icon), shown as a tooltip in application menus. Other platforms have no equivalent
+[desktop entry](linux/index.md#app-icon), shown as a tooltip in application menus. Other platforms have no equivalent
 field and ignore it.
 
 #### Resolution order
@@ -807,7 +808,7 @@ dependencies = [
 ### Source packages
 
 :::note[Platform support]
-[Android](android.md), [iOS](ios.md), and [Web](web/static-website/index.md#flet-build-web) only.
+[Android](android/index.md), [iOS](ios.md), and [Web](web/static-website/index.md#flet-build-web) only.
 :::
 
 By default, packaging for mobile and web only installs binary wheels. Use source packages
@@ -819,8 +820,19 @@ target platform or an all-platform wheel (`*-py3-none-any.whl`), but instead pro
 For more information on pure vs non-pure Python packages, see our
 [blog post](https://flet.dev/blog/flet-packaging-update#pure-python-packages) on the topic.
 
+:::warning[Pure-Python packages only]
+A source package is built for your computer, not for the target platform. If it contains native
+code (C, C++ or Rust), the build fails, or the compiled code can't load in your app. This includes
+packages where the native code is an optional speedup.
+
+Such a package needs a wheel built for the target platform: see the
+[packages available for Android and iOS](../reference/binary-packages-android-ios.md), or
+[the options for web](web/static-website/index.md#sdist-only-dependencies). Don't list it in
+`source_packages`, which builds it from source even when that wheel exists.
+:::
+
 On desktop targets, source installs are already allowed, so this setting is mainly useful for
-[Android](android.md), [iOS](ios.md), and [Web](web/static-website/index.md#flet-build-web)
+[Android](android/index.md), [iOS](ios.md), and [Web](web/static-website/index.md#flet-build-web)
 (`flet build web` only — [not `flet publish`](web/static-website/index.md#sdist-only-dependencies)).
 
 #### Resolution order
@@ -901,7 +913,7 @@ icon_background = "#000000"
 ```
 
 On Android, an explicit
-[`adaptive_icon_background`](android.md#adaptive-icon-background) takes precedence
+[`adaptive_icon_background`](android/index.md#adaptive-icon-background) takes precedence
 over `icon_background`. To show the background colour, keep your source artwork
 transparent; a fully opaque image covers it.
 
@@ -1053,7 +1065,7 @@ The faded area outside the circle may be hidden by the launcher's shape.
 ### Splash screen
 
 :::note[Platform support]
-[Android](android.md), [iOS](ios.md), and
+[Android](android/index.md), [iOS](ios.md), and
 [Web](web/static-website/index.md#flet-build-web) only.
 :::
 
@@ -1329,7 +1341,7 @@ colors like `blue`).
 To take full control of the boot screen — including custom layouts and
 animations — provide your own Flutter widget from a Flet extension and reference
 it by `name`. See
-[Boot screen](../extend/user-extensions.md#boot-screen) in the extension authoring
+[Boot screen](../extend/boot-screens.md) in the extension authoring
 guide for how to implement one.
 
 <Tabs groupId="pyproject-toml">
@@ -1354,7 +1366,7 @@ mapped onto the built-in `flet` boot screen — but you should migrate to
 ### Hidden app window on startup
 
 :::note[Platform support]
-[Windows](windows.md), [macOS](macos.md), and [Linux](linux.md) only.
+[Windows](windows.md), [macOS](macos.md), and [Linux](linux/index.md) only.
 :::
 
 A Flet desktop app (Windows, macOS, or Linux) can start with its window hidden.
@@ -1385,7 +1397,7 @@ hide_window_on_start = true
 ### Renderer
 
 :::note[Platform support]
-[macOS](macos.md), [Windows](windows.md), [Linux](linux.md) and [Android](android.md).
+[macOS](macos.md), [Windows](windows.md), [Linux](linux/index.md) and [Android](android/index.md).
 iOS apps always render with Impeller, and web apps with Skia.
 :::
 
@@ -1414,7 +1426,7 @@ Its value is determined in the following order of precedence:
 
 On macOS, `--no-impeller` sets `FLTEnableImpeller` to `false` in the app's
 [Info.plist](macos.md#infoplist), and on Android it adds the
-`io.flutter.embedding.android.EnableImpeller` [meta-data](android.md#meta-data)
+`io.flutter.embedding.android.EnableImpeller` [meta-data](android/index.md#meta-data)
 with the value `false`. An entry for the same key under
 `[tool.flet.macos.info]` or `[tool.flet.android.meta_data]` takes precedence.
 
@@ -1441,7 +1453,7 @@ impeller = false
 ### Deep linking
 
 :::note[Platform support]
-[Android](android.md) and [iOS](ios.md) only.
+[Android](android/index.md) and [iOS](ios.md) only.
 :::
 
 [Deep linking](https://en.wikipedia.org/wiki/Mobile_deep_linking) allows users
@@ -1463,7 +1475,7 @@ part of the route. See [Deep links](../cookbook/navigation-and-routing.md#deep-l
 for handling it in the app.
 
 On Android, more filters, such as several schemes, paths or verified App Links,
-can be added with [activity intent filters](android.md#activity-intent-filters).
+can be added with [activity intent filters](android/index.md#activity-intent-filters).
 
 On iOS, `https` links open the app only as
 [Universal Links](https://developer.apple.com/ios/universal-links/), which also
@@ -1512,7 +1524,7 @@ host = "pay"                # optional
 <details>
 <summary>Template translation</summary>
 
-In the Android [`AndroidManifest.xml`](android.md#android-manifest),
+In the Android [`AndroidManifest.xml`](android/index.md#android-manifest),
 the example above will be translated accordingly into this:
 
 ```xml
@@ -1559,10 +1571,69 @@ iOS matches links on the scheme only, so on iOS any `myapp://` link opens the
 app, whatever its host.
 </details>
 
+### WebAuth callback scheme \{#webauth-callback-scheme}
+
+An app that signs in on Android or iOS (`page.login` or core
+[`WebAuth`](../services/webauth/index.md)) needs a **WebAuth callback scheme**,
+separate from [Deep linking](#deep-linking). Apps opt in:
+
+```toml
+[tool.flet.web_auth]
+callback_scheme = true
+```
+
+`true` registers `<bundle id>.auth`, from the same bundle id as the app's
+applicationId (`--bundle-id` / `tool.flet.<platform>.bundle_id` /
+`tool.flet.bundle_id`, or `--org` / `tool.flet.org` + project name), sanitized
+into a valid URI scheme (e.g. `com.example.my_app` → `com.example.my-app.auth`).
+A string registers that scheme instead:
+
+```toml
+[tool.flet.web_auth]
+callback_scheme = "com.example.myapp.auth"
+```
+
+A scheme that isn't a valid URI scheme is rejected at build time.
+
+Register `<scheme>://oauth_callback` with your IdP. `flet build` / `flet debug`
+logs the scheme and where it came from, e.g. `WebAuth callback scheme:
+com.example.myapp.auth (from tool.flet.web_auth.callback_scheme = true, bundle id (…))`.
+The scheme is written into the packaged app (Android manifest meta-data, iOS
+`FletWebAuthCallbackScheme` Info.plist key) and read back at runtime, so the app
+doesn't pass it to `page.login(...)` or `WebAuth().start()`.
+
+An app that doesn't opt in registers no scheme: its Android build has no WebAuth
+redirect activity, and its iOS build no `FletWebAuthCallbackScheme` key. On Android
+and iOS, `page.login()` and `WebAuth().start()` then raise `ValueError`, unless
+`callback_scheme=...` is passed in code. Such an app signs in on Android only
+through an Auth Tab: a browser without Auth Tab support can't bring the sign-in
+back.
+
+#### Resolution order
+
+The first of these that is set wins:
+
+1. `--web-auth-callback-scheme [SCHEME]` or `--no-web-auth-callback-scheme` on
+   `flet build` / `flet debug`
+2. `[tool.flet.<PLATFORM>.web_auth].callback_scheme` (`android` or `ios`)
+3. `[tool.flet.web_auth].callback_scheme`
+
+`--web-auth-callback-scheme` without a scheme registers `<bundle id>.auth`, like
+`true`. `false` and `--no-web-auth-callback-scheme` register none: for example,
+`[tool.flet.ios.web_auth] callback_scheme = false` leaves iOS out of a shared
+opt-in, and `--no-web-auth-callback-scheme` leaves one build out.
+
+When you pass `--web-auth-callback-scheme` without a scheme, put the app's path
+before it (`flet build apk my_app --web-auth-callback-scheme`): a path right after
+it would be read as the scheme.
+
+Auth0 Native + PKCE walkthrough:
+[WebAuth — Auth0 native](../services/webauth/index.md#auth0-native-pkce-on-android--ios).
+
 ### Target Architecture
 
 :::note[Platform support]
-[Android](android.md) and [macOS](macos.md) only.
+[Android](android/index.md) and [macOS](macos.md) only.
 :::
 
 A target platform can have different CPU architectures,
@@ -1573,7 +1644,7 @@ This is useful for reducing the size of the resulting binary or package,
 or for targeting specific devices.
 
 For more/complementary information, see the specific platform guides:
-[Android](android.md#supported-target-architectures), [macOS](macos.md#target-architecture).
+[Android](android/index.md#supported-target-architectures), [macOS](macos.md#target-architecture).
 
 #### Resolution order
 
@@ -1765,14 +1836,14 @@ package_files = ["**/*.pyi"]
 ### Permissions
 
 :::note[Platform support]
-[Android](android.md), [iOS](ios.md), and [macOS](macos.md) only.
+[Android](android/index.md), [iOS](ios.md), and [macOS](macos.md) only.
 :::
 
 `flet build` allows granular control over permissions, features, and entitlements
 embedded into `AndroidManifest.xml`, `Info.plist` and `.entitlements` files.
 
 See platform guides for setting specific [iOS](ios.md#permissions),
-[Android](android.md#permissions) and [macOS](macos.md) permissions.
+[Android](android/index.md#permissions) and [macOS](macos.md) permissions.
 
 #### Predefined cross-platform permission bundles
 
@@ -2060,7 +2131,7 @@ in development runs, output stays in your terminal.
 
 On Android, iOS and macOS the same output also goes to the platform log, which is usually
 the easier way to read it from your development machine — see "Reading your app's output"
-for [Android](android.md#reading-your-apps-output), [iOS](ios.md#reading-your-apps-output)
+for [Android](android/index.md#reading-your-apps-output), [iOS](ios.md#reading-your-apps-output)
 and [macOS](macos.md#reading-your-apps-output). This section is about reaching it from
 *inside* your app instead.
 
@@ -2184,7 +2255,11 @@ jobs:
 9. Passes the current matrix target to the action.
 10. Python version used by `uv` on the GitHub Actions runner.
 11. Python version bundled into the built Flet app. See [Choosing a Python version](#choosing-a-python-version).
-12. Uses the GitHub run number as the app build number. See [Build Number](#build-number).
+12. Uses the GitHub run number as the app build number. Re-running a workflow keeps the
+    same run number, so an app store may reject a repeat upload. To give each attempt
+    a distinct build number, compute
+    `$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))` in an earlier step with
+    `shell: bash` and pass the result to `build-number`. See [Build Number](#build-number).
 13. Uploads the archive created by the Flet build action. View its docs [here](https://github.com/actions/upload-artifact).
 14. Uploads the action's platform-aware archive output.
 15. Disables `upload-artifact`'s own archive wrapper because the Flet build action already created an archive.
@@ -2324,6 +2399,13 @@ Both workflow variants build for all major targets and upload each build output
 as an artifact. You can further customize the workflow for your specific needs,
 for example, restricting the build targets or adding signing, notarization,
 store upload, or deployment steps.
+
+:::note[Linux apps using `WebView`]
+The Linux build dependencies installed by both variants do not include
+`libwebkit2gtk-4.1-dev`, which the [`WebView`](../controls/webview/index.md#linux)
+control needs. If your app uses it, install that package in a step before the
+build on Linux targets.
+:::
 
 ## Troubleshooting
 

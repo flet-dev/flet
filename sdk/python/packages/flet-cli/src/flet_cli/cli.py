@@ -18,18 +18,20 @@ import flet_cli.commands.serve
 import flet_cli.commands.test
 from flet_cli.utils.cli import quote_for_shell
 from flet_cli.utils.linux_deps import linux_dependencies
+from flet_cli.utils.python_versions import get_python_build_release_date
 
 
 def _version_info() -> dict:
     """Build the machine-readable `flet --version --json` document.
 
-    Exposes Flet/Flutter versions and the Linux build dependencies. The
-    supported Python/Pyodide set is no longer surfaced here — it now comes from
-    python-build's manifest (see `flet_cli.utils.python_versions`).
+    Exposes the Flet and Flutter versions, the python-build release that
+    `flet build` uses, and the Linux build dependencies. The supported Python
+    versions are in that python-build release's `manifest.json`.
     """
     return {
         "flet": flet.version.flet_version,
         "flutter": flet.version.flutter_version,
+        "python_build": get_python_build_release_date(),
         "linux_dependencies": list(linux_dependencies),
     }
 
@@ -181,7 +183,7 @@ def split_script_args(argv: list) -> tuple[list, Optional[list]]:
 
     Returns:
         A `(argv, script_args)` tuple, where `script_args` is `None` when no
-        `--` separator is present.
+            `--` separator is present.
     """
     try:
         index = argv.index("--")
@@ -201,11 +203,11 @@ def parse_command_line(argv: list) -> argparse.Namespace:
 
     Returns:
         The parsed arguments. For `flet run`, `script_args` holds the arguments
-        to forward to the app script, for `flet test`, `pytest_args` holds the
-        arguments to pass to pytest, for `flet build` and `flet debug`,
-        `flutter_build_args` holds the arguments to pass to Flutter, and for
-        `flet pack`, `pyinstaller_build_args` holds the arguments to pass to
-        PyInstaller.
+            to forward to the app script, for `flet test`, `pytest_args` holds the
+            arguments to pass to pytest, for `flet build` and `flet debug`,
+            `flutter_build_args` holds the arguments to pass to Flutter, and for
+            `flet pack`, `pyinstaller_build_args` holds the arguments to pass to
+            PyInstaller.
     """
 
     # pull off arguments meant for the program the command runs before parser sees them

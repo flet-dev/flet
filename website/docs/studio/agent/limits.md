@@ -88,7 +88,7 @@ getting stuck, is charged for the work it did, and that work is kept.
 Your app's preview runs Python in the browser with
 [Pyodide](https://pyodide.org/), not on a computer or a phone. Most apps run the same,
 but some things only work in a built app (see
-[What are the limitations?](../index.md#limitations)). The agent knows these rules and
+[What are the limitations?](../index.md#what-are-the-limitations)). The agent knows these rules and
 says when a feature won't work in the preview. Expect these:
 
 - **Packages.** Pure-Python packages and those Pyodide ships work. One with native code

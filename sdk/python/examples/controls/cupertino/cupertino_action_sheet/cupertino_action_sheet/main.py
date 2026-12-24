@@ -8,6 +8,7 @@ def main(page: ft.Page):
 
     def handle_click(e: ft.Event[ft.CupertinoActionSheetAction]):
         messages.controls.append(ft.Text(f"Action clicked: {e.control.content.value}"))
+        messages.update()
         page.pop_dialog()
 
     action_sheet = ft.CupertinoActionSheet(
@@ -49,7 +50,7 @@ def main(page: ft.Page):
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     ft.CupertinoFilledButton(
-                        on_click=lambda _: page.show_dialog(bottom_sheet),
+                        on_click=lambda: page.show_dialog(bottom_sheet),
                         content="Open CupertinoBottomSheet",
                     ),
                     messages,
