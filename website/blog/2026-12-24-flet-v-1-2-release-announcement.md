@@ -407,8 +407,8 @@ Many of the changes in this release came from the community, and nine of you sen
 
 Thanks to everyone who contributed code, reported a bug, shared a small app that reproduced it or tried a preview build. You'll find the full list of changes and credits in the [Flet 1.2.0 changelog](https://github.com/flet-dev/flet/blob/main/CHANGELOG.md#120).
 
-What would you put in the dashboard at the top of this post? We'd love to see what you build with Flet 1.2. Share it in [GitHub Discussions](https://github.com/flet-dev/flet/discussions) or on [Discord](https://discord.gg/dzWXP8SHG8).
+It's Christmas Eve, and we've tucked Flet 1.2 under the tree. From all of us on the Flet team, happy holidays! We hope you get some time to put the laptop away and enjoy the company of the people you love. 🎄
 
-It's Christmas Eve, and we've tucked Flet 1.2 under the tree. 🎄 From all of us on the Flet team, Merry Christmas and happy holidays! We hope you get some time to put the laptop away and enjoy the company of the people you love.
+And when you're back, we'd love to see what you build with Flet 1.2. What would you put in the dashboard at the top of this post? Share it in [GitHub Discussions](https://github.com/flet-dev/flet/discussions) or on [Discord](https://discord.gg/dzWXP8SHG8).
 
 Happy Flet-ing!
