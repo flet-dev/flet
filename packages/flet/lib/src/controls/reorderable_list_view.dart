@@ -7,7 +7,6 @@ import '../utils/keys.dart';
 import '../utils/misc.dart';
 import '../utils/mouse.dart';
 import '../utils/numbers.dart';
-import '../utils/scroll_behavior.dart';
 import '../widgets/reorderable_item_scope.dart';
 import 'base_controls.dart';
 import 'control_widget.dart';
@@ -271,8 +270,6 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
         Widget child = buildControlsOnDemand
             ? ReorderableListView.builder(
                 scrollController: _controller,
-                physics: widget.control.scrollPhysics,
-                dragStartBehavior: widget.control.dragStartBehavior,
                 clipBehavior: clipBehavior,
                 reverse: reverse,
                 cacheExtent: cacheExtent,
@@ -295,8 +292,6 @@ class _ListViewControlState extends State<ReorderableListViewControl> {
               )
             : ReorderableListView(
                 scrollController: _controller,
-                physics: widget.control.scrollPhysics,
-                dragStartBehavior: widget.control.dragStartBehavior,
                 cacheExtent: cacheExtent,
                 reverse: reverse,
                 clipBehavior: clipBehavior,
