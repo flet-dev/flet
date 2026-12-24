@@ -10,49 +10,17 @@ from flet.controls.duration import DurationValue
 from flet.controls.keys import ScrollKey
 from flet.controls.types import (
     Number,
-    PointerDeviceType,
     ScrollMode,
 )
 
 __all__ = [
-    "DragStartBehavior",
     "OnScrollEvent",
     "ScrollDirection",
-    "ScrollPhysics",
     "ScrollType",
     "ScrollableControl",
     "Scrollbar",
     "ScrollbarOrientation",
 ]
-
-
-class DragStartBehavior(Enum):
-    """Where a recognized drag starts."""
-
-    START = "start"
-    """Measure from the position where the drag wins the gesture arena."""
-
-    DOWN = "down"
-    """Include movement since the pointer first went down."""
-
-
-class ScrollPhysics(Enum):
-    """How a scrollable responds to user input and the edges of its content."""
-
-    BOUNCING = "bouncing"
-    """Allow overscroll and spring back at the edges."""
-
-    CLAMPING = "clamping"
-    """Stop at the edges."""
-
-    ALWAYS = "always"
-    """Accept scrolling even when the content fits in the viewport."""
-
-    NEVER = "never"
-    """Disable user scrolling while allowing programmatic scrolling."""
-
-    PAGE = "page"
-    """Snap to multiples of the viewport length when scrolling settles."""
 
 
 class ScrollType(Enum):
@@ -370,40 +338,6 @@ class ScrollableControl(Control):
     - receiving throttled scroll notifications via :attr:`on_scroll` and
         :attr:`scroll_interval`;
     - imperatively changing position with :meth:`scroll_to`.
-    """
-
-    drag_devices: Optional[list[PointerDeviceType]] = None
-    """
-    Pointer devices allowed to drag the scrollable. Defaults to the inherited
-    Flutter behavior. An empty list disables dragging. Enabling mouse dragging
-    may interfere with text selection. This does not filter wheel events.
-    Nested scrollables inherit this setting even when the parent has
-    `scroll=None`. Set a child's `drag_devices` to `None` to restore inheritance.
-    An explicit list replaces the inherited devices. This setting alone does
-    not make the parent scrollable.
-
-    Example:
-        ```python
-        ft.ListView(
-            expand=True,
-            drag_devices=[
-                ft.PointerDeviceType.MOUSE,
-                ft.PointerDeviceType.TOUCH,
-                ft.PointerDeviceType.TRACKPAD,
-            ],
-            scroll_physics=ft.ScrollPhysics.BOUNCING,
-            controls=[ft.Text(f"Line {i}") for i in range(100)],
-        )
-        ```
-    """
-
-    scroll_physics: Optional[ScrollPhysics] = None
-    """Scroll physics. Defaults to the platform behavior."""
-
-    drag_start_behavior: Optional[DragStartBehavior] = None
-    """
-    Where to start measuring drag movement after gesture recognition.
-    Defaults to :attr:`~flet.DragStartBehavior.START`.
     """
 
     scroll: Optional[Union[ScrollMode, Scrollbar]] = None

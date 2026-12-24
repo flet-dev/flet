@@ -7,7 +7,6 @@ import '../utils/keys.dart';
 import '../utils/layout.dart';
 import '../utils/misc.dart';
 import '../utils/numbers.dart';
-import '../utils/scroll_behavior.dart';
 import '../widgets/error.dart';
 import 'base_controls.dart';
 import 'control_widget.dart';
@@ -77,8 +76,6 @@ class _ListViewControlState extends State<ListViewControl> {
         Widget child = !buildControlsOnDemand
             ? ListView(
                 controller: _controller,
-                physics: widget.control.scrollPhysics,
-                dragStartBehavior: widget.control.dragStartBehavior,
                 cacheExtent: cacheExtent,
                 reverse: reverse,
                 clipBehavior: clipBehavior,
@@ -115,8 +112,6 @@ class _ListViewControlState extends State<ListViewControl> {
             : spacing > 0
                 ? ListView.separated(
                     controller: _controller,
-                    physics: widget.control.scrollPhysics,
-                    dragStartBehavior: widget.control.dragStartBehavior,
                     cacheExtent: cacheExtent,
                     reverse: reverse,
                     clipBehavior: clipBehavior,
@@ -145,8 +140,6 @@ class _ListViewControlState extends State<ListViewControl> {
                   )
                 : ListView.builder(
                     controller: _controller,
-                    physics: widget.control.scrollPhysics,
-                    dragStartBehavior: widget.control.dragStartBehavior,
                     clipBehavior: clipBehavior,
                     semanticChildCount: semanticChildCount,
                     reverse: reverse,

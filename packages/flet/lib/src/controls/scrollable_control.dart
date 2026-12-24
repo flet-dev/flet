@@ -5,7 +5,6 @@ import '../models/control.dart';
 import '../utils/animations.dart';
 import '../utils/keys.dart';
 import '../utils/numbers.dart';
-import '../utils/scroll_behavior.dart';
 import '../utils/scrollbar.dart';
 import '../utils/time.dart';
 import '../widgets/flet_store_mixin.dart';
@@ -196,17 +195,7 @@ class _ScrollableControlState extends State<ScrollableControl>
     }
 
     if (scrollConfiguration == null) {
-      // Even a non-scrolling parent can configure descendant scrollables.
-      // Keep the wrapper stable across updates to preserve the subtree.
-      final inherited = ScrollConfiguration.of(context);
-      final devices = widget.control.dragDevices;
-      final child = ScrollConfiguration(
-        behavior: devices == null
-            ? inherited
-            : inherited.copyWith(dragDevices: devices),
-        child: widget.child,
-      );
-      return autoScroll ? _wrapAutoScroll(child) : child;
+      return autoScroll ? _wrapAutoScroll(widget.child) : widget.child;
     }
 
     Widget child = widget.child;
@@ -224,8 +213,6 @@ class _ScrollableControlState extends State<ScrollableControl>
       // reads them back and applies them as a min on the scroll-view child.
       child = SingleChildScrollView(
         controller: _controller,
-        physics: widget.control.scrollPhysics,
-        dragStartBehavior: widget.control.dragStartBehavior,
         scrollDirection: widget.scrollDirection,
         child: _InnerConstraintsEnforcer(
           holder: _outerConstraints,
@@ -244,10 +231,7 @@ class _ScrollableControlState extends State<ScrollableControl>
         scrollbarOrientation: scrollConfiguration.orientation,
         controller: _controller,
         child: ScrollConfiguration(
-          behavior: ScrollConfiguration.of(context).copyWith(
-            scrollbars: false,
-            dragDevices: widget.control.dragDevices,
-          ),
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child: child,
         ));
 

@@ -7,7 +7,6 @@ import '../utils/keys.dart';
 import '../utils/layout.dart';
 import '../utils/misc.dart';
 import '../utils/numbers.dart';
-import '../utils/scroll_behavior.dart';
 import '../widgets/error.dart';
 import 'base_controls.dart';
 import 'scroll_notification_control.dart';
@@ -84,8 +83,6 @@ class _GridViewControlState extends State<GridViewControl> {
             ? GridView(
                 scrollDirection: horizontal ? Axis.horizontal : Axis.vertical,
                 controller: _controller,
-                physics: widget.control.scrollPhysics,
-                dragStartBehavior: widget.control.dragStartBehavior,
                 clipBehavior: clipBehavior,
                 reverse: reverse,
                 cacheExtent: cacheExtent,
@@ -103,8 +100,6 @@ class _GridViewControlState extends State<GridViewControl> {
             : GridView.builder(
                 scrollDirection: horizontal ? Axis.horizontal : Axis.vertical,
                 controller: _controller,
-                physics: widget.control.scrollPhysics,
-                dragStartBehavior: widget.control.dragStartBehavior,
                 clipBehavior: clipBehavior,
                 reverse: reverse,
                 cacheExtent: cacheExtent,
