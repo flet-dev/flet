@@ -1,5 +1,6 @@
 import collections
 import contextlib
+import copy
 import ntpath
 import os
 import posixpath
@@ -373,14 +374,14 @@ def _checked_extraction_filter(extraction_filter, data_filter):
 
     def checked_filter(member, path):
         """
-        Runs `extraction_filter` on a copy of `member`, then the member checks
-        and `data_filter`.
+        Runs `extraction_filter` on a deep copy of `member`, then validates the
+        result and applies `data_filter`.
 
-        A deep copy keeps in-place changes, including edits to `pax_headers`,
-        out of the archive's cached members across repeated extractions.
+        Copying mutable metadata like `pax_headers` keeps changes local to the
+        current extraction.
         """
         original = (member.name, member.linkname, member.type)
-        filtered = extraction_filter(member.replace(deep=True), path)
+        filtered = extraction_filter(copy.deepcopy(member), path)
         if filtered is None:
             return None
         if (filtered.name, filtered.linkname, filtered.type) != original:
@@ -494,8 +495,9 @@ def safe_tar_extractall(tar, path=".", members=None, *, numeric_owner=False):
     each member is extracted, as `tarfile` runs it, so it sees the members
     extracted before: the members it drops aren't extracted, and each one it
     keeps is checked against the ones kept before it, before it's written. It
-    must not change a member's name, link target or type. It gets a copy of
-    each member, so a change it makes in place doesn't reach `tar`'s members.
+    must not change a member's name, link target or type. It gets a deep copy
+    of each member, so edits to mutable metadata also stay local to the
+    current extraction.
     Selecting :func:`tarfile.data_filter` explicitly is equivalent to the
     default.
 

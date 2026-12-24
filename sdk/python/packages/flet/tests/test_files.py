@@ -466,6 +466,7 @@ class TestSafeTarExtractall:
                 safe_tar_extractall(tf, dest)
                 assert (dest / "index.html").is_file()
                 assert not (dest / "notes.txt").exists()
+                assert tf.getmember("notes.txt").pax_headers["comment"] == "internal"
 
     def test_preserves_filter_output_on_failure(self, tmp_path):
         """Failed extraction removes archive entries and keeps caller files."""

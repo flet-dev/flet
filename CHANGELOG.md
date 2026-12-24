@@ -151,6 +151,13 @@
 * List what [`SecureStorage`](https://flet.dev/docs/services/securestorage#requirements) needs on each platform, such as the keychain setting for macOS apps without a provisioning profile and the permission for biometrics on Android ([#7213](https://github.com/flet-dev/flet/pull/7213)) by @ndonkoHenri.
 * Add a [Publishing to F-Droid](https://flet.dev/docs/publish/android/f-droid) page with a build recipe that compiles the Python runtime from source, as F-Droid requires ([#7134](https://github.com/flet-dev/flet/issues/7134), [#7207](https://github.com/flet-dev/flet/pull/7207)) by @ndonkoHenri.
 
+## 1.1.5
+
+### Bug fixes
+
+* Fix `safe_tar_extractall()`, which unpacks the Flet desktop client, letting a crafted archive write outside its folder on Python 3.13 and older, through a `..` name such as `../flet_cache_evil/x` or through a symlink. `is_within_directory()` now compares whole path components, and `safe_tar_extractall()` and `safe_zip_extractall()` extract only into an empty folder. If tar extraction fails, it attempts to remove its own output while preserving caller-created files ([#7204](https://github.com/flet-dev/flet/pull/7204), [#7239](https://github.com/flet-dev/flet/pull/7239)) by @seagrady22.
+* Fix `flet publish` leaving out app files and folders whose names start with the name of the assets or `dist` folder, such as `distance.py` or `assets2/` ([#7204](https://github.com/flet-dev/flet/pull/7204), [#7239](https://github.com/flet-dev/flet/pull/7239)) by @seagrady22.
+
 ## 1.1.4
 
 ### Improvements
