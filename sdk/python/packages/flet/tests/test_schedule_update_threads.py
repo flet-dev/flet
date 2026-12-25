@@ -28,6 +28,8 @@ class _RecordingConnection(Connection):
 class _FakeControl:
     """Counts the updates the scheduler makes."""
 
+    parent = None
+
     def __init__(self):
         self.updates = 0
 
@@ -115,6 +117,8 @@ async def test_update_from_a_worker_thread_wakes_an_idle_loop():
     applied = asyncio.Event()
 
     class _Control:
+        parent = None
+
         def update(self):
             applied.set()
 
