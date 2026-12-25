@@ -1,3 +1,9 @@
+## 1.2.1
+
+### Bug fixes
+
+* Fix a declarative app's page freezing, with no error, when a component raised while re-rendering: the error is now logged and shown, and other components keep updating. Components also re-render parents first, so one its parent is about to remove no longer renders with state it can't use, such as `state.user.email` after a sign-out ([#7254](https://github.com/flet-dev/flet/pull/7254)) by @FeodorFitsner.
+
 ## 1.2.0
 
 ### Breaking changes
@@ -140,7 +146,6 @@
 * Fix the QR code printed by `flet run --android` and `flet run --ios` being unscannable in Chinese, Japanese and Korean Windows consoles, and print the link it encodes below it ([#6638](https://github.com/flet-dev/flet/issues/6638), [#7235](https://github.com/flet-dev/flet/pull/7235)) by @ndonkoHenri.
 * Fix `Video` rotating the screen to landscape when a portrait video enters fullscreen on Android and iOS, and clearing the orientations set with `page.set_allowed_device_orientations()` when it exits ([#6054](https://github.com/flet-dev/flet/issues/6054), [#7237](https://github.com/flet-dev/flet/pull/7237)) by @ndonkoHenri.
 * Fix Linux apps printing a `Failed to read XDG desktop portal settings` critical at startup when the desktop's portal backend lacks an optional appearance setting ([#1134](https://github.com/flet-dev/flet/issues/1134), [#7233](https://github.com/flet-dev/flet/pull/7233)) by @ndonkoHenri.
-* Fix a declarative app's page freezing, with no error, when a component raised while re-rendering: the error is now logged and shown, and other components keep updating. Components also re-render parents first, so one its parent is about to remove no longer renders with state it can't use, such as `state.user.email` after a sign-out ([#7254](https://github.com/flet-dev/flet/pull/7254)) by @FeodorFitsner.
 
 ### Documentation
 
