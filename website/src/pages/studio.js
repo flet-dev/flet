@@ -8,7 +8,7 @@ import styles from './studio.module.css';
 const STEPS = [
   {
     title: 'Describe',
-    description: 'Tell the AI agent what to build, or write the Python yourself. Start from scratch or from one of 500+ examples.',
+    description: 'Tell the AI agent what to build, or write the Python yourself. If your app needs a backend, turn it on with one click.',
   },
   {
     title: 'Preview',
@@ -27,7 +27,7 @@ const GROUPS = [
       {
         icon: 'img/pages/home/ai-assistance.svg',
         title: 'AI coding agent',
-        description: 'Describe your idea, add features, or fix bugs with the Pro and Expert agents. Review each change as it lands.',
+        description: 'Describe your idea, add features, or fix bugs with the Pro and Expert agents. It tries the app in the preview and fixes what it finds.',
       },
       {
         icon: 'img/pages/studio/file-browser.svg',
@@ -45,6 +45,42 @@ const GROUPS = [
         description: 'Start from 500+ examples, templates, and apps. Open one in Studio and make it your own.',
       },
     ],
+  },
+  {
+    title: 'Give it a backend',
+    features: [
+      {
+        icon: 'img/pages/studio/cloud-database.svg',
+        title: 'Database',
+        description: 'Data shared by everyone who uses your app, on every device, with screens that update live. Rules say who can see and change what.',
+        to: '/docs/studio/cloud/database',
+      },
+      {
+        icon: 'img/pages/studio/cloud-sign-in.svg',
+        title: 'Sign-in',
+        description: 'Email codes, passwords, Google, and GitHub, already set up. See who signed up, and make people admins.',
+        to: '/docs/studio/cloud/users-and-sign-in',
+      },
+      {
+        icon: 'img/pages/studio/cloud-files.svg',
+        title: 'File storage',
+        description: 'Photos, documents, and recordings, stored with your data and covered by the same rules. Thumbnails are made for you.',
+        to: '/docs/studio/cloud/storage',
+      },
+      {
+        icon: 'img/pages/studio/cloud-ai.svg',
+        title: 'AI for your app',
+        description: 'Add a chat, summaries, or generated images. There is no AI account to open and no key to hide in your code.',
+        to: '/docs/studio/cloud/ai',
+      },
+    ],
+    note: (
+      <>
+        This is <Link to="/docs/studio/cloud">Cloud</Link>: turn it on with one click, and pay for what
+        your app uses with the same credits as the agent and builds.{' '}
+        <Link to="/docs/studio/cloud/costs">See what it costs</Link>.
+      </>
+    ),
   },
   {
     title: 'Ship it everywhere',
@@ -122,16 +158,16 @@ function PrimaryCta() {
 function Studio() {
   return (
     <Layout
-      title="Flet Studio | Build and publish Python apps in your browser"
-      description="Describe your app to an AI agent, try it live, then build it for every platform and publish it to the app stores. Nothing to install.">
+      title="Flet Studio | Build Python apps with a backend, in your browser"
+      description="Describe your app to an AI agent, give it a database, sign-in and AI, then build it for every platform and publish it to the app stores. Nothing to install.">
       <main>
         <section className={styles.heroBand}>
           <div className={styles.heroInner}>
-            <span className={styles.heroSupertitle}>New · Flet Studio 2.0</span>
-            <h1 className={styles.heroTitle}>From idea to app store, <span>in your browser.</span></h1>
+            <span className={styles.heroSupertitle}>New · Flet Studio 3.0</span>
+            <h1 className={styles.heroTitle}>From idea to app store, <span>backend included.</span></h1>
             <p className={styles.heroSubtitle}>
-              Describe your app to the AI agent, try it live, then build it for Android, iOS, Windows,
-              macOS, Linux, and web, and publish it to the stores. Nothing to install.
+              Describe your app to the AI agent and try it live. Add a database, sign-in, and AI with one
+              click. Then build it for Android, iOS, Windows, macOS, Linux, and web, all in your browser.
             </p>
             <div className={styles.heroCtas}>
               <PrimaryCta />
@@ -172,6 +208,7 @@ function Studio() {
                     <FeatureCard key={feature.title} {...feature} />
                   ))}
                 </div>
+                {group.note && <p className={styles.groupNote}>{group.note}</p>}
               </div>
             ))}
           </div>
@@ -183,8 +220,9 @@ function Studio() {
               <div>
                 <h2 className={styles.pricingHeading}>Free to start</h2>
                 <p className={styles.pricingText}>
-                  Explorer is free, with 500 credits a month for the agent and builds. Creator adds private
-                  apps, store publishing, paid code signing, and GitHub sync. Try it free for 7 days.
+                  Explorer is free, with 500 credits a month for the agent, builds, and Cloud. Creator comes
+                  with 15,000, and adds private apps, store publishing, GitHub sync, and Cloud for every
+                  app. Try it free for 7 days.
                 </p>
               </div>
               <Link className={styles.secondaryCta} to="/pricing">

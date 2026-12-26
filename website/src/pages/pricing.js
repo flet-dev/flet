@@ -10,7 +10,8 @@ const plans = [
     price: 'Free',
     features: [
       '10 public apps',
-      '500 credits a month for the agent and builds',
+      '500 credits a month for the agent, builds and Cloud',
+      'Cloud for 2 apps: database, sign-in, files and AI',
       'Build for Android, iOS (your own devices), web, Windows, macOS and Linux',
       'Shareable download pages, kept 7 days',
       '1 build at a time',
@@ -33,8 +34,10 @@ const plans = [
     trial: '7-day free trial',
     featuresHeading: 'Everything in Explorer, plus:',
     features: [
-      '10,000 credits a month',
+      '15,000 credits a month',
       'Unlimited public and private apps',
+      'Cloud for every app, with separate development and production data',
+      'API proxy, to call other services without putting keys in your app',
       'Publish to Google Play, the App Store and Microsoft Store',
       'Code signing and notarization for Windows and macOS',
       'GitHub sync',
@@ -56,6 +59,13 @@ const plans = [
     features: ['Multiple users', 'Team collaboration'],
     upcoming: true,
   },
+];
+
+// Must match docs/studio/cloud/costs.md, "What an app costs".
+const cloudExamples = [
+  {app: 'Hobby app, 3 users', usage: '30,000 reads, 3,000 writes, 100 MB of photos, 10 sign-in emails', credits: '70'},
+  {app: 'Community app, 200 users', usage: '2 million reads, 40,000 writes, 2 GB of files, 100,000 downloads, 300 sign-in emails', credits: '1,650'},
+  {app: 'AI chat app, 100 users', usage: '2,000 messages on the fast model, 20 images, and its database', credits: '3,700'},
 ];
 
 // Illustrative workloads, not measured prompt benchmarks. Calculated from
@@ -143,8 +153,8 @@ export default function Pricing() {
           <details className={styles.question} open>
             <summary>How do credits work?</summary>
             <div className={styles.answer}>
-              <p>Credits pay for the work the AI agent does in Flet Studio and for building your apps. Each agent request uses credits based on the model, the context it reads, and the output it generates. A prompt can involve several steps, so its cost is not fixed by the number of words you type.</p>
-              <p>Explorer includes 500 credits per month and the Pro agent. Creator includes 10,000 credits per month and access to both Pro and Expert. Pro and Expert are AI agent tiers, separate from your subscription plan.</p>
+              <p>Credits pay for the work the AI agent does in Flet Studio, for building your apps, and for what your apps use in Cloud. Each agent request uses credits based on the model, the context it reads, and the output it generates. A prompt can involve several steps, so its cost is not fixed by the number of words you type.</p>
+              <p>Explorer includes 500 credits per month and the Pro agent. Creator includes 15,000 credits per month and access to both Pro and Expert. Pro and Expert are AI agent tiers, separate from your subscription plan.</p>
               <div className={styles.tableWrapper} role="region" aria-label="Illustrative AI credit costs" tabIndex={0}>
                 <table className={styles.creditTable}>
                   <caption>Illustrative costs in credits — actual usage varies.</caption>
@@ -165,6 +175,25 @@ export default function Pricing() {
             <div className={styles.answer}>
               <p>Builds are charged by the minute while the build machine works on your app: 10 credits a minute on Linux (Android, web and Linux apps), 20 on Windows and 40 on macOS (iOS and macOS apps). Each build is charged at least 4 minutes. Time spent waiting in the queue or preparing the machine is free.</p>
               <p>Studio shows the rate before you start, and the credits used while the build runs.</p>
+            </div>
+          </details>
+          <details className={styles.question} open>
+            <summary>How much does Cloud cost?</summary>
+            <div className={styles.answer}>
+              <p>Cloud gives your app a database, sign-in, file storage and AI. There is no separate bill: it uses the same credits as the agent and builds, and you pay for what your app uses. Nothing is charged until you turn Cloud on for an app.</p>
+              <div className={styles.tableWrapper} role="region" aria-label="Illustrative Cloud credit costs" tabIndex={0}>
+                <table className={styles.creditTable}>
+                  <caption>What an app might use in a month, in credits. Worked examples, not measured averages.</caption>
+                  <thead><tr><th scope="col">App</th><th scope="col">Credits</th></tr></thead>
+                  <tbody>{cloudExamples.map((example) => (
+                    <tr key={example.app}>
+                      <th scope="row"><strong>{example.app}</strong><br />{example.usage}</th><td>~{example.credits}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              <p>On Explorer, Cloud can be on for 2 apps, each with monthly limits that suit a hobby app, such as 50,000 documents read, 5,000 written, and 100 active users. Creator has Cloud for every app, without those monthly limits in production. If you run out of credits, your apps slow down in steps instead of stopping at once, and their data is kept.</p>
+              <p>See <Link to="/docs/studio/cloud/costs">every price and limit</Link>.</p>
             </div>
           </details>
           <details className={styles.question} open>
