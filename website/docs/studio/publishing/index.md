@@ -100,12 +100,14 @@ bonus credits. Checkout brings you back to the same screen.
 | | Explorer | Creator |
 |---|---|---|
 | Price | Free | $30 a month, or $300 a year |
-| Credits a month | 500 | 10,000 |
+| Credits a month | 500 | 15,000 |
 | Credit packs ($20 for 10,000) | Yes | Yes |
 | Build for Android (APK), iOS (your own devices), web, Windows, macOS, Linux | Yes | Yes |
 | Google Play, App Store and TestFlight, Mac App Store, Microsoft Store | — | Yes |
 | Code signing and notarization (Windows, the Mac disk image, an App Store .ipa) | — | Yes |
 | [GitHub sync](../github.md) | — | Yes |
+| [Cloud](../cloud/index.md): database, sign-in, files and AI | 2 apps, with [monthly limits](../cloud/costs.md#limits) | Every app, with a development backend beside production |
+| [API proxy](../cloud/api-proxy.md) | — | Yes |
 | Builds at a time | 1 | 2 |
 | Longest build | 15 minutes | 30 minutes |
 | [Download page](download-page.md) releases kept | 7 days | 1 year |
@@ -120,9 +122,9 @@ On Explorer, Windows and Mac apps are built **unsigned**: they open with a warni
 are always signed, and iOS install links work on Explorer.
 
 **Free trial.** Try Creator for 7 days, monthly or annual: a card is required, and you
-get 500 bonus credits on top of Explorer's 500 a month (the 10,000 start with your
+get 500 bonus credits on top of Explorer's 500 a month (the 15,000 start with your
 first payment). **Start plan now** in **Settings › Usage & billing** ends the trial early
-and gives you the 10,000 credits at once; canceling before the trial ends costs
+and gives you the 15,000 credits at once; canceling before the trial ends costs
 nothing, and you keep the bonus. Each account, and each card, can have one trial.
 
 ## Build settings

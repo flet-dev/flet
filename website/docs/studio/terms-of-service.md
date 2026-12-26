@@ -29,6 +29,7 @@ Flet Studio provides a hosted environment that allows you to create, edit, store
 - **Publish** your apps to Google Play, the App Store and TestFlight, the Mac App Store, and the Microsoft Store, using your own developer accounts
 - **Share** builds on public download pages at get.flet.app, including install and device registration links for iOS testers
 - **Sync** your apps with GitHub repositories in both directions
+- **Run a backend** for your apps with Cloud: a database, sign-in, file storage, AI, and calls to other services
 
 Flet Studio is currently delivered through the browser; we may also offer desktop or mobile applications in the future.
 
@@ -78,6 +79,7 @@ You agree not to use Flet Studio to do any of the following, or to permit or enc
 - Use automated means (bots, crawlers, scrapers) to access the Service in ways that are not expressly authorized, or to extract data at a scale or rate that interferes with normal operation
 - Exceed your assigned quotas, evade rate limits, build time limits, or credit metering, or otherwise consume disproportionate resources
 - Use build machines for anything other than building your apps, or run cryptocurrency miners, proxies, network scanners, denial-of-service tooling, botnet clients, or any workload whose purpose is to abuse compute, storage, or network resources
+- Use Cloud to host anything other than the backend of your apps, or to send unsolicited emails to people who have not tried to sign in to your app
 - Send device registration links to people who have not agreed to test your app
 - Use the Service in a manner that violates any applicable law, regulation, or third-party agreement (including the terms of an app store or developer program), or that violates export-control or sanctions laws
 
@@ -89,7 +91,7 @@ We may, but are not obligated to, investigate suspected violations and may take 
 
 ### 5.1 Ownership
 
-"User Content" means the source code, files, project metadata, store listings, build settings, the app packages and other files produced by your builds ("build files"), and any other materials you create, upload, or store using Flet Studio. **You retain all ownership rights in your User Content.** Nothing in these Terms transfers ownership of your User Content to us.
+"User Content" means the source code, files, project metadata, store listings, build settings, the data and files your apps store in Cloud, the app packages and other files produced by your builds ("build files"), and any other materials you create, upload, or store using Flet Studio. **You retain all ownership rights in your User Content.** Nothing in these Terms transfers ownership of your User Content to us.
 
 ### 5.2 License to AppVeyor
 
@@ -139,6 +141,8 @@ Flet Studio includes an AI agent that can read, generate, and modify your app co
 
 **Credits.** AI usage consumes credits, metered by model token usage at the rates displayed within the Service (see Section 8).
 
+**AI in your apps.** Apps with Cloud can use AI for the people who use them (Section 7.7). Their requests are sent to third-party AI model providers and charged to your credits. You are responsible for how your app uses AI and for telling its users about it.
+
 Your use of AI features is subject to Section 4 (Acceptable Use); you may not use them to generate unlawful or malicious content or attempt to circumvent usage metering.
 
 ---
@@ -173,19 +177,31 @@ When you connect an app to a GitHub repository, changes are synced in both direc
 
 App stores, developer programs, and GitHub are operated by third parties that may change their requirements, APIs, or terms, reject or remove your app, or suspend your account at any time. AppVeyor does not control them and is not responsible for their actions.
 
+### 7.7 Cloud
+
+You can turn Cloud on for an app to give it a backend. What the app uses is charged as described in Section 8.4.
+
+**Your app's users.** The people who use your app are your users, not ours. You decide what your app collects about them and are responsible for it, including for having a privacy policy and any consent the law requires, answering their requests, and setting the access rules that protect their data. We process their information on your behalf, only to provide Cloud to you, as described in our [Privacy Policy](privacy-policy.md). Do not use Cloud to store payment card numbers, health records, or other information that the law requires to be kept in specially certified systems.
+
+**Limits.** Your plan sets how many apps can use Cloud and how much each can store and use. When an app reaches a limit, the part of it that reached the limit stops until the limit resets or you free space.
+
+**Deletion.** Turning Cloud off, or deleting the app or your account, deletes the app's Cloud data, users, and files. This cannot be undone. Keep your own copies of data you cannot afford to lose.
+
+**API keys.** If you store keys for services your app calls, you authorize us to use them to make those calls. The terms and charges of those services are between you and them.
+
 ---
 
 ## 8. Plans, Billing, and Payments
 
 ### 8.1 Plans
 
-Flet Studio is offered under a free plan (Explorer) and one or more paid plans (currently Creator). Paid plans can be billed monthly or annually. Some features are available only on paid plans, such as private apps, store publishing, paid code signing, and GitHub sync. The current plans, their features, limits, and retention periods, and their prices, together with the price of credit packs, are listed on our [pricing page](https://studio.flet.dev/pricing). We may change plan limits and pricing with reasonable advance notice; where we materially reduce a limit, we will provide notice through the Service or by email. A price change for a subscription takes effect at the start of a subsequent billing period, never during a period you have already paid for; for annual subscriptions, the renewal notice (Section 8.5) states the new price.
+Flet Studio is offered under a free plan (Explorer) and one or more paid plans (currently Creator). Paid plans can be billed monthly or annually. Some features are available only on paid plans, such as private apps, store publishing, paid code signing, and GitHub sync. The current plans, their features, limits, and retention periods, and their prices, together with the price of credit packs, are listed on our [pricing page](https://studio.flet.dev/pricing). We may change plan limits and pricing with reasonable advance notice; where we materially reduce a limit, we will provide notice through the Service or by email. A price change for a subscription takes effect at the start of a subsequent billing period, never during a period you have already paid for; for annual subscriptions, the renewal notice (Section 8.6) states the new price.
 
 ### 8.2 Credits and credit packs
 
-Credits are one balance that pays for both AI usage (Section 6) and builds (Section 8.3). Your plan includes a monthly credit allowance. Monthly plan credits reset each month, including on annual billing, and do not roll over.
+Credits are one balance that pays for AI usage (Section 6), builds (Section 8.3), and Cloud (Section 8.4). Your plan includes a monthly credit allowance. Monthly plan credits reset each month, including on annual billing, and do not roll over.
 
-Credit packs are one-time purchases available on every plan. Credits purchased or granted on or after September 24, 2026 expire 12 months after they are added to your account, unless a shorter period is stated when they are granted (for example, for bonus or promotional credits); credits added before that date do not expire while your account remains active. When you use credits, those closest to expiry are used first. Credits have no cash value and are not transferable. Purchased credits stay in your account when you change plans. Unused credits end when your account is closed, except as provided in Section 8.7.
+Credit packs are one-time purchases available on every plan. Credits purchased or granted on or after September 24, 2026 expire 12 months after they are added to your account, unless a shorter period is stated when they are granted (for example, for bonus or promotional credits); credits added before that date do not expire while your account remains active. When you use credits, those closest to expiry are used first. Credits have no cash value and are not transferable. Purchased credits stay in your account when you change plans. Unused credits end when your account is closed, except as provided in Section 8.8.
 
 ### 8.3 Build charges
 
@@ -198,7 +214,19 @@ Each type of build machine has a rate in credits per minute, shown in the Servic
 
 Charges for builds that have started are not refunded, including builds that fail because of the app, its settings, or a third-party service. If you believe a build failed because of our infrastructure, contact us at hello@flet.dev; we may, at our discretion, return the credits it used.
 
-### 8.4 Free trial
+### 8.4 Cloud charges
+
+What an app with Cloud uses is charged in credits, at the rates listed in our [documentation](cloud/costs.md): for example documents read and written, storage, sign-in emails, active users, and AI. Usage is measured as it happens and charged daily. **Everyone who uses your app adds to its usage, and you pay for it**, including usage you did not expect. Studio has limits you can set and shows what each app uses.
+
+If you run out of credits, your apps with Cloud do not stop right away:
+
+- AI in your apps stops, and the rest keeps working for up to 3 days. What your apps use in that time is added to an amount you owe, up to a maximum stated in our documentation. Storage your apps keep using is added too.
+- Your apps then become read-only and, after 30 more days, are suspended. Their data is kept while they are suspended.
+- Credits you receive afterwards, including monthly plan credits, first pay what you owe. Your apps then work again.
+
+We never charge your card for what you owe without a purchase you make. On the free plan, we may also pause your apps with Cloud when you haven't used Flet Studio for 60 days. We email you before these steps.
+
+### 8.5 Free trial
 
 We may offer a free trial of a paid plan. The current trial gives 7 days of Creator and requires a payment card.
 
@@ -210,15 +238,15 @@ We may offer a free trial of a paid plan. The current trial gives 7 days of Crea
 
 We may refuse or end a free trial that we believe abuses this offer, for example a repeat trial under another account.
 
-### 8.5 Payment processing
+### 8.6 Payment processing
 
 Payments are processed by our third-party payment processor, **Stripe**. By making a purchase you agree to Stripe's terms applicable to the payment. Your card details are collected by Stripe directly and are not received or stored by AppVeyor. Paid plans are billed in advance and **renew automatically at the end of each billing period (monthly or annual) until cancelled**. You can manage or cancel your subscription at any time, without any fee, through the billing portal in your account settings; cancellation takes effect at the end of the current billing period, and you retain paid-plan features until then. Before an annual subscription renews, we email you a renewal notice 30 to 60 days ahead, with the renewal date and price, how to cancel, and the fact that it renews if you do nothing. Switching from monthly to annual billing takes effect immediately, with the unused part of your current month credited toward the annual charge; switching from annual to monthly billing takes effect at the end of the paid annual period. When a subscription ends, your account reverts to the free plan and its limits.
 
-### 8.6 Taxes
+### 8.7 Taxes
 
 Prices shown do not include taxes. Applicable sales tax will be calculated based on your billing address and itemized at checkout.
 
-### 8.7 Refunds
+### 8.8 Refunds
 
 **We do not refund monthly or annual subscription payments, except as described in this section.** When you cancel, downgrade, or switch billing periods before the end of a paid period, no money is returned and you keep paid-plan features until that period ends. Credit packs and build charges are likewise non-refundable, and unused or expired credits are not redeemable for cash. The exceptions are:
 
@@ -227,11 +255,11 @@ Prices shown do not include taxes. Applicable sales tax will be calculated based
 - **If we end the Service or your account without cause:** if we discontinue the Service, or close your account under Section 10.2 for a reason other than your breach of these Terms, abuse, a security risk, or a legal requirement, we refund the unused part of your prepaid subscription, prorated by days, and the price of unused purchased credits.
 - **Where applicable law requires a refund**, including consumer protection law where you live.
 
-### 8.8 Non-payment and plan changes
+### 8.9 Non-payment and plan changes
 
 If a payment for your subscription fails, our payment processor retries it over the following days and you are notified by email. If it still cannot be collected, your subscription is cancelled and your account moves to the free plan.
 
-When your account moves to a plan with fewer features, your content is kept, but features of the previous plan stop: for example, GitHub sync pauses and store publishing becomes unavailable. The new plan's limits and retention periods apply from then on, so older build logs, build files, and download page releases may be deleted sooner.
+When your account moves to a plan with fewer features, your content is kept, but features of the previous plan stop: for example, GitHub sync pauses, store publishing becomes unavailable, and Cloud stays on for only as many apps as the new plan allows. The development backends of your apps are deleted after 30 days. The new plan's limits and retention periods apply from then on, so older build logs, build files, and download page releases may be deleted sooner.
 
 ---
 
@@ -239,7 +267,7 @@ When your account moves to a plan with fewer features, your content is kept, but
 
 We strive to keep Flet Studio available and performant, but the Service is provided **without any uptime or availability guarantee**. We may perform scheduled or emergency maintenance, suspend access to all or part of the Service, or modify, deprecate, or discontinue features at any time.
 
-Where a change materially and adversely affects how you use the Service, we will use commercially reasonable efforts to provide advance notice through the Service or by email. If we discontinue the Service, Section 8.7 describes the refund.
+Where a change materially and adversely affects how you use the Service, we will use commercially reasonable efforts to provide advance notice through the Service or by email. If we discontinue the Service, Section 8.8 describes the refund.
 
 ---
 
@@ -254,7 +282,7 @@ You may stop using Flet Studio at any time. You may delete your account by email
 We may suspend or terminate your access to all or part of the Service:
 
 - Immediately, if we reasonably believe you have breached these Terms, your account presents a security risk, you are abusing the Service, or we are required to do so by law
-- With reasonable notice, for any other reason, in which case Section 8.7 describes the refund
+- With reasonable notice, for any other reason, in which case Section 8.8 describes the refund
 
 ### 10.3 Effect of termination
 
@@ -262,7 +290,7 @@ Upon termination, your right to use the Service ends immediately. Your stored cr
 
 ### 10.4 Survival
 
-The following sections survive termination of these Terms: Section 5.1 (Ownership), Section 5.4 (Your responsibility), Section 7.1 (Your developer accounts), Section 7.6 (Third-party platforms), Section 8.3 (Build charges), Section 8.7 (Refunds), Section 11 (Disclaimers), Section 12 (Limitation of Liability), Section 13 (Indemnification), Section 14 (Governing Law and Dispute Resolution), and Section 15 (General Provisions), together with any other provision that by its nature should survive.
+The following sections survive termination of these Terms: Section 5.1 (Ownership), Section 5.4 (Your responsibility), Section 7.1 (Your developer accounts), Section 7.6 (Third-party platforms), Section 7.7 (Cloud), Section 8.3 (Build charges), Section 8.4 (Cloud charges), Section 8.8 (Refunds), Section 11 (Disclaimers), Section 12 (Limitation of Liability), Section 13 (Indemnification), Section 14 (Governing Law and Dispute Resolution), and Section 15 (General Provisions), together with any other provision that by its nature should survive.
 
 ---
 

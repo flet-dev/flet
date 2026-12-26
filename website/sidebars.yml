@@ -1308,6 +1308,16 @@ studio:
     _index: studio/agent/index.md
     Writing good requests: studio/agent/requests.md
     Credits, limits and gotchas: studio/agent/limits.md
+  Cloud:
+    _index: studio/cloud/index.md
+    Costs and limits: studio/cloud/costs.md
+    Database: studio/cloud/database.md
+    Users and sign-in: studio/cloud/users-and-sign-in.md
+    Storage: studio/cloud/storage.md
+    AI in your app: studio/cloud/ai.md
+    API proxy: studio/cloud/api-proxy.md
+    Rate limits: studio/cloud/rate-limits.md
+    Local data: studio/cloud/local-data.md
   GitHub sync: studio/github
   Publishing:
     _index: studio/publishing/index.md

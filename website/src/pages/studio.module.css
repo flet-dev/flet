@@ -173,6 +173,12 @@
   color: var(--flet-muted);
 }
 
+.groupNote {
+  margin: 18px 0 0;
+  font-size: 15px;
+  color: var(--flet-muted);
+}
+
 .featuresHeading {
   margin: 0 0 38px;
   font-size: clamp(32px, 3.5vw, 46px);

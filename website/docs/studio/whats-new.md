@@ -8,6 +8,91 @@ New features, improvements, and bug fixes in Flet Studio, listed in
 reverse-chronological order. Flet Studio ships independently of the Flet SDK — see
 [Flet release notes](../updates/release-notes.md) for SDK changes.
 
+{/* TODO: set the date on release day */}
+## Flet Studio 3.0
+
+Your app gets a backend. Turn **Cloud** on, and an app has a database, sign-in, file storage
+and AI, with no server to run and no API keys to copy.
+
+### Cloud
+
+* **A realtime database everyone shares.** Data is the same on every device and for everyone who
+  uses the app, and lists update live. **Rules**, checked on the server, say who may see and
+  change what. See [Database](cloud/database.md).
+* **Sign-in** with an email code or link, a password, Google or GitHub, with nothing to set up.
+  **Manage › Users** lists the people who signed up, with roles such as Admin. See
+  [Users and sign-in](cloud/users-and-sign-in.md).
+* **Files.** Photos, documents and recordings are kept with your app's data, with small
+  thumbnails for lists. See [Storage](cloud/storage.md).
+* **AI in your app.** Chat, summaries, reading images and making new ones, paid from your
+  credits, with daily and monthly limits you set. See [AI in your app](cloud/ai.md).
+* **API proxy** (Creator plan). Your app calls weather, maps or other services without their
+  keys in its code. See [API proxy](cloud/api-proxy.md).
+* **The agent sets it all up.** It asks before turning Cloud on, and before it changes the rules
+  of data in use or deletes a collection.
+* **Development and production** (Creator plan). Try changes in development, look at what's
+  different, and promote them when they're ready.
+* **Paid by use, in credits.** Cloud uses the same credits as the agent and builds. Explorer has
+  Cloud for 2 apps. **Manage › Usage** shows what each app uses, day by day. See
+  [Costs and limits](cloud/costs.md).
+
+### Local data
+
+* **See what your app saves.** **Manage › Database** shows the preview's local databases: browse,
+  edit, export, import, or delete everything to start over. It's free and needs no Cloud. See
+  [Local data](cloud/local-data.md).
+
+### The agent
+
+* **It tries your app.** The agent can tap, type, scroll and drag in the preview to check that
+  what it built works, and you see where it taps.
+
+### Plans and credits
+
+* **Creator comes with 15,000 credits a month.**
+
+### Studio
+
+* Flet Studio now uses **Flet 1.2**.
+* We updated the [Terms of Service](terms-of-service.md) and the
+  [Privacy Policy](privacy-policy.md) for Cloud.
+
+## December 26, 2026
+
+* **You approve changes to GitHub workflows.** When the agent wants to write or delete a file
+  under `.github/`, a card shows the whole file with **Save** and **Dismiss**.
+* **Safer sign-in, uploads and sync**, from a security review of Studio.
+* Fixed agent requests that failed after a screenshot.
+
+## December 22, 2026
+
+* **Simple examples stay simple.** Ask for an example to learn from or teach with, and the agent
+  writes one short file instead of a full app.
+* GitHub sync explains what to do when GitHub refuses a commit with workflow files, and
+  continues once you accept the permission.
+
+## November 26, 2026
+
+* **Other people's apps wait for you.** The preview of an app that isn't yours starts when you
+  press **Run app**. Previews also keep their data apart from Studio's and from each other's.
+* **Android phone preview is 360×800**, the shape of today's phones. Google Play screenshots are
+  still taken at 9:16.
+* Flet Studio now uses **Flet 1.1.4**.
+
+## November 25, 2026
+
+* **Plans with buttons.** For a new app, the agent shows each open question with a suggestion
+  already picked. Change what you like and press **Build it**.
+* **Better-built apps.** New apps are declarative, with a consistent look, and empty, loading and
+  error states. The agent checks its code against Flet's API as it writes.
+
+## November 18, 2026
+
+* **A warning before a shared download page goes offline**, by email and in Studio.
+* **Apps look better from the first request**: a color scheme, a header, cards, and content
+  centered on wide windows.
+* Charts made with matplotlib show in the preview.
+
 ## November 6, 2026: Flet Studio 2.0
 
 Studio 2.0 takes your app from the browser to your users: build it for every

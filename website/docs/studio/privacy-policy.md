@@ -4,11 +4,12 @@ title: "Privacy Policy"
 
 # Flet Studio Privacy Policy
 
+{/* TODO: set the effective date on release day */}
 **Effective date:** November 5, 2026
 
 This Privacy Policy explains how **Appveyor Systems Inc.** ("AppVeyor", "we", "us", or "our") collects, uses, shares, and protects personal information in connection with the Flet Studio service ("Flet Studio", "the Service"). Flet Studio is a hosted development environment for building, running, packaging, and publishing applications with the Flet framework.
 
-This policy applies to information we collect from users of Flet Studio at https://studio.flet.dev and through the Flet Studio web application, from visitors to Flet Studio download pages at https://get.flet.app, and from subscribers to the Flet Studio status page at https://status.flet.dev.
+This policy applies to information we collect from users of Flet Studio at https://studio.flet.dev and through the Flet Studio web application, from visitors to Flet Studio download pages at https://get.flet.app, from people who use apps built with Flet Studio's Cloud features (Section 2.5), and from subscribers to the Flet Studio status page at https://status.flet.dev.
 
 ---
 
@@ -22,11 +23,13 @@ Appveyor Systems Inc. is the operator of Flet Studio. Appveyor Systems Inc. also
 
 With respect to the personal information described in this policy (your account profile, sign-in metadata, usage data, the content you create or upload to Flet Studio, and information about visitors to download pages and the status page), **Appveyor Systems Inc. is the data controller**. We determine the purposes and means by which this information is processed.
 
+Information about the people who use an app that has Cloud turned on is different. The app's owner decides what the app collects and why, so **the app's owner is the data controller and Appveyor Systems Inc. is a processor** acting on the owner's behalf. Section 2.5 describes this information.
+
 Separately, when you build a Flet application using Flet Studio and that application collects or processes personal information about *your* own users, you are the controller for that personal information and Appveyor Systems Inc. may act as a processor on your behalf. The same applies to the testers you invite to register their iOS devices for your app (see Section 2.4): you are the controller of their device information, and we process it on your behalf. That relationship is governed by a Data Processing Agreement (DPA), not by this Privacy Policy. Contact us at privacy@flet.dev to discuss a DPA if you require one.
 
 ### 1.3 Scope
 
-This policy covers personal information processed by Flet Studio as currently implemented, including paid plans and free trials, credit purchases, AI-assisted development, building, signing, and publishing apps, download pages, GitHub sync, the status page, and email communications. If we add features that materially change how personal information is processed, we will update this policy as described in Section 13.
+This policy covers personal information processed by Flet Studio as currently implemented, including paid plans and free trials, credit purchases, AI-assisted development, building, signing, and publishing apps, download pages, Cloud (the backend for apps), GitHub sync, the status page, and email communications. If we add features that materially change how personal information is processed, we will update this policy as described in Section 13.
 
 ---
 
@@ -56,6 +59,8 @@ This policy covers personal information processed by Flet Studio as currently im
 
 **Download pages.** When you publish a build on a download page, we store the page's settings (its name, link, and which builds it offers) and the releases published on it.
 
+**Cloud.** When you turn Cloud on for an app, we store the app's data (its collections and documents), files, access rules and settings, and usage records, and we create an account for you in your own app, with your email address and name. If you add an API key for a service your app calls, we store it encrypted.
+
 **GitHub connection.** When you connect GitHub, we store your GitHub user access and refresh tokens (encrypted), the identifiers of the GitHub App installations you can use, and, for each connected app, the repository, branch, and folder, and a record of the sync (commit identifiers and messages). Commits that Flet Studio makes on your behalf name you as their author, with your GitHub name and GitHub's no-reply email address for your account.
 
 **Billing information.** When you purchase a paid plan or credits, Stripe collects your payment card details and billing address at checkout. We store your Stripe customer and subscription identifiers, your plan status and trial dates, and records of your purchases, credit grants, and credit charges, and we retain billing addresses and purchase records for bookkeeping in QuickBooks Online. When you start a free trial, we also store the card fingerprint Stripe provides for your card (an identifier of the card, not its number), so that each card can be used for only one trial.
@@ -68,7 +73,7 @@ This policy covers personal information processed by Flet Studio as currently im
 
 **Usage data.** To enforce per-account quotas and prevent abuse, we maintain daily counters of certain actions (for example, how many gallery clones or archive uploads you have performed in the last 24 hours) and a running total of the storage your account is consuming. These counters are tied to your account, not to individual sign-in sessions.
 
-**Credit usage metering.** For each AI agent run, we record the model used, its token counts, and the resulting credit cost; for each build, we record the minutes charged and their credit cost. These records are kept in a usage ledger tied to your account. We use them to charge usage against your credits and to enforce quotas.
+**Credit usage metering.** For each AI agent run, we record the model used, its token counts, and the resulting credit cost; for each build, we record the minutes charged and their credit cost; for each app with Cloud, we record what it used each day (such as reads, writes, storage, emails, active users, and AI usage) and its credit cost. These records are kept in a usage ledger tied to your account. We use them to charge usage against your credits and to enforce quotas.
 
 **Server-side telemetry.** When telemetry is enabled, our server software emits operational traces and logs to a server-side observability tool (Pydantic Logfire) to help us diagnose errors, investigate incidents, and monitor performance. These traces include each request's IP address and browser user agent, and may include account or request identifiers; we apply a PII-scrubbing rule to redact sensitive fields such as tokens and passwords. Telemetry is configurable and is not enabled in all environments.
 
@@ -94,6 +99,18 @@ When you publish an app, we receive information from the store or service you pu
 
 **Status page subscribers.** When someone subscribes to updates on the status page, we send a confirmation email, and once they confirm, their email address is added to a mailing list kept by Mailgun. Every email includes a link to unsubscribe.
 
+### 2.5 People who use apps with Cloud
+
+Users of Flet Studio can turn on Cloud for the apps they build. We then process information about the people who use those apps, on behalf of the app's owner:
+
+- **Sign-in information**, if the app has sign-in: an email address and whether it's verified; a password, stored only as a one-way hash; or, for sign-in with Google or GitHub, the identifier, email address, and profile fields the provider sends. We also keep a record of each signed-in session, including the browser or device it came from (user agent) and when it was used.
+- **What the app saves**: the data and files people enter or upload in the app. The app's owner can see and change them.
+- **AI requests**, if the app uses AI: the text and images the app sends to get a reply or an image, and the result.
+- **Calls to other services**, if the app uses the API proxy: we pass each request to the service the app's owner chose, and return its answer.
+- **Technical data**: IP addresses, which we use to limit the rate of requests and prevent abuse, and counts of what the app used.
+
+We use this information only to run the app's backend, keep it secure, and charge the app's owner for its use. **If you use an app built with Flet Studio and have a question or request about your information, please contact the app's owner first**; we help owners respond.
+
 ---
 
 ## 3. How We Use Information
@@ -104,8 +121,9 @@ We use personal information to:
 - Operate AI-assisted development features: your prompts, conversation history, and the project context needed to generate a response are sent to our AI model providers (see Section 5.1)
 - Build, sign, and publish your apps as you request, including sending them to the stores you choose and hosting your download pages
 - Sync your apps with the GitHub repositories you connect
+- Run the backend of apps that have Cloud turned on: store their data and files, sign their users in, send sign-in emails, answer AI requests, and pass calls to the services their owners choose
 - Improve the Service: we may review AI conversations to diagnose problems with the AI features and improve their quality (for example, refining prompts, tooling, and agent behavior)
-- Process payments, charge AI and build usage against your credits, maintain billing and credit-usage records, and calculate applicable taxes
+- Process payments, charge AI, build, and Cloud usage against your credits, maintain billing and credit-usage records, and calculate applicable taxes
 - Check eligibility for free trials, and prevent repeat trials
 - Email account holders about new Flet Studio releases and changes to our terms and policies; you can unsubscribe from release emails at any time (see Section 2.1)
 - Send status page updates to people who subscribed
@@ -123,7 +141,7 @@ We do **not** use your personal information or User Content for advertising, for
 
 If you are located in the European Economic Area, the United Kingdom, or Switzerland, we rely on the following legal bases under the GDPR (or its UK equivalent) when we process your personal information:
 
-- **Performance of a contract**: to provide the Service you have signed up for. This covers account creation, authentication, storage of your content, quota enforcement, paid subscriptions, free trials, and credit purchases, the AI features you invoke, and the builds, signing, publishing, download pages, and GitHub sync you request.
+- **Performance of a contract**: to provide the Service you have signed up for. This covers account creation, authentication, storage of your content, quota enforcement, paid subscriptions, free trials, and credit purchases, the AI features you invoke, and the builds, signing, publishing, download pages, Cloud, and GitHub sync you request.
 - **Legitimate interests**: to keep the Service secure, prevent abuse (including repeat free trials and abuse of download pages), handle reports, debug and improve the Service, maintain operational telemetry, and email account holders about new releases of the Service (with an unsubscribe link in every release email and the right to object described in Section 10).
 - **Compliance with a legal obligation**: when we are required to retain, disclose, or process personal information to comply with applicable law (for example, retaining billing records for tax purposes).
 - **Consent**: for status page subscriptions, which you confirm by email and can withdraw at any time with the unsubscribe link. If we introduce other features that require consent, we will request it separately and you will be able to withdraw it at any time.
@@ -146,9 +164,9 @@ We rely on a small number of third-party service providers to operate Flet Studi
 | **Railway** | Hosting for our application servers, our managed PostgreSQL database, and the object storage that holds user-uploaded content, build files, and download page releases | All personal information stored by the Service is hosted on Railway infrastructure |
 | **Google Cloud (Compute Engine)** | Single-use build machines for Linux, Android, web, and Windows builds, in the United States | Your app's files, build settings, and the signing material the build needs, for the duration of the build |
 | **Dedicated Mac (dedicatedmac.io)** | Hosting for the Mac computers that run our macOS and iOS build machines, in a data center in Phoenix, Arizona, United States | Your app's files, build settings, and the signing material the build needs, for the duration of the build |
-| **Cloudflare** | DNS and network proxy for download pages (get.flet.app); hosting for the status page (status.flet.dev) | Visitors' IP addresses and request details; status page subscribers' email addresses while a subscription is confirmed |
+| **Cloudflare** | DNS and network proxy for download pages (get.flet.app); hosting for the status page (status.flet.dev); hosting for Cloud: apps' databases, files, sign-in, and the sending of sign-in emails | Visitors' IP addresses and request details; status page subscribers' email addresses while a subscription is confirmed; for apps with Cloud, their data and files, their users' sign-in information, and the app owner's email address and name |
 | **xAI** | AI model provider for the AI agent | Your prompts, conversation history, app source code and files (including images), and your name, email address, and username. Sent only when you use AI features; **not used to train models**; kept by the provider for a limited time (up to 30 days) to process requests and detect abuse; processed in the United States |
-| **OpenAI** | AI model provider for the AI agent | Same as xAI; **not used to train models** |
+| **OpenAI** | AI model provider for the AI agent, and for AI in apps with Cloud | For the agent: same as xAI. For AI in apps: the text and images the app sends. **Not used to train models** |
 | **Stripe** | Payment processing, subscription and trial management, and tax calculation | Email address, account identifier, plan, and, collected by Stripe directly at checkout, your billing address and payment card details; your purchase history; the card fingerprint used for free trials |
 | **Mailgun** | Email delivery: release emails, account and policy notices, free trial reminders; the status page mailing list | Email address, full name, and unsubscribe status; status page subscribers' email addresses |
 | **Pydantic Logfire** | Server-side observability and tracing | Request traces, query traces, and error spans; PII-scrubbed before transmission |
@@ -200,6 +218,7 @@ Download pages do not set cookies. We do **not** set any advertising cookies, an
 - **Usage counters** are kept per day and are not retained beyond what is needed for quota enforcement and operational analysis.
 - **AI conversations** are deleted 30 days after the conversation was last used (90 days on paid plans), or earlier when you delete the conversation or the associated app, or your account is deleted. Each new message restarts that period for the whole conversation, so a conversation in active use keeps its earlier messages.
 - **Build logs** (a build's log, steps, and annotations) are deleted 30 days after the build (1 year on paid plans); a short record of each build (what was built, when, its status and cost) is kept with the app. **Build files** are deleted after 7 days (90 days on paid plans), and sooner when newer builds of the same kind replace them. **Download page releases** expire after 7 days (1 year on paid plans); a build file published on a download page is kept for as long as its release is live, even past the build-file period.
+- **Cloud data** (an app's database, files, and users) is kept until the app's owner deletes it, turns Cloud off, or deletes the app or their account. It stops being available right away and is permanently deleted about 7 days later. Files removed from an app's data are kept for 30 days, so they can be restored, and then deleted. A development backend is deleted 30 days after its owner leaves the Creator plan. If an app is suspended because its owner ran out of credits, its data is kept.
 - **Signing and publishing credentials** and **GitHub tokens** are kept until you delete them or disconnect, or until your account is deleted.
 - **Free trial card fingerprints** are kept for as long as we offer free trials, including after the account that used the trial is deleted (without a link to that account), so that each card can be used for only one trial. We store the fingerprint that Stripe provides; if we stop offering free trials, we delete them.
 - **Reports about download pages** are kept for 2 years.
@@ -221,8 +240,9 @@ To request deletion, email privacy@flet.dev from the email address associated wi
 We protect personal information using a combination of technical and organizational measures:
 
 - All traffic between your browser and Flet Studio is encrypted in transit using TLS.
-- Personal information is stored on infrastructure operated by Railway, which provides encryption at rest for managed databases and object storage.
+- Personal information is stored on infrastructure operated by Railway, which provides encryption at rest for managed databases and object storage. The data of apps with Cloud is stored on infrastructure operated by Cloudflare.
 - Signing and publishing credentials and GitHub tokens are additionally encrypted with their own keys (AES-GCM envelope encryption), under master keys that are kept outside the database. They are decrypted only to perform an action you started.
+- API keys that app owners add for the API proxy are encrypted, are never sent to the app, and can't be viewed after they are entered. Passwords of apps' users are stored only as one-way hashes.
 - Each build runs in its own virtual machine, on Google Cloud or on our Mac computers, which is deleted when the build ends; the Mac computers are reused, but a build's virtual machine never is. Signing material is sent only to the virtual machine of the build that needs it and is deleted with it. Each build can reach only its own files, using a token that works only for that build, and macOS build machines are isolated from each other on the network.
 - Access to production systems is limited to personnel who require it for their role, authenticated using strong credentials.
 - Authentication tokens carry a version claim that allows us to revoke all of your active sessions immediately when needed.
@@ -233,7 +253,7 @@ No method of transmission or storage is perfectly secure, but we work to maintai
 
 ## 9. International Data Transfers
 
-Appveyor Systems Inc. and our infrastructure providers may store and process personal information in jurisdictions other than the one in which you reside. In particular, builds run on machines in the United States (Google Cloud, and Mac computers hosted in Phoenix, Arizona), and AI requests are processed by our AI model providers in the United States. Where personal information of users located in the European Economic Area, the United Kingdom, or Switzerland is transferred to a country that has not been recognized as providing an adequate level of data protection, we rely on appropriate safeguards, including the European Commission's Standard Contractual Clauses or equivalent mechanisms.
+Appveyor Systems Inc. and our infrastructure providers may store and process personal information in jurisdictions other than the one in which you reside. In particular, builds run on machines in the United States (Google Cloud, and Mac computers hosted in Phoenix, Arizona), AI requests, including those of apps with Cloud, are processed by our AI model providers in the United States, and the data of apps with Cloud is stored on Cloudflare's network, which can be outside the country where the app's owner or its users live. Where personal information of users located in the European Economic Area, the United Kingdom, or Switzerland is transferred to a country that has not been recognized as providing an adequate level of data protection, we rely on appropriate safeguards, including the European Commission's Standard Contractual Clauses or equivalent mechanisms.
 
 ---
 
@@ -249,7 +269,7 @@ If you are located in the European Economic Area, the United Kingdom, or Switzer
 - **Right to object**: to object to processing carried out on the basis of our legitimate interests
 - **Right to lodge a complaint**: with the data-protection supervisory authority in the country where you live or work, or where the alleged infringement took place
 
-To exercise any of these rights, email **privacy@flet.dev** from the email address associated with your account. If you are an iOS tester, please contact the owner of the app you registered your device for, since your device information is kept in their Apple Developer account. We will respond to your request within the time limits prescribed by applicable law (generally one month). We will not discriminate against you for exercising any of your rights.
+To exercise any of these rights, email **privacy@flet.dev** from the email address associated with your account. If you are an iOS tester, please contact the owner of the app you registered your device for, since your device information is kept in their Apple Developer account. If you use an app built with Flet Studio, please contact its owner (see Section 2.5). We will respond to your request within the time limits prescribed by applicable law (generally one month). We will not discriminate against you for exercising any of your rights.
 
 ---
 
