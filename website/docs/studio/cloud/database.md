@@ -24,7 +24,7 @@ await tasks.add({"title": "Water the plants", "done": False})
 open_tasks = await tasks.where(database.field("done") == False).order_by("title").get()
 ```
 
-**Live lists** update by themselves when anyone changes the data:
+The database is realtime: **live lists** update by themselves when anyone changes the data:
 
 ```python
 listener = tasks.on_snapshot(show_tasks)

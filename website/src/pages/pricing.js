@@ -11,7 +11,7 @@ const plans = [
     features: [
       '10 public apps',
       '500 credits a month for the agent, builds and Cloud',
-      'Cloud for 2 apps: database, sign-in, files and AI',
+      'Cloud for 2 apps: realtime database, sign-in, files and AI',
       'Build for Android, iOS (your own devices), web, Windows, macOS and Linux',
       'Shareable download pages, kept 7 days',
       '1 build at a time',
@@ -180,7 +180,7 @@ export default function Pricing() {
           <details className={styles.question} open>
             <summary>How much does Cloud cost?</summary>
             <div className={styles.answer}>
-              <p>Cloud gives your app a database, sign-in, file storage and AI. There is no separate bill: it uses the same credits as the agent and builds, and you pay for what your app uses. Nothing is charged until you turn Cloud on for an app.</p>
+              <p>Cloud gives your app a realtime database, sign-in, file storage and AI. There is no separate bill: it uses the same credits as the agent and builds, and you pay for what your app uses. Nothing is charged until you turn Cloud on for an app.</p>
               <div className={styles.tableWrapper} role="region" aria-label="Illustrative Cloud credit costs" tabIndex={0}>
                 <table className={styles.creditTable}>
                   <caption>What an app might use in a month, in credits. Worked examples, not measured averages.</caption>

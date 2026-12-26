@@ -51,8 +51,8 @@ const GROUPS = [
     features: [
       {
         icon: 'img/pages/studio/cloud-database.svg',
-        title: 'Database',
-        description: 'Data shared by everyone who uses your app, on every device, with screens that update live. Rules say who can see and change what.',
+        title: 'Realtime database',
+        description: 'Data shared by everyone who uses your app. When someone changes it, every open screen updates by itself. Rules say who can see and change what.',
         to: '/docs/studio/cloud/database',
       },
       {
@@ -166,7 +166,7 @@ function Studio() {
             <span className={styles.heroSupertitle}>New · Flet Studio 3.0</span>
             <h1 className={styles.heroTitle}>From idea to app store, <span>backend included.</span></h1>
             <p className={styles.heroSubtitle}>
-              Describe your app to the AI agent and try it live. Add a database, sign-in, and AI with one
+              Describe your app to the AI agent and try it live. Add a realtime database, sign-in, and AI with one
               click. Then build it for Android, iOS, Windows, macOS, Linux, and web, all in your browser.
             </p>
             <div className={styles.heroCtas}>

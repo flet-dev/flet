@@ -16,8 +16,8 @@ and AI, with no server to run and no API keys to copy.
 
 ### Cloud
 
-* **A database everyone shares.** Data is the same on every device and for everyone who uses
-  the app, and lists can update live. **Rules**, checked on the server, say who may see and
+* **A realtime database everyone shares.** Data is the same on every device and for everyone who
+  uses the app, and lists update live. **Rules**, checked on the server, say who may see and
   change what. See [Database](cloud/database.md).
 * **Sign-in** with an email code or link, a password, Google or GitHub, with nothing to set up.
   **Manage › Users** lists the people who signed up, with roles such as Admin. See

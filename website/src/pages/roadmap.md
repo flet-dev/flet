@@ -36,7 +36,7 @@ slug: roadmap
 
 A backend for the apps you build, shipped in [Flet Studio 3.0](/blog/flet-studio-3-0):
 
-* ✅ [Database](/docs/studio/cloud/database).
+* ✅ [Realtime database](/docs/studio/cloud/database).
 * ✅ [Files](/docs/studio/cloud/storage).
 * ✅ [Sign-in](/docs/studio/cloud/users-and-sign-in).
 * ✅ [AI for your apps](/docs/studio/cloud/ai).
