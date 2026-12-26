@@ -16,6 +16,7 @@ import 'colors.dart';
 import 'dismissible.dart';
 import 'edge_insets.dart';
 import 'enums.dart';
+import 'expressive.dart';
 import 'form_field.dart';
 import 'geometry.dart';
 import 'icons.dart';
@@ -212,6 +213,16 @@ ColorScheme neutralizeSurfaces(ColorScheme scheme) {
   );
 }
 
+/// The default icon theme of each brightness.
+///
+/// Material's icon buttons compare the inherited icon color with the default one
+/// by identity. Themes that share the instance keep it while the app animates
+/// from one theme to another, so the buttons use their own colors.
+final _defaultIconThemes = {
+  for (final brightness in Brightness.values)
+    brightness: ThemeData(brightness: brightness).iconTheme
+};
+
 ThemeData parseTheme(
     dynamic value, BuildContext context, Brightness? brightness,
     {ThemeData? parentTheme}) {
@@ -233,8 +244,14 @@ ThemeData parseTheme(
       fontFamily: value?["font_family"],
       brightness: brightness,
       useMaterial3: value?["use_material3"],
+      iconTheme: _defaultIconThemes[brightness ?? Brightness.light],
     );
   }
+
+  // A nested theme without its own variant keeps its parent's, also when it
+  // replaces a button theme.
+  final styleVariant = parseStyleVariant(
+      value?["style_variant"], theme.filledButtonTheme.variant);
 
   ColorScheme? colorScheme = parseColorScheme(value?["color_scheme"], theme);
   DividerThemeData? dividerTheme =
@@ -332,6 +349,8 @@ ThemeData parseTheme(
     iconTheme: parseIconTheme(value?["icon_theme"], theme),
     timePickerTheme: parseTimePickerTheme(value?["time_picker_theme"], theme),
   );
+
+  theme = withStyleVariant(theme, styleVariant);
 
   // Parsed against the finished theme, so its default state colors come from
   // the final color scheme.

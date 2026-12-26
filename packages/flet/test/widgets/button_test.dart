@@ -39,7 +39,119 @@ Future<TextStyle> _labelStyle(WidgetTester tester,
   return paragraph.text.style!;
 }
 
+/// Shows a control of [type] with [props] under a Flet theme with the
+/// expressive style, and returns the size it takes.
+Future<Size> _expressiveSize(WidgetTester tester, String type,
+    [Map<String, dynamic> props = const {},
+    Map<String, dynamic> theme = const {}]) async {
+  final backend = FletBackend(
+      pageUri: Uri.parse('http://localhost'),
+      assetsDir: '',
+      extensions: [FletCoreExtension()],
+      multiView: false);
+  final button = Control.fromMap(
+      {'_c': type, '_i': 1, 'content': 'Label', ...props}, backend);
+  await tester.pumpWidget(ChangeNotifierProvider<FletBackend>.value(
+      value: backend,
+      child: MaterialApp(
+          home: Builder(
+              builder: (context) => Theme(
+                  data: parseTheme({
+                    'style_variant': 'material3Expressive',
+                    ...theme,
+                  }, context, Brightness.light),
+                  child: Scaffold(
+                      body: Center(child: ControlWidget(control: button))))))));
+  await tester.pumpAndSettle();
+  return tester.getSize(find
+      .descendant(
+          of: find.byType(ControlWidget), matching: find.byType(Material))
+      .first);
+}
+
+/// The background of the only button shown.
+Color? _background(WidgetTester tester) => tester
+    .widget<Material>(find
+        .descendant(
+            of: find.byType(ControlWidget), matching: find.byType(Material))
+        .first)
+    .color;
+
 void main() {
+  group('An expressive button', () {
+    for (final type in [
+      'Button',
+      'FilledButton',
+      'FilledTonalButton',
+      'OutlinedButton',
+      'TextButton'
+    ]) {
+      testWidgets('$type has the height of its size', (tester) async {
+        for (final (size, height) in [
+          ('xSmall', 32.0),
+          ('small', 40.0),
+          ('medium', 56.0),
+          ('large', 96.0),
+          ('xLarge', 136.0),
+        ]) {
+          final result = await _expressiveSize(tester, type, {
+            'style': {'size_variant': size}
+          });
+          expect(result.height, height, reason: size);
+        }
+      });
+    }
+
+    testWidgets('keeps its own colors when only its size is set',
+        (tester) async {
+      await _expressiveSize(tester, 'FilledButton');
+      final color = _background(tester);
+      await _expressiveSize(tester, 'FilledButton', {
+        'style': {'size_variant': 'medium'}
+      });
+      expect(_background(tester), color);
+      expect(
+          tester
+              .widget<Material>(find
+                  .descendant(
+                      of: find.byType(FilledButton),
+                      matching: find.byType(Material))
+                  .first)
+              .elevation,
+          0);
+    });
+
+    testWidgets('changes color when it is selected', (tester) async {
+      await _expressiveSize(tester, 'FilledButton', {'selected': false});
+      final unselected = _background(tester);
+      await _expressiveSize(tester, 'FilledButton', {'selected': true});
+      expect(_background(tester), isNot(unselected));
+    });
+
+    testWidgets('keeps the font size of its size when a font is set',
+        (tester) async {
+      await _expressiveSize(tester, 'FilledButton', {
+        'style': {
+          'size_variant': 'xLarge',
+          'text_style': {'font_family': 'Courier'}
+        }
+      });
+      final style =
+          tester.renderObject<RenderParagraph>(find.text('Label')).text.style!;
+      expect(style.fontSize, 32);
+      expect(style.fontFamily, 'Courier');
+    });
+
+    testWidgets('uses the size of its theme', (tester) async {
+      final size = await _expressiveSize(tester, 'FilledButton', {}, {
+        'filled_button_theme': {
+          'style': {'size_variant': 'large'}
+        }
+      });
+      expect(size.height, 96);
+    });
+  });
+
   group('Button text_style', () {
     testWidgets('keeps the theme font when only the size is set',
         (tester) async {

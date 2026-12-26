@@ -212,6 +212,9 @@ docs:
         BottomAppBar: controls/bottomappbar.md
         BottomSheet: controls/bottomsheet.md
         Button: controls/button.md
+        ButtonGroup:
+          _index: controls/buttongroup/index.md
+          ButtonGroupItem: controls/buttongroupitem.md
         Card: controls/card.md
         Checkbox: controls/checkbox.md
         Chip: controls/chip.md
@@ -237,8 +240,13 @@ docs:
         FilledTonalButton: controls/filledtonalbutton.md
         FilledTonalIconButton: controls/filledtonaliconbutton.md
         FloatingActionButton: controls/floatingactionbutton.md
+        FloatingActionButtonMenu:
+          _index: controls/floatingactionbuttonmenu/index.md
+          FloatingActionButtonMenuItem: controls/floatingactionbuttonmenuitem.md
+        FloatingToolbar: controls/floatingtoolbar.md
         IconButton: controls/iconbutton.md
         ListTile: controls/listtile.md
+        LoadingIndicator: controls/loadingindicator.md
         MenuBar: controls/menubar.md
         MenuItemButton: controls/menuitembutton.md
         NavigationBar:
@@ -267,6 +275,7 @@ docs:
         SelectionArea: controls/selectionarea.md
         Slider: controls/slider.md
         SnackBar: controls/snackbar.md
+        SplitButton: controls/splitbutton.md
         SubmenuButton: controls/submenubutton.md
         Switch: controls/switch.md
         Tabs:
@@ -278,6 +287,8 @@ docs:
         TextField: controls/textfield.md
         TimePicker: controls/timepicker.md
         VerticalDivider: controls/verticaldivider.md
+        WavyProgressBar: controls/wavyprogressbar.md
+        WavyProgressRing: controls/wavyprogressring.md
       Cupertino:
         _generated_index:
           title: Cupertino controls
@@ -906,6 +917,7 @@ docs:
           BeveledRectangleBorder: types/beveledrectangleborder.md
           CircleBorder: types/circleborder.md
           ContinuousRectangleBorder: types/continuousrectangleborder.md
+          MaterialShapeBorder: types/materialshapeborder.md
           RoundedRectangleBorder: types/roundedrectangleborder.md
           StadiumBorder: types/stadiumborder.md
       - types/packageinfo.md
@@ -1087,6 +1099,9 @@ docs:
       - types/boxfit.md
       - types/boxshape.md
       - types/brightness.md
+      - types/buttonshapevariant.md
+      - types/buttonsizevariant.md
+      - types/buttonvariant.md
       - types/cardvariant.md
       - types/clientpolicy.md
       - types/clipbehavior.md
@@ -1109,6 +1124,7 @@ docs:
       - types/fontweight.md
       - types/gradienttilemode.md
       - types/hostrequest.md
+      - types/iconbuttonwidthvariant.md
       - types/icons.md
       - types/imagerepeat.md
       - types/keyboardkey.md
@@ -1117,6 +1133,7 @@ docs:
       - types/listtilestyle.md
       - types/listtiletitlealignment.md
       - types/mainaxisalignment.md
+      - types/materialshape.md
       - types/materialtaptargetsize.md
       - types/mousecursor.md
       - types/markdowncodetheme.md
@@ -1145,6 +1162,7 @@ docs:
       - types/stackfit.md
       - types/strokecap.md
       - types/strokejoin.md
+      - types/stylevariant.md
       - types/tabalignment.md
       - types/tabbarindicatorsize.md
       - types/tabindicatoranimation.md

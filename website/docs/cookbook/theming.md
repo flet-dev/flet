@@ -2,7 +2,7 @@
 title: "Theming"
 ---
 
-import {Image} from '@site/src/components/crocodocs';
+import {CodeExample, Image} from '@site/src/components/crocodocs';
 
 It is possible to configure your application and/or the containing controls to follow a particular themes.
 
@@ -115,6 +115,25 @@ ft.run(main)
 
 The overrides are applied on top of the surfaces mode, so with
 `surfaces=ft.ThemeSurfaces.TONAL` the roles you don't override stay tinted.
+
+### Material 3 Expressive
+
+Set [`Theme.style_variant`][flet.Theme.style_variant] to
+[`StyleVariant.MATERIAL3_EXPRESSIVE`][flet.StyleVariant.MATERIAL3_EXPRESSIVE] to draw buttons, icon
+buttons and floating action buttons in the Material 3 Expressive style. They change their shape
+while they're pressed or selected, and [`ButtonStyle`][flet.ButtonStyle] sets their
+[size][flet.ButtonStyle.size_variant] and [shape][flet.ButtonStyle.shape_variant]:
+
+<CodeExample path="controls/material/button/expressive/main.py" language="python" />
+
+These controls always have the expressive style:
+
+- [`ButtonGroup`][flet.ButtonGroup]
+- [`SplitButton`][flet.SplitButton]
+- [`FloatingActionButtonMenu`][flet.FloatingActionButtonMenu]
+- [`FloatingToolbar`][flet.FloatingToolbar]
+- [`LoadingIndicator`][flet.LoadingIndicator]
+- [`WavyProgressBar`][flet.WavyProgressBar] and [`WavyProgressRing`][flet.WavyProgressRing]
 
 ### Nested themes
 

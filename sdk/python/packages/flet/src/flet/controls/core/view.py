@@ -11,7 +11,6 @@ from flet.controls.layout_control import LayoutSizeChangeEvent
 from flet.controls.margin import MarginValue
 from flet.controls.material.app_bar import AppBar
 from flet.controls.material.bottom_app_bar import BottomAppBar
-from flet.controls.material.floating_action_button import FloatingActionButton
 from flet.controls.material.navigation_bar import NavigationBar
 from flet.controls.material.navigation_drawer import NavigationDrawer
 from flet.controls.padding import Padding, PaddingValue
@@ -75,9 +74,12 @@ class View(ScrollableControl):
     A :class:`~flet.BottomAppBar` control to display at the bottom of the `Page`.
     """
 
-    floating_action_button: Optional[FloatingActionButton] = None
+    floating_action_button: Optional[Control] = None
     """
-    A :class:`~flet.FloatingActionButton` control to display on top of `Page` content.
+    A control to display on top of `Page` content.
+
+    Typically a :class:`~flet.FloatingActionButton`, a
+    :class:`~flet.FloatingActionButtonMenu` or a :class:`~flet.FloatingToolbar`.
     """
 
     floating_action_button_location: Optional[
