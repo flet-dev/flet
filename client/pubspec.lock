@@ -431,7 +431,7 @@ packages:
       path: "../packages/flet"
       relative: true
     source: path
-    version: "1.2.0"
+    version: "1.2.1"
   flet_ads:
     dependency: "direct main"
     description:

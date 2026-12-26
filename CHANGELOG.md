@@ -1,3 +1,9 @@
+## 1.2.1
+
+### Bug fixes
+
+* Fix a declarative app's page freezing, with no error, when a component raised while re-rendering: the error is now logged and shown, and other components keep updating. Components also re-render parents first, so one its parent is about to remove no longer renders with state it can't use, such as `state.user.email` after a sign-out ([#7254](https://github.com/flet-dev/flet/pull/7254)) by @FeodorFitsner.
+
 ## 1.2.0
 
 ### Breaking changes

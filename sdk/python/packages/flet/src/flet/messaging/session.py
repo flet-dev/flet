@@ -1289,9 +1289,10 @@ class Session:
         """
         Background loop that drains queued updates and effect operations.
 
-        The scheduler waits for work signals, updates pending controls, then executes
-        pending effect hook setup/cleanup callbacks. Errors inside effect processing
-        are reported to the client via :meth:`error`.
+        The scheduler waits for work signals, updates pending controls, parents
+        before their descendants, then executes pending effect hook setup/cleanup
+        callbacks. An error in an update or an effect is reported to the client via
+        :meth:`error` and doesn't keep the rest from running.
         """
         # The task copies the context of whoever started it, often an event
         # handler. Its updates must not count as that handler's `.update()`.
@@ -1306,8 +1307,10 @@ class Session:
                     pending_updates = self.__pending_updates
                     self.__pending_updates = set()
 
-                for control in pending_updates:
-                    control.update()
+                # A parent's update may remove a descendant, whose own update is
+                # then skipped instead of rendering state it no longer applies to.
+                for control in sorted(pending_updates, key=self.__depth):
+                    self.__run_update(control)
 
                 # Process pending effects
                 with self.__updates_lock:
@@ -1319,6 +1322,22 @@ class Session:
                         self.__run_effect(hook, setup)
         except asyncio.CancelledError:
             pass
+
+    @staticmethod
+    def __depth(control: BaseControl) -> int:
+        """The number of ancestors a control has."""
+        depth = 0
+        while (control := control.parent) is not None:
+            depth += 1
+        return depth
+
+    def __run_update(self, control: BaseControl):
+        """Updates a control, reporting an error it raises."""
+        try:
+            control.update()
+        except Exception as ex:
+            logger.error("Unhandled error updating %s", control, exc_info=True)
+            self.error(f"{ex}\n{traceback.format_exc()}")
 
     def __run_effect(
         self, hook: "EffectHook", setup: Callable[[], Any | Awaitable[Any]] | None

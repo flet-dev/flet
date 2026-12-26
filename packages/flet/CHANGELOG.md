@@ -1,3 +1,7 @@
+## 1.2.1
+
+_No changes in the `flet` Dart package; version bumped for release coordination with the Python-side fix that keeps a declarative app's page updating after a component raises while re-rendering ([#7254](https://github.com/flet-dev/flet/pull/7254))._
+
 ## 1.2.0
 
 * `DataTableControl` shows an error instead of the table when a visible row has more or fewer visible cells than there are visible columns, as a row a component returns is not checked by Python ([#6160](https://github.com/flet-dev/flet/issues/6160), [#7238](https://github.com/flet-dev/flet/pull/7238)) by @ndonkoHenri.
