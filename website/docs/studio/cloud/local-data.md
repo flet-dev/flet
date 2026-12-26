@@ -36,8 +36,7 @@ database and a cloud one don't sync with each other.
 and delete documents, and a running preview shows the change within moments. You can also:
 
 - **Export** a database to a file, and **import** it back;
-- **Delete all local data**, to see your app as on a first run. There's no undo: export first to
-  keep a copy.
+- **Clear all**, to see your app as on a first run. There's no undo: export first to keep a copy.
 
-This is the preview in this browser only. **View app** and installed apps keep their own data on
-each device, where Studio can't see it. Clearing the browser's data deletes the preview's too.
+This is the data in this browser only. Published web apps and installed apps keep their own data
+on each device, where Studio can't see it. Clearing the browser's data deletes the preview's too.
