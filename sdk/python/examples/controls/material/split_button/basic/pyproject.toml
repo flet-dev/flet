@@ -1,0 +1,26 @@
+[project]
+name = "split-button-basic"
+version = "1.0.0"
+description = "Send a message with the main action of a split button, or choose another way to send it from its menu."
+requires-python = ">=3.10"
+keywords = ["button", "menu", "split", "expressive"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Buttons/SplitButton"]
+
+[tool.flet.metadata]
+title = "SplitButton"
+controls = ["SplitButton", "PopupMenuItem", "Text", "Column", "SafeArea"]
+layout_pattern = "single-panel"
+complexity = "basic"
+features = ["main action", "menu of related actions"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"

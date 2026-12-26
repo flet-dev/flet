@@ -5,6 +5,7 @@ import '../models/control.dart';
 import '../utils/buttons.dart';
 import '../utils/colors.dart';
 import '../utils/client_actions.dart';
+import '../utils/expressive.dart';
 import '../utils/misc.dart';
 import '../utils/numbers.dart';
 import '../widgets/flet_store_mixin.dart';
@@ -92,33 +93,50 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
 
     var theme = Theme.of(context);
 
-    var style = parseButtonStyle(
-      widget.control.internals?["style"] ?? widget.control.get("style"),
-      theme,
-      defaultForegroundColor:
-          widget.control.getColor("color", context, theme.colorScheme.primary)!,
-      defaultBackgroundColor: widget.control
-          .getColor("bgcolor", context, theme.colorScheme.surface)!,
-      defaultOverlayColor: theme.colorScheme.primary.withValues(alpha: 0.08),
-      defaultShadowColor: theme.colorScheme.shadow,
-      defaultSurfaceTintColor: theme.colorScheme.surfaceTint,
-      defaultElevation: widget.control.getDouble("elevation", 1)!,
-      defaultPadding: const EdgeInsets.symmetric(horizontal: 8),
-      defaultBorderSide: BorderSide.none,
-      defaultShape: theme.useMaterial3
-          ? const StadiumBorder()
-          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-    );
-    style = withInheritedTextStyle(
-        style,
-        isFilledButton || isFilledTonalButton
-            ? theme.filledButtonTheme.style
-            : isTextButton
-                ? theme.textButtonTheme.style
-                : isOutlinedButton
-                    ? theme.outlinedButtonTheme.style
-                    : theme.elevatedButtonTheme.style,
-        theme);
+    final styleValue =
+        widget.control.internals?["style"] ?? widget.control.get("style");
+    final expressive = usesExpressiveStyle(context);
+    ButtonStyle? style;
+    if (expressive) {
+      // The expressive defaults depend on the button's size, state and type,
+      // so only what the app sets overrides them.
+      style = parseButtonStyle(styleValue, theme);
+      style =
+          style?.copyWith(iconColor: style.iconColor ?? style.foregroundColor);
+    } else {
+      style = parseButtonStyle(
+        styleValue,
+        theme,
+        defaultForegroundColor: widget.control
+            .getColor("color", context, theme.colorScheme.primary)!,
+        defaultBackgroundColor: widget.control
+            .getColor("bgcolor", context, theme.colorScheme.surface)!,
+        defaultOverlayColor: theme.colorScheme.primary.withValues(alpha: 0.08),
+        defaultShadowColor: theme.colorScheme.shadow,
+        defaultSurfaceTintColor: theme.colorScheme.surfaceTint,
+        defaultElevation: widget.control.getDouble("elevation", 1)!,
+        defaultPadding: const EdgeInsets.symmetric(horizontal: 8),
+        defaultBorderSide: BorderSide.none,
+        defaultShape: theme.useMaterial3
+            ? const StadiumBorder()
+            : RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      );
+    }
+    final themeStyle = isFilledButton || isFilledTonalButton
+        ? theme.filledButtonTheme.style
+        : isTextButton
+            ? theme.textButtonTheme.style
+            : isOutlinedButton
+                ? theme.outlinedButtonTheme.style
+                : theme.elevatedButtonTheme.style;
+    style = withInheritedTextStyle(style, themeStyle, theme,
+        base: expressive
+            ? (style?.sizeVariant ??
+                    themeStyle?.sizeVariant ??
+                    ButtonSizeVariant.small)
+                .labelStyle(theme.textTheme)
+            : null);
+    final isSelected = widget.control.getBool("selected");
 
     if (icon != null && content != null) {
       if (isFilledButton) {
@@ -126,6 +144,7 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
             style: style,
             autofocus: autofocus,
             focusNode: _focusNode,
+            isSelected: isSelected,
             onPressed: onPressed,
             onLongPress: onLongPressHandler,
             onHover: onHoverHandler,
@@ -137,6 +156,7 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
             style: style,
             autofocus: autofocus,
             focusNode: _focusNode,
+            isSelected: isSelected,
             onPressed: onPressed,
             onLongPress: onLongPressHandler,
             onHover: onHoverHandler,
@@ -159,6 +179,7 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
         button = OutlinedButton.icon(
             autofocus: autofocus,
             focusNode: _focusNode,
+            isSelected: isSelected,
             onPressed: onPressed,
             onLongPress: onLongPressHandler,
             clipBehavior: clipBehavior,
@@ -170,6 +191,7 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
             style: style,
             autofocus: autofocus,
             focusNode: _focusNode,
+            isSelected: isSelected,
             onPressed: onPressed,
             onLongPress: onLongPressHandler,
             onHover: onHoverHandler,
@@ -183,6 +205,7 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
             style: style,
             autofocus: autofocus,
             focusNode: _focusNode,
+            isSelected: isSelected,
             onPressed: onPressed,
             onLongPress: onLongPressHandler,
             onHover: onHoverHandler,
@@ -193,6 +216,7 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
             style: style,
             autofocus: autofocus,
             focusNode: _focusNode,
+            isSelected: isSelected,
             onPressed: onPressed,
             onLongPress: onLongPressHandler,
             onHover: onHoverHandler,
@@ -212,6 +236,7 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
         button = OutlinedButton(
             autofocus: autofocus,
             focusNode: _focusNode,
+            isSelected: isSelected,
             onPressed: onPressed,
             onLongPress: onLongPressHandler,
             clipBehavior: clipBehavior,
@@ -223,6 +248,7 @@ class _ButtonControlState extends State<ButtonControl> with FletStoreMixin {
             style: style,
             autofocus: autofocus,
             focusNode: _focusNode,
+            isSelected: isSelected,
             onPressed: onPressed,
             onLongPress: onLongPressHandler,
             onHover: onHoverHandler,

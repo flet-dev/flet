@@ -1,0 +1,26 @@
+[project]
+name = "floating-toolbar-collapse-on-scroll"
+version = "1.0.0"
+description = "Float a vibrant toolbar over a list, and leave only its floating action button while the user scrolls down."
+requires-python = ">=3.10"
+keywords = ["toolbar", "floating", "scroll", "expressive"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Navigation/FloatingToolbar"]
+
+[tool.flet.metadata]
+title = "FloatingToolbar that collapses on scroll"
+controls = ["FloatingToolbar", "FloatingActionButton", "IconButton", "ListView", "ListTile"]
+layout_pattern = "single-panel"
+complexity = "basic"
+features = ["floating toolbar", "collapse on scroll", "vibrant colors"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"

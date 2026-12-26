@@ -283,7 +283,7 @@ def test_button_basic_diff():
             {
                 "op": "replace",
                 "path": ["_internals"],
-                "value": {"style": ft.ButtonStyle(color=ft.Colors.RED, elevation=1)},
+                "value": {"style": ft.ButtonStyle(color=ft.Colors.RED)},
             },
             {"op": "replace", "path": ["scale"], "value": ft.Scale(0.2)},
             {"op": "replace", "path": ["content"], "value": "Click me"},

@@ -1,3 +1,8 @@
+## 1.3.0
+
+* `material_ui` 1.14.0 or later is required (was 1.6.0) ([#7256](https://github.com/flet-dev/flet/pull/7256)) by @ChoiceZero.
+* Add `parseStyleVariant()`, `parseMaterialShape()`, `withStyleVariant()`, `usesExpressiveStyle()` and `buildExpressiveButton()` for Material 3 Expressive buttons and shapes. `parseTheme()` reads `style_variant`, `parseButtonStyle()` reads `size_variant`, `shape_variant` and `icon_button_width`, and `parseOutlinedBorder()` reads the `material` type ([#7256](https://github.com/flet-dev/flet/pull/7256)) by @ChoiceZero.
+
 ## 1.2.1
 
 _No changes in the `flet` Dart package; version bumped for release coordination with the Python-side fix that keeps a declarative app's page updating after a component raises while re-rendering ([#7254](https://github.com/flet-dev/flet/pull/7254))._

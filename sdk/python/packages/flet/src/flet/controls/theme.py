@@ -3469,6 +3469,23 @@ class ThemeSurfaces(Enum):
     """
 
 
+class StyleVariant(Enum):
+    """
+    The version of the Material Design style that controls are drawn in.
+    """
+
+    MATERIAL3 = "material3"
+    """
+    Material 3.
+    """
+
+    MATERIAL3_EXPRESSIVE = "material3Expressive"
+    """
+    Material 3 Expressive: buttons come in five sizes and two shapes, and change their
+    shape while they're pressed or selected.
+    """
+
+
 @value
 class Theme:
     """
@@ -3831,4 +3848,20 @@ class Theme:
 
     Negative density values make supported controls denser and more compact, while
     positive values make them more spacious. See :class:`~flet.VisualDensity`.
+    """
+
+    style_variant: Optional[StyleVariant] = None
+    """
+    The style of buttons, icon buttons and floating action buttons.
+
+    With :attr:`flet.StyleVariant.MATERIAL3_EXPRESSIVE`, their size and shape can be
+    chosen with :attr:`flet.ButtonStyle.size_variant`,
+    :attr:`flet.ButtonStyle.shape_variant` and
+    :attr:`flet.ButtonStyle.icon_button_width`.
+
+    Defaults to the variant of the parent theme, or to
+    :attr:`flet.StyleVariant.MATERIAL3` if there is none.
+
+    Note:
+        Has no effect when :attr:`use_material3` is `False`.
     """
