@@ -58,9 +58,11 @@ tasks = project.database.collection("tasks")
 await tasks.add({"title": "Buy milk", "done": False})
 ```
 
-Studio adds a `fletbase.json` file to the app wherever it runs: the preview, builds and a
-connected [GitHub](../github.md) repository. It says which backend the app talks to. It holds
-no secrets, so it can be public. Don't edit it: Studio writes it again.
+Studio adds a `fletbase.json` file to the app wherever it runs or goes: the preview, builds,
+the downloaded .zip and a connected [GitHub](../github.md) repository. It says which backend the
+app talks to. You won't see it among your app's files, because the preview's copy can point to a
+different backend than the others. It holds no secrets, so it can be public. Don't edit it:
+Studio writes it again.
 
 ## Development and production
 
