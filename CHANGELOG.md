@@ -2,7 +2,7 @@
 
 ### Bug fixes
 
-* Fix `use_context()` returning the default value when a child updates after a `@memo` parent skips a render ([#7260](https://github.com/flet-dev/flet/issues/7260)) by @jumpersun.
+* Fix `use_context()` returning the default value when a child updates after a `@memo` parent skips a render ([#7260](https://github.com/flet-dev/flet/issues/7260), [#7262](https://github.com/flet-dev/flet/pull/7262)) by @jumpersun.
 
 ## 1.2.1
 
