@@ -29,6 +29,9 @@ See [Writing good requests](requests.md) for how to get good results, and
 - **Add packages.** It adds them to `pyproject.toml`, and the preview installs them. Your
   preview runs in the browser, so not every package works there: see
   [Gotchas](limits.md#gotchas).
+- **Set up your app's backend.** For an app with [Cloud](../cloud/index.md), it creates the
+  collections, writes the rules, and builds sign-in and AI features. It asks before turning
+  Cloud on, and before [changes that could lose data](../cloud/index.md#changes-the-agent-asks-about).
 - **Name and describe the app, and draw its icon.** It sets the app's title and
   description and makes `assets/icon.svg`.
 - **Save and restore versions** of the app (see [Versions and undo](#versions-and-undo)).
@@ -69,8 +72,12 @@ work.
 ### A new app
 
 For a new app, the agent first sketches a plan and asks about the choices that matter,
-such as what's saved and which screens the app has. It asks once: answer the questions,
-or reply "use your defaults". Then it builds the app, names it and draws its icon.
+such as what's saved and which screens the app has. Each question has a suggestion already
+picked: change what you like and press **Build it**, or type a reply. Then it builds the app,
+names it and draws its icon.
+
+For an example to learn from or teach with, say so ("a simple example for my students"): you
+get one short file instead of a full app.
 
 ### Stopping
 
