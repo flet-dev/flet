@@ -7,6 +7,10 @@
 * Add `selected` to `Button`, `FilledButton`, `FilledTonalButton` and `OutlinedButton` to make them toggle buttons ([#7256](https://github.com/flet-dev/flet/pull/7256)) by @ChoiceZero.
 * Add `MaterialShapeBorder`, which gives a control one of the 35 predefined Material shapes, such as `ft.MaterialShape.COOKIE_9_SIDED` ([#7256](https://github.com/flet-dev/flet/pull/7256)) by @ChoiceZero.
 
+### Improvements
+
+* The backdrop behind dialogs, bottom sheets, navigation drawers and date and time pickers is lighter: it uses `ColorScheme.scrim` at 32% opacity, as Material 3 specifies, instead of black at 54% ([#7256](https://github.com/flet-dev/flet/pull/7256)) by @ChoiceZero.
+
 ### Bug fixes
 
 * `Button`, `FilledButton` and `FilledTonalButton` use the `elevation` of their `style`, which was replaced by `1` ([#7256](https://github.com/flet-dev/flet/pull/7256)) by @ChoiceZero.
