@@ -4,8 +4,7 @@ title: "Privacy Policy"
 
 # Flet Studio Privacy Policy
 
-{/* TODO: set the effective date on release day */}
-**Effective date:** November 5, 2026
+**Effective date:** December 27, 2026
 
 This Privacy Policy explains how **Appveyor Systems Inc.** ("AppVeyor", "we", "us", or "our") collects, uses, shares, and protects personal information in connection with the Flet Studio service ("Flet Studio", "the Service"). Flet Studio is a hosted development environment for building, running, packaging, and publishing applications with the Flet framework.
 

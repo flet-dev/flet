@@ -8,8 +8,7 @@ New features, improvements, and bug fixes in Flet Studio, listed in
 reverse-chronological order. Flet Studio ships independently of the Flet SDK — see
 [Flet release notes](../updates/release-notes.md) for SDK changes.
 
-{/* TODO: set the date on release day */}
-## Flet Studio 3.0
+## December 27, 2026: Flet Studio 3.0
 
 Your app gets a backend. Turn **Cloud** on, and an app has a database, sign-in, file storage
 and AI, with no server to run and no API keys to copy.
