@@ -134,7 +134,7 @@ function HeroScreenshot() {
   const heroImageDark = useBaseUrl('img/pages/studio/flet-studio-dark.png');
   return (
     <img
-      className={styles.heroScreenshot}
+      className={`${styles.heroScreenshot} screenshot-rounded`}
       src={colorMode === 'dark' ? heroImageDark : heroImageLight}
       alt="Flet Studio: the AI agent improves a book club app with sign-in and a shared database, previewed on an Android phone"
       loading="eager"

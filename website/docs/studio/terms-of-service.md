@@ -4,7 +4,7 @@ title: "Terms of Service"
 
 # Flet Studio Terms of Service
 
-**Effective date:** November 5, 2026
+**Effective date:** December 27, 2026
 
 These Terms of Service ("Terms") form a binding agreement between you and **Appveyor Systems Inc.** ("AppVeyor", "we", "us", or "our") and govern your access to and use of the Flet Studio service ("Flet Studio" or the "Service"). Flet Studio is a hosted development environment for building, running, packaging, and publishing applications with the Flet framework.
 
