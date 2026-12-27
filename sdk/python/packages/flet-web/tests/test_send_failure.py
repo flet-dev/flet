@@ -29,7 +29,7 @@ class FakeWebSocket:
         self.response_sent = asyncio.Event()
         self.__registered = False
 
-    async def accept(self):
+    async def accept(self, headers=None):
         pass
 
     async def receive_bytes(self):

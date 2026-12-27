@@ -1798,7 +1798,11 @@ class Page(BasePage):
             )
             with contextlib.suppress(Exception):
                 auth.state = state  # for _authorize_callback validation
-            auth_attrs = {"state": state}
+            # Taken from the URL: an `Authorization` may build its own redirect.
+            redirect_uri = parse_qs(urlparse(authorization_url).query).get(
+                "redirect_uri", [provider.redirect_url]
+            )[0]
+            auth_attrs = {"state": state, "redirectUrl": redirect_uri}
             if complete_page_html:
                 auth_attrs["completePageHtml"] = complete_page_html
             if redirect_to_page:
