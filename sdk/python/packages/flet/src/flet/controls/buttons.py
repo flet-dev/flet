@@ -1,4 +1,5 @@
 from dataclasses import field
+from enum import Enum
 from typing import Optional
 
 from flet.controls.alignment import Alignment
@@ -18,14 +19,298 @@ from flet.controls.types import (
 
 __all__ = [
     "BeveledRectangleBorder",
+    "ButtonShapeVariant",
+    "ButtonSizeVariant",
     "ButtonStyle",
+    "ButtonVariant",
     "CircleBorder",
     "ContinuousRectangleBorder",
+    "IconButtonWidthVariant",
+    "MaterialShape",
+    "MaterialShapeBorder",
     "OutlinedBorder",
     "RoundedRectangleBorder",
     "ShapeBorder",
     "StadiumBorder",
 ]
+
+
+class ButtonVariant(Enum):
+    """
+    The color roles of the buttons in a :class:`~flet.ButtonGroup` or a \
+    :class:`~flet.SplitButton`.
+    """
+
+    FILLED = "filled"
+    """
+    The most emphasis, like a :class:`~flet.FilledButton`.
+    """
+
+    TONAL = "tonal"
+    """
+    Less emphasis than :attr:`FILLED`, like a :class:`~flet.FilledTonalButton`.
+    """
+
+    OUTLINED = "outlined"
+    """
+    An outline and no background, like an :class:`~flet.OutlinedButton`.
+    """
+
+    ELEVATED = "elevated"
+    """
+    A shadow that separates the button from what's behind it, like a
+    :class:`~flet.Button`.
+    """
+
+
+class ButtonSizeVariant(Enum):
+    """
+    The sizes of Material 3 Expressive buttons.
+    """
+
+    X_SMALL = "xSmall"
+    """
+    A height of `32`.
+    """
+
+    SMALL = "small"
+    """
+    A height of `40`, the default.
+    """
+
+    MEDIUM = "medium"
+    """
+    A height of `56`.
+    """
+
+    LARGE = "large"
+    """
+    A height of `96`.
+    """
+
+    X_LARGE = "xLarge"
+    """
+    A height of `136`.
+    """
+
+
+class ButtonShapeVariant(Enum):
+    """
+    The shapes of Material 3 Expressive buttons.
+    """
+
+    ROUND = "round"
+    """
+    Fully rounded ends, the default.
+    """
+
+    SQUARE = "square"
+    """
+    Slightly rounded corners.
+    """
+
+
+class IconButtonWidthVariant(Enum):
+    """
+    The widths of Material 3 Expressive icon buttons.
+    """
+
+    NARROW = "narrow"
+    """
+    Narrower than high.
+    """
+
+    STANDARD = "standard"
+    """
+    As wide as high, the default.
+    """
+
+    WIDE = "wide"
+    """
+    Wider than high.
+    """
+
+
+class MaterialShape(Enum):
+    """
+    The predefined shapes of Material 3 Expressive, for \
+    :class:`~flet.MaterialShapeBorder`.
+    """
+
+    CIRCLE = "circle"
+    """
+    A circle.
+    """
+
+    SQUARE = "square"
+    """
+    A square with rounded corners.
+    """
+
+    SLANTED = "slanted"
+    """
+    A slanted square.
+    """
+
+    ARCH = "arch"
+    """
+    An arch.
+    """
+
+    SEMI_CIRCLE = "semiCircle"
+    """
+    A half circle.
+    """
+
+    OVAL = "oval"
+    """
+    A tilted oval.
+    """
+
+    PILL = "pill"
+    """
+    A tilted pill.
+    """
+
+    TRIANGLE = "triangle"
+    """
+    A rounded triangle.
+    """
+
+    ARROW = "arrow"
+    """
+    An arrow head.
+    """
+
+    FAN = "fan"
+    """
+    A fan.
+    """
+
+    DIAMOND = "diamond"
+    """
+    A diamond.
+    """
+
+    CLAM_SHELL = "clamShell"
+    """
+    A clam shell.
+    """
+
+    PENTAGON = "pentagon"
+    """
+    A rounded pentagon.
+    """
+
+    GEM = "gem"
+    """
+    A gem.
+    """
+
+    SUNNY = "sunny"
+    """
+    A sun with 8 short rays.
+    """
+
+    VERY_SUNNY = "verySunny"
+    """
+    A sun with 8 longer rays.
+    """
+
+    COOKIE_4_SIDED = "cookie4Sided"
+    """
+    A cookie with 4 sides.
+    """
+
+    COOKIE_6_SIDED = "cookie6Sided"
+    """
+    A cookie with 6 sides.
+    """
+
+    COOKIE_7_SIDED = "cookie7Sided"
+    """
+    A cookie with 7 sides.
+    """
+
+    COOKIE_9_SIDED = "cookie9Sided"
+    """
+    A cookie with 9 sides.
+    """
+
+    COOKIE_12_SIDED = "cookie12Sided"
+    """
+    A cookie with 12 sides.
+    """
+
+    CLOVER_4_LEAF = "clover4Leaf"
+    """
+    A clover with 4 leaves.
+    """
+
+    CLOVER_8_LEAF = "clover8Leaf"
+    """
+    A clover with 8 leaves.
+    """
+
+    BURST = "burst"
+    """
+    A burst with 12 sharp points.
+    """
+
+    SOFT_BURST = "softBurst"
+    """
+    A burst with 10 soft points.
+    """
+
+    BOOM = "boom"
+    """
+    A burst with 15 long, sharp points.
+    """
+
+    SOFT_BOOM = "softBoom"
+    """
+    A burst with 16 long, soft points.
+    """
+
+    FLOWER = "flower"
+    """
+    A flower with 8 petals.
+    """
+
+    PUFFY = "puffy"
+    """
+    A wide cloud.
+    """
+
+    PUFFY_DIAMOND = "puffyDiamond"
+    """
+    A cloud in the shape of a diamond.
+    """
+
+    GHOSTISH = "ghostish"
+    """
+    A ghost.
+    """
+
+    PIXEL_CIRCLE = "pixelCircle"
+    """
+    A circle made of pixels.
+    """
+
+    PIXEL_TRIANGLE = "pixelTriangle"
+    """
+    A triangle made of pixels.
+    """
+
+    BUN = "bun"
+    """
+    A bun.
+    """
+
+    HEART = "heart"
+    """
+    A heart.
+    """
 
 
 @value
@@ -49,6 +334,7 @@ class OutlinedBorder(ShapeBorder):
     - :class:`~flet.BeveledRectangleBorder`
     - :class:`~flet.ContinuousRectangleBorder`
     - :class:`~flet.CircleBorder`
+    - :class:`~flet.MaterialShapeBorder`
     - :class:`~flet.RoundedRectangleBorder`
     - :class:`~flet.StadiumBorder`
     """
@@ -195,6 +481,46 @@ class ContinuousRectangleBorder(RoundedRectangleBorder):
 
 
 @value
+class MaterialShapeBorder(OutlinedBorder):
+    """
+    A border with one of the predefined shapes of Material 3 Expressive.
+
+    The shape keeps its proportions, so it's centered in a control that isn't square.
+    A control that animates its shape, such as a button with a different shape for each
+    :class:`~flet.ControlState`, morphs one into the other.
+
+    ```python
+    ft.Card(
+        shape=ft.MaterialShapeBorder(shape=ft.MaterialShape.COOKIE_9_SIDED),
+        content=ft.Container(width=100, height=100),
+    )
+    ```
+    """
+
+    shape: MaterialShape = MaterialShape.CIRCLE
+    """
+    The shape to draw.
+    """
+
+    def __post_init__(self):
+        self._type = "material"
+
+    def copy(
+        self,
+        *,
+        side: Optional[BorderSide] = None,
+        shape: Optional[MaterialShape] = None,
+    ) -> "MaterialShapeBorder":
+        """
+        Returns a copy of this object with the specified properties overridden.
+        """
+        return MaterialShapeBorder(
+            side=side if side is not None else self.side,
+            shape=shape if shape is not None else self.shape,
+        )
+
+
+@value
 class ButtonStyle:
     """
     Allows controlling all visual aspects of a button, such as shape, foreground, \
@@ -289,6 +615,39 @@ class ButtonStyle:
     button.
     """
 
+    size_variant: Optional[ButtonSizeVariant] = None
+    """
+    The size of the button.
+
+    Defaults to :attr:`flet.ButtonSizeVariant.SMALL`.
+
+    Note:
+        Has effect only when :attr:`flet.Theme.style_variant` is
+        :attr:`flet.StyleVariant.MATERIAL3_EXPRESSIVE`.
+    """
+
+    shape_variant: Optional[ButtonShapeVariant] = None
+    """
+    The shape of the button, which changes while it's pressed or selected.
+
+    Defaults to :attr:`flet.ButtonShapeVariant.ROUND`. :attr:`shape` overrides it.
+
+    Note:
+        Has effect only when :attr:`flet.Theme.style_variant` is
+        :attr:`flet.StyleVariant.MATERIAL3_EXPRESSIVE`.
+    """
+
+    icon_button_width: Optional[IconButtonWidthVariant] = None
+    """
+    The width of an :class:`~flet.IconButton`.
+
+    Defaults to :attr:`flet.IconButtonWidthVariant.STANDARD`.
+
+    Note:
+        Has effect only when :attr:`flet.Theme.style_variant` is
+        :attr:`flet.StyleVariant.MATERIAL3_EXPRESSIVE`.
+    """
+
     def copy(
         self,
         *,
@@ -308,6 +667,9 @@ class ButtonStyle:
         icon_color: Optional[ControlStateValue[ColorValue]] = None,
         visual_density: Optional[VisualDensity] = None,
         mouse_cursor: Optional[ControlStateValue[MouseCursor]] = None,
+        size_variant: Optional[ButtonSizeVariant] = None,
+        shape_variant: Optional[ButtonShapeVariant] = None,
+        icon_button_width: Optional[IconButtonWidthVariant] = None,
     ) -> "ButtonStyle":
         """
         Returns a copy of this object with the specified properties overridden.
@@ -341,4 +703,13 @@ class ButtonStyle:
             mouse_cursor=mouse_cursor
             if mouse_cursor is not None
             else self.mouse_cursor,
+            size_variant=size_variant
+            if size_variant is not None
+            else self.size_variant,
+            shape_variant=shape_variant
+            if shape_variant is not None
+            else self.shape_variant,
+            icon_button_width=icon_button_width
+            if icon_button_width is not None
+            else self.icon_button_width,
         )

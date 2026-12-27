@@ -1,0 +1,26 @@
+[project]
+name = "wavy-progress-ring-determinate-and-indeterminate"
+version = "1.0.0"
+description = "Compare a wavy progress ring whose value follows a slider with an indeterminate one and a larger one."
+requires-python = ">=3.10"
+keywords = ["progress", "wave", "ring", "expressive"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Displays/WavyProgressRing"]
+
+[tool.flet.metadata]
+title = "WavyProgressRing determinate and indeterminate"
+controls = ["WavyProgressRing", "Slider", "Row", "Column", "SafeArea"]
+layout_pattern = "single-panel"
+complexity = "basic"
+features = ["determinate progress", "indeterminate progress", "custom size"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"

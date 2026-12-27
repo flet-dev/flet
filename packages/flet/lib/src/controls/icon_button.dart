@@ -9,6 +9,7 @@ import '../utils/buttons.dart';
 import '../utils/client_actions.dart';
 import '../utils/colors.dart';
 import '../utils/edge_insets.dart';
+import '../utils/expressive.dart';
 import '../utils/icons.dart';
 import '../utils/mouse.dart';
 import '../utils/numbers.dart';
@@ -115,19 +116,23 @@ class _IconButtonControlState extends State<IconButtonControl>
       Widget? button;
 
       var theme = Theme.of(context);
-      var style = parseButtonStyle(
-          widget.control.internals?["style"], Theme.of(context),
-          defaultForegroundColor: theme.colorScheme.primary,
-          defaultBackgroundColor: Colors.transparent,
-          defaultOverlayColor: Colors.transparent,
-          defaultShadowColor: Colors.transparent,
-          defaultSurfaceTintColor: Colors.transparent,
-          defaultElevation: 0,
-          defaultPadding: const EdgeInsets.all(8),
-          defaultBorderSide: BorderSide.none,
-          defaultShape: theme.useMaterial3
-              ? const StadiumBorder()
-              : RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)));
+      // The expressive defaults depend on the button's size, state and type, so
+      // only what the app sets overrides them.
+      var style = usesExpressiveStyle(context)
+          ? parseButtonStyle(widget.control.internals?["style"], theme)
+          : parseButtonStyle(widget.control.internals?["style"], theme,
+              defaultForegroundColor: theme.colorScheme.primary,
+              defaultBackgroundColor: Colors.transparent,
+              defaultOverlayColor: Colors.transparent,
+              defaultShadowColor: Colors.transparent,
+              defaultSurfaceTintColor: Colors.transparent,
+              defaultElevation: 0,
+              defaultPadding: const EdgeInsets.all(8),
+              defaultBorderSide: BorderSide.none,
+              defaultShape: theme.useMaterial3
+                  ? const StadiumBorder()
+                  : RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4)));
 
       Widget? iconWidget;
       if (icon is Control) {

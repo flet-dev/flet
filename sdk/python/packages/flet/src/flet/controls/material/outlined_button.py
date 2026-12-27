@@ -114,6 +114,20 @@ class OutlinedButton(LayoutControl, AdaptiveControl, ActionControl):
     Called when this button has lost focus.
     """
 
+    selected: Optional[bool] = None
+    """
+    Whether this button is selected.
+
+    If set, this is a toggle button: it shows its state, and :attr:`on_click` should
+    change it. If `None`, this is a normal button.
+
+    Note:
+        The default colors and shape show the state only when
+        :attr:`flet.Theme.style_variant` is
+        :attr:`flet.StyleVariant.MATERIAL3_EXPRESSIVE`. In both styles,
+        :attr:`style` can use :attr:`flet.ControlState.SELECTED`.
+    """
+
     __validation_rules__: ValidationRules = (
         V.ensure(
             lambda ctrl: (

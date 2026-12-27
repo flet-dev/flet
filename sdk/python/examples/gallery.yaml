@@ -54,7 +54,10 @@ categories:
     OutlinedButton:
     TextButton:
     IconButton:
+    ButtonGroup:
+    SplitButton:
     FloatingActionButton:
+    FloatingActionButtonMenu:
     MenuItemButton:
     PopupMenuButton:
     CupertinoButton:
@@ -105,6 +108,9 @@ categories:
     Markdown:
     ProgressBar:
     ProgressRing:
+    WavyProgressBar:
+    WavyProgressRing:
+    LoadingIndicator:
     RawImage:
     Text:
     Tooltip:
@@ -128,6 +134,7 @@ categories:
     _description: AppBars, drawers, and routing
     AppBar:
     BottomAppBar:
+    FloatingToolbar:
     Hero:
     MenuBar:
     NavigationBar:

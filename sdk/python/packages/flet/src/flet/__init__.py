@@ -109,9 +109,15 @@ if TYPE_CHECKING:
     )
     from flet.controls.buttons import (
         BeveledRectangleBorder,
+        ButtonShapeVariant,
+        ButtonSizeVariant,
         ButtonStyle,
+        ButtonVariant,
         CircleBorder,
         ContinuousRectangleBorder,
+        IconButtonWidthVariant,
+        MaterialShape,
+        MaterialShapeBorder,
         OutlinedBorder,
         RoundedRectangleBorder,
         ShapeBorder,
@@ -374,6 +380,7 @@ if TYPE_CHECKING:
     from flet.controls.material.bottom_app_bar import BottomAppBar
     from flet.controls.material.bottom_sheet import BottomSheet
     from flet.controls.material.button import Button
+    from flet.controls.material.button_group import ButtonGroup, ButtonGroupItem
     from flet.controls.material.card import (
         Card,
         CardVariant,
@@ -421,6 +428,11 @@ if TYPE_CHECKING:
     from flet.controls.material.filled_button import FilledButton
     from flet.controls.material.filled_tonal_button import FilledTonalButton
     from flet.controls.material.floating_action_button import FloatingActionButton
+    from flet.controls.material.floating_action_button_menu import (
+        FloatingActionButtonMenu,
+        FloatingActionButtonMenuItem,
+    )
+    from flet.controls.material.floating_toolbar import FloatingToolbar
     from flet.controls.material.form_field_control import (
         FormFieldControl,
         InputBorder,
@@ -440,6 +452,7 @@ if TYPE_CHECKING:
         ListTileStyle,
         ListTileTitleAlignment,
     )
+    from flet.controls.material.loading_indicator import LoadingIndicator
     from flet.controls.material.menu_bar import (
         MenuBar,
         MenuStyle,
@@ -494,6 +507,7 @@ if TYPE_CHECKING:
         SnackBarAction,
         SnackBarBehavior,
     )
+    from flet.controls.material.split_button import SplitButton
     from flet.controls.material.submenu_button import SubmenuButton
     from flet.controls.material.switch import Switch
     from flet.controls.material.tabs import (
@@ -531,6 +545,8 @@ if TYPE_CHECKING:
         TooltipValue,
     )
     from flet.controls.material.vertical_divider import VerticalDivider
+    from flet.controls.material.wavy_progress_bar import WavyProgressBar
+    from flet.controls.material.wavy_progress_ring import WavyProgressRing
     from flet.controls.multi_view import MultiView
     from flet.controls.package_info import PackageInfo
     from flet.controls.padding import (
@@ -689,6 +705,7 @@ if TYPE_CHECKING:
         SegmentedButtonTheme,
         SliderTheme,
         SnackBarTheme,
+        StyleVariant,
         SwitchTheme,
         SystemOverlayStyle,
         TabBarTheme,
@@ -830,8 +847,13 @@ __all__ = [
     "BrowserConfiguration",
     "BrowserContextMenu",
     "Button",
+    "ButtonGroup",
+    "ButtonGroupItem",
+    "ButtonShapeVariant",
+    "ButtonSizeVariant",
     "ButtonStyle",
     "ButtonTheme",
+    "ButtonVariant",
     "Card",
     "CardTheme",
     "CardVariant",
@@ -975,7 +997,10 @@ __all__ = [
     "Flip",
     "FloatingActionButton",
     "FloatingActionButtonLocation",
+    "FloatingActionButtonMenu",
+    "FloatingActionButtonMenuItem",
     "FloatingActionButtonTheme",
+    "FloatingToolbar",
     "FontWeight",
     "ForcePressEvent",
     "FormFieldControl",
@@ -994,6 +1019,7 @@ __all__ = [
     "Icon",
     "IconButton",
     "IconButtonTheme",
+    "IconButtonWidthVariant",
     "IconData",
     "IconDataOrControl",
     "IconTheme",
@@ -1029,6 +1055,7 @@ __all__ = [
     "ListTileTheme",
     "ListTileTitleAlignment",
     "ListView",
+    "LoadingIndicator",
     "Locale",
     "LocaleChangeEvent",
     "LocaleConfiguration",
@@ -1049,6 +1076,8 @@ __all__ = [
     "MarkdownCustomCodeTheme",
     "MarkdownExtensionSet",
     "MarkdownStyleSheet",
+    "MaterialShape",
+    "MaterialShapeBorder",
     "MaterialTapTargetSize",
     "Matrix4",
     "MenuBar",
@@ -1195,6 +1224,7 @@ __all__ = [
     "SnackBarAction",
     "SnackBarBehavior",
     "SnackBarTheme",
+    "SplitButton",
     "Stack",
     "StackFit",
     "StadiumBorder",
@@ -1203,6 +1233,7 @@ __all__ = [
     "StrokeCap",
     "StrokeJoin",
     "StrutStyle",
+    "StyleVariant",
     "SubmenuButton",
     "SupportsStr",
     "SweepGradient",
@@ -1274,6 +1305,8 @@ __all__ = [
     "ViewsPopUntilEvent",
     "VisualDensity",
     "Wakelock",
+    "WavyProgressBar",
+    "WavyProgressRing",
     "WebAuth",
     "WebAuthError",
     "WebAuthSession",
@@ -1397,8 +1430,13 @@ _LAZY = {
     "BrowserConfiguration": "flet.controls.services.url_launcher",
     "BrowserContextMenu": "flet.controls.services.browser_context_menu",
     "Button": "flet.controls.material.button",
+    "ButtonGroup": "flet.controls.material.button_group",
+    "ButtonGroupItem": "flet.controls.material.button_group",
+    "ButtonShapeVariant": "flet.controls.buttons",
+    "ButtonSizeVariant": "flet.controls.buttons",
     "ButtonStyle": "flet.controls.buttons",
     "ButtonTheme": "flet.controls.theme",
+    "ButtonVariant": "flet.controls.buttons",
     "Card": "flet.controls.material.card",
     "CardTheme": "flet.controls.theme",
     "CardVariant": "flet.controls.material.card",
@@ -1508,7 +1546,16 @@ _LAZY = {
     "DropdownM2": "flet.controls.material.dropdownm2",
     "DropdownOption": "flet.controls.material.dropdown",
     "DropdownTheme": "flet.controls.theme",
+    "FloatingActionButtonMenu": "flet.controls.material.floating_action_button_menu",
+    "FloatingActionButtonMenuItem": "flet.controls.material.floating_action_button_menu",  # noqa: E501
+    "FloatingToolbar": "flet.controls.material.floating_toolbar",
+    "IconButtonWidthVariant": "flet.controls.buttons",
     "InputDecorationTheme": "flet.controls.theme",
+    "LoadingIndicator": "flet.controls.material.loading_indicator",
+    "MaterialShape": "flet.controls.buttons",
+    "MaterialShapeBorder": "flet.controls.buttons",
+    "SplitButton": "flet.controls.material.split_button",
+    "StyleVariant": "flet.controls.theme",
     "TextFieldTheme": "flet.controls.theme",
     "Duration": "flet.controls.duration",
     "DurationValue": "flet.controls.duration",
@@ -1831,6 +1878,8 @@ _LAZY = {
     "UrlTarget": "flet.controls.types",
     "UserAccelerometer": "flet.controls.services.user_accelerometer",
     "UserAccelerometerReadingEvent": "flet.controls.services.user_accelerometer",
+    "WavyProgressBar": "flet.controls.material.wavy_progress_bar",
+    "WavyProgressRing": "flet.controls.material.wavy_progress_ring",
     "WebAuth": "flet.controls.services.web_auth",
     "WebAuthError": "flet.controls.services.web_auth",
     "WebAuthSession": "flet.controls.services.web_auth",

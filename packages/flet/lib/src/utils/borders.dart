@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/control.dart';
 import 'colors.dart';
 import 'enums.dart';
+import 'expressive.dart';
 import 'numbers.dart';
 import 'widget_state.dart';
 
@@ -99,6 +100,10 @@ OutlinedBorder? parseOutlinedBorder(dynamic value, ThemeData? theme,
     case "continuousrectangle":
       return ContinuousRectangleBorder(
           side: borderSide, borderRadius: borderRadius);
+    case "material":
+      return MaterialShapeBorder(
+          shape: parseMaterialShape(value["shape"], MaterialShapes.circle)!,
+          side: borderSide);
     default:
       return defaultValue;
   }

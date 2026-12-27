@@ -78,12 +78,17 @@ ButtonStyle? parseButtonStyle(dynamic value, ThemeData theme,
     fixedSize: parseWidgetStateSize(value["fixed_size"]),
     maximumSize: parseWidgetStateSize(value["maximum_size"]),
     minimumSize: parseWidgetStateSize(value["minimum_size"]),
+    sizeVariant: parseEnum(ButtonSizeVariant.values, value["size_variant"]),
+    shapeVariant: parseEnum(ButtonShapeVariant.values, value["shape_variant"]),
+    iconButtonWidth:
+        parseEnum(IconButtonWidthVariant.values, value["icon_button_width"]),
   );
 }
 
 /// Returns [style] with a text style that, in every widget state, starts from
-/// the [theme]'s `labelLarge`, applies [themeStyle]'s text style on top, then
-/// [style]'s own, so each of them changes only the properties it sets.
+/// [base] (by default the [theme]'s `labelLarge`), applies [themeStyle]'s text
+/// style on top, then [style]'s own, so each of them changes only the
+/// properties it sets.
 ///
 /// A Material button's default text style is `labelLarge`, and Material uses
 /// the first text style it finds (the button's, then its theme's, then the
@@ -93,12 +98,13 @@ ButtonStyle? parseButtonStyle(dynamic value, ThemeData theme,
 /// When neither [style] nor [themeStyle] has a text style, [style] is returned
 /// as is.
 ButtonStyle? withInheritedTextStyle(
-    ButtonStyle? style, ButtonStyle? themeStyle, ThemeData theme) {
+    ButtonStyle? style, ButtonStyle? themeStyle, ThemeData theme,
+    {TextStyle? base}) {
   final local = style?.textStyle;
   final fromTheme = themeStyle?.textStyle;
   if (local == null && fromTheme == null) return style;
 
-  final base = theme.textTheme.labelLarge;
+  base ??= theme.textTheme.labelLarge;
   final textStyle =
       WidgetStateProperty.resolveWith<TextStyle?>((Set<WidgetState> states) {
     TextStyle? result = base;

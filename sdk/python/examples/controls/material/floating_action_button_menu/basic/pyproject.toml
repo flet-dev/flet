@@ -1,0 +1,26 @@
+[project]
+name = "floating-action-button-menu-basic"
+version = "1.0.0"
+description = "Open a menu of related actions from the floating action button of a page."
+requires-python = ">=3.10"
+keywords = ["fab", "menu", "floating", "expressive"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Buttons/FloatingActionButtonMenu"]
+
+[tool.flet.metadata]
+title = "FloatingActionButtonMenu"
+controls = ["FloatingActionButtonMenu", "FloatingActionButtonMenuItem", "Text", "SafeArea"]
+layout_pattern = "single-panel"
+complexity = "basic"
+features = ["page floating action button", "menu of related actions"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"

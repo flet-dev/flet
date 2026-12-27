@@ -28,7 +28,6 @@ from flet.controls.geometry import Size
 from flet.controls.keys import ScrollKey
 from flet.controls.material.app_bar import AppBar
 from flet.controls.material.bottom_app_bar import BottomAppBar
-from flet.controls.material.floating_action_button import FloatingActionButton
 from flet.controls.material.navigation_bar import NavigationBar
 from flet.controls.material.navigation_drawer import NavigationDrawer
 from flet.controls.padding import Padding, PaddingValue
@@ -740,7 +739,7 @@ class BasePage(AdaptiveControl):
 
     # floating_action_button
     @property
-    def floating_action_button(self) -> Optional[FloatingActionButton]:
+    def floating_action_button(self) -> Optional[Control]:
         """
         Floating action button shown for the root view.
         """
@@ -748,7 +747,7 @@ class BasePage(AdaptiveControl):
         return self.__root_view().floating_action_button
 
     @floating_action_button.setter
-    def floating_action_button(self, value: Optional[FloatingActionButton]):
+    def floating_action_button(self, value: Optional[Control]):
         self.__root_view().floating_action_button = value
 
     # floating_action_button_location

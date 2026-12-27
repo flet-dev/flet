@@ -1,0 +1,26 @@
+[project]
+name = "button-expressive"
+version = "1.0.0"
+description = "Turn on the Material 3 Expressive style in the theme, then choose sizes, shapes, a toggle button and a Material shape."
+requires-python = ">=3.10"
+keywords = ["button", "expressive", "size", "shape", "toggle"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Buttons/Button"]
+
+[tool.flet.metadata]
+title = "Material 3 Expressive buttons"
+controls = ["FilledButton", "OutlinedButton", "FilledIconButton", "Row", "Column", "SafeArea"]
+layout_pattern = "single-panel"
+complexity = "basic"
+features = ["expressive theme", "button sizes", "toggle button", "material shapes"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"

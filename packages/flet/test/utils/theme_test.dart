@@ -64,4 +64,40 @@ void main() {
     expect(theme.colorScheme.surface, const Color(0xFFEEEEEE));
     expect(theme.colorScheme.surfaceContainer, const Color(0xFFF2F2F2));
   });
+
+  testWidgets("A nested theme keeps the style variant of its parent",
+      (tester) async {
+    final context = await _pumpContext(tester);
+    final parent = parseTheme(
+        {"style_variant": "material3Expressive"}, context, Brightness.light);
+    final nested = parseTheme({
+      "filled_button_theme": {
+        "style": {"elevation": 3}
+      }
+    }, context, Brightness.light, parentTheme: parent);
+    expect(nested.filledButtonTheme.variant, StyleVariant.material3Expressive);
+    expect(nested.filledButtonTheme.style!.elevation!.resolve({}), 3);
+
+    final reset = parseTheme(
+        {"style_variant": "material3"}, context, Brightness.light,
+        parentTheme: parent);
+    expect(reset.filledButtonTheme.variant, StyleVariant.material3);
+  });
+
+  testWidgets("Icon buttons keep their own color after the theme changes",
+      (tester) async {
+    for (final value in [
+      null,
+      {"style_variant": "material3Expressive"}
+    ]) {
+      await tester.pumpWidget(Builder(
+          builder: (context) => MaterialApp(
+              theme: parseTheme(value, context, Brightness.light),
+              home: IconButton.filled(
+                  onPressed: () {}, icon: const Icon(Icons.add)))));
+      await tester.pumpAndSettle();
+      final icon = tester.element(find.byType(Icon));
+      expect(IconTheme.of(icon).color, Theme.of(icon).colorScheme.onPrimary);
+    }
+  });
 }

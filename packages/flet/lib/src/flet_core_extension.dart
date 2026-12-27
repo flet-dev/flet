@@ -14,6 +14,7 @@ import 'controls/autofill_group.dart';
 import 'controls/banner.dart';
 import 'controls/bottom_app_bar.dart';
 import 'controls/bottom_sheet.dart';
+import 'controls/button_group.dart';
 import 'controls/canvas.dart';
 import 'controls/card.dart';
 import 'controls/chip.dart';
@@ -57,6 +58,8 @@ import 'controls/expansion_panel.dart';
 import 'controls/expansion_tile.dart';
 import 'controls/flet_app_control.dart';
 import 'controls/floating_action_button.dart';
+import 'controls/floating_action_button_menu.dart';
+import 'controls/floating_toolbar.dart';
 import 'controls/gesture_detector.dart';
 import 'controls/grid_view.dart';
 import 'controls/hero.dart';
@@ -67,6 +70,7 @@ import 'controls/interactive_viewer.dart';
 import 'controls/keyboard_listener.dart';
 import 'controls/list_tile.dart';
 import 'controls/list_view.dart';
+import 'controls/loading_indicator.dart';
 import 'controls/markdown.dart';
 import 'controls/menu_bar.dart';
 import 'controls/menu_item_button.dart';
@@ -100,6 +104,7 @@ import 'controls/semantics.dart';
 import 'controls/shader_mask.dart';
 import 'controls/shimmer.dart';
 import 'controls/snack_bar.dart';
+import 'controls/split_button.dart';
 import 'controls/stack.dart';
 import 'controls/submenu_button.dart';
 import 'controls/tabs.dart';
@@ -108,6 +113,7 @@ import 'controls/time_picker.dart';
 import 'controls/transparent_pointer.dart';
 import 'controls/vertical_divider.dart';
 import 'controls/view.dart';
+import 'controls/wavy_progress.dart';
 import 'controls/window_drag_area.dart';
 import 'flet_extension.dart';
 import 'flet_service.dart';
@@ -178,6 +184,8 @@ class FletCoreExtension extends FletExtension {
         return BottomSheetControl(key: key, control: control);
       case "Button":
         return AdaptiveButtonControl(key: key, control: control);
+      case "ButtonGroup":
+        return ButtonGroupControl(key: key, control: control);
       case "Canvas":
         return CanvasControl(key: key, control: control);
       case "Card":
@@ -269,6 +277,10 @@ class FletCoreExtension extends FletExtension {
         return FletAppControl(key: key, control: control);
       case "FloatingActionButton":
         return FloatingActionButtonControl(key: key, control: control);
+      case "FloatingActionButtonMenu":
+        return FloatingActionButtonMenuControl(key: key, control: control);
+      case "FloatingToolbar":
+        return FloatingToolbarControl(key: key, control: control);
       case "GestureDetector":
         return GestureDetectorControl(key: key, control: control);
       case "GridView":
@@ -292,6 +304,8 @@ class FletCoreExtension extends FletExtension {
         return ListTileControl(key: key, control: control);
       case "ListView":
         return ListViewControl(key: key, control: control);
+      case "LoadingIndicator":
+        return LoadingIndicatorControl(key: key, control: control);
       case "Markdown":
         return MarkdownControl(key: key, control: control);
       case "MenuBar":
@@ -362,6 +376,8 @@ class FletCoreExtension extends FletExtension {
         return AdaptiveSliderControl(key: key, control: control);
       case "SnackBar":
         return SnackBarControl(key: key, control: control);
+      case "SplitButton":
+        return SplitButtonControl(key: key, control: control);
       case "Stack":
         return StackControl(key: key, control: control);
       case "SubmenuButton":
@@ -388,6 +404,9 @@ class FletCoreExtension extends FletExtension {
         return VerticalDividerControl(key: key, control: control);
       case "View":
         return ViewControl(key: key, control: control);
+      case "WavyProgressBar":
+      case "WavyProgressRing":
+        return WavyProgressControl(key: key, control: control);
       case "WindowDragArea":
         return WindowDragAreaControl(key: key, control: control);
       default:

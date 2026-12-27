@@ -1,0 +1,26 @@
+[project]
+name = "loading-indicator-basic"
+version = "1.0.0"
+description = "Show indeterminate, contained and determinate loading indicators, with a slider that sets the progress."
+requires-python = ">=3.10"
+keywords = ["loading", "progress", "indicator", "expressive"]
+authors = [{ name = "Flet team", email = "hello@flet.dev" }]
+dependencies = ["flet"]
+
+[dependency-groups]
+dev = ["flet-cli", "flet-desktop", "flet-web"]
+
+[tool.flet.gallery]
+categories = ["Displays/LoadingIndicator"]
+
+[tool.flet.metadata]
+title = "LoadingIndicator"
+controls = ["LoadingIndicator", "Slider", "Row", "Column", "SafeArea"]
+layout_pattern = "single-panel"
+complexity = "basic"
+features = ["indeterminate indicator", "contained indicator", "determinate progress"]
+
+[tool.flet]
+org = "dev.flet"
+company = "Flet"
+copyright = "Copyright (C) 2023-2026 by Flet"
