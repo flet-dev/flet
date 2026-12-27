@@ -218,6 +218,14 @@ Notice it has a fixed port `8550`. To run your Flet app on a fixed port use `por
 ft.run(main, port=8550)
 ```
 
+Open the app on the same host as in `redirect_url`: only the browser that started a
+sign-in can complete it, and it shows that with a cookie. If the app is also available at
+another address, such as `www.example.com` next to `example.com`, redirect one to the other.
+On your own machine, `localhost` and `127.0.0.1` both work.
+
+A desktop client whose Python runs on another machine opens the system browser, which asks
+whether to finish signing in before it returns to the app.
+
 ### Scope
 
 Most of OAuth providers allows applications to request one or more scopes to limit application's access to a

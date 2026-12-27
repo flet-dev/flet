@@ -22,6 +22,22 @@ class OAuthState:
     UTC expiration timestamp after which this state is discarded.
     """
 
+    browser_id: str
+    """
+    `flet_browser_id` cookie of the browser that started the sign-in.
+    """
+
+    confirm: bool = False
+    """
+    Whether the browser is asked before the sign-in completes, because it was
+    started by a client that isn't a browser and can't share a cookie with one.
+    """
+
+    same_machine: bool = False
+    """
+    Whether the sign-in started, and returns, on the server's own machine.
+    """
+
     complete_page_url: Optional[str] = None
     """
     URL to redirect/open after OAuth flow completion, if provided.

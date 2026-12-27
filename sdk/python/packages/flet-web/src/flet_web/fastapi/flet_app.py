@@ -2,11 +2,13 @@ import asyncio
 import inspect
 import logging
 import os
+import secrets
 import traceback
 import weakref
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 import anyio
 import msgpack
@@ -42,6 +44,12 @@ transport_log = logging.getLogger("flet_transport")
 
 DEFAULT_FLET_SESSION_TIMEOUT = 3600
 DEFAULT_FLET_OAUTH_STATE_TIMEOUT = 600
+
+BROWSER_ID_COOKIE = "flet_browser_id"
+"""Tells one browser from another, so the browser that started a sign-in through
+`/oauth_callback` is the one that completes it."""
+
+_LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
 class FletApp(Connection):
@@ -146,7 +154,18 @@ class FletApp(Connection):
                 f"{'' if self.page_name == '' else '/'}{self.page_name}/upload"
             )
 
-        await self.__websocket.accept()
+        self.__browser_id = self.__websocket.cookies.get(BROWSER_ID_COOKIE)
+        headers = []
+        if not self.__browser_id:
+            self.__browser_id = secrets.token_urlsafe(32)
+            cookie = (
+                f"{BROWSER_ID_COOKIE}={self.__browser_id}; "
+                "Path=/; HttpOnly; SameSite=Lax"
+            )
+            if websocket.url.scheme == "wss":
+                cookie += "; Secure"
+            headers.append((b"set-cookie", cookie.encode()))
+        await self.__websocket.accept(headers=headers)
         self.__send_queue = asyncio.Queue()
         try:
             async with anyio.create_task_group() as tasks:
@@ -495,15 +514,23 @@ class FletApp(Connection):
         Persist OAuth state metadata for a pending authorization flow.
 
         Args:
-            attrs: OAuth attributes payload containing `state` and optional
-                completion page data.
+            attrs: OAuth attributes payload containing `state`, `redirectUrl`
+                and optional completion page data.
         """
 
         state_id = attrs["state"]
+        redirect_host = urlparse(attrs.get("redirectUrl") or "").hostname
         state = OAuthState(
             session_id=self.__get_unique_session_id(self.__session.id),
             expires_at=datetime.now(timezone.utc)
             + timedelta(seconds=self.__oauth_state_timeout_seconds),
+            browser_id=self.__browser_id,
+            confirm=not self.__session.page.web,
+            # A local app is opened as 127.0.0.1 and often redirects to localhost,
+            # which don't share cookies. Both ends must be local: behind a proxy
+            # every client is, but the redirect URL is the public one.
+            same_machine=redirect_host in _LOOPBACK_HOSTS
+            and self.__client_ip in _LOOPBACK_HOSTS,
             complete_page_html=attrs.get("completePageHtml"),
             complete_page_url=attrs.get("completePageUrl"),
         )

@@ -16,6 +16,7 @@ Create `counter.py` with the following content:
 import flet as ft
 import flet_fastapi
 
+
 async def main(page: ft.Page):
     counter = ft.Text("0", size=50, data=0)
 
@@ -27,9 +28,8 @@ async def main(page: ft.Page):
     page.floating_action_button = ft.FloatingActionButton(
         icon=ft.icons.ADD, on_click=add_click
     )
-    page.add(
-        ft.Container(counter, alignment=ft.Alignment.CENTER, expand=True)
-    )
+    page.add(ft.Container(counter, alignment=ft.Alignment.CENTER, expand=True))
+
 
 app = flet_fastapi.app(main)
 ```
@@ -42,7 +42,7 @@ That's a simple app displaying a counter and a button at the right bottom to inc
 
 `/upload` (PUT) - file uploads handler.
 
-`/oauth_callback` (GET) - OAuth flow callback handler.
+`/oauth_callback` (GET, POST) - OAuth flow callback handler.
 
 `/` (GET) - Flet app static files with SPA catch-all handler.
 
@@ -97,16 +97,20 @@ import flet as ft
 import flet_fastapi
 from fastapi import FastAPI
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await flet_fastapi.app_manager.start()
     yield
     await flet_fastapi.app_manager.shutdown()
 
+
 app = FastAPI(lifespan=lifespan)
+
 
 async def main(page: ft.Page):
     page.add(ft.Text("Hello, Flet!"))
+
 
 app.mount("/flet-app", flet_fastapi.app(main))
 ```

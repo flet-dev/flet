@@ -1,7 +1,14 @@
+import logging
+import secrets
+
 from fastapi import HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+import flet_web.fastapi as flet_fastapi
+from flet_web.fastapi.flet_app import BROWSER_ID_COOKIE
 from flet_web.fastapi.flet_app_manager import app_manager
+
+logger = logging.getLogger(flet_fastapi.__name__)
 
 _DEFAULT_COMPLETE_HTML = """
 <!DOCTYPE html>
@@ -20,6 +27,37 @@ _DEFAULT_COMPLETE_HTML = """
 """The page the browser shows after the server-callback sign-in, unless the app
 gives its own."""
 
+_CONFIRM_HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Finish signing in?</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font: 16px/1.5 system-ui, sans-serif; max-width: 28rem;
+            margin: 15vh auto; padding: 0 1rem; }
+        button { font: inherit; padding: .5rem 1.25rem; }
+    </style>
+</head>
+<body>
+    <h1>Finish signing in?</h1>
+    <p>This signs in an app outside this browser. Continue only if you've just
+    chosen to sign in there.</p>
+    <p>If someone sent you a link that led here, close this page: continuing would
+    give them access to your account.</p>
+    <form method="post"><button type="submit">Continue</button></form>
+</body>
+</html>
+"""
+"""The page that asks before signing in a desktop app whose Python runs on another
+machine: it opens the system browser, which can't show that it started the sign-in."""
+
+_CONFIRM_HEADERS = {
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+}
+
 
 class FletOAuth:
     """
@@ -35,6 +73,8 @@ class FletOAuth:
 
         Request must contain minimum `code` and `state` query parameters.
 
+        Only the browser that started the sign-in completes it.
+
         Returns either redirect to a Flet page or a HTML page with further instructions.
         """
         state_id = request.query_params.get("state")
@@ -46,6 +86,26 @@ class FletOAuth:
 
         if not state:
             raise HTTPException(status_code=400, detail="Invalid state")
+
+        if state.confirm:
+            if request.method != "POST":
+                app_manager.store_state(state_id, state)
+                return HTMLResponse(_CONFIRM_HTML, headers=_CONFIRM_HEADERS)
+        elif not state.same_machine and not secrets.compare_digest(
+            request.cookies.get(BROWSER_ID_COOKIE, "").encode(),
+            state.browser_id.encode(),
+        ):
+            logger.warning(
+                "Refused an OAuth callback from a browser that didn't start the "
+                "sign-in. The app must be opened on the same host as the "
+                "provider's redirect_url (%s).",
+                request.url.hostname,
+            )
+            raise HTTPException(
+                status_code=400,
+                detail="This sign-in was started in another browser, or at another "
+                "address of the app. Go back to the app and sign in again.",
+            )
 
         session = await app_manager.get_session(state.session_id)
         if not session:
