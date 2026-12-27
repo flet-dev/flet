@@ -223,6 +223,9 @@ sign-in can complete it, and it shows that with a cookie. If the app is also ava
 another address, such as `www.example.com` next to `example.com`, redirect one to the other.
 On your own machine, `localhost` and `127.0.0.1` both work.
 
+An app shown inside another site's page (in an `<iframe>`) can't sign in this way: browsers
+don't keep the app's cookie there. Offer a link that opens the app in its own tab.
+
 A desktop client whose Python runs on another machine opens the system browser, which asks
 whether to finish signing in before it returns to the app.
 

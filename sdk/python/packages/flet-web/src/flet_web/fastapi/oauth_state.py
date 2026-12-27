@@ -2,6 +2,8 @@ import dataclasses
 from datetime import datetime
 from typing import Optional
 
+from flet_web.fastapi.browser_id import BROWSER_ID_COOKIE
+
 
 @dataclasses.dataclass
 class OAuthState:
@@ -24,13 +26,34 @@ class OAuthState:
 
     browser_id: str
     """
-    `flet_browser_id` cookie of the browser that started the sign-in.
+    ID of the browser that started the sign-in.
+    """
+
+    browser_id_cookie: str = BROWSER_ID_COOKIE
+    """
+    Name of the cookie the browser keeps the ID in.
+    """
+
+    own_page: bool = True
+    """
+    Whether the sign-in was started by the app's own page, or by a client that isn't
+    a browser. One started by a page of another site is never completed.
     """
 
     confirm: bool = False
     """
     Whether the browser is asked before the sign-in completes, because it was
     started by a client that isn't a browser and can't share a cookie with one.
+    """
+
+    confirm_token: Optional[str] = None
+    """
+    One-time value in the page that asks: the answer to it brings it back.
+    """
+
+    confirm_code: Optional[str] = None
+    """
+    Authorization code the browser had when it was asked.
     """
 
     same_machine: bool = False

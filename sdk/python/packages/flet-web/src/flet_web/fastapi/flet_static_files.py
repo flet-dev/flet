@@ -12,6 +12,7 @@ import anyio
 import anyio.to_thread
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers
+from starlette.requests import Request
 from starlette.responses import FileResponse, Response
 from starlette.staticfiles import NotModifiedResponse
 from starlette.types import Receive, Scope, Send
@@ -26,6 +27,7 @@ from flet_web import (
     patch_manifest_json,
 )
 from flet_web.compression import accepts_gzip, is_compressible, write_gzip
+from flet_web.fastapi.browser_id import browser_id_cookie_name, new_browser_id
 from flet_web.fastapi.flet_app_manager import app_manager
 
 logger = logging.getLogger(flet_fastapi.__name__)
@@ -178,6 +180,32 @@ class FletStaticFiles(StaticFiles):
         return response
 
     async def get_response(self, path: str, scope: Scope) -> Response:
+        """
+        Respond with a static file, giving a browser that opens a page its ID.
+
+        The ID is for `/oauth_callback`. Set here rather than only by the app's
+        WebSocket, it's the same in all tabs a browser opens at once.
+
+        Args:
+            path: Requested path, relative to the mounted static root.
+            scope: ASGI request scope.
+        """
+
+        response = await self.__get_file(path, scope)
+        request = Request(scope)
+        if (
+            response.status_code in (200, 304)
+            and scope["method"] == "GET"
+            and "text/html" in request.headers.get("accept", "")
+        ):
+            name = browser_id_cookie_name(scope["scheme"], request.headers)
+            if not request.cookies.get(name):
+                response.headers.append("set-cookie", new_browser_id(name)[1])
+                # Not for a cache that others are served from.
+                response.headers["cache-control"] = "private, no-cache"
+        return response
+
+    async def __get_file(self, path: str, scope: Scope) -> Response:
         """
         Respond with a static file, gzip-compressed if the browser accepts it.
 

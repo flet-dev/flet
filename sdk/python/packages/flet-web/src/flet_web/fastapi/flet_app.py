@@ -2,7 +2,6 @@ import asyncio
 import inspect
 import logging
 import os
-import secrets
 import traceback
 import weakref
 from concurrent.futures import ThreadPoolExecutor
@@ -34,6 +33,7 @@ from flet.messaging.protocol import (
 )
 from flet.messaging.session import Session
 from flet.utils import random_string, sha1
+from flet_web.fastapi.browser_id import browser_id_cookie_name, new_browser_id
 from flet_web.fastapi.flet_app_manager import app_manager
 from flet_web.fastapi.oauth_state import OAuthState
 from flet_web.uploads import build_upload_url
@@ -45,11 +45,11 @@ transport_log = logging.getLogger("flet_transport")
 DEFAULT_FLET_SESSION_TIMEOUT = 3600
 DEFAULT_FLET_OAUTH_STATE_TIMEOUT = 600
 
-BROWSER_ID_COOKIE = "flet_browser_id"
-"""Tells one browser from another, so the browser that started a sign-in through
-`/oauth_callback` is the one that completes it."""
-
 _LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
+def _same_host(first: Optional[str], second: Optional[str]) -> bool:
+    return first == second or (first in _LOOPBACK_HOSTS and second in _LOOPBACK_HOSTS)
 
 
 class FletApp(Connection):
@@ -154,16 +154,14 @@ class FletApp(Connection):
                 f"{'' if self.page_name == '' else '/'}{self.page_name}/upload"
             )
 
-        self.__browser_id = self.__websocket.cookies.get(BROWSER_ID_COOKIE)
+        # Usually set with the page already.
+        self.__browser_id_cookie = browser_id_cookie_name(
+            websocket.url.scheme, websocket.headers
+        )
+        self.__browser_id = self.__websocket.cookies.get(self.__browser_id_cookie)
         headers = []
         if not self.__browser_id:
-            self.__browser_id = secrets.token_urlsafe(32)
-            cookie = (
-                f"{BROWSER_ID_COOKIE}={self.__browser_id}; "
-                "Path=/; HttpOnly; SameSite=Lax"
-            )
-            if websocket.url.scheme == "wss":
-                cookie += "; Secure"
+            self.__browser_id, cookie = new_browser_id(self.__browser_id_cookie)
             headers.append((b"set-cookie", cookie.encode()))
         await self.__websocket.accept(headers=headers)
         self.__send_queue = asyncio.Queue()
@@ -520,11 +518,26 @@ class FletApp(Connection):
 
         state_id = attrs["state"]
         redirect_host = urlparse(attrs.get("redirectUrl") or "").hostname
+        # A browser says which site's page opened the connection: only the app's own
+        # may start a sign-in. Other clients send no `Origin`.
+        origin = self.__websocket.headers.get("origin")
+        own_page = origin is None or _same_host(
+            urlparse(origin).hostname, redirect_host
+        )
+        if not own_page:
+            logger.warning(
+                "The sign-in started on a page at %s can't be completed: open the app "
+                "on the same host as the provider's redirect_url (%s).",
+                origin,
+                redirect_host,
+            )
         state = OAuthState(
             session_id=self.__get_unique_session_id(self.__session.id),
             expires_at=datetime.now(timezone.utc)
             + timedelta(seconds=self.__oauth_state_timeout_seconds),
             browser_id=self.__browser_id,
+            browser_id_cookie=self.__browser_id_cookie,
+            own_page=own_page,
             confirm=not self.__session.page.web,
             # A local app is opened as 127.0.0.1 and often redirects to localhost,
             # which don't share cookies. Both ends must be local: behind a proxy
