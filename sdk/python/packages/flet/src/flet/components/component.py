@@ -15,6 +15,7 @@ from flet.components.utils import (
 )
 from flet.controls.base_control import BaseControl, control
 from flet.controls.context import context
+from flet.controls.ref import Ref
 
 logger = logging.getLogger("flet_components")
 logger.setLevel(logging.INFO)
@@ -37,10 +38,12 @@ class _ComponentState:
     last_args: tuple[Any, ...] = field(default_factory=tuple)
     last_kwargs: dict[str, Any] = field(default_factory=dict)
     last_b: Any = None
+    owner_ref: Ref[Component] | None = field(default=None, compare=False)
+    """Shared weak link from child components to the current owner of this state."""
 
     def change_owner(self, new_owner: Any):
         """
-        Rebind all state-owned hooks/subscriptions to a new component instance.
+        Rebind child context lookups, hooks and subscriptions to a new component.
 
         Used when component state is migrated between instances.
 
@@ -48,6 +51,8 @@ class _ComponentState:
             new_owner: New component that should own all hooks/subscriptions.
         """
 
+        if self.owner_ref is not None:
+            self.owner_ref.current = new_owner
         for hook in self.hooks:
             hook.component = new_owner
         for sub in self.observable_subscriptions:
@@ -82,7 +87,7 @@ class Component(BaseControl):
     Keyword arguments passed to :attr:`fn`.
     """
 
-    _parent_component: weakref.ref[Component] | None = field(
+    _parent_component: Ref[Component] | None = field(
         default=None, metadata={"skip": True}
     )
     _state: _ComponentState = field(
@@ -99,6 +104,12 @@ class Component(BaseControl):
     visible: bool = True
 
     _b: Any = None  # body
+
+    def _get_owner_ref(self) -> Ref[Component]:
+        """Share a weak parent link so memoized children follow state migrations."""
+        if self._state.owner_ref is None:
+            self._state.owner_ref = Ref(self)
+        return self._state.owner_ref
 
     def _migrate_state(self, other: BaseControl):
         super()._migrate_state(other)
@@ -508,7 +519,7 @@ class Renderer:
             fn=fn,
             args=args,
             kwargs=kwargs,
-            _parent_component=weakref.ref(parent_component)
+            _parent_component=parent_component._get_owner_ref()
             if parent_component
             else None,
             memoized=self._is_memo,
