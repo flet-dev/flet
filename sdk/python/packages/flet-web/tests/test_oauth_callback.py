@@ -8,14 +8,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 import flet_web.fastapi as flet_fastapi
+from flet_web.fastapi import flet_static_files as static_files
 
 PUBLIC = "https://app.example.com/oauth_callback"
 CALLBACK = "/oauth_callback?state=s1&code=c1"
 
 
 @pytest.fixture
-def start():
+def start(monkeypatch, tmp_path):
     """Connects a client, starts a sign-in and returns what the test needs."""
+    (tmp_path / "index.html").write_text("<html><head></head></html>")
+    (tmp_path / "manifest.json").write_text("{}")
+    monkeypatch.setattr(static_files, "get_package_web_dir", lambda: str(tmp_path))
+
     pages = []
 
     async def main(page):
