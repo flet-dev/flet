@@ -65,6 +65,28 @@ void main() {
     });
   }
 
+  testWidgets('an indeterminate bar moves one or two waves along its track',
+      (tester) async {
+    final backend = RecordingBackend();
+    await pumpControl(tester, backend,
+        Control.fromMap({'_c': 'WavyProgressBar', '_i': 1}, backend));
+    final bar = find.descendant(
+        of: find.byType(WavyProgressControl),
+        matching: find.byType(CustomPaint));
+    // The time that passes before each check, and the waves and the parts of the
+    // track that are visible then. A cycle takes 1750 milliseconds.
+    for (final (elapsed, waves, tracks) in [
+      (0, 0, 1),
+      (600, 1, 2),
+      (600, 2, 2),
+      (550, 0, 1),
+    ]) {
+      await tester.pump(Duration(milliseconds: elapsed));
+      expect(bar, paintsExactlyCountTimes(#drawPath, waves));
+      expect(bar, paintsExactlyCountTimes(#drawLine, tracks));
+    }
+  });
+
   testWidgets('a bar fits a parent that sizes itself to its content',
       (tester) async {
     final backend = RecordingBackend();

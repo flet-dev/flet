@@ -4,6 +4,7 @@ import examples.controls.material.button.animate_on_hover.main as animate_on_hov
 import examples.controls.material.button.button.main as basic
 import examples.controls.material.button.button_shapes.main as button_shapes
 import examples.controls.material.button.custom_content.main as custom_content
+import examples.controls.material.button.expressive.main as expressive
 import examples.controls.material.button.handling_clicks.main as handling_clicks
 import examples.controls.material.button.icons.main as icons
 import examples.controls.material.button.styling.main as styling
@@ -135,4 +136,23 @@ async def test_animate_on_hover(flet_app_function: ftt.FletTestApp):
         "animate_on_hover_hovered",
         await scr.capture(pixel_ratio=flet_app_function.screenshots_pixel_ratio),
         similarity_threshold=98.8,
+    )
+
+
+@pytest.mark.parametrize(
+    "flet_app_function",
+    [{"flet_app_main": expressive.main}],
+    indirect=True,
+)
+@pytest.mark.asyncio(loop_scope="function")
+async def test_expressive(flet_app_function: ftt.FletTestApp):
+    """The expressive theme sets the sizes and the shapes of the buttons."""
+    app = flet_app_function
+    app.page.enable_screenshots = True
+    app.resize_page(600, 350)
+    app.page.update()
+    await app.tester.pump_and_settle()
+    app.assert_screenshot(
+        "expressive",
+        await app.page.take_screenshot(pixel_ratio=app.screenshots_pixel_ratio),
     )

@@ -126,6 +126,8 @@ while they're pressed or selected, and [`ButtonStyle`][flet.ButtonStyle] sets th
 
 <CodeExample path="controls/material/button/expressive/main.py" language="python" />
 
+<Image src="test-images/examples/controls/material/golden/macos/button/expressive.png" alt="Buttons in the Material 3 Expressive style" width="70%" />
+
 These controls always have the expressive style:
 
 - [`ButtonGroup`][flet.ButtonGroup]

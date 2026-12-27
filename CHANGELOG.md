@@ -9,7 +9,7 @@
 
 ### Improvements
 
-* The backdrop behind dialogs, bottom sheets, navigation drawers and date and time pickers is lighter: it uses `ColorScheme.scrim` at 32% opacity, as Material 3 specifies, instead of black at 54% ([#7256](https://github.com/flet-dev/flet/pull/7256)) by @ChoiceZero.
+* The backdrop behind bottom sheets, navigation drawers and date and time pickers is lighter: it uses `ColorScheme.scrim` at 32% opacity, as Material 3 specifies, instead of black at 54% ([#7256](https://github.com/flet-dev/flet/pull/7256)) by @ChoiceZero.
 
 ### Bug fixes
 
