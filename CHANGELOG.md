@@ -2,7 +2,7 @@
 
 ### Bug fixes
 
-* Fix services such as `SharedPreferences` timing out after a hot reload or a reconnect ([#7263](https://github.com/flet-dev/flet/issues/7263)) by @Dio77799.
+* Fix services such as `SharedPreferences` timing out after a hot reload or a reconnect ([#7263](https://github.com/flet-dev/flet/issues/7263), [#7269](https://github.com/flet-dev/flet/pull/7269)) by @Dio77799.
 
 ## 1.2.2
 
