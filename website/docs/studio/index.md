@@ -18,6 +18,9 @@ installation is required.
   previous versions. Sign in to save your projects and access them across devices.
 - **Live preview.** Run your app next to the editor and try out changes as you
   build, without setting up Flet on your machine.
+- **A backend for your app.** Turn Cloud on and your app has a shared database that
+  updates live, sign-in, file storage and AI, with no server to run and no API keys.
+  See [Cloud](cloud/index.md).
 - **Examples you can make your own.** Browse the
   [gallery](https://studio.flet.dev/gallery?utm_source=flet.dev&utm_medium=docs&utm_campaign=studio) of 500+ examples, templates, and apps.
   Open an example, fork it, and adapt it to your idea.
@@ -55,7 +58,8 @@ It uses the same browser-based Flet runtime as a
 [published static Flet website](../publish/web/static-website/index.md).
 
 Studio's hosted services handle accounts, project files, version history, billing,
-AI assistance, cloud builds and publishing, and GitHub sync. When you use the AI agent, your prompts, conversation history,
+AI assistance, cloud builds and publishing, and GitHub sync. Apps that use
+[Cloud](cloud/index.md) keep their shared data on a server. When you use the AI agent, your prompts, conversation history,
 and relevant project context are sent to AI model providers to generate a
 response. Running an app preview and using the AI agent are separate operations;
 browser-based execution does not mean all project data stays on your device.
@@ -67,9 +71,9 @@ See the [Privacy Policy](privacy-policy.md) for details.
 
 You can try Studio and run shared public apps without an account. Sign in to save
 projects, use the AI agent and build your apps. Explorer is free: 500 credits a
-month for the agent and builds, the Pro agent, and builds for Android, iOS (your
-own devices), web, Windows, macOS and Linux. Creator adds 10,000 credits a month,
-private apps, publishing to Google Play, the App Store and Microsoft Store, code
+month for the agent, builds and Cloud, the Pro agent, Cloud for 2 apps, and builds for
+Android, iOS (your own devices), web, Windows, macOS and Linux. Creator gives you 15,000
+credits a month, Cloud for every app, private apps, publishing to Google Play, the App Store and Microsoft Store, code
 signing and notarization, GitHub sync and the Expert agent. You can try Creator free
 for 7 days, and anyone can buy credit packs. See [Plans](publishing/index.md#plans)
 and [pricing](/pricing).
@@ -78,7 +82,13 @@ and [pricing](/pricing).
 
 No. You can write and edit Python yourself, run your app, and use Studio's project
 and sharing tools without asking the AI agent. Credits are used when you run the
-agent or a build, not when you manually edit code or run an app preview.
+agent or a build, and when an app uses [Cloud](cloud/costs.md), not when you manually
+edit code or run the preview of an app without Cloud.
+
+### Can my app have a backend?
+
+Yes. [Cloud](cloud/index.md) gives it a database, sign-in, file storage and AI. An app that
+keeps its data on the device needs none: see [Local data](cloud/local-data.md).
 
 <a id="limitations"></a>
 

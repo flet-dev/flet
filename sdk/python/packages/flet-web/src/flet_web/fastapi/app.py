@@ -142,7 +142,7 @@ def app(
                 secret_key=secret_key,
             ).handle(request)
 
-    @fastapi_app.get(f"/{oauth_callback_endpoint}")
+    @fastapi_app.api_route(f"/{oauth_callback_endpoint}", methods=["GET", "POST"])
     async def oauth_redirect_handler(request: Request):
         """
         Handles OAuth provider callback redirect and returns auth response.

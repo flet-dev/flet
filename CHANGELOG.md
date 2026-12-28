@@ -2,6 +2,7 @@
 
 ### Bug fixes
 
+* `page.login()` through `/oauth_callback` (a served web app with `provider.redirect_url`) is completed only by the browser that started it. Open the app on the same host as in `redirect_url`: a sign-in started at another address of the app, such as `www.example.com` for `example.com`, is now refused; `localhost` and `127.0.0.1` still work together on your own machine. An app shown in an `<iframe>` on another site can't sign in this way and must be opened in its own tab. A desktop client whose Python runs on another machine asks in the browser before it finishes signing in. All apps that use this sign-in should update ([#7258](https://github.com/flet-dev/flet/pull/7258)) by @FeodorFitsner.
 * Fix `use_context()` returning the default value when a child updates after a `@memo` parent skips a render ([#7260](https://github.com/flet-dev/flet/issues/7260), [#7262](https://github.com/flet-dev/flet/pull/7262)) by @jumpersun.
 
 ## 1.2.1

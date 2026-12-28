@@ -28,7 +28,8 @@ What makes a request cost more:
   summary when you move on to something new.
 - **Expert.** The Expert agent uses credits faster than Pro.
 
-Editing code yourself and running the preview cost nothing.
+Editing code yourself costs nothing, and neither does running the preview, unless the app uses
+[Cloud](../cloud/costs.md).
 
 ### A limit per request
 
@@ -42,7 +43,9 @@ continue.
 
 If your account runs out of credits in the middle of a request, the request stops and
 keeps what it changed: **AI credit limit reached — this run was stopped. Completed
-changes were kept.** Buy a credit pack or move to Creator to continue.
+changes were kept.** Buy a credit pack or move to Creator to continue. Apps that use Cloud
+share the same credits: see
+[When you run out of credits](../cloud/costs.md#when-you-run-out-of-credits).
 
 ### When you're not charged
 
@@ -102,7 +105,8 @@ says when a feature won't work in the preview. Expect these:
   must allow requests from other sites (CORS). If it doesn't, the request fails in the
   preview but works in a built app.
 - **Files and storage.** The app can't read your disk by path. Settings and small data
-  are saved with `SharedPreferences`.
+  are saved with `SharedPreferences`, and records in a
+  [local database](../cloud/local-data.md) or [Cloud](../cloud/index.md).
 - **Device features.** Camera, microphone and location depend on what the browser
   allows. Phone-only features, such as locking the orientation or native Android and iOS
   libraries, work only in a built app.

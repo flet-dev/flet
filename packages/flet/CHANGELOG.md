@@ -1,3 +1,7 @@
+## 1.2.2
+
+_No changes in the `flet` Dart package; version bumped for release coordination with the Python-side change to sign-in through `/oauth_callback` ([#7258](https://github.com/flet-dev/flet/pull/7258))._
+
 ## 1.2.1
 
 _No changes in the `flet` Dart package; version bumped for release coordination with the Python-side fix that keeps a declarative app's page updating after a component raises while re-rendering ([#7254](https://github.com/flet-dev/flet/pull/7254))._
