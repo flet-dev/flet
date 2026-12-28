@@ -12,24 +12,31 @@ import '../utils/theme.dart';
 ///
 /// Used to rebuild a control subtree when the
 /// corresponding [Control] (a [ChangeNotifier]) changes.
-class ControlInheritedNotifier extends InheritedNotifier<Control> {
-  const ControlInheritedNotifier({
+class ControlInheritedNotifier extends InheritedNotifier<Listenable> {
+  /// A reconnect can replace a control with an equal instance. Flutter compares
+  /// notifiers with == when switching listeners, so give each instance a stable
+  /// listenable with identity equality. Listenable.merge forwards subscriptions.
+  static final _listenables = Expando<Listenable>();
+
+  final Control? _control;
+
+  ControlInheritedNotifier({
     super.key,
-    super.notifier,
+    Control? notifier,
     required super.child,
-  }) : super();
+  })  : _control = notifier,
+        super(
+          notifier: notifier == null
+              ? null
+              : _listenables[notifier] ??= Listenable.merge([notifier]),
+        );
 
   /// Establishes a dependency on the nearest [ControlInheritedNotifier] and
   /// returns its [Control].
   static Control? of(BuildContext context) {
     return context
         .dependOnInheritedWidgetOfExactType<ControlInheritedNotifier>()
-        ?.notifier;
-  }
-
-  @override
-  bool updateShouldNotify(ControlInheritedNotifier oldWidget) {
-    return notifier != oldWidget.notifier;
+        ?._control;
   }
 }
 

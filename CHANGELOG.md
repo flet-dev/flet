@@ -1,3 +1,9 @@
+## 1.2.3
+
+### Bug fixes
+
+* Fix controls that stop showing updates after a web app reconnects when the restored controls have the same values as before the disconnect ([#7266](https://github.com/flet-dev/flet/issues/7266)) by @Moeary.
+
 ## 1.2.2
 
 ### Bug fixes
