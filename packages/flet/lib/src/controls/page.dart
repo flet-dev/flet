@@ -83,8 +83,8 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
   final Map<int, MultiView> _multiViews = <int, MultiView>{};
   bool _registeredFromMultiViews = false;
 
-  // True when this page is a nested/embedded app (hosted inside another Flet
-  // app via FletApp, so its backend has a controlId). Embedded pages chain
+  // True when this page is a nested/embedded app (hosted inside another
+  // app via FletApp or EmbeddedFletApp). Embedded pages chain
   // their system back handling to the host through [_childBackButtonDispatcher].
   bool _isEmbedded = false;
   EmbeddedAppScope? _embeddedScope;
@@ -110,7 +110,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
 
     _routeParser = RouteParser();
     final backend = FletBackend.of(context);
-    _isEmbedded = backend.controlId != null;
+    _isEmbedded = backend.isEmbedded;
     final isEmbedded = _isEmbedded;
     final defaultRouteName =
         WidgetsBinding.instance.platformDispatcher.defaultRouteName;

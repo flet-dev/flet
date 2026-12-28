@@ -70,7 +70,7 @@ class WindowService extends FletService with WindowListener {
       return;
     }
     debugPrint("WindowService(${control.id}).init");
-    if (isMacOSDesktop() && control.backend.controlId == null) {
+    if (isMacOSDesktop() && !control.backend.isEmbedded) {
       _appExitListener =
           AppLifecycleListener(onExitRequested: _onAppExitRequested);
     }

@@ -9,6 +9,7 @@ import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
 import 'package:provider/provider.dart';
 
 import 'flet_app_errors_handler.dart';
+import 'flet_app_host.dart';
 import 'flet_core_extension.dart';
 import 'flet_extension.dart';
 import 'host_requests.dart';
@@ -68,6 +69,9 @@ class FletBackend extends ChangeNotifier {
   final Map<String, dynamic> bootScreenOptions;
   final String? appErrorMessage;
   final int? controlId;
+
+  /// The app this one is shown in, or `null` for a top-level app.
+  late final FletAppHost? _host;
 
   /// Prefix this app's [SharedPreferencesService] puts in front of every key,
   /// so apps that share one browser origin or device store don't see each
@@ -192,6 +196,7 @@ class FletBackend extends ChangeNotifier {
       bool? isolated,
       int? fileStorageQuota,
       int? sharedPreferencesQuota,
+      FletAppHost? host,
       FletBackend? parentFletBackend})
       : _parentFletBackend =
             parentFletBackend != null ? WeakReference(parentFletBackend) : null,
@@ -204,12 +209,14 @@ class FletBackend extends ChangeNotifier {
         fileStorageQuota = _storageQuota(
             fileStorageQuota,
             defaultEmbeddedFileStorageQuota,
+            host != null,
             parentFletBackend,
             storagePrefix,
             parentFletBackend?.fileStorageQuota),
         sharedPreferencesQuota = _storageQuota(
             sharedPreferencesQuota,
             defaultEmbeddedSharedPreferencesQuota,
+            host != null,
             parentFletBackend,
             storagePrefix,
             parentFletBackend?.sharedPreferencesQuota),
@@ -224,6 +231,10 @@ class FletBackend extends ChangeNotifier {
         _channelBuilder = channelBuilder,
         _ownsBootStatus = bootStatus == null,
         _injectedDataChannelFactory = dataChannelFactory {
+    _host = host ??
+        (controlId != null && parentFletBackend != null
+            ? _ParentAppHost(WeakReference(parentFletBackend), controlId!)
+            : null);
     this.bootStatus = bootStatus ??
         ValueNotifier<BootStatus>(const BootStatus(BootStage.startingUp));
     _dataChannelFactory =
@@ -251,25 +262,23 @@ class FletBackend extends ChangeNotifier {
     _page.addListener(_onPageUpdated);
     _onPageUpdated();
 
-    if (errorsHandler != null) {
-      if (controlId == null) {
-        // root error handler
-        errorsHandler!.addListener(() {
-          triggerControlEvent(page, "error", errorsHandler!.error!);
-        });
-      } else if (controlId != null && _parentFletBackend != null) {
-        // parent error handler
-        errorsHandler?.addListener(() {
-          _parentFletBackend?.target?.triggerControlEventById(
-              controlId!, "error", errorsHandler!.error!);
-        });
+    final hostApp = _host;
+    errorsHandler?.addListener(() {
+      if (hostApp == null) {
+        triggerControlEvent(page, "error", errorsHandler!.error!);
+      } else {
+        hostApp.onError(errorsHandler!.error!);
       }
-    }
+    });
   }
 
-  static int? _storageQuota(int? requested, int embeddedDefault,
+  static int? _storageQuota(int? requested, int embeddedDefault, bool hosted,
       FletBackend? parent, String? prefix, int? parentLimit) {
-    if (parent == null) return requested;
+    // An app embedded in a plain Flutter app has no parent backend, but shares
+    // its host's storage all the same.
+    if (parent == null) {
+      return hosted ? requested ?? embeddedDefault : requested;
+    }
     final limit = requested ?? embeddedDefault;
     return prefix == "" && parentLimit != null
         ? math.min(limit, parentLimit)
@@ -322,17 +331,16 @@ class FletBackend extends ChangeNotifier {
     }
   }
 
-  bool get _isEmbedded => controlId != null && _parentFletBackend != null;
+  bool get _isEmbedded => _host != null;
 
-  /// Whether this app is shown inside another with a `FletApp` control. An
-  /// embedded app can't replace its host's page (`openWebBrowser`), and on web
-  /// its `WebView` content runs in a sandboxed frame.
+  /// Whether this app is shown inside another, with a `FletApp` control or an
+  /// `EmbeddedFletApp`. An embedded app can't replace its host's page
+  /// (`openWebBrowser`), and on web its `WebView` content runs in a sandboxed
+  /// frame.
   bool get isEmbedded => _isEmbedded;
 
   late final HostRequests _hostRequests = HostRequests(
-      send: (id, name, args) => _parentFletBackend?.target
-          ?.triggerControlEventById(controlId!, "guest_request",
-              {"request_id": id, "request": name, "args": args}));
+      send: (id, name, args) => _host?.onRequest(id, name, args));
 
   /// Asks the host app to do [name] with [args] (`page.request_host()`).
   ///
@@ -345,11 +353,7 @@ class FletBackend extends ChangeNotifier {
       return Future.value(hostRequestError(
           "not_embedded", "The app isn't embedded in another app."));
     }
-    final parent = _parentFletBackend?.target;
-    final control = parent == null || parent._disposed
-        ? null
-        : parent.controlsIndex.get(controlId!);
-    if (control == null || !control.hasEventHandler("guest_request")) {
+    if (!_host!.handlesRequests) {
       return Future.value(hostRequestError(
           "unhandled", "The host app doesn't handle requests."));
     }
@@ -474,7 +478,7 @@ class FletBackend extends ChangeNotifier {
             allowAppPackageProxy: _parentFletBackend == null ||
                 _parentFletBackend?.target?.isolated == false,
             storagePrefix: storagePrefix,
-            embedded: controlId != null,
+            embedded: _isEmbedded,
             onDisconnect: onChannelDisconnect,
             onPacket: _onPacket);
       }
@@ -553,7 +557,7 @@ class FletBackend extends ChangeNotifier {
                   "platform": page.get("platform"),
                   // Explicit key list: a value set on the Dart page control
                   // reaches Python only if it is named here.
-                  "embedded": controlId != null,
+                  "embedded": _isEmbedded,
                   "window": page.child("window", visibleOnly: false)!.toMap(),
                   "media": page.get("media"),
                 }).toMap()),
@@ -564,7 +568,7 @@ class FletBackend extends ChangeNotifier {
     if (resp.error?.isEmpty ?? true) {
       // all good!
       // if a root FletApp, store session ID globally
-      if (controlId == null) {
+      if (!_isEmbedded) {
         SessionStore.setSessionId(resp.sessionId);
       }
       isLoading = false;
@@ -617,7 +621,7 @@ class FletBackend extends ChangeNotifier {
         page.update({
           "route": newRoute,
           "platform": platform,
-          "embedded": controlId != null
+          "embedded": _isEmbedded
         }, shouldNotify: false);
 
         // connect to the server
@@ -687,13 +691,13 @@ class FletBackend extends ChangeNotifier {
       triggerControlEventById(ctrl.id, "resize", newProps);
     }
 
-    // Only a root app owns the OS window. For a guest (`controlId != null`)
+    // Only a root app owns the OS window. For an embedded app
     // this would read the *host's* real window and stamp it over the window
     // state the host is simulating - reporting the host's geometry as the
     // guest's, undoing maximize/restore on the next resize, and firing a
     // `resized` event for a window the app is not in. Its window is driven by
     // EmbeddedWindowService instead.
-    if (isDesktopPlatform() && controlId == null) {
+    if (isDesktopPlatform() && !_isEmbedded) {
       var windowState = await getWindowState();
       if (_disposed) return;
       debugPrint("Window state updated: $windowState");
@@ -835,12 +839,9 @@ class FletBackend extends ChangeNotifier {
     // at lines 135-148). Root FletApp: nothing to bubble to, so fall
     // back to the browser console — preserves Pyodide's default
     // visibility now that we've taken over its stdout/stderr hooks.
-    if (controlId != null && _parentFletBackend != null) {
-      _parentFletBackend?.target?.triggerControlEventById(
-        controlId!,
-        "python_output",
-        {"text": body.text, "is_stderr": body.isStderr},
-      );
+    final host = _host;
+    if (host != null) {
+      host.onPythonOutput(body.text, body.isStderr);
     } else {
       // Use `print` rather than `debugPrint` — main.dart silences
       // debugPrint in release builds, which would swallow this fallback.
@@ -1013,4 +1014,38 @@ class FletBackend extends ChangeNotifier {
       _sendQueue.add(message);
     }
   }
+}
+
+/// The host of a `FletApp` control's app: the control's own backend, which
+/// sends what happens in the app to its Python as the control's events.
+class _ParentAppHost extends FletAppHost {
+  final WeakReference<FletBackend> _parent;
+  final int _controlId;
+
+  const _ParentAppHost(this._parent, this._controlId);
+
+  void _trigger(String name, dynamic data) =>
+      _parent.target?.triggerControlEventById(_controlId, name, data);
+
+  @override
+  void onError(String message) => _trigger("error", message);
+
+  @override
+  void onPythonOutput(String text, bool isStderr) =>
+      _trigger("python_output", {"text": text, "is_stderr": isStderr});
+
+  @override
+  bool get handlesRequests {
+    final parent = _parent.target;
+    return parent != null &&
+        !parent._disposed &&
+        (parent.controlsIndex
+                .get(_controlId)
+                ?.hasEventHandler("guest_request") ??
+            false);
+  }
+
+  @override
+  void onRequest(int id, String name, dynamic args) => _trigger(
+      "guest_request", {"request_id": id, "request": name, "args": args});
 }
