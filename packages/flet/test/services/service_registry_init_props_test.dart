@@ -46,6 +46,24 @@ class _FakeChannel implements FletBackendChannel {
   void receivePatch(int id, List<dynamic> patch) =>
       receive(MessageAction.patchControl, {"id": id, "patch": patch});
 
+  /// Delivers the full page sent when a client connects or reconnects, with
+  /// [services] already in its registry.
+  void receiveRegistration([List<Map<String, dynamic>>? services]) =>
+      receive(MessageAction.registerClient, {
+        "session_id": "session",
+        "page_patch": {
+          "_c": "Page",
+          "_i": 1,
+          "_services": {
+            "_c": "ServiceRegistry",
+            "_i": _registryId,
+            "_internals": {"uid": "registry"},
+            if (services != null) "_services": services,
+          },
+        },
+        "error": "",
+      });
+
   /// The control events the client has sent to Python so far.
   List<Map> get controlEvents => sent
       .where((packet) => packet.isNotEmpty && packet[0] == 0x00)
@@ -78,6 +96,10 @@ class _ProbeService extends FletService {
 
   int initCalls = 0;
   int updateCalls = 0;
+  int disposeCalls = 0;
+
+  /// Makes `dispose()` throw.
+  bool failsToDispose = false;
 
   /// Whether `init()` saw a `probe` handler on the control.
   bool? hadHandlerInInit;
@@ -88,11 +110,24 @@ class _ProbeService extends FletService {
     initCalls++;
     hadHandlerInInit = control.hasEventHandler("probe");
     control.triggerEvent("probe", {"from": "init"});
+    control.addInvokeMethodListener(_invokeMethod);
   }
+
+  Future<dynamic> _invokeMethod(String name, dynamic args) async => name;
 
   @override
   void update() {
     updateCalls++;
+  }
+
+  @override
+  void dispose() {
+    disposeCalls++;
+    control.removeInvokeMethodListener(_invokeMethod);
+    super.dispose();
+    if (failsToDispose) {
+      throw StateError("dispose failed");
+    }
   }
 }
 
@@ -159,19 +194,7 @@ void main() {
         channelBuilder: channel.builder,
       );
       await backend.connect();
-      channel.receive(MessageAction.registerClient, {
-        "session_id": "session",
-        "page_patch": {
-          "_c": "Page",
-          "_i": 1,
-          "_services": {
-            "_c": "ServiceRegistry",
-            "_i": _registryId,
-            "_internals": {"uid": "registry"},
-          },
-        },
-        "error": "",
-      });
+      channel.receiveRegistration();
       // Built the way `PageControl` builds it for the page's `_services`.
       registry = ServiceRegistry(
           control: backend.page.child("_services")!,
@@ -230,6 +253,69 @@ void main() {
       expect(lateService.updateCalls, 1);
       expect(lateService.initCalls, 1);
       expect(channel.controlEvents.map((event) => event["target"]), [9]);
+    });
+
+    test('answers calls after a reconnect or an app restart reuses its id',
+        () async {
+      channel.receivePatch(
+          _registryId, _firstServicePatch({"_c": "Probe", "_i": 9}));
+      final first = extension.services[9]!;
+
+      for (final restarted in [false, true]) {
+        final previous = extension.services[9]!;
+        if (restarted) {
+          // A restarted app sends an empty page first, then its services.
+          channel.receiveRegistration();
+          channel.receivePatch(
+              _registryId, _firstServicePatch({"_c": "Probe", "_i": 9}));
+        } else {
+          channel.receiveRegistration([
+            {"_c": "Probe", "_i": 9}
+          ]);
+        }
+
+        // The control that calls from Python are delivered to.
+        final control = backend.controlsIndex.get(9)!;
+        expect(control, isNot(same(previous.control)));
+        expect(
+            await control.invokeMethod(
+                "ping", null, const Duration(milliseconds: 100)),
+            "ping");
+        expect(previous.disposeCalls, 1);
+      }
+      expect(first.initCalls, 1);
+    });
+
+    test('is created when the one it replaces fails to dispose', () {
+      channel.receivePatch(
+          _registryId, _firstServicePatch({"_c": "Probe", "_i": 9}));
+      extension.services[9]!.failsToDispose = true;
+
+      channel.receivePatch(
+          _registryId, _firstServicePatch({"_c": "Probe", "_i": 10}));
+
+      expect(extension.services[9]!.disposeCalls, 1);
+      expect(extension.services[10]?.initCalls, 1);
+    });
+
+    test('is kept when another service is added or removed', () {
+      channel.receivePatch(
+          _registryId, _firstServicePatch({"_c": "Probe", "_i": 9}));
+      channel.receivePatch(
+          _registryId, _addServicePatch(1, {"_c": "Probe", "_i": 10}));
+      channel.receivePatch(_registryId, [
+        [
+          0,
+          {
+            "_services": [1]
+          }
+        ],
+        [OperationType.remove.value, 1, 1],
+      ]);
+
+      expect(extension.services[9]!.initCalls, 1);
+      expect(extension.services[9]!.disposeCalls, 0);
+      expect(extension.services[10]!.disposeCalls, 1);
     });
   });
 }

@@ -23,6 +23,24 @@ class ServiceRegistry {
     var serviceControls = control.children(propertyName);
     debugPrint("_onServicesUpdated(${serviceControls.length})");
 
+    // Removed services, and services whose Control was replaced: after a
+    // reconnect, or when the app restarts, a service can come back with the
+    // same id in a new Control, which is the one that calls from Python reach.
+    for (var MapEntry(key: serviceId, value: service)
+        in _services.entries.toList()) {
+      if (!serviceControls.any(
+          (serviceControl) => identical(serviceControl, service.control))) {
+        _services.remove(serviceId);
+        // A service that fails to dispose must not keep the ones below from
+        // being created.
+        try {
+          service.dispose();
+        } catch (e) {
+          debugPrint("Error disposing service $serviceId: $e");
+        }
+      }
+    }
+
     // newly added services
     for (var serviceControl in serviceControls) {
       if (!_services.containsKey(serviceControl.id)) {
@@ -38,15 +56,6 @@ class ServiceRegistry {
           debugPrint(
               "Error creating service ${serviceControl.type}(${serviceControl.id}): $e");
         }
-      }
-    }
-
-    // removed services
-    for (var serviceId in _services.keys.toList()) {
-      if (!serviceControls
-          .any((serviceControl) => serviceControl.id == serviceId)) {
-        _services[serviceId]!.dispose();
-        _services.remove(serviceId);
       }
     }
   }
