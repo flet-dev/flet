@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
-- Add `WebView.get_cookies()`, which returns the cookies of a URL, including `HttpOnly` ones, so an app can continue a session the user signed in to in a `WebView` ([#7264](https://github.com/flet-dev/flet/issues/7264)) by @Moeary.
+- Add `WebView.get_cookies()`, which returns the cookies of a URL, including `HttpOnly` ones, so an app can continue a session the user signed in to in a `WebView` ([#7264](https://github.com/flet-dev/flet/issues/7264), [#7265](https://github.com/flet-dev/flet/pull/7265)) by @Moeary.
 
 ## 1.2.0
 
