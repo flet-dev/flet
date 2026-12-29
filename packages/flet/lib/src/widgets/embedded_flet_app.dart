@@ -5,6 +5,7 @@ import '../flet_app_errors_handler.dart';
 import '../flet_app_host.dart';
 import '../flet_backend.dart';
 import '../flet_extension.dart';
+import '../host_requests.dart';
 import '../transport/data_channel.dart';
 import '../transport/flet_backend_channel.dart';
 import '../utils/app_driver.dart';
@@ -67,6 +68,17 @@ class EmbeddedFletAppController {
       _backend?.completeHostRequest(id, reply) ?? false;
 }
 
+/// Thrown by [EmbeddedFletApp.onRequest] to decline a request, such as when the
+/// user said no. The app gets [message].
+class HostRequestRefused implements Exception {
+  final String message;
+
+  const HostRequestRefused(this.message);
+
+  @override
+  String toString() => message;
+}
+
 /// A Flet app inside a Flutter app that isn't a Flet app itself.
 ///
 /// Runs like the app of a `FletApp` control: in the box it is given, with its
@@ -124,8 +136,10 @@ class EmbeddedFletApp extends StatefulWidget {
   final ValueChanged<String>? onTitleChanged;
   final void Function(String name, Map<String, dynamic> args)? onWindowAction;
 
-  /// Answers `page.request_host(name, args)`. The error of a failed future is
-  /// the app's `failed` error; without a handler requests are `unhandled`.
+  /// Answers `page.request_host(name, args)`. The app gets an `unhandled`
+  /// error when this throws an [UnsupportedError], for a request the host
+  /// doesn't know, or when there's no handler; `refused` for a
+  /// [HostRequestRefused], and `failed` for any other error.
   final Future<dynamic> Function(String name, dynamic args)? onRequest;
 
   const EmbeddedFletApp(
@@ -223,10 +237,13 @@ class _WidgetAppHost extends FletAppHost {
     Map<String, dynamic> reply;
     try {
       reply = {"result": await _state.widget.onRequest!(name, args)};
+    } on UnsupportedError catch (e) {
+      reply = hostRequestError(
+          "unhandled", e.message ?? "The host app doesn't handle '$name'.");
+    } on HostRequestRefused catch (e) {
+      reply = hostRequestError("refused", e.message);
     } catch (e) {
-      reply = {
-        "error": {"kind": "failed", "message": e.toString()}
-      };
+      reply = hostRequestError("failed", e.toString());
     }
     // Dropped if the app was closed or ran again meanwhile.
     _state._controller.completeHostRequest(id, reply);

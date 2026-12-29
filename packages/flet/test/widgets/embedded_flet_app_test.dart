@@ -53,4 +53,40 @@ void main() {
     expect(controller.completeHostRequest(1, {"result": 1}), isFalse);
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets("a request gets the host's answer, or why there is none",
+      (tester) async {
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: EmbeddedFletApp(
+        url: "mock",
+        storagePrefix: "app.1.",
+        isolated: true,
+        onRequest: (name, args) async => switch (name) {
+          "double" => (args as int) * 2,
+          "ask" => throw const HostRequestRefused("The user said no."),
+          "break" => throw StateError("broken"),
+          "bare" => throw UnimplementedError(),
+          _ => throw UnsupportedError("No '$name' here."),
+        },
+      ),
+    ));
+    final app =
+        FletBackend.of(tester.element(find.byType(ControlWidget).first));
+    Map error(String kind, String message) => {
+          "error": {"kind": kind, "message": message}
+        };
+    expect(await app.requestHost("double", 4), {"result": 8});
+    expect(await app.requestHost("ask", null),
+        error("refused", "The user said no."));
+    expect(await app.requestHost("break", null),
+        error("failed", "Bad state: broken"));
+    expect(await app.requestHost("other", null),
+        error("unhandled", "No 'other' here."));
+    expect(await app.requestHost("bare", null),
+        error("unhandled", "The host app doesn't handle 'bare'."));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

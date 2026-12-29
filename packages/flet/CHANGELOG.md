@@ -1,6 +1,6 @@
-## 1.3.0
+## 1.2.3
 
-* Add `EmbeddedFletApp`, which shows a Flet app inside a Flutter app that isn't a Flet app itself, and `EmbeddedFletAppController` (`waitIdle`, `describe`, `act`). The app's errors, Python output, route, title, window actions and `page.request_host()` requests come as callbacks. `storagePrefix` and `isolated` are required, and the storage limits of an embedded app apply. `FletAppControl` is built on the same view; `FletBackend` and `FletApp` take a `FletAppHost`, and `FletBackend.isEmbedded` is true for an app with one.
+* Add `EmbeddedFletApp`, which shows a Flet app inside a Flutter app that isn't a Flet app itself, and `EmbeddedFletAppController` (`waitIdle`, `describe`, `act`). The app's errors, Python output, route, title, window actions and `page.request_host()` requests come as callbacks; throwing an `UnsupportedError` or `HostRequestRefused` from `onRequest` gives the app an `unhandled` or `refused` error. `storagePrefix` and `isolated` are required, and the storage limits of an embedded app apply. `FletAppControl` is built on the same view; `FletBackend` and `FletApp` take a `FletAppHost`, and `FletBackend.isEmbedded` is true for an app with one.
 
 ## 1.2.2
 
