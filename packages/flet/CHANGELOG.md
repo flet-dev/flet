@@ -1,3 +1,7 @@
+## 1.2.3
+
+* `page.on_keyboard_event` of an app embedded with `FletApp` no longer reports keys typed into the host app. It gets the keys pressed while the focus is in it, or while nothing has the focus; a click or tap in it gives it the focus.
+
 ## 1.2.2
 
 _No changes in the `flet` Dart package; version bumped for release coordination with the Python-side change to sign-in through `/oauth_callback` ([#7258](https://github.com/flet-dev/flet/pull/7258))._
