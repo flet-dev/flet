@@ -1,3 +1,7 @@
+## 1.2.3
+
+* `FileStorage` on web: reading a file, or `list()`, `exists()`, `size()` and a write with a quota, no longer fails with `NotReadableError` or `NotFoundError` when another tab or app instance replaces a file at that moment ([#PRNUM](https://github.com/flet-dev/flet/pull/PRNUM)).
+
 ## 1.2.2
 
 _No changes in the `flet` Dart package; version bumped for release coordination with the Python-side change to sign-in through `/oauth_callback` ([#7258](https://github.com/flet-dev/flet/pull/7258))._

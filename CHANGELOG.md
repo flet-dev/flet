@@ -1,3 +1,9 @@
+## 1.2.3
+
+### Bug fixes
+
+* `FileStorage` on web: reading a file, or `list()`, `exists()`, `size()` and a write with a quota, no longer fails with `NotReadableError` or `NotFoundError` when another tab or app instance replaces a file at that moment ([#PRNUM](https://github.com/flet-dev/flet/pull/PRNUM)) by @FeodorFitsner.
+
 ## 1.2.2
 
 ### Bug fixes

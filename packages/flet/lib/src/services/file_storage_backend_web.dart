@@ -71,11 +71,32 @@ class _OpfsBackend implements FileStorageBackend {
   @override
   Future<Uint8List?> read(List<String> path) async {
     final dir = await _dir(path.sublist(0, path.length - 1));
-    final handle = await _file(dir, path.last);
-    if (handle == null) return null;
-    var file = await handle.getFile().toDart;
-    return (await file.arrayBuffer().toDart).toDart.asUint8List();
+    return _withFile(dir, path.last,
+        (file) async => (await file.arrayBuffer().toDart).toDart.asUint8List());
   }
+
+  /// [use] of the file [name] of [dir], or `null` if it doesn't exist.
+  ///
+  /// A `File` is of the contents it was opened with: when a write replaces them
+  /// before [use] is done, or while it's being opened, the browser fails with
+  /// `NotReadableError` or `NotFoundError`. The file is then opened again.
+  Future<T?> _withFile<T>(web.FileSystemDirectoryHandle? dir, String name,
+      Future<T> Function(web.File file) use) async {
+    for (var tries = 1;; tries++) {
+      final handle = await _file(dir, name);
+      if (handle == null) return null;
+      try {
+        return await use(await handle.getFile().toDart);
+      } catch (e) {
+        final replaced =
+            _isNotFound(e) || _isDomException(e, "NotReadableError");
+        if (!replaced || tries == _maxReadTries) rethrow;
+      }
+      await Future<void>.delayed(Duration(milliseconds: 5 * tries));
+    }
+  }
+
+  static const _maxReadTries = 10;
 
   @override
   Future<void> write(List<String> path, Uint8List data) async {
@@ -158,8 +179,8 @@ class _OpfsBackend implements FileStorageBackend {
       if (handle.kind == "directory") {
         await _walk(handle as web.FileSystemDirectoryHandle, "$name/", out);
       } else {
-        var file = await (handle as web.FileSystemFileHandle).getFile().toDart;
-        out[name] = file.size;
+        final size = await _withFile(dir, handle.name, (f) async => f.size);
+        if (size != null) out[name] = size;
       }
     }
   }
@@ -221,12 +242,15 @@ class _OpfsBackend implements FileStorageBackend {
   }
 
   /// Whether [e] is the DOMException OPFS throws for a missing entry.
-  static bool _isNotFound(Object e) {
+  static bool _isNotFound(Object e) => _isDomException(e, "NotFoundError");
+
+  /// Whether [e] is the DOMException called [name].
+  static bool _isDomException(Object e, String name) {
     try {
-      if ((e as JSObject)["name"].dartify() == "NotFoundError") return true;
+      if ((e as JSObject)["name"].dartify() == name) return true;
     } catch (_) {
       // Not a JS error object.
     }
-    return e.toString().contains("NotFoundError");
+    return e.toString().contains(name);
   }
 }

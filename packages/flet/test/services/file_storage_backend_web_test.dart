@@ -45,4 +45,68 @@ void main() {
     expect(await backend.read(path), [0]);
     await backend.delete(path);
   });
+
+  test("reads and lists while another tab replaces the file", () async {
+    final writer = createFileStorageBackend();
+    final reader = createFileStorageBackend();
+    final folder = ["flet", "replace-${DateTime.now().microsecondsSinceEpoch}"];
+    final path = [...folder, "notes"];
+    await writer.write(path, Uint8List(300000));
+    var writing = true;
+    Future<void> read() async {
+      while (writing) {
+        final data = await reader.read(path);
+        expect(data, hasLength(300000));
+        expect(data!.toSet(), hasLength(1), reason: "a mix of two writes");
+      }
+    }
+
+    Future<void> list() async {
+      while (writing) {
+        // Chrome's own copy, `notes.crswap`, may be there until the write is done.
+        expect(await reader.list(folder), containsPair("notes", 300000));
+      }
+    }
+
+    Future<void> write() async {
+      try {
+        for (var i = 0; i < 400; i++) {
+          final data = Uint8List(300000)..fillRange(0, 300000, i % 256);
+          await writer.write(path, data);
+        }
+      } finally {
+        writing = false;
+      }
+    }
+
+    await Future.wait([write(), read(), read(), list()]);
+    await writer.delete(path);
+    expect(await reader.read(path), isNull);
+  });
+
+  test("a file that can't be read is an error", () async {
+    final backend = createFileStorageBackend();
+    final path = ["flet", "read-${DateTime.now().microsecondsSinceEpoch}", "a"];
+    await backend.write(path, Uint8List(1));
+    final constructor = globalContext["FileSystemFileHandle"] as JSObject;
+    final prototype = constructor["prototype"] as JSObject;
+    final getFile = prototype["getFile"];
+    final error = (globalContext["DOMException"] as JSFunction)
+        .callAsConstructor<JSObject>("no".toJS, "NotReadableError".toJS);
+    var calls = 0;
+    prototype["getFile"] = (() {
+      calls++;
+      return globalContext
+          .getProperty<JSObject>("Promise".toJS)
+          .callMethod<JSObject>("reject".toJS, error);
+    }).toJS;
+    try {
+      await expectLater(backend.read(path), throwsA(anything));
+      expect(calls, greaterThan(1));
+    } finally {
+      prototype["getFile"] = getFile;
+    }
+    expect(await backend.read(path), [0]);
+    await backend.delete(path);
+  });
 }
