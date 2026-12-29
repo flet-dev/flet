@@ -59,8 +59,28 @@ class _PlatformWidget extends PlatformWebViewWidget {
   Widget build(BuildContext context) => const SizedBox();
 }
 
+/// A cookie store that holds [cookies], listed by URL.
+class _CookieManager extends PlatformWebViewCookieManager {
+  /// Creates a store that holds [cookies].
+  _CookieManager(super.params, this.cookies) : super.implementation();
+
+  final Map<String, List<WebViewCookie>> cookies;
+
+  /// The cookies listed for [url].
+  @override
+  Future<List<WebViewCookie>> getCookies(Uri url) async =>
+      cookies[url.toString()] ?? [];
+}
+
 class _Platform extends WebViewPlatform {
   late _Controller controller;
+  final cookies = <String, List<WebViewCookie>>{};
+
+  /// Creates a manager of the shared [cookies].
+  @override
+  PlatformWebViewCookieManager createPlatformCookieManager(
+    PlatformWebViewCookieManagerCreationParams params,
+  ) => _CookieManager(params, cookies);
 
   @override
   PlatformWebViewController createPlatformWebViewController(
@@ -144,6 +164,97 @@ void main() {
       );
     },
   );
+
+  testWidgets('cookies of a URL are returned with their attributes', (
+    tester,
+  ) async {
+    platform.cookies['https://example.org/account'] = [
+      WebViewCookie(
+        name: 'session',
+        value: 'a%3Db',
+        domain: '.example.org',
+        path: '/account',
+        expires: DateTime.utc(2030),
+        isSecure: false,
+        isHttpOnly: true,
+      ),
+      const WebViewCookie(name: 'theme', value: 'dark', domain: 'example.org'),
+      // Python's `datetime` can't hold the last date of Dart.
+      WebViewCookie(
+        name: 'forever',
+        value: '1',
+        domain: 'example.org',
+        expires: DateTime.fromMillisecondsSinceEpoch(
+          8640000000000000,
+          isUtc: true,
+        ),
+      ),
+    ];
+    final control = view(1);
+    await show(tester, control);
+
+    /// The cookies Python gets for [url].
+    Future<dynamic> cookies(String url) => control.invokeMethod('get_cookies', {
+      'url': url,
+    }, const Duration(seconds: 1));
+    expect(await cookies('https://example.org/account'), [
+      {
+        'name': 'session',
+        'value': 'a%3Db',
+        'domain': '.example.org',
+        'path': '/account',
+        'expires': DateTime.utc(2030),
+        'is_secure': false,
+        'is_http_only': true,
+      },
+      {
+        'name': 'theme',
+        'value': 'dark',
+        'domain': 'example.org',
+        'path': '/',
+        'expires': null,
+        'is_secure': null,
+        'is_http_only': null,
+      },
+      {
+        'name': 'forever',
+        'value': '1',
+        'domain': 'example.org',
+        'path': '/',
+        'expires': DateTime.utc(9999, 12, 31),
+        'is_secure': null,
+        'is_http_only': null,
+      },
+    ]);
+    expect(await cookies('https://example.net/'), isEmpty);
+  });
+
+  testWidgets('an embedded app does not get the cookies of its host', (
+    tester,
+  ) async {
+    platform.cookies['https://example.org/'] = [
+      const WebViewCookie(name: 'host', value: '1', domain: 'example.org'),
+    ];
+    backend = FletBackend(
+      pageUri: Uri.parse('http://localhost'),
+      assetsDir: '',
+      extensions: [],
+      multiView: false,
+      controlId: 1,
+      parentFletBackend: backend,
+    );
+    final control = view(2);
+    await show(tester, control);
+
+    await expectLater(
+      control.invokeMethod('get_cookies', {
+        'url': 'https://example.org/',
+      }, const Duration(seconds: 1)),
+      throwsA(
+        isA<Exception>().having((e) => '$e', 'message', contains('embedded')),
+      ),
+    );
+  });
 
   testWidgets(
     'removing a view cancels queued updates and ignores late events',

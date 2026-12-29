@@ -3,6 +3,7 @@ from flet_webview.types import (
     LogLevelSeverity,
     RequestMethod,
     WebViewConsoleMessageEvent,
+    WebViewCookie,
     WebViewJavaScriptEvent,
     WebViewScrollEvent,
 )
@@ -14,6 +15,7 @@ __all__ = [
     "RequestMethod",
     "WebView",
     "WebViewConsoleMessageEvent",
+    "WebViewCookie",
     "WebViewJavaScriptEvent",
     "WebViewScrollEvent",
 ]

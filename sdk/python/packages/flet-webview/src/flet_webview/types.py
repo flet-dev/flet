@@ -1,6 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 import flet as ft
 
@@ -12,6 +13,7 @@ __all__ = [
     "LogLevelSeverity",
     "RequestMethod",
     "WebViewConsoleMessageEvent",
+    "WebViewCookie",
     "WebViewJavaScriptEvent",
     "WebViewScrollEvent",
 ]
@@ -57,6 +59,44 @@ class JavaScriptMode(Enum):
 
     DISABLED = "disabled"
     """JavaScript execution is disabled."""
+
+
+@dataclass
+class WebViewCookie:
+    """A cookie returned by :meth:`flet_webview.WebView.get_cookies`."""
+
+    name: str
+    """The name of the cookie."""
+
+    value: str = field(repr=False)
+    """The value of the cookie. The `repr()` of the cookie leaves it out."""
+
+    domain: str
+    """
+    The domain the cookie belongs to, or the host of the requested URL if the platform
+    does not report it.
+    """
+
+    path: str = "/"
+    """The path the cookie belongs to, or `/` if the platform does not report it."""
+
+    expires: Optional[datetime] = None
+    """
+    When the cookie expires, in UTC and at most 9999-12-31, or `None` for a session
+    cookie or if the platform does not report it.
+    """
+
+    is_secure: Optional[bool] = None
+    """
+    Whether the cookie is sent only over HTTPS, or `None` if the platform does not
+    report it.
+    """
+
+    is_http_only: Optional[bool] = None
+    """
+    Whether the cookie is hidden from JavaScript, or `None` if the platform does not
+    report it.
+    """
 
 
 @dataclass

@@ -363,6 +363,18 @@ class _WebViewControlState extends State<WebViewControl> {
         }
         await controller.clearLocalStorage();
         break;
+      case "get_cookies":
+        if (kIsWeb) throw Exception("get_cookies is not supported on web");
+        // All WebViews share one cookie store, so a guest app would get its
+        // host's sessions. Python refuses this too, but a guest's Python can
+        // call the method directly.
+        if (widget.control.backend.isEmbedded) {
+          throw Exception("get_cookies is not supported in an embedded app");
+        }
+        final cookies = await WebViewCookieManager().getCookies(
+          domain: Uri.parse(args["url"]),
+        );
+        return cookies.map(webViewCookieToMap).toList();
       case "get_current_url":
         return controller.currentUrl();
       case "get_title":

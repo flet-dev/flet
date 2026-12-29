@@ -1,5 +1,6 @@
 import sys
 from typing import Optional
+from urllib.parse import urlsplit
 
 if sys.version_info >= (3, 11):
     from typing import Self
@@ -11,6 +12,7 @@ from flet_webview.types import (
     JavaScriptMode,
     RequestMethod,
     WebViewConsoleMessageEvent,
+    WebViewCookie,
     WebViewJavaScriptEvent,
     WebViewScrollEvent,
 )
@@ -305,6 +307,68 @@ class WebView(ft.LayoutControl):
                 "clear_local_storage is not supported on web"
             )
         await self._invoke_method("clear_local_storage")
+
+    async def get_cookies(self, url: str) -> list[WebViewCookie]:
+        """
+        Gets the cookies that the WebView holds for `url`, including `HttpOnly` ones,
+        which JavaScript cannot read.
+
+        Use it to continue a session outside the WebView, for example with an HTTP
+        client, after the user has signed in to a site in it. All WebViews of an app
+        share their cookies. Projects started with `flet run` use the same Flet client,
+        so they can share cookies with each other too.
+
+        Example:
+            ```python
+            async def handle_page_ended(e: ft.Event[fwv.WebView]):
+                cookies = await e.control.get_cookies("https://example.com/")
+                print([cookie.name for cookie in cookies])
+            ```
+
+        Note:
+            - Session cookies give access to the user's account. Don't log them, and
+              store them only in a safe place. Flet's own debug logs contain them:
+              those of the `flet_transport` logger and of a client in debug mode.
+            - A site may tie its session to the browser. Send the same `User-Agent`
+              as the WebView, which :meth:`get_user_agent` returns.
+            - Not supported on web, where the browser keeps the cookies of other
+              sites from the app, or in an app embedded in another with
+              [`FletApp`][flet.FletApp], which would get the cookies of the app
+              around it.
+            - On Android, names and values are returned percent-decoded, so they can
+              differ from what the site set, and the call fails if one doesn't
+              decode to UTF-8. Older versions of Android System WebView report only
+              names and values.
+
+        Args:
+            url: The `http` or `https` URL to get the cookies of, such as
+                `https://example.com/`. Cookies limited to another host or path are
+                left out.
+
+        Returns:
+            The cookies, or an empty list if there are none.
+
+        Raises:
+            FletUnsupportedPlatformException: If invoked on web or in an embedded app.
+            ValueError: If `url` is not an absolute `http` or `https` URL.
+        """
+        if self.page.web or self.page.embedded:
+            raise ft.FletUnsupportedPlatformException(
+                "get_cookies is not supported on web or in an embedded app"
+            )
+        parts = urlsplit(url)
+        # Windows returns the cookies of every site for an empty URL. Python and the
+        # client can take a URL with a space, control character or backslash for
+        # different sites.
+        if (
+            parts.scheme not in ("http", "https")
+            or not parts.hostname
+            or any(char <= " " or char in "\\\x7f" for char in url)
+        ):
+            raise ValueError("url must be an absolute http or https URL")
+        _ = parts.port  # raises ValueError if it isn't a valid port
+        cookies = await self._invoke_method("get_cookies", arguments={"url": url})
+        return [WebViewCookie(**cookie) for cookie in cookies]
 
     async def get_current_url(self) -> Optional[str]:
         """
