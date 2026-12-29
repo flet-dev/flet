@@ -118,8 +118,9 @@ class _OpfsBackend implements FileStorageBackend {
             "Atomic FileStorage creation needs OPFS file moves.");
       }
       await _writeContents(staging, data);
+      // With its folder: Safari has no move() with only a name.
       await (staging as JSObject)
-          .callMethod<JSPromise<JSAny?>>("move".toJS, path.last.toJS)
+          .callMethod<JSPromise<JSAny?>>("move".toJS, dir, path.last.toJS)
           .toDart;
     } catch (_) {
       await dir.removeEntry(fileStorageTempSuffix).toDart;
@@ -134,7 +135,8 @@ class _OpfsBackend implements FileStorageBackend {
     }
     var stream = await handle.createWritable().toDart;
     try {
-      await stream.write(data.toJS).toDart;
+      // As a Blob: given a part of a buffer, Safari writes all of the buffer.
+      await stream.write(web.Blob([data.toJS].toJS)).toDart;
       await stream.close().toDart;
     } catch (e) {
       // Drop the half-written swap file; the old contents stay.

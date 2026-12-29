@@ -24,7 +24,7 @@ void main() {
     final move = prototype["move"];
     final publishing = Completer<void>();
     final finish = Completer<JSAny?>();
-    prototype["move"] = ((JSString name) {
+    prototype["move"] = ((JSObject folder, JSString name) {
       publishing.complete();
       return finish.future.toJS;
     }).toJS;
@@ -44,6 +44,43 @@ void main() {
     await backend.write(path, Uint8List(1));
     expect(await backend.read(path), [0]);
     await backend.delete(path);
+  });
+
+  // Safari: move() needs the folder too, and writing a part of a buffer writes
+  // all of it.
+  test("a file is saved in a browser like Safari", () async {
+    final backend = createFileStorageBackend();
+    final path = ["flet", "safari-${DateTime.now().microsecondsSinceEpoch}"];
+    final file = (globalContext["FileSystemFileHandle"]
+        as JSObject)["prototype"] as JSObject;
+    final stream = (globalContext["FileSystemWritableFileStream"]
+        as JSObject)["prototype"] as JSObject;
+    final move = file["move"], write = stream["write"];
+    final patch = globalContext.callMethod<JSFunction>(
+        "eval".toJS,
+        """(file, stream, move, write) => {
+          file.move = function (folder, name) {
+            if (arguments.length < 2) throw new TypeError("Not enough arguments");
+            return move.call(this, folder, name);
+          };
+          stream.write = function (data) {
+            return write.call(this, ArrayBuffer.isView(data) ? data.buffer : data);
+          };
+        }"""
+            .toJS);
+    patch.callAsFunction(null, file, stream, move, write);
+    try {
+      final data =
+          Uint8List.sublistView(Uint8List.fromList([9, 1, 2, 9]), 1, 3);
+      await backend.write(path, data);
+      expect(await backend.read(path), [1, 2]);
+      await backend.write(path, data);
+      expect(await backend.read(path), [1, 2]);
+    } finally {
+      file["move"] = move;
+      stream["write"] = write;
+      await backend.delete(path);
+    }
   });
 
   test("reads and lists while another tab replaces the file", () async {

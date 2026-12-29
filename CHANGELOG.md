@@ -3,6 +3,7 @@
 ### Bug fixes
 
 * `FileStorage` on web: reading a file, or `list()`, `exists()`, `size()` and a write with a quota, no longer fails with `NotReadableError` or `NotFoundError` when another tab or app instance replaces a file at that moment ([#7273](https://github.com/flet-dev/flet/pull/7273)) by @FeodorFitsner.
+* `FileStorage` on web works in Safari. Saving a new file failed there with `TypeError: Not enough arguments` ([#7273](https://github.com/flet-dev/flet/pull/7273)) by @FeodorFitsner.
 
 ## 1.2.2
 
