@@ -1,3 +1,9 @@
+## 1.3.0
+
+### New features
+
+* flet-webview: add `WebView.get_cookies()`, which returns the cookies of a URL, `HttpOnly` ones included, so an app can continue a session the user signed in to in a `WebView` ([#7264](https://github.com/flet-dev/flet/issues/7264), [#7265](https://github.com/flet-dev/flet/pull/7265)) by @Moeary.
+
 ## 1.2.2
 
 ### Bug fixes
