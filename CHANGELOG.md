@@ -2,7 +2,7 @@
 
 ### Bug fixes
 
-* `page.on_keyboard_event` of an app embedded with `FletApp` no longer reports keys typed into the host app. It gets the keys pressed while the focus is in it, or while nothing has the focus; a click or tap in it gives it the focus by @FeodorFitsner.
+* `page.on_keyboard_event` of an app embedded with `FletApp` no longer reports keys typed into the host app. It gets the keys pressed while the focus is in it, or while nothing has the focus; a click or tap in it gives it the focus ([#7274](https://github.com/flet-dev/flet/pull/7274)) by @FeodorFitsner.
 
 ## 1.2.2
 
