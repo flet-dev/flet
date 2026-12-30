@@ -26,7 +26,11 @@ class AppDriver {
   /// The element whose subtree is the app, and whose box is the app's area.
   final Element root;
 
-  static int _nextPointer = 0x40000000;
+  static const _firstPointer = 0x40000000;
+  static int _nextPointer = _firstPointer;
+
+  /// Whether a pointer event is a driver's, not the user's.
+  static bool isDriverPointer(int pointer) => pointer >= _firstPointer;
   static final Stopwatch _clock = Stopwatch()..start();
 
   /// Controls without these are left out of [describe] unless they have a

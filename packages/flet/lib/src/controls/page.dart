@@ -25,6 +25,7 @@ import '../services/embedded_window.dart';
 import '../services/service_binding.dart';
 import '../services/service_registry.dart';
 import '../utils/animations.dart';
+import '../utils/app_driver.dart';
 import '../utils/device_info.dart';
 import '../utils/locale.dart';
 import '../utils/log_value.dart';
@@ -83,13 +84,14 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
   final Map<int, MultiView> _multiViews = <int, MultiView>{};
   bool _registeredFromMultiViews = false;
 
-  // True when this page is a nested/embedded app (hosted inside another Flet
-  // app via FletApp, so its backend has a controlId). Embedded pages chain
+  // True when this page is a nested/embedded app (hosted inside another
+  // app via FletApp or EmbeddedFletApp). Embedded pages chain
   // their system back handling to the host through [_childBackButtonDispatcher].
   bool _isEmbedded = false;
   EmbeddedAppScope? _embeddedScope;
   String? _reportedTitle;
   EmbeddedWindowService? _embeddedWindow;
+  FocusNode? _embeddedFocus;
 
   // For an embedded page, a child of the host Router's back button dispatcher.
   // Without it, MaterialApp.router/CupertinoApp.router would install their own
@@ -110,7 +112,11 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
 
     _routeParser = RouteParser();
     final backend = FletBackend.of(context);
-    _isEmbedded = backend.controlId != null;
+    _isEmbedded = backend.isEmbedded;
+    if (_isEmbedded) {
+      _embeddedFocus =
+          FocusNode(debugLabel: "Embedded page", skipTraversal: true);
+    }
     final isEmbedded = _isEmbedded;
     final defaultRouteName =
         WidgetsBinding.instance.platformDispatcher.defaultRouteName;
@@ -250,6 +256,7 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     widget.control.removeListener(_onPageControlChanged);
     _services?.dispose();
     _windowService?.dispose();
+    _embeddedFocus?.dispose();
     super.dispose();
   }
 
@@ -542,8 +549,35 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
         "app_lifecycle_state_change", {"state": state});
   }
 
+  /// Whether a key pressed now is meant for this page. `HardwareKeyboard`
+  /// reports every key, including what the user types into the host app of an
+  /// embedded page, which is none of the page's business. An embedded page gets
+  /// them while the focus is in it, or while nothing has the focus: then it's on
+  /// a scope around the page.
+  bool get _receivesKeys {
+    final page = _embeddedFocus;
+    if (page == null || page.hasFocus) return true;
+    final focused = FocusManager.instance.primaryFocus;
+    return focused == null || page.ancestors.contains(focused);
+  }
+
+  /// A click or tap into an embedded page that listens to keys gives it the
+  /// focus, also where there's nothing in it to focus.
+  void _focusEmbedded(PointerDownEvent event) {
+    // An agent trying out the app doesn't take the focus from the user.
+    if (!_keyboardHandlerSubscribed ||
+        AppDriver.isDriverPointer(event.pointer)) {
+      return;
+    }
+    // Afterwards: a text field of the host that this click is outside of gives
+    // up the focus now, to the scope it's in.
+    scheduleMicrotask(() {
+      if (mounted && !_embeddedFocus!.hasFocus) _embeddedFocus!.requestFocus();
+    });
+  }
+
   bool _handleKeyDown(KeyEvent e) {
-    if (e is KeyDownEvent) {
+    if (e is KeyDownEvent && _receivesKeys) {
       final k = e.logicalKey;
       if (![
         LogicalKeyboardKey.control,
@@ -831,6 +865,14 @@ class _PageControlState extends State<PageControl> with WidgetsBindingObserver {
     // theme changes, which an ambient theme would cut short.
     if (_isEmbedded && cupertinoTheme != null) {
       app = CupertinoTheme(data: cupertinoTheme, child: app);
+    }
+
+    if (_embeddedFocus != null) {
+      app = Listener(
+        onPointerDown: _focusEmbedded,
+        child: Focus(
+            focusNode: _embeddedFocus, includeSemantics: false, child: app),
+      );
     }
 
     if (control.getBool("enable_screenshots") == true) {

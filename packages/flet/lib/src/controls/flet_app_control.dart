@@ -1,15 +1,12 @@
 import 'package:flutter/widgets.dart';
 
 import '../embedded_dart_bridge.dart';
-import '../flet_app.dart';
-import '../flet_app_errors_handler.dart';
 import '../flet_backend.dart';
 import '../models/control.dart';
-import '../utils/app_driver.dart';
 import '../utils/edge_insets.dart';
 import '../utils/numbers.dart';
 import '../utils/theme.dart';
-import '../widgets/embedded_app_scope.dart';
+import '../widgets/embedded_flet_app.dart';
 import 'base_controls.dart';
 
 class FletAppControl extends StatefulWidget {
@@ -23,12 +20,8 @@ class FletAppControl extends StatefulWidget {
 }
 
 class _FletAppControlState extends State<FletAppControl> {
-  final _errorsHandler = FletAppErrorsHandler();
   EmbeddedDartBridge? _dartBridge;
-  FletBackend? _backend;
-  // The embedded app's element: its subtree is the guest UI and its box is
-  // the guest page, so `describe`/`act` coordinates are guest pixels.
-  final _appKey = GlobalKey();
+  final _controller = EmbeddedFletAppController();
 
   @override
   void initState() {
@@ -59,51 +52,22 @@ class _FletAppControlState extends State<FletAppControl> {
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
     switch (name) {
       case "wait_idle":
-        final backend = _backend;
-        if (backend == null) {
-          return {"status": "error", "error": "The embedded app isn't running."};
-        }
-        return backend.waitIdle(
+        return _controller.waitIdle(
             idleMs: parseInt(args["idle_ms"], 300)!,
             timeoutMs: parseInt(args["timeout_ms"], 30000)!);
       case "reply_guest_request":
         // A reply to a request of an earlier run of the embedded app, or to
         // one that timed out, is dropped.
-        _backend?.completeHostRequest(
+        _controller.completeHostRequest(
             parseInt(args["request_id"], 0)!, Map.from(args));
         return null;
       case "describe":
-        final app = _appKey.currentContext as Element?;
-        if (app == null) {
-          return {"status": "error", "error": "The embedded app isn't on screen."};
-        }
-        return {
-          "status": "ok",
-          ...AppDriver(app).describe(maxItems: parseInt(args["max_items"], 100)!)
-        };
+        return _controller.describe(maxItems: parseInt(args["max_items"], 100)!);
       case "act":
-        final app = _appKey.currentContext as Element?;
-        final backend = _backend;
-        if (app == null || backend == null) {
-          return {"status": "error", "error": "The embedded app isn't running."};
-        }
-        final timeoutMs = parseInt(args["timeout_ms"], 5000)!;
-        final result = await AppDriver(app).act(
-            args["steps"] is List ? args["steps"] : const [],
+        return _controller.act(args["steps"] is List ? args["steps"] : const [],
             pointer: args["pointer"] == "mouse" ? "mouse" : "touch",
-            targetTimeout: Duration(milliseconds: timeoutMs));
-        // Then wait for the app to react: the handlers run in Python and
-        // their UI updates arrive afterwards. A tap that changes nothing
-        // counts as idle too.
-        final idle = await backend.waitIdle(
             idleMs: parseInt(args["idle_ms"], 500)!,
-            timeoutMs: timeoutMs,
-            requireUpdate: false);
-        return {
-          "status": idle["status"],
-          if (idle["error"] != null) "error": idle["error"],
-          ...result,
-        };
+            timeoutMs: parseInt(args["timeout_ms"], 5000)!);
       default:
         throw Exception("Unknown FletApp method: $name");
     }
@@ -138,22 +102,23 @@ class _FletAppControlState extends State<FletAppControl> {
         : <String, dynamic>{};
     var appErrorMessage = widget.control.getString("app_error_message");
 
-    Widget app = FletApp(
-        key: _appKey,
+    return LayoutControl(
+      control: widget.control,
+      child: EmbeddedFletAppView(
+        controller: _controller,
         controlId: widget.control.id,
         reconnectIntervalMs: reconnectIntervalMs,
         reconnectTimeoutMs: reconnectTimeoutMs,
         bootScreenName: bootScreenName,
         bootScreenOptions: bootScreenOptions,
         appErrorMessage: appErrorMessage,
-        pageUrl: url,
+        url: url,
         assetsDir: assetsDir,
         storagePrefix: storagePrefix,
-        isolated: widget.control.getBool("isolated"),
+        isolated: widget.control.getBool("isolated", false)!,
         fileStorageQuota: widget.control.getInt("file_storage_quota"),
         sharedPreferencesQuota:
             widget.control.getInt("shared_preferences_quota"),
-        errorsHandler: _errorsHandler,
         extensions: FletBackend.of(context).extensions,
         // In-process dart_bridge transport for `dartbridge://` embedded apps;
         // null otherwise, so FletApp uses its URL-scheme channel factory.
@@ -163,52 +128,11 @@ class _FletAppControlState extends State<FletAppControl> {
             ? Map<String, dynamic>.from(widget.control.get("args"))
             : null,
         forcePyodide: widget.control.getBool("force_pyodide"),
-        onBackendCreated: (backend) => _backend = backend,
-    );
-
-    // Scope the embedded app's MediaQuery to *this widget's* box.
-    //
-    // Without this the guest inherits the host window's MediaQuery, so
-    // `PageMedia` reports the host's size as the guest's `page.width`/`height`
-    // and fires `on_resize` with it - a 393x852 phone preview believes it is
-    // as big as the window around it. `size` also decides
-    // `MediaQuery.orientation`, so portrait/landscape follows from it.
-    //
-    // `media_padding`, when set, additionally overrides what the guest sees as
-    // its safe-area insets: `padding` is what SafeArea and `page.media.padding`
-    // read, and `viewPadding` is the same thing ignoring viewInsets, so the two
-    // are kept consistent.
-    var mediaPadding = widget.control.getPadding("media_padding");
-    // `platform_brightness`, when set, is the light/dark appearance of the
-    // device the guest is previewed as. The guest's `PageMedia` reads it from
-    // here into `page.platform_brightness`, and a `SYSTEM` theme follows it.
-    var platformBrightness =
-        parseBrightness(widget.control.getString("platform_brightness"));
-    final inner = app;
-    app = LayoutBuilder(
-      builder: (ctx, constraints) {
-        var media = MediaQuery.of(ctx);
-        // Unbounded constraints would make a nonsense size; leave the
-        // inherited one alone in that case.
-        if (constraints.biggest.isFinite) {
-          media = media.copyWith(size: constraints.biggest);
-        }
-        if (mediaPadding != null) {
-          media = media.copyWith(
-              padding: mediaPadding, viewPadding: mediaPadding);
-        }
-        if (platformBrightness != null) {
-          media = media.copyWith(platformBrightness: platformBrightness);
-        }
-        return MediaQuery(data: media, child: inner);
-      },
-    );
-
-    return LayoutControl(
-      control: widget.control,
-      child: EmbeddedAppScope(
+        mediaPadding: widget.control.getPadding("media_padding"),
+        platformBrightness:
+            parseBrightness(widget.control.getString("platform_brightness")),
         route: widget.control.getString("route"),
-        window: widget.control.get("window_state") is Map
+        windowState: widget.control.get("window_state") is Map
             ? Map<String, dynamic>.from(widget.control.get("window_state"))
             : null,
         onWindowAction: (name, args) => widget.control
@@ -225,7 +149,6 @@ class _FletAppControlState extends State<FletAppControl> {
           widget.control.updateProperties({"title": t});
           widget.control.triggerEvent("title_change", t);
         },
-        child: app,
       ),
     );
   }
