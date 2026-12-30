@@ -2,7 +2,7 @@
 
 ### Bug fixes
 
-* `flet build apk` and `flet build aab` no longer fail with `Error parsing .../AndroidManifest.xml` when a WebAuth callback scheme is set, with `--web-auth-callback-scheme` or `callback_scheme` in `pyproject.toml` ([#PRNUM](https://github.com/flet-dev/flet/pull/PRNUM)) by @FeodorFitsner.
+* `flet build apk` and `flet build aab` no longer fail with `Error parsing .../AndroidManifest.xml` when a WebAuth callback scheme is set, with `--web-auth-callback-scheme` or `callback_scheme` in `pyproject.toml` ([#7277](https://github.com/flet-dev/flet/pull/7277)) by @FeodorFitsner.
 
 ## 1.2.2
 

@@ -1,6 +1,6 @@
 ## 1.2.3
 
-_No changes in the `flet` Dart package; version bumped for release coordination with the fix to the Android build template ([#PRNUM](https://github.com/flet-dev/flet/pull/PRNUM))._
+_No changes in the `flet` Dart package; version bumped for release coordination with the fix to the Android build template ([#7277](https://github.com/flet-dev/flet/pull/7277))._
 
 ## 1.2.2
 
