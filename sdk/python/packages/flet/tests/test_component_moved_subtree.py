@@ -149,3 +149,56 @@ async def test_moved_outlet_preserves_state():
         session.close()
         await flush()
         _context_page.reset(token)
+
+
+class TestContextThroughMemo:
+    """A retained child reads context through the current memoized parent."""
+
+    @pytest.mark.asyncio
+    async def test_child_update_after_provider_change(self):
+        """The child sees the latest value without rendering the panel again."""
+        theme = ft.create_context("fallback")
+        setters = {}
+        renders = 0
+
+        @ft.component
+        def Counter():
+            """Read the theme on each counter update."""
+            count, setters["count"] = ft.use_state(0)
+            return ft.Text(f"{ft.use_context(theme)}:{count}")
+
+        @ft.memo
+        @ft.component
+        def Panel():
+            """Keep the child inside a non-component control."""
+            nonlocal renders
+            renders += 1
+            return ft.Column([Counter()])
+
+        @ft.component
+        def ThemedApp():
+            """Provide a theme outside the memoized panel."""
+            value, setters["theme"] = ft.use_state("light")
+            return theme(value, Panel)
+
+        conn = _Conn()
+        conn.pubsubhub = PubSubHub()
+        session = Session(conn)
+        token = _context_page.set(session.page)
+        try:
+            session.page.render(ThemedApp)
+            session.get_page_patch()
+            await flush()
+            assert find_texts(session) == ["light:0"]
+
+            for count, value in enumerate(("dark", "light"), 1):
+                setters["theme"](value)
+                await flush()
+                setters["count"](count)
+                await flush()
+                assert find_texts(session) == [f"{value}:{count}"]
+                assert renders == 1
+        finally:
+            session.close()
+            await flush()
+            _context_page.reset(token)
