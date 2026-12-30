@@ -782,6 +782,10 @@ class Page(BasePage):
     on_keyboard_event: Optional[EventHandler[KeyboardEvent]] = None
     """
     Called when a keyboard key is pressed.
+
+    An app embedded in another app with :class:`~flet.FletApp` gets the keys
+    pressed while the focus is in it, or while nothing has the focus. A click or
+    tap in it gives it the focus.
     """
 
     on_connect: Annotated[
