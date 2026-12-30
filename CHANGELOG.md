@@ -2,7 +2,11 @@
 
 ### Bug fixes
 
+* `FileStorage` on web: reading a file, or `list()`, `exists()`, `size()` and a write with a quota, no longer fails with `NotReadableError` or `NotFoundError` when another tab or app instance replaces a file at that moment ([#7273](https://github.com/flet-dev/flet/pull/7273)) by @FeodorFitsner.
 * Fix services such as `SharedPreferences` timing out after a hot reload or a reconnect ([#7263](https://github.com/flet-dev/flet/issues/7263), [#7269](https://github.com/flet-dev/flet/pull/7269)) by @Dio77799.
+* `FileStorage` on web works in Safari. Saving a new file failed there with `TypeError: Not enough arguments` ([#7273](https://github.com/flet-dev/flet/pull/7273)) by @FeodorFitsner.
+* `page.on_keyboard_event` of an app embedded with `FletApp` no longer reports keys typed into the host app. It gets the keys pressed while the focus is in it, or while nothing has the focus; a click or tap in it gives it the focus ([#7274](https://github.com/flet-dev/flet/pull/7274)) by @FeodorFitsner.
+* `flet build apk` and `flet build aab` no longer fail with `Error parsing .../AndroidManifest.xml` when a WebAuth callback scheme is set, with `--web-auth-callback-scheme` or `callback_scheme` in `pyproject.toml` ([#7277](https://github.com/flet-dev/flet/pull/7277)) by @FeodorFitsner.
 
 ## 1.2.2
 

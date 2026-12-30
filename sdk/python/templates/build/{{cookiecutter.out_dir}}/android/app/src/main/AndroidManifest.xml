@@ -57,7 +57,7 @@
         <!-- flet: web auth {% set web_auth_scheme = cookiecutter._options.get('web_auth', {}).get('callback_scheme') %}{% if web_auth_scheme %} -->
         <!-- WebAuth custom-scheme redirect (Custom Tab fallback; Auth Tab
              does not need this filter). Scheme is the literal value resolved
-             by flet build from --web-auth-callback-scheme or
+             by flet build from the web-auth-callback-scheme option or
              tool.flet.web_auth.callback_scheme, where `true` means
              sanitize(bundle id).auth — no manifest placeholder. -->
         <activity
