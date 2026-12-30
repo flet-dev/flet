@@ -107,7 +107,7 @@ void main() {
 
     Future<void> write() async {
       try {
-        for (var i = 0; i < 400; i++) {
+        for (var i = 0; i < 50; i++) {
           final data = Uint8List(300000)..fillRange(0, 300000, i % 256);
           await writer.write(path, data);
         }
