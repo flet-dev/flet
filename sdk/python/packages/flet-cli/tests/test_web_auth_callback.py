@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -169,6 +170,12 @@ def test_android_manifest_template_renders_literal_scheme():
         'android:value="com.example.my-app.auth" />'
     ) in rendered
     assert "${webAuthCallbackScheme}" not in rendered
+
+
+@pytest.mark.parametrize("scheme", [None, "com.example.my-app.auth"])
+def test_android_manifest_template_renders_valid_xml(scheme):
+    """The manifest parses, comments included: `--` isn't allowed in them."""
+    ET.fromstring(_render_template(_MANIFEST, scheme))
 
 
 def test_android_manifest_template_omits_webauth_when_no_scheme():
