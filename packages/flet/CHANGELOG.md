@@ -1,3 +1,7 @@
+## 1.2.3
+
+_No changes in the `flet` Dart package; version bumped for release coordination with the fix to the Android build template ([#PRNUM](https://github.com/flet-dev/flet/pull/PRNUM))._
+
 ## 1.2.2
 
 _No changes in the `flet` Dart package; version bumped for release coordination with the Python-side change to sign-in through `/oauth_callback` ([#7258](https://github.com/flet-dev/flet/pull/7258))._
