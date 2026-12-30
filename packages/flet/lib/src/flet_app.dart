@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'controls/control_widget.dart';
 import 'flet_app_errors_handler.dart';
+import 'flet_app_host.dart';
 import 'flet_backend.dart';
 import 'flet_extension.dart';
 import 'models/boot_status.dart';
@@ -60,6 +61,10 @@ class FletApp extends StatefulWidget {
   /// protocol channel.
   final DataChannelFactory? dataChannelFactory;
 
+  /// The app this one is shown in, when that isn't a `FletApp` control; see
+  /// [EmbeddedFletApp].
+  final FletAppHost? host;
+
   /// Called with the backend this widget creates, so an embedding control
   /// can call into it (e.g. [FletBackend.waitIdle]).
   final void Function(FletBackend backend)? onBackendCreated;
@@ -88,6 +93,7 @@ class FletApp extends StatefulWidget {
       this.sharedPreferencesQuota,
       this.channelBuilder,
       this.dataChannelFactory,
+      this.host,
       this.onBackendCreated});
 
   @override
@@ -129,6 +135,7 @@ class _FletAppState extends State<FletApp> {
             isolated: widget.isolated,
             fileStorageQuota: widget.fileStorageQuota,
             sharedPreferencesQuota: widget.sharedPreferencesQuota,
+            host: widget.host,
             parentFletBackend:
                 Provider.of<FletBackend?>(context, listen: false));
         widget.onBackendCreated?.call(created);
