@@ -139,6 +139,21 @@ class View(ScrollableControl):
     as a horizontal list, wrap it in a :class:`~flet.SafeArea`.
     """
 
+    resize_to_avoid_bottom_inset: Optional[bool] = None
+    """
+    Whether the body of this View should resize to avoid the on-screen keyboard.
+
+    If `True`, the content is resized when the keyboard appears,
+    so it is pushed upward. If `False`, the View does not resize and the keyboard
+    overlays the content (floats on top of it).
+
+    When `None`, the default behavior of the underlying `Scaffold` is used
+    (`True`).
+
+    Note:
+        Only affects the on-screen keyboard on mobile platforms.
+    """
+
     drawer: Optional[NavigationDrawer] = None
     """
     A :class:`~flet.NavigationDrawer` control to display as a panel sliding from the \

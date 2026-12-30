@@ -213,6 +213,8 @@ class _ViewControlState extends State<ViewControl> {
 
     Widget scaffold = Scaffold(
       key: _materialScaffoldKey,
+      resizeToAvoidBottomInset: 
+          widget.control.getBool("resize_to_avoid_bottom_inset", false)!,
       extendBodyBehindAppBar:
           control.getBool("extend_body_behind_appbar", false)!,
       extendBody: control.getBool("extend_body_behind_bottom_bar", false)!,

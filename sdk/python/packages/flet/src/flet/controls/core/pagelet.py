@@ -116,6 +116,21 @@ class Pagelet(LayoutControl, AdaptiveControl):
     as a horizontal list, wrap it in a :class:`~flet.SafeArea`.
     """
 
+    resize_to_avoid_bottom_inset: Optional[bool] = None
+    """
+    Whether the body of this Pagelet should resize to avoid the on-screen keyboard.
+
+    If `True`, the content is resized when the keyboard appears,
+    so it is pushed upward. If `False`, the Pagelet does not resize and the keyboard
+    overlays the content (floats on top of it).
+
+    When `None`, the default behavior of the underlying `Scaffold` is used
+    (`True`).
+
+    Note:
+        Only affects the on-screen keyboard on mobile platforms.
+    """
+
     bottom_sheet: Optional[Control] = None
     """
     The persistent bottom sheet to show information that supplements the primary \
