@@ -100,6 +100,8 @@ class _PageletControlState extends State<PageletControl> {
 
     Widget scaffold = Scaffold(
         key: _materialScaffoldKey,
+        resizeToAvoidBottomInset: 
+            widget.control.getBool("resize_to_avoid_bottom_inset", false)!,
         extendBodyBehindAppBar:
             widget.control.getBool("extend_body_behind_appbar", false)!,
         extendBody:
