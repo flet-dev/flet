@@ -1,3 +1,9 @@
+## 1.2.4
+
+### Bug fixes
+
+* Fix `flet publish --assets` ignoring absolute asset directory paths ([#7278](https://github.com/flet-dev/flet/pull/7278)) by @collapsingsea.
+
 ## 1.2.3
 
 ### Bug fixes

@@ -277,11 +277,7 @@ class Command(BaseCommand):
                 shutil.rmtree(Path(dist_dir) / cdn_asset, ignore_errors=True)
 
         # copy assets
-        assets_dir = options.assets_dir
-        if assets_dir and not Path(assets_dir).is_absolute():
-            assets_dir = str(script_dir / assets_dir)
-        else:
-            assets_dir = str(script_dir / assets_name)
+        assets_dir = str(script_dir / (options.assets_dir or assets_name))
         if os.path.exists(assets_dir):
             copy_tree(assets_dir, str(dist_dir))
 

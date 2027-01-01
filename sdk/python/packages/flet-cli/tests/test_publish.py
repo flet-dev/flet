@@ -3,6 +3,7 @@
 import argparse
 import json
 import shutil
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -31,7 +32,7 @@ def publish(tmp_path, monkeypatch):
 
     def run(pyproject: str, *args: str) -> dict:
         app_dir = tmp_path / "app"
-        app_dir.mkdir()
+        app_dir.mkdir(exist_ok=True)
         (app_dir / "main.py").write_text("import flet as ft\n", encoding="utf-8")
         (app_dir / "pyproject.toml").write_text(pyproject, encoding="utf-8")
         parser = argparse.ArgumentParser()
@@ -76,3 +77,53 @@ class TestPublishManifestNames:
         """Without a short name or product, `short_name` is the project name."""
         manifest = publish('[project]\nname = "cool_counter"\n')
         assert manifest["short_name"] == "cool_counter"
+
+
+class TestPublishAssets:
+    """Copy the selected assets to the published site instead of the app archive."""
+
+    @pytest.mark.parametrize(
+        "selection",
+        [
+            "default",
+            "relative",
+            "absolute_inside",
+            "absolute_outside",
+            "absolute_missing",
+        ],
+    )
+    def test_assets_directory(self, publish, tmp_path, selection):
+        """Omitted and explicit asset paths select the corresponding directory."""
+        app = tmp_path / "app"
+        default_assets = app / "assets"
+        default_assets.mkdir(parents=True)
+        (default_assets / "default.txt").write_text("default", encoding="utf-8")
+
+        custom_assets = (
+            tmp_path / "shared assets"
+            if selection == "absolute_outside"
+            else app / "custom assets"
+        )
+        if selection != "absolute_missing":
+            custom_assets.mkdir()
+            (custom_assets / "custom.txt").write_text("custom", encoding="utf-8")
+
+        args = []
+        if selection != "default":
+            path = custom_assets.name if selection == "relative" else str(custom_assets)
+            args = ["--assets", path]
+        publish('[project]\nname = "assets-test"\n', *args)
+
+        dist = app / "dist"
+        assert (dist / "default.txt").is_file() == (selection == "default")
+        assert (dist / "custom.txt").is_file() == (
+            selection not in ("default", "absolute_missing")
+        )
+        if (dist / "custom.txt").is_file():
+            assert (dist / "custom.txt").read_text(encoding="utf-8") == "custom"
+
+        with tarfile.open(dist / "app.tar.gz", "r:gz") as archive:
+            names = {Path(member.name).name for member in archive.getmembers()}
+        assert "main.py" in names
+        assert ("default.txt" in names) == (selection != "default")
+        assert ("custom.txt" in names) == (selection == "default")
